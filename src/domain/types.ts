@@ -1,10 +1,5 @@
 /** The providers the extension supports, in support order. */
-export type ProviderId =
-  | 'opencode-go'
-  | 'opencode-zen'
-  | 'gemini'
-  | 'openai'
-  | 'anthropic';
+export type ProviderId = 'opencode-go' | 'opencode-zen' | 'gemini' | 'openai' | 'anthropic';
 
 /** One piece of a paragraph: plain text, or a base with its ruby reading. */
 export type ParagraphPart =

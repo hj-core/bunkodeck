@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.0 |
+| Version | 1.2 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
@@ -37,10 +37,10 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 ## 3. Formatting and linting
 
-- Biome formats and lints TypeScript, JSON and CSS: `pnpm biome check .`, `pnpm biome format --write .`, `pnpm biome lint .`. Its configuration is `biome.json`.
+- Biome formats and lints TypeScript, JSON, CSS and HTML: `pnpm biome check .`, `pnpm biome format --write .`, `pnpm biome lint .`. Its configuration is `biome.json`.
 - The format is 2-space indentation, single quotes, semicolons, trailing commas and a 100-column line width.
 - Biome is the only linter. ESLint is not added.
-- If the installed Biome cannot format `.svelte` files, Prettier with `prettier-plugin-svelte` formats them and Biome covers the remaining files. This is checked when the scaffold is created.
+- Biome does not format `.svelte` files. Prettier with `prettier-plugin-svelte` formats them: `pnpm format:svelte`, checked by `pnpm check:svelte`.
 - A suppression (`// biome-ignore`) carries its reason on the same line.
 
 ## 4. Naming
@@ -61,7 +61,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 ## 6. Tests
 
-- The gate is `pnpm biome check .`, `pnpm exec tsc --noEmit`, `pnpm exec svelte-check --tsconfig ./tsconfig.json`, `pnpm test` and `pnpm test:e2e`. The `check` package script runs the same commands.
+- The gate is `pnpm biome check .`, `pnpm check:svelte`, `pnpm exec tsc --noEmit`, `pnpm exec svelte-check --tsconfig ./tsconfig.json`, `pnpm test` and `pnpm test:e2e`. The `check` package script runs the same commands.
 - `pnpm test` runs the Vitest unit suite. `pnpm test:e2e` runs the Playwright extension suite.
 - A unit test is next to its source as `<module>.test.ts`. An end-to-end test lives in `e2e/`.
 - The Playwright suite loads the built extension into a persistent Chrome profile and points the provider base URL at a local mock server. No test calls a real provider.
@@ -82,8 +82,10 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Vitest | `vitest` | Unit tests |
 | Playwright | `@playwright/test` | Extension end-to-end tests |
 | Svelte check | `svelte-check` | Type checking of Svelte files |
+| Prettier | `prettier` | Formatting of Svelte files |
+| Prettier plugin | `prettier-plugin-svelte` | Svelte parser for Prettier |
 | Node types | `@types/node` | Configuration files |
 
-Prettier with `prettier-plugin-svelte` is added only if Biome cannot format Svelte files.
+Biome covers TypeScript, JSON, CSS and HTML; Prettier covers `.svelte` only.
 
 No ESLint and no vendor AI SDK is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.
