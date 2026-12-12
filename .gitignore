@@ -1,0 +1,15 @@
+# Local control repository: plans, handovers and reviews
+.tmp
+
+# Dependencies and build output
+node_modules/
+.wxt/
+.output/
+dist/
+coverage/
+
+# Local environment
+.env
+.env.*
+!.env.example
+*.local
