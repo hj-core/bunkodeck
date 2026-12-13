@@ -1,4 +1,3 @@
-import type { StorageError } from './errors';
 import type {
   Catalog,
   Checkpoint,
