@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -39,7 +39,7 @@ src/
     prompt.ts
     validate.ts
     retry.ts
-    translation-key.ts
+    episode-record-key.ts
   adapters/
     kakuyomu.ts
   providers/
@@ -68,7 +68,7 @@ src/
 | `entrypoints/popup/` | The toolbar popup. It shows the catalog state and the provider status, toggles the catalog for the session, and links to the options page. |
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, presets and stored translations. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
-| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry and stored-translation key derivation. |
+| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry and episode record key derivation. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu is the only one in the first version. |
 | `providers/` | Implementations of `Provider` behind one interface. OpenCode Go and OpenCode Zen share one adapter. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema and a migration per stored shape. |
@@ -108,7 +108,7 @@ A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
 2. It loads the catalog for the work ID and filters the terms that occur in the episode.
-3. It derives the stored-translation key from the work ID, the episode ID, the provider, the model and the catalog state, and injects the stored translation on a hit.
+3. It derives the stored-translation key from the work ID, the episode ID and the catalog state, compares the provider and model at lookup, and injects the stored translation on a hit.
 4. On a miss it batches the paragraphs and assembles each prompt from the catalog, the voice notes, the style preset and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from settings, reads the API key, calls the provider adapter and returns the validated paragraphs.
