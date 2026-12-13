@@ -1,4 +1,13 @@
-import type { Episode, TranslatedParagraph } from './types';
+import type {
+  Catalog,
+  Checkpoint,
+  Episode,
+  KeyHint,
+  ProviderId,
+  Settings,
+  StoredTranslation,
+  TranslatedParagraph,
+} from './types';
 
 /** Reads one supported novel site into the domain model. */
 export interface SiteAdapter {
@@ -20,4 +29,37 @@ export interface ProviderReply {
 /** Translates one prompt through a provider. */
 export interface Provider {
   translate(request: ProviderRequest): Promise<ProviderReply>;
+}
+
+/**
+ * Reads and writes settings, writes and deletes API keys, and reads the key hint.
+ * Only the service worker's storage implementation reads a full key; this port exposes the hint.
+ */
+export interface SettingsStore {
+  /** Returns the stored settings, or null when none are stored. */
+  read(): Promise<Settings | null>;
+  write(settings: Settings): Promise<void>;
+  writeKey(provider: ProviderId, key: string): Promise<void>;
+  deleteKey(provider: ProviderId): Promise<void>;
+  readKeyHint(provider: ProviderId): Promise<KeyHint>;
+}
+
+/** Reads, writes and deletes the catalog of each novel. */
+export interface CatalogStore {
+  read(workId: string): Promise<Catalog | null>;
+  list(): Promise<Catalog[]>;
+  write(catalog: Catalog): Promise<void>;
+  delete(workId: string): Promise<void>;
+}
+
+/** Reads, writes, deletes and clears stored translations and checkpoints. */
+export interface EpisodeStore {
+  readTranslation(key: string): Promise<StoredTranslation | null>;
+  listTranslations(): Promise<StoredTranslation[]>;
+  writeTranslation(record: StoredTranslation): Promise<void>;
+  readCheckpoint(key: string): Promise<Checkpoint | null>;
+  writeCheckpoint(record: Checkpoint): Promise<void>;
+  deleteCheckpoint(key: string): Promise<void>;
+  /** Removes every stored translation and checkpoint. */
+  clear(): Promise<void>;
 }
