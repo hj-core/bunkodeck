@@ -1,0 +1,14 @@
+# Prettier formats Svelte only. TypeScript, JSON, CSS and HTML belong to Biome;
+# Markdown, JavaScript and YAML are left unformatted.
+*.ts
+*.tsx
+*.js
+*.jsx
+*.mjs
+*.cjs
+*.json
+*.css
+*.html
+*.md
+*.yaml
+*.yml

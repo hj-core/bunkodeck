@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import {
+  type Catalog,
+  type KeyHint,
+  type ModelChoice,
+  PROVIDER_IDS,
+  type Settings,
+  type StoredTranslation,
+  type TermPair,
+  type TranslatedParagraph,
+} from '@/domain/types';
+
+/** The schema version of every stored record. */
+const VersionSchema = z.literal(1);
+
+/** A supported provider. */
+const ProviderSchema = z.enum(PROVIDER_IDS);
+
+/** A key component: non-empty and free of the `:` separator. */
+const IdentifierSchema = z
+  .string()
+  .min(1)
+  .regex(/^[^:]+$/);
+
+/** Validates a provider and model pair. */
+const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
+  provider: ProviderSchema,
+  model: z.string().min(1),
+});
+
+/** Validates a term pair. */
+export const TermPairSchema: z.ZodType<TermPair> = z.object({
+  source: z.string().min(1),
+  target: z.string().min(1),
+  enabled: z.boolean(),
+});
+
+/** Validates the record stored under the `settings` key. */
+export const SettingsSchema: z.ZodType<Settings> = z.object({
+  version: VersionSchema,
+  activeModel: ModelChoiceSchema.nullable(),
+  view: z.enum(['bilingual', 'translation', 'original']),
+});
+
+/** Validates the catalog of one novel. */
+export const CatalogSchema: z.ZodType<Catalog> = z.object({
+  version: VersionSchema,
+  workId: IdentifierSchema,
+  name: z.string().min(1),
+  terms: z.array(TermPairSchema),
+  notes: z.array(z.string().min(1)),
+  preset: z.string().min(1).nullable(),
+});
+
+/** Validates one translated paragraph. */
+export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+});
+
+/** Validates a completed translation of one episode. */
+export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
+  version: VersionSchema,
+  workId: IdentifierSchema,
+  episodeId: IdentifierSchema,
+  catalogHash: z.string().regex(/^[0-9a-f]{64}$/),
+  paragraphs: z.array(TranslatedParagraphSchema),
+  translatedBy: ModelChoiceSchema,
+  updatedAtMs: z.number().int().nonnegative(),
+});
+
+/** Validates a checkpoint, which has the stored-translation shape. */
+export const CheckpointSchema: z.ZodType<StoredTranslation> = StoredTranslationSchema;
+
+/** Validates the non-secret summary of a saved API key. */
+export const KeyHintSchema: z.ZodType<KeyHint> = z
+  .object({
+    version: VersionSchema,
+    present: z.boolean(),
+    last4: z.string(),
+  })
+  .refine((hint) => (hint.present ? hint.last4.length === 4 : hint.last4 === ''), {
+    message: 'last4 holds exactly 4 characters when a key is present, and is empty otherwise',
+  });

@@ -1,4 +1,4 @@
-import type { Episode } from './types';
+import type { Episode, TranslatedParagraph } from './types';
 
 /** Reads one supported novel site into the domain model. */
 export interface SiteAdapter {
@@ -10,12 +10,6 @@ export interface SiteAdapter {
 export interface ProviderRequest {
   model: string;
   prompt: string;
-}
-
-/** One translated paragraph, identified by its paragraph ID. */
-export interface TranslatedParagraph {
-  id: string;
-  text: string;
 }
 
 /** A provider reply carrying one entry per translated paragraph. */

@@ -1,0 +1,162 @@
+import { expect, test } from 'vitest';
+import {
+  CatalogSchema,
+  CheckpointSchema,
+  KeyHintSchema,
+  SettingsSchema,
+  StoredTranslationSchema,
+  TermPairSchema,
+  TranslatedParagraphSchema,
+} from './schemas';
+
+const catalogHash = 'a'.repeat(64);
+const paragraph = { id: 'e1:0', text: 'こんにちは' };
+
+const settings = {
+  version: 1,
+  activeModel: { provider: 'opencode-go', model: 'm1' },
+  view: 'bilingual',
+} as const;
+
+const term = { source: '魔導', target: '魔法', enabled: true };
+const catalog = {
+  version: 1,
+  workId: 'w1',
+  name: 'テスト作品',
+  terms: [term],
+  notes: ['語調冷靜'],
+  preset: null,
+} as const;
+
+const stored = {
+  version: 1,
+  workId: 'w1',
+  episodeId: 'e1',
+  catalogHash,
+  paragraphs: [paragraph],
+  translatedBy: { provider: 'openai', model: 'm1' },
+  updatedAtMs: 1,
+} as const;
+
+// TR-03: a term pair parses with its fields.
+test('TestTermPairSchema_ValidRecord_Parsed_KeepsSource', () => {
+  expect(TermPairSchema.parse(term).source).toBe('魔導');
+});
+
+// TR-03: a term pair without a target is rejected.
+test('TestTermPairSchema_MissingTarget_Parsed_Rejected', () => {
+  expect(TermPairSchema.safeParse({ ...term, target: '' }).success).toBe(false);
+});
+
+// TR-03: a translated paragraph parses with its ID.
+test('TestTranslatedParagraphSchema_ValidRecord_Parsed_KeepsID', () => {
+  expect(TranslatedParagraphSchema.parse(paragraph).id).toBe('e1:0');
+});
+
+// TR-03: a translated paragraph without an ID is rejected.
+test('TestTranslatedParagraphSchema_MissingID_Parsed_Rejected', () => {
+  expect(TranslatedParagraphSchema.safeParse({ ...paragraph, id: '' }).success).toBe(false);
+});
+
+// TR-03: a settings record parses with its fields.
+test('TestSettingsSchema_ValidRecord_Parsed_KeepsActiveModel', () => {
+  expect(SettingsSchema.parse(settings).activeModel?.provider).toBe('opencode-go');
+});
+
+// TR-21: no active model parses as null.
+test('TestSettingsSchema_NoActiveModel_Parsed_Kept', () => {
+  expect(SettingsSchema.parse({ ...settings, activeModel: null }).activeModel).toBeNull();
+});
+
+const invalidSettings: Array<[string, unknown]> = [
+  ['UnknownProvider', { ...settings, activeModel: { provider: 'unknown', model: 'm1' } }],
+  ['EmptyModel', { ...settings, activeModel: { provider: 'openai', model: '' } }],
+  ['WrongVersion', { ...settings, version: 2 }],
+];
+
+// TR-03, TR-21, TR-23: each invalid settings case is rejected.
+test.each(invalidSettings)('TestSettingsSchema_%s_Parsed_Rejected', (_case, value) => {
+  expect(SettingsSchema.safeParse(value).success).toBe(false);
+});
+
+// TR-25: a catalog parses with its terms.
+test('TestCatalogSchema_ValidRecord_Parsed_KeepsTerms', () => {
+  expect(CatalogSchema.parse(catalog).terms).toHaveLength(1);
+});
+
+const invalidCatalogs: Array<[string, unknown]> = [
+  ['EmptySource', { ...catalog, terms: [{ ...term, source: '' }] }],
+  ['EmptyName', { ...catalog, name: '' }],
+  ['SeparatorInWorkId', { ...catalog, workId: 'w:1' }],
+  ['WrongVersion', { ...catalog, version: 2 }],
+];
+
+// TR-22, TR-23, TR-25: each invalid catalog case is rejected.
+test.each(invalidCatalogs)('TestCatalogSchema_%s_Parsed_Rejected', (_case, value) => {
+  expect(CatalogSchema.safeParse(value).success).toBe(false);
+});
+
+// TR-26: a stored translation parses with its hash.
+test('TestStoredTranslationSchema_ValidRecord_Parsed_KeepsHash', () => {
+  expect(StoredTranslationSchema.parse(stored).catalogHash).toBe(catalogHash);
+});
+
+const invalidTranslations: Array<[string, unknown]> = [
+  ['ShortHash', { ...stored, catalogHash: 'abc' }],
+  ['SeparatorInEpisodeId', { ...stored, episodeId: 'e:1' }],
+  ['WrongVersion', { ...stored, version: 2 }],
+];
+
+// TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
+test.each(invalidTranslations)('TestStoredTranslationSchema_%s_Parsed_Rejected', (_case, value) => {
+  expect(StoredTranslationSchema.safeParse(value).success).toBe(false);
+});
+
+// TR-26: a checkpoint keeps its provider and model.
+test('TestCheckpointSchema_ValidRecord_Parsed_KeepsProviderAndModel', () => {
+  const parsed = CheckpointSchema.parse(stored);
+  expect(parsed.translatedBy.provider).toBe('openai');
+  expect(parsed.translatedBy.model).toBe('m1');
+});
+
+// TR-26: a checkpoint without a provider is rejected.
+test('TestCheckpointSchema_MissingProvider_Parsed_Rejected', () => {
+  expect(CheckpointSchema.safeParse({ ...stored, translatedBy: { model: 'm1' } }).success).toBe(
+    false,
+  );
+});
+
+// TR-24: a hint keeps presence and the last 4 characters, whatever they are.
+test('TestKeyHintSchema_PresentWithLast4_Parsed_Kept', () => {
+  expect(KeyHintSchema.parse({ version: 1, present: true, last4: 'a-_b' })).toEqual({
+    version: 1,
+    present: true,
+    last4: 'a-_b',
+  });
+});
+
+// TR-24: an absent key parses with an empty suffix.
+test('TestKeyHintSchema_AbsentWithEmptyLast4_Parsed_Kept', () => {
+  expect(KeyHintSchema.parse({ version: 1, present: false, last4: '' })).toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+});
+
+// TR-24: a longer hint is rejected.
+test('TestKeyHintSchema_LongLast4_Parsed_Rejected', () => {
+  expect(KeyHintSchema.safeParse({ version: 1, present: true, last4: 'abcde' }).success).toBe(
+    false,
+  );
+});
+
+const invalidHints: Array<[string, unknown]> = [
+  ['AbsentWithLast4', { version: 1, present: false, last4: 'abcd' }],
+  ['WrongVersion', { version: 2, present: true, last4: 'abcd' }],
+];
+
+// TR-23, TR-24: each invalid hint case is rejected.
+test.each(invalidHints)('TestKeyHintSchema_%s_Parsed_Rejected', (_case, value) => {
+  expect(KeyHintSchema.safeParse(value).success).toBe(false);
+});
