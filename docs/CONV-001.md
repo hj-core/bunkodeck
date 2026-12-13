@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.2 |
+| Version | 1.4 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
@@ -20,7 +20,7 @@ The binding stack record is in TDD-001 §1. The toolchain is in §7.
 
 The project follows the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) for TypeScript. This document records the deviations; where the guide and this document disagree, this document wins.
 
-- Use named exports in `.ts` modules. Do not use default exports. Exception: a WXT entrypoint uses the default export its define function requires (`export default defineBackground(...)`, `export default defineContentScript(...)`).
+- Use named exports in `.ts` modules. Do not use default exports. Exception: a WXT entrypoint or a tool configuration file uses the default export its tool requires (`export default defineBackground(...)`, `export default defineContentScript(...)`, `wxt.config.ts`, `vitest.config.ts`, `playwright.config.ts`, `prettier.config.mjs`).
 - Use `const` by default and `let` when a variable is reassigned. Never use `var`. Declare one variable per declaration.
 - Use `import type` for a type-only import, and `export type` for a type-only re-export.
 - Use `unknown` instead of `any`. An `any` carries a comment that states why the type is unknown.
@@ -34,6 +34,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 - Do not use `eval`, the `Function` constructor or `with`. Manifest V3 also forbids remote code.
 - Mark a property that is never reassigned after construction as `readonly`.
 - Do not export a mutable binding with `export let`.
+- In a cohesive module, a function follows the type it consumes.
 
 ## 3. Formatting and linting
 

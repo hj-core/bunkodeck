@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest';
+import type { EpisodeRecordKeyInput } from './episode-record-key';
+import { episodeRecordKey, matchesProviderModel } from './episode-record-key';
+
+const catalogHash = 'a'.repeat(64);
+
+const base: EpisodeRecordKeyInput = {
+  kind: 'translation',
+  workId: '101',
+  episodeId: '202',
+  catalogHash,
+};
+
+const variants: Array<[string, EpisodeRecordKeyInput]> = [
+  ['Kind', { ...base, kind: 'checkpoint' }],
+  ['WorkId', { ...base, workId: '102' }],
+  ['EpisodeId', { ...base, episodeId: '203' }],
+  ['CatalogHash', { ...base, catalogHash: 'b'.repeat(64) }],
+];
+
+// TR-22: the key is a pure function of its input.
+test('TestEpisodeRecordKey_SameInput_Computed_Stable', () => {
+  expect(episodeRecordKey(base)).toBe(episodeRecordKey({ ...base }));
+});
+
+// TR-22: every component takes part in the key.
+test.each(variants)('TestEpisodeRecordKey_Changed%s_Computed_DifferentKey', (_case, variant) => {
+  expect(episodeRecordKey(variant)).not.toBe(episodeRecordKey(base));
+});
+
+// TR-22: the translation and the checkpoint use their own prefixes.
+test('TestEpisodeRecordKey_EachKind_Computed_Prefixed', () => {
+  expect(episodeRecordKey({ ...base, kind: 'translation' })).toBe(
+    `translation:101:202:${catalogHash}`,
+  );
+  expect(episodeRecordKey({ ...base, kind: 'checkpoint' })).toBe(
+    `checkpoint:101:202:${catalogHash}`,
+  );
+});
+
+// TR-28: a hit needs the same provider and the same model.
+test('TestMatchesProviderModel_ProviderOrModelMismatch_Checked_Rejected', () => {
+  const stored = { provider: 'openai', model: 'm1' } as const;
+  expect(matchesProviderModel(stored, { provider: 'openai', model: 'm1' })).toBe(true);
+  expect(matchesProviderModel(stored, { provider: 'anthropic', model: 'm1' })).toBe(false);
+  expect(matchesProviderModel(stored, { provider: 'openai', model: 'm2' })).toBe(false);
+});
