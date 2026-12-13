@@ -1,3 +1,4 @@
+import type { StorageError } from './errors';
 import type {
   Catalog,
   Checkpoint,
@@ -34,6 +35,7 @@ export interface Provider {
 /**
  * Reads and writes settings, writes and deletes API keys, and reads the key hint.
  * Only the service worker's storage implementation reads a full key; this port exposes the hint.
+ * @throws {StorageError} when the storage operation fails.
  */
 export interface SettingsStore {
   /** Returns the stored settings, or null when none are stored. */
@@ -44,7 +46,10 @@ export interface SettingsStore {
   readKeyHint(provider: ProviderId): Promise<KeyHint>;
 }
 
-/** Reads, writes and deletes the catalog of each novel. */
+/**
+ * Reads, writes and deletes the catalog of each novel.
+ * @throws {StorageError} when the storage operation fails.
+ */
 export interface CatalogStore {
   read(workId: string): Promise<Catalog | null>;
   list(): Promise<Catalog[]>;
@@ -52,7 +57,10 @@ export interface CatalogStore {
   delete(workId: string): Promise<void>;
 }
 
-/** Reads, writes, deletes and clears stored translations and checkpoints. */
+/**
+ * Reads, writes, deletes and clears stored translations and checkpoints.
+ * @throws {StorageError} when the storage operation fails.
+ */
 export interface EpisodeStore {
   readTranslation(key: string): Promise<StoredTranslation | null>;
   listTranslations(): Promise<StoredTranslation[]>;
