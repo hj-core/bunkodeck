@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | IDS |
 | Title | Identifier register |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Living register |
 | Authority | None — register |
 | Related | PRD-001, TDD-001 |
@@ -19,7 +19,7 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | FR | TRANS | 06 | | PRD-001 |
 | FR | VIEW | 02 | | PRD-001 |
 | FR | CAT | 04 | | PRD-001 |
-| FR | CACHE | 03 | | PRD-001 |
+| FR | CACHE | 04 | | PRD-001 |
 | FR | EXPORT | 03 | | PRD-001 |
 | FR | KEY | 04 | | PRD-001 |
 | FR | SITE | 01 | | PRD-001 |
@@ -30,4 +30,4 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | NFR | ETH | 01 | | PRD-001 |
 | NFR | PERF | 01 | | PRD-001 |
 | TR | — | 44 | | TDD-001 |
-| C | — | 30 | | PRD-001 |
+| C | — | 35 | 10, 23 | PRD-001 |
