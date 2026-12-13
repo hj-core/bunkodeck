@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
+import type { ParagraphPart } from '@/domain/types';
 import { kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
@@ -70,18 +71,17 @@ test('TestKakuyomuAdapterParse_NonEpisodeUrl_Parsed_Throws', () => {
   );
 });
 
-// TR-10, TR-11: the title and the indexed paragraphs of the fixture.
+// TR-10, TR-11: the title and the full paragraphs of the fixture.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
   expect(episode.title).toBe('第一話 テスト');
-  expect(episode.paragraphs.map((paragraph) => paragraph.id)).toEqual([
-    '202:0',
-    '202:1',
-    '202:2',
-    '202:3',
-    '202:4',
+  expect(episode.paragraphs).toEqual([
+    { id: '202:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
+    { id: '202:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
+    { id: '202:2', parts: [{ kind: 'text', text: '二番目の段落です。' }] },
+    { id: '202:3', parts: [] },
+    { id: '202:4', parts: [{ kind: 'text', text: '三番目の段落です。' }] },
   ]);
-  expect(episode.paragraphs[0]?.parts).toEqual([{ kind: 'text', text: '最初の段落です。' }]);
 });
 
 // TR-11: a divider is an ordinary paragraph.
@@ -111,4 +111,53 @@ test('TestKakuyomuAdapterParse_EmptyParagraph_Loaded_KeptWithNoParts', () => {
 test('TestKakuyomuAdapterParse_NoTitleClass_Loaded_FallsBackToHeader', () => {
   const html = '<h1>別の見出し</h1><header class="widget-episodeHeader"><h1>本物の題</h1></header>';
   expect(kakuyomuAdapter.parse(pageAt(html)).title).toBe('本物の題');
+});
+
+/** Wraps paragraph HTML in the episode body. */
+function body(html: string): string {
+  return `<div class="widget-episodeBody"><p>${html}</p></div>`;
+}
+
+const partCases: Array<[string, string, ParagraphPart[]]> = [
+  [
+    'Ruby',
+    body('強敵<ruby>強敵<rt>とも</rt></ruby>'),
+    [
+      { kind: 'text', text: '強敵' },
+      { kind: 'ruby', base: '強敵', reading: 'とも' },
+    ],
+  ],
+  [
+    'ConsecutiveRuby',
+    body('<ruby>強<rt>つよ</rt></ruby><ruby>敵<rt>とも</rt></ruby>'),
+    [
+      { kind: 'ruby', base: '強', reading: 'つよ' },
+      { kind: 'ruby', base: '敵', reading: 'とも' },
+    ],
+  ],
+  [
+    'MultipleRt',
+    body('<ruby>漢字<rt>かん</rt><rt>じ</rt></ruby>'),
+    [{ kind: 'ruby', base: '漢字', reading: 'かんじ' }],
+  ],
+  [
+    'Rp',
+    body('<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>'),
+    [{ kind: 'ruby', base: '漢字', reading: 'かんじ' }],
+  ],
+  ['RubyWithoutRt', body('<ruby>漢字</ruby>'), [{ kind: 'text', text: '漢字' }]],
+  ['TextAroundRubyWithoutRt', body('前<ruby>漢字</ruby>後'), [{ kind: 'text', text: '前漢字後' }]],
+  ['NestedInline', body('前<em>中</em>後'), [{ kind: 'text', text: '前中後' }]],
+  [
+    'WhitespaceBetweenInline',
+    body('<span>前</span>\n<span>後</span>'),
+    [{ kind: 'text', text: '前後' }],
+  ],
+  ['Br', body('一<br>二'), [{ kind: 'text', text: '一\n二' }]],
+  ['FormattingWhitespace', body('\n  文章\n'), [{ kind: 'text', text: '文章' }]],
+];
+
+// TR-12: each case reads the expected parts.
+test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
+  expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual(parts);
 });
