@@ -70,11 +70,13 @@ export interface Catalog {
   version: StoredRecordVersion;
   workId: string;
   name: string;
-  terms: TermPair[];
-  /** Character voice notes: how a given character speaks. */
-  notes: string[];
   /** The overall style instruction for the translation, or null. */
-  preset: string | null;
+  style: string | null;
+  terms: TermPair[];
+  /** General translation guidance: character voice, style, terminology or context. */
+  notes: string[];
+  /** Epoch milliseconds. */
+  updatedAtMs: number;
 }
 
 /** One translated paragraph. */
@@ -88,7 +90,6 @@ export interface StoredTranslation {
   version: StoredRecordVersion;
   workId: string;
   episodeId: string;
-  catalogHash: string;
   paragraphs: TranslatedParagraph[];
   /** The provider and model that produced the translation. */
   translatedBy: ModelChoice;
@@ -96,7 +97,10 @@ export interface StoredTranslation {
   updatedAtMs: number;
 }
 
-/** A partial translation of one episode, resumed when its key, provider and model match. */
+/**
+ * A partial translation of one episode, resumed when its key, provider and
+ * model match and the catalog is not newer.
+ */
 export type Checkpoint = StoredTranslation;
 
 /** The non-secret summary of a saved API key. */

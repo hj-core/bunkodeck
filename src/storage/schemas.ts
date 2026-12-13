@@ -47,9 +47,10 @@ export const CatalogSchema: z.ZodType<Catalog> = z.object({
   version: VersionSchema,
   workId: IdentifierSchema,
   name: z.string().min(1),
+  style: z.string().min(1).nullable(),
   terms: z.array(TermPairSchema),
   notes: z.array(z.string().min(1)),
-  preset: z.string().min(1).nullable(),
+  updatedAtMs: z.number().int().nonnegative(),
 });
 
 /** Validates one translated paragraph. */
@@ -63,7 +64,6 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   version: VersionSchema,
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
-  catalogHash: z.string().regex(/^[0-9a-f]{64}$/),
   paragraphs: z.array(TranslatedParagraphSchema),
   translatedBy: ModelChoiceSchema,
   updatedAtMs: z.number().int().nonnegative(),

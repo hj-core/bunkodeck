@@ -9,7 +9,6 @@ import {
   TranslatedParagraphSchema,
 } from './schemas';
 
-const catalogHash = 'a'.repeat(64);
 const paragraph = { id: 'e1:0', text: 'こんにちは' };
 
 const settings = {
@@ -23,16 +22,16 @@ const catalog = {
   version: 1,
   workId: 'w1',
   name: 'テスト作品',
+  style: null,
   terms: [term],
   notes: ['語調冷靜'],
-  preset: null,
+  updatedAtMs: 1,
 } as const;
 
 const stored = {
   version: 1,
   workId: 'w1',
   episodeId: 'e1',
-  catalogHash,
   paragraphs: [paragraph],
   translatedBy: { provider: 'openai', model: 'm1' },
   updatedAtMs: 1,
@@ -87,7 +86,9 @@ test('TestCatalogSchema_ValidRecord_Parsed_KeepsTerms', () => {
 const invalidCatalogs: Array<[string, unknown]> = [
   ['EmptySource', { ...catalog, terms: [{ ...term, source: '' }] }],
   ['EmptyName', { ...catalog, name: '' }],
+  ['EmptyStyle', { ...catalog, style: '' }],
   ['SeparatorInWorkId', { ...catalog, workId: 'w:1' }],
+  ['MissingUpdatedAtMs', { ...catalog, updatedAtMs: undefined }],
   ['WrongVersion', { ...catalog, version: 2 }],
 ];
 
@@ -96,14 +97,16 @@ test.each(invalidCatalogs)('TestCatalogSchema_%s_Parsed_Rejected', (_case, value
   expect(CatalogSchema.safeParse(value).success).toBe(false);
 });
 
-// TR-26: a stored translation parses with its hash.
-test('TestStoredTranslationSchema_ValidRecord_Parsed_KeepsHash', () => {
-  expect(StoredTranslationSchema.parse(stored).catalogHash).toBe(catalogHash);
+// TR-26: a stored translation parses without a catalog hash.
+test('TestStoredTranslationSchema_UnknownCatalogHash_Parsed_Dropped', () => {
+  const parsed = StoredTranslationSchema.parse({ ...stored, catalogHash: 'ignored' });
+  expect(parsed.episodeId).toBe('e1');
+  expect(parsed).not.toHaveProperty('catalogHash');
 });
 
 const invalidTranslations: Array<[string, unknown]> = [
-  ['ShortHash', { ...stored, catalogHash: 'abc' }],
   ['SeparatorInEpisodeId', { ...stored, episodeId: 'e:1' }],
+  ['MissingUpdatedAtMs', { ...stored, updatedAtMs: undefined }],
   ['WrongVersion', { ...stored, version: 2 }],
 ];
 

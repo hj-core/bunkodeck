@@ -3,8 +3,9 @@ import type { ProviderId } from '@/domain/types';
 /**
  * The two records kept per translated episode: the completed translation, and
  * the checkpoint written after each batch. A checkpoint resumes an interrupted
- * run only when its key, provider and model match; it is discarded on a
- * mismatch and deleted on completion or when stored translations are cleared.
+ * run only when its key, provider and model match and the catalog is not
+ * newer; it is discarded on a mismatch and deleted on completion or when
+ * stored translations are cleared.
  */
 export type EpisodeRecordKind = 'translation' | 'checkpoint';
 
@@ -13,20 +14,14 @@ export interface EpisodeRecordKeyInput {
   kind: EpisodeRecordKind;
   workId: string;
   episodeId: string;
-  catalogHash: string;
 }
 
 /** Derives the storage key of an episode record. */
-export function episodeRecordKey({
-  kind,
-  workId,
-  episodeId,
-  catalogHash,
-}: EpisodeRecordKeyInput): string {
-  return `${kind}:${workId}:${episodeId}:${catalogHash}`;
+export function episodeRecordKey({ kind, workId, episodeId }: EpisodeRecordKeyInput): string {
+  return `${kind}:${workId}:${episodeId}`;
 }
 
-/** The provider fields that a stored translation must match. */
+/** The provider fields that a checkpoint must match. */
 export interface ProviderModel {
   provider: ProviderId;
   model: string;
