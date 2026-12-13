@@ -13,3 +13,7 @@ coverage/
 .env.*
 !.env.example
 *.local
+
+# Playwright
+test-results/
+playwright-report/
