@@ -38,6 +38,15 @@ const ChatReplySchema: z.ZodType<ChatReply> = z.object({
   ),
 });
 
+/** The model list body: the OpenAI list shape, of which only the IDs are used. */
+interface ModelListResponse {
+  data: Array<{ id: string }>;
+}
+
+const ModelListResponseSchema: z.ZodType<ModelListResponse> = z.object({
+  data: z.array(z.object({ id: z.string().min(1) })),
+});
+
 /** The options of an OpenCode provider. */
 export interface OpenCodeProviderOptions {
   profile: ProviderProfile;
@@ -155,4 +164,27 @@ export function createOpenCodeProvider({
       return readTranslations(response);
     },
   };
+}
+
+/**
+ * Lists the models available for one profile. The list is fetched at runtime
+ * and is not a stored setting (TR-21).
+ */
+export async function listModels({
+  profile,
+  apiKey,
+  fetch,
+}: OpenCodeProviderOptions): Promise<string[]> {
+  const response = await sendRequest(fetch, `${profile.baseUrl}/models`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!response.ok) {
+    throwForStatus(response.status);
+  }
+  const body = ModelListResponseSchema.safeParse(await readJson(response));
+  if (!body.success) {
+    throw malformedReply();
+  }
+  return body.data.data.map((model) => model.id);
 }
