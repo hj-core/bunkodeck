@@ -91,6 +91,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - PLAN writes the plan block directly to `.tmp/plan/PLAN.active.md`, the plan container, and the build handover to `.tmp/handover/`. `.tmp` is a separate private repository; nothing under it enters the project repository.
 - The user and REVIEW review the plan and reply with feedback.
 - PLAN revises the plan and answers every point in writing.
+- A plan revision N is filed under `.tmp/review/` as `<PLAN-ID>__plan.r<N>.delta.diff`, numbered from `r1` and compared against the previous revision, and the files are deleted when the plan is accepted.
 - The review and revision repeat until the user accepts the plan.
 - Plan numbers are 3 digits and are never reused. A plan kept beyond its phase is archived with the accepted commit hashes, verdicts, and gates.
 
@@ -99,6 +100,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - The user asks BUILD to read the build handover, if any, and the plan block in the container. There is no separate copy.
 - BUILD implements the next change, proposes a commit message, and hard-stops before committing. An instruction to make a change is not approval to commit it; the user's acceptance of the proposed commit is that approval.
 - When a review uses files, the staged tree is the revision under review. BUILD supplies the full diff and message for a proposal, and a delta diff against the revision REVIEW holds for a revision.
+- Review artifacts are filed under `.tmp/review/` as `<PLAN-ID>__<SUB>.diff` and `<PLAN-ID>__<SUB>.message` for a proposal, and `<PLAN-ID>__<SUB>.r<N>.delta.diff` (with `.r<N>.diff` when the full diff returns) for revision N, numbered from `r1`. `<SUB>` is the subtask label (`S1`, `S2`, …), and a delta compares against the previous revision.
 - The user and REVIEW review the proposed commit and reply with feedback.
 - BUILD revises, answers every point in writing, and proposes the commit again.
 - The review and revision repeat until the user accepts the proposed commit.
