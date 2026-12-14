@@ -15,10 +15,17 @@ export interface SiteAdapter {
   parse(document: Document): Episode;
 }
 
-/** One provider request: the model and the assembled prompt. */
+/** One message of a provider conversation. */
+export interface ProviderMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** One provider request: the model, the conversation and an optional abort signal. */
 export interface ProviderRequest {
   model: string;
-  prompt: string;
+  messages: ProviderMessage[];
+  signal?: AbortSignal;
 }
 
 /** A provider reply carrying one entry per translated paragraph. */

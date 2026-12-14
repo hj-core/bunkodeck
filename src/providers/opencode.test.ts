@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest';
 import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
-import type { Provider, ProviderRequest } from '@/domain/ports';
+import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/ports';
 import { createOpenCodeProvider, listModels, OPENCODE_GO_PROFILE } from './opencode';
 import type { Fetch, ProviderProfile } from './types';
 
-const request: ProviderRequest = { model: 'model-1', prompt: 'この段落を翻訳してください。' };
+const prompt = 'この段落を翻訳してください。';
+const request: ProviderRequest = {
+  model: 'model-1',
+  messages: [{ role: 'user', content: prompt }],
+};
 const apiKey = 'sk-placeholder-key';
 
 /** Builds a JSON response. */
@@ -64,9 +68,33 @@ test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', asy
   expect(headers.get('content-type')).toBe('application/json');
   expect(JSON.parse(call.init?.body as string)).toEqual({
     model: 'model-1',
-    messages: [{ role: 'user', content: request.prompt }],
+    messages: request.messages,
     response_format: { type: 'json_object' },
   });
+});
+
+// TR-17: the adapter sends every message of the conversation in order.
+test('TestCreateOpenCodeProvider_Conversation_Sent_KeepsMessageOrder', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  const messages: ProviderMessage[] = [
+    { role: 'user', content: '最初。' },
+    { role: 'assistant', content: '{"translations":[]}' },
+    { role: 'user', content: '続き。' },
+  ];
+  await goProvider(fetch).translate({ model: 'model-1', messages });
+  const call = calls[0];
+  if (call === undefined) {
+    throw new Error('no request was sent');
+  }
+  expect(JSON.parse(call.init?.body as string).messages).toEqual(messages);
+});
+
+// TR-07: the request carries its abort signal to fetch.
+test('TestCreateOpenCodeProvider_Signal_Sent_ReachesFetch', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  const signal = new AbortController().signal;
+  await goProvider(fetch).translate({ ...request, signal });
+  expect(calls[0]?.init?.signal).toBe(signal);
 });
 
 // TR-19: the adapter uses the profile it is given, not a fixed URL.
@@ -157,7 +185,7 @@ test('TestCreateOpenCodeProvider_FailedRequest_Rejected_MessageLeaksNothing', as
   const message = (error as TranslationError).message;
   expect(message).toContain('500');
   expect(message).not.toContain(apiKey);
-  expect(message).not.toContain(request.prompt);
+  expect(message).not.toContain(prompt);
 });
 
 // TR-21: the model list goes to the profile with the key and returns the IDs.

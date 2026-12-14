@@ -96,7 +96,7 @@ function throwForStatus(status: number): never {
 }
 
 /** Builds the headers and body of one translation request. */
-function requestInit(apiKey: string, { model, prompt }: ProviderRequest): RequestInit {
+function requestInit(apiKey: string, { model, messages }: ProviderRequest): RequestInit {
   return {
     method: 'POST',
     headers: {
@@ -105,16 +105,21 @@ function requestInit(apiKey: string, { model, prompt }: ProviderRequest): Reques
     },
     body: JSON.stringify({
       model,
-      messages: [{ role: 'user', content: prompt }],
+      messages,
       response_format: { type: 'json_object' },
     }),
   };
 }
 
-/** Sends the request, mapping a network rejection to a provider error. */
-async function sendRequest(fetch: Fetch, url: string, init: RequestInit): Promise<Response> {
+/** Sends the request with its signal, mapping a network rejection to a provider error. */
+async function sendRequest(
+  fetch: Fetch,
+  url: string,
+  init: RequestInit,
+  signal?: AbortSignal,
+): Promise<Response> {
   try {
-    return await fetch(url, init);
+    return await fetch(url, { ...init, signal });
   } catch {
     // A timeout or cancel signal is ACT-07's (TR-07, TR-18); revisit this catch then.
     throw new TranslationError('provider', 'provider request failed');
@@ -157,7 +162,7 @@ export function createOpenCodeProvider({
   return {
     async translate(request) {
       const url = `${profile.baseUrl}/chat/completions`;
-      const response = await sendRequest(fetch, url, requestInit(apiKey, request));
+      const response = await sendRequest(fetch, url, requestInit(apiKey, request), request.signal);
       if (!response.ok) {
         throwForStatus(response.status);
       }

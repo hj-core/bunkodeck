@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
+import type { ProviderReply, ProviderRequest } from '@/domain/ports';
 import type { Catalog, Paragraph, ParagraphPart, TermPair } from '@/domain/types';
-import { buildPrefix, buildPrompt, serializeCatalog } from './prompt';
+import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
 function catalog(overrides: Partial<Catalog> = {}): Catalog {
@@ -164,4 +165,28 @@ test('TestBuildPrompt_NoContext_Prompted_NoContextSection', () => {
     paragraphs: [textParagraph('900:0', '一文。')],
   });
   expect(prompt).not.toContain('## Context');
+});
+
+// TR-17: a follow-up keeps the earlier messages, the model and the signal, and adds only
+// the reply and the missing IDs.
+test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissingIDs', () => {
+  const request: ProviderRequest = {
+    model: 'model-1',
+    messages: [
+      { role: 'user', content: '最初の依頼。' },
+      { role: 'assistant', content: '{"translations":[]}' },
+    ],
+    signal: new AbortController().signal,
+  };
+  const reply: ProviderReply = { translations: [{ id: '900:0', text: '訳文' }] };
+  const next = followUpMissing(request, reply, ['900:1', '900:2']);
+  expect(next.model).toBe(request.model);
+  expect(next.signal).toBe(request.signal);
+  expect(next.messages.slice(0, request.messages.length)).toEqual(request.messages);
+  expect(next.messages).toHaveLength(request.messages.length + 2);
+  expect(next.messages.at(-2)).toEqual({ role: 'assistant', content: JSON.stringify(reply) });
+  expect(next.messages.at(-1)).toMatchObject({ role: 'user' });
+  expect(next.messages.at(-1)?.content).toContain('900:1');
+  expect(next.messages.at(-1)?.content).toContain('900:2');
+  expect(next.messages.at(-1)?.content).not.toContain('900:0');
 });

@@ -1,3 +1,4 @@
+import type { ProviderReply, ProviderRequest } from '@/domain/ports';
 import type { Catalog, Paragraph } from '@/domain/types';
 
 /**
@@ -121,4 +122,27 @@ export function buildPrompt({ catalog, context, paragraphs }: BuildPromptInput):
   }
   sections.push([BATCH_HEADING, ...paragraphs.map(formatBatchParagraph)].join('\n'));
   return sections.join('\n\n');
+}
+
+/**
+ * Appends a follow-up to the conversation: the reply, then a request for the
+ * missing paragraph IDs only. The earlier messages, the model and the signal
+ * stay unchanged (TR-17).
+ */
+export function followUpMissing(
+  request: ProviderRequest,
+  reply: ProviderReply,
+  missing: string[],
+): ProviderRequest {
+  return {
+    ...request,
+    messages: [
+      ...request.messages,
+      { role: 'assistant', content: JSON.stringify(reply) },
+      {
+        role: 'user',
+        content: `These paragraph IDs are missing from your reply: ${missing.join(', ')}. Translate only them and return the same JSON shape.`,
+      },
+    ],
+  };
 }
