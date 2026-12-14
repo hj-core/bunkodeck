@@ -5,5 +5,6 @@ export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
   manifest: {
     name: 'BunkoDeck',
+    minimum_chrome_version: '130',
   },
 });

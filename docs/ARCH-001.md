@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.3 |
+| Version | 1.4 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -49,6 +49,7 @@ src/
     anthropic.ts
     gemini.ts
   storage/
+    area.ts
     settings.ts
     catalogs.ts
     episodes.ts
