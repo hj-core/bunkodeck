@@ -1,0 +1,155 @@
+import { expect, test, vi } from 'vitest';
+import { TranslationError } from '@/domain/errors';
+import { withRetry } from './retry';
+
+/** A sleep that records each delay. */
+function recordingSleep(): { sleep: (ms: number) => Promise<void>; delays: number[] } {
+  const delays: number[] = [];
+  return {
+    delays,
+    sleep: (ms) => {
+      delays.push(ms);
+      return Promise.resolve();
+    },
+  };
+}
+
+/** An attempt that rejects with each error in turn, then resolves. */
+function failingAttempt(errors: unknown[]): () => Promise<string> {
+  let index = 0;
+  return () => {
+    const error = errors[index];
+    index += 1;
+    return error === undefined ? Promise.resolve('ok') : Promise.reject(error);
+  };
+}
+
+// TR-18: a successful first attempt does not wait.
+test('TestWithRetry_FirstAttemptSuccess_Resolved_NoSleep', async () => {
+  const { sleep, delays } = recordingSleep();
+  await expect(withRetry(() => Promise.resolve('ok'), { sleep })).resolves.toBe('ok');
+  expect(delays).toEqual([]);
+});
+
+const retryableCases: Array<[string, TranslationError]> = [
+  ['Provider', new TranslationError('provider', 'x')],
+  ['RateLimit', new TranslationError('rate-limit', 'x')],
+  ['Timeout', new TranslationError('timeout', 'x')],
+];
+
+// TR-18: a retryable error is retried after the first backoff.
+test.each(retryableCases)('TestWithRetry_%sError_Retried_ThenResolved', async (_case, error) => {
+  const { sleep, delays } = recordingSleep();
+  await expect(withRetry(failingAttempt([error]), { sleep })).resolves.toBe('ok');
+  expect(delays).toEqual([1000]);
+});
+
+// TR-18: the backoff is 1 s, then 2 s.
+test('TestWithRetry_TwoFailures_Retried_WaitsBackoff', async () => {
+  const { sleep, delays } = recordingSleep();
+  const errors = [new TranslationError('provider', 'x'), new TranslationError('provider', 'x')];
+  await expect(withRetry(failingAttempt(errors), { sleep })).resolves.toBe('ok');
+  expect(delays).toEqual([1000, 2000]);
+});
+
+// TR-18: at most 3 attempts by default.
+test('TestWithRetry_AlwaysFails_Rejected_AfterThreeAttempts', async () => {
+  const { sleep, delays } = recordingSleep();
+  let calls = 0;
+  const attempt = () => {
+    calls += 1;
+    return Promise.reject(new TranslationError('provider', 'x'));
+  };
+  await expect(withRetry(attempt, { sleep })).rejects.toMatchObject({ code: 'provider' });
+  expect(calls).toBe(3);
+  expect(delays).toEqual([1000, 2000]);
+});
+
+// TR-18: Retry-After replaces the backoff.
+test('TestWithRetry_RetryAfterCarried_Waited_UsesProviderDelay', async () => {
+  const { sleep, delays } = recordingSleep();
+  const error = new TranslationError('rate-limit', 'x', { retryAfterMs: 5000 });
+  await expect(withRetry(failingAttempt([error]), { sleep })).resolves.toBe('ok');
+  expect(delays).toEqual([5000]);
+});
+
+const fatalCases: Array<[string, unknown]> = [
+  ['InvalidKey', new TranslationError('invalid-key', 'x')],
+  ['Refused', new TranslationError('refused', 'x')],
+  ['BadRequest', new TranslationError('bad-request', 'x')],
+  ['Plain', new Error('x')],
+];
+
+// TR-18, TR-20: a non-retryable error is thrown at once.
+test.each(fatalCases)('TestWithRetry_%sError_Rejected_NotRetried', async (_case, error) => {
+  const { sleep, delays } = recordingSleep();
+  let calls = 0;
+  const attempt = () => {
+    calls += 1;
+    return Promise.reject(error);
+  };
+  await expect(withRetry(attempt, { sleep })).rejects.toBe(error);
+  expect(calls).toBe(1);
+  expect(delays).toEqual([]);
+});
+
+// TR-07: an aborted external signal stops the retries.
+test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
+  const controller = new AbortController();
+  const { sleep, delays } = recordingSleep();
+  let calls = 0;
+  const attempt = () => {
+    calls += 1;
+    controller.abort();
+    return Promise.reject(new TranslationError('provider', 'x'));
+  };
+  await expect(withRetry(attempt, { sleep, signal: controller.signal })).rejects.toMatchObject({
+    code: 'provider',
+  });
+  expect(calls).toBe(1);
+  expect(delays).toEqual([]);
+});
+
+// TR-07: a cancel during the backoff stops the next attempt.
+test('TestWithRetry_CancelDuringSleep_Rejected_NotRetried', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const sleep = () => {
+    controller.abort();
+    return Promise.resolve();
+  };
+  const attempt = () => {
+    calls += 1;
+    return Promise.reject(new TranslationError('provider', 'x'));
+  };
+  await expect(withRetry(attempt, { sleep, signal: controller.signal })).rejects.toMatchObject({
+    code: 'provider',
+  });
+  expect(calls).toBe(1);
+});
+
+// TR-18: an attempt that exceeds its timeout is aborted with a TimeoutError reason.
+test('TestWithRetry_AttemptTimeout_Rejected_AbortsSignal', async () => {
+  vi.useFakeTimers();
+  try {
+    let reason: unknown;
+    const attempt = (signal: AbortSignal) =>
+      new Promise<never>((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reason = signal.reason;
+          reject(signal.reason);
+        });
+      });
+    const run = withRetry(attempt, {
+      sleep: () => Promise.resolve(),
+      timeoutMs: 1000,
+      attempts: 1,
+    });
+    const settled = run.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(1000);
+    await settled;
+    expect(reason).toMatchObject({ name: 'TimeoutError' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
