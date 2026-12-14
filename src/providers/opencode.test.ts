@@ -1,5 +1,44 @@
 import { expect, test } from 'vitest';
-import { OPENCODE_GO_PROFILE } from './opencode';
+import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
+import type { Provider, ProviderRequest } from '@/domain/ports';
+import { createOpenCodeProvider, OPENCODE_GO_PROFILE } from './opencode';
+import type { Fetch, ProviderProfile } from './types';
+
+const request: ProviderRequest = { model: 'model-1', prompt: 'この段落を翻訳してください。' };
+const apiKey = 'sk-placeholder-key';
+
+/** Builds a JSON response. */
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+/** Builds a chat-completion envelope. */
+function chatReply(content: string | null, finishReason: string | null = 'stop'): Response {
+  return jsonResponse({ choices: [{ message: { content }, finish_reason: finishReason }] });
+}
+
+/** A fetch that returns one response and records each call. */
+function recordingFetch(response: Response): {
+  fetch: Fetch;
+  calls: Array<{ url: string; init: RequestInit | undefined }>;
+} {
+  const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+  return {
+    calls,
+    fetch: (input, init) => {
+      calls.push({ url: String(input), init });
+      return Promise.resolve(response);
+    },
+  };
+}
+
+/** Creates a Go provider with the given fetch. */
+function goProvider(fetch: Fetch): Provider {
+  return createOpenCodeProvider({ profile: OPENCODE_GO_PROFILE, apiKey, fetch });
+}
 
 // TR-19: the OpenCode Go entry has its own provider ID and base URL.
 test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
@@ -7,4 +46,116 @@ test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
     id: 'opencode-go',
     baseUrl: 'https://opencode.ai/zen/go/v1',
   });
+});
+
+// TR-19: the request goes to the profile's base URL with the key, the model and the prompt.
+test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  await goProvider(fetch).translate(request);
+  expect(calls).toHaveLength(1);
+  const call = calls[0];
+  if (call === undefined) {
+    throw new Error('no request was sent');
+  }
+  expect(call.url).toBe('https://opencode.ai/zen/go/v1/chat/completions');
+  expect(call.init?.method).toBe('POST');
+  const headers = new Headers(call.init?.headers);
+  expect(headers.get('authorization')).toBe(`Bearer ${apiKey}`);
+  expect(headers.get('content-type')).toBe('application/json');
+  expect(JSON.parse(call.init?.body as string)).toEqual({
+    model: 'model-1',
+    messages: [{ role: 'user', content: request.prompt }],
+    response_format: { type: 'json_object' },
+  });
+});
+
+// TR-19: the adapter uses the profile it is given, not a fixed URL.
+test('TestCreateOpenCodeProvider_AnotherProfile_Built_UsesThatBaseURL', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  const profile: ProviderProfile = { id: 'opencode-zen', baseUrl: 'https://opencode.ai/zen/v1' };
+  await createOpenCodeProvider({ profile, apiKey, fetch }).translate(request);
+  expect(calls[0]?.url).toBe('https://opencode.ai/zen/v1/chat/completions');
+});
+
+// TR-19: the model's JSON content becomes the provider reply.
+test('TestCreateOpenCodeProvider_ValidReply_Resolved_ReturnsTranslations', async () => {
+  const fetch: Fetch = () =>
+    Promise.resolve(chatReply('{"translations":[{"id":"1:0","text":"訳文"}]}'));
+  await expect(goProvider(fetch).translate(request)).resolves.toEqual({
+    translations: [{ id: '1:0', text: '訳文' }],
+  });
+});
+
+const statusCases: Array<[string, number, TranslationErrorCode]> = [
+  ['Unauthorized', 401, 'invalid-key'],
+  ['Forbidden', 403, 'invalid-key'],
+  ['RateLimited', 429, 'rate-limit'],
+  ['ServerError', 500, 'provider'],
+  ['BadRequest', 400, 'provider'],
+];
+
+// TR-20: an HTTP failure maps to its error code.
+test.each(statusCases)(
+  'TestCreateOpenCodeProvider_%s_Rejected_MapsCode',
+  async (_case, status, code) => {
+    const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
+    await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({
+      name: 'TranslationError',
+      code,
+    });
+  },
+);
+
+// TR-20: a network rejection is a provider error.
+test('TestCreateOpenCodeProvider_NetworkError_Rejected_MapsToProvider', async () => {
+  const fetch: Fetch = () => Promise.reject(new TypeError('fetch failed'));
+  await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({ code: 'provider' });
+});
+
+// TR-20: a content-filter finish is a refusal, even with null content.
+test('TestCreateOpenCodeProvider_ContentFilter_Rejected_AsRefused', async () => {
+  const fetch: Fetch = () => Promise.resolve(chatReply(null, 'content_filter'));
+  await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({ code: 'refused' });
+});
+
+const malformedCases: Array<[string, Response]> = [
+  ['NoChoice', jsonResponse({ choices: [] })],
+  ['NullContent', chatReply(null)],
+  ['NonJson', chatReply('not json')],
+  ['WrongShape', chatReply('{"translations":[{"id":1,"text":"訳"}]}')],
+];
+
+// TR-20: a malformed reply is a provider error.
+test.each(malformedCases)(
+  'TestCreateOpenCodeProvider_%sReply_Rejected_AsProvider',
+  async (_case, response) => {
+    const fetch: Fetch = () => Promise.resolve(response);
+    await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({ code: 'provider' });
+  },
+);
+
+// NFR-PRIV-02, TR-35: the key is sent only in the Authorization header.
+test('TestCreateOpenCodeProvider_APIKey_Sent_OnlyInAuthorizationHeader', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  await goProvider(fetch).translate(request);
+  const call = calls[0];
+  if (call === undefined) {
+    throw new Error('no request was sent');
+  }
+  expect(new Headers(call.init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
+  expect(call.url).not.toContain(apiKey);
+  expect(call.init?.body as string).not.toContain(apiKey);
+});
+
+// NFR-PRIV-02, TR-35: a failure message carries neither the key nor the prompt.
+test('TestCreateOpenCodeProvider_FailedRequest_Rejected_MessageLeaksNothing', async () => {
+  const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, 500));
+  const error: unknown = await goProvider(fetch)
+    .translate(request)
+    .catch((reason: unknown) => reason);
+  expect(error).toBeInstanceOf(TranslationError);
+  const message = (error as TranslationError).message;
+  expect(message).toContain('500');
+  expect(message).not.toContain(apiKey);
+  expect(message).not.toContain(request.prompt);
 });
