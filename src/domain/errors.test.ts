@@ -10,6 +10,14 @@ test('TestTranslationError_CodeAndCause_Constructed_Kept', () => {
   expect(error.name).toBe('TranslationError');
 });
 
+// TR-18: a translation error can carry the provider's retry delay.
+test('TestTranslationError_RetryAfterMs_Constructed_Kept', () => {
+  expect(new TranslationError('rate-limit', 'limited', { retryAfterMs: 2000 }).retryAfterMs).toBe(
+    2000,
+  );
+  expect(new TranslationError('rate-limit', 'limited').retryAfterMs).toBeUndefined();
+});
+
 // TR-44: a storage error keeps its code and cause.
 test('TestStorageError_QuotaCode_Constructed_Kept', () => {
   const cause = new Error('quota exceeded');

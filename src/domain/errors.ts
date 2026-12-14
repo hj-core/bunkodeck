@@ -4,16 +4,26 @@ export type TranslationErrorCode =
   | 'rate-limit'
   | 'timeout'
   | 'refused'
+  | 'bad-request'
   | 'provider';
+
+/** The options of a TranslationError: the cause and the provider's retry delay. */
+export interface TranslationErrorOptions extends ErrorOptions {
+  /** The delay the provider asked for, in milliseconds. */
+  retryAfterMs?: number;
+}
 
 /** A translation failure with a stable code. */
 export class TranslationError extends Error {
   readonly code: TranslationErrorCode;
+  /** The delay the provider asked for, in milliseconds, or undefined. */
+  readonly retryAfterMs: number | undefined;
 
-  constructor(code: TranslationErrorCode, message: string, options?: ErrorOptions) {
+  constructor(code: TranslationErrorCode, message: string, options?: TranslationErrorOptions) {
     super(message, options);
     this.name = 'TranslationError';
     this.code = code;
+    this.retryAfterMs = options?.retryAfterMs;
   }
 }
 

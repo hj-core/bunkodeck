@@ -77,7 +77,10 @@ function malformedReply(): TranslationError {
   return new TranslationError('provider', 'provider reply is malformed');
 }
 
-/** Maps an HTTP status to the error code of TR-20. */
+/**
+ * Maps a failed HTTP status to the error code of TR-20. It assumes a non-ok
+ * status, so a 3xx is classified as a provider error.
+ */
 function codeForStatus(status: number): TranslationErrorCode {
   switch (status) {
     case 401:
@@ -86,13 +89,32 @@ function codeForStatus(status: number): TranslationErrorCode {
     case 429:
       return 'rate-limit';
     default:
-      return 'provider';
+      return status >= 400 && status < 500 ? 'bad-request' : 'provider';
   }
 }
 
-/** Throws the mapped error of a failed HTTP response. */
-function throwForStatus(status: number): never {
-  throw new TranslationError(codeForStatus(status), `provider request failed: ${status}`);
+/** Reads Retry-After (seconds or an HTTP date) as milliseconds, or undefined when invalid. */
+function readRetryAfterMs(response: Response): number | undefined {
+  const value = response.headers.get('retry-after');
+  if (value === null) {
+    return undefined;
+  }
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) {
+    return Math.max(0, seconds * 1000);
+  }
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+/**
+ * Throws the mapped error of a failed HTTP status, carrying the provider's
+ * retry delay when one is given.
+ */
+function throwForStatus(status: number, retryAfterMs?: number): never {
+  throw new TranslationError(codeForStatus(status), `provider request failed: ${status}`, {
+    retryAfterMs,
+  });
 }
 
 /** Builds the headers and body of one translation request. */
@@ -111,7 +133,7 @@ function requestInit(apiKey: string, { model, messages }: ProviderRequest): Requ
   };
 }
 
-/** Sends the request with its signal, mapping a network rejection to a provider error. */
+/** Sends the request with its signal, classifying a failure per D-8. */
 async function sendRequest(
   fetch: Fetch,
   url: string,
@@ -120,8 +142,13 @@ async function sendRequest(
 ): Promise<Response> {
   try {
     return await fetch(url, { ...init, signal });
-  } catch {
-    // A timeout or cancel signal is ACT-07's (TR-07, TR-18); revisit this catch then.
+  } catch (error) {
+    if (signal?.aborted === true) {
+      if (signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError') {
+        throw new TranslationError('timeout', 'provider request timed out');
+      }
+      throw error;
+    }
     throw new TranslationError('provider', 'provider request failed');
   }
 }
@@ -164,7 +191,7 @@ export function createOpenCodeProvider({
       const url = `${profile.baseUrl}/chat/completions`;
       const response = await sendRequest(fetch, url, requestInit(apiKey, request), request.signal);
       if (!response.ok) {
-        throwForStatus(response.status);
+        throwForStatus(response.status, readRetryAfterMs(response));
       }
       return readTranslations(response);
     },
@@ -185,7 +212,7 @@ export async function listModels({
     headers: { Authorization: `Bearer ${apiKey}` },
   });
   if (!response.ok) {
-    throwForStatus(response.status);
+    throwForStatus(response.status, readRetryAfterMs(response));
   }
   const body = ModelListResponseSchema.safeParse(await readJson(response));
   if (!body.success) {

@@ -119,7 +119,7 @@ const statusCases: Array<[string, number, TranslationErrorCode]> = [
   ['Forbidden', 403, 'invalid-key'],
   ['RateLimited', 429, 'rate-limit'],
   ['ServerError', 500, 'provider'],
-  ['BadRequest', 400, 'provider'],
+  ['BadRequest', 400, 'bad-request'],
 ];
 
 // TR-20: an HTTP failure maps to its error code.
@@ -175,18 +175,96 @@ test('TestCreateOpenCodeProvider_APIKey_Sent_OnlyInAuthorizationHeader', async (
   expect(call.init?.body as string).not.toContain(apiKey);
 });
 
-// NFR-PRIV-02, TR-35: a failure message carries neither the key nor the prompt.
-test('TestCreateOpenCodeProvider_FailedRequest_Rejected_MessageLeaksNothing', async () => {
-  const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, 500));
+const retryAfterCases: Array<[string, string, number | undefined]> = [
+  ['Seconds', '2', 2000],
+  ['PastDate', 'Wed, 21 Oct 2015 07:28:00 GMT', 0],
+  ['Invalid', 'soon', undefined],
+];
+
+// TR-18: Retry-After becomes retryAfterMs, from seconds or an HTTP date.
+test.each(retryAfterCases)(
+  'TestCreateOpenCodeProvider_%sRetryAfter_Rejected_CarriesDelay',
+  async (_case, header, expected) => {
+    const fetch: Fetch = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: { message: 'x' } }), {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': header },
+        }),
+      );
+    const error: unknown = await goProvider(fetch)
+      .translate(request)
+      .catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ code: 'rate-limit' });
+    expect((error as TranslationError).retryAfterMs).toBe(expected);
+  },
+);
+
+// TR-18: a future Retry-After date becomes the remaining delay.
+test('TestCreateOpenCodeProvider_FutureDateRetryAfter_Rejected_CarriesRemainingDelay', async () => {
+  const header = new Date(Date.now() + 5000).toUTCString();
+  const fetch: Fetch = () =>
+    Promise.resolve(
+      new Response(JSON.stringify({ error: { message: 'x' } }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': header },
+      }),
+    );
   const error: unknown = await goProvider(fetch)
     .translate(request)
     .catch((reason: unknown) => reason);
-  expect(error).toBeInstanceOf(TranslationError);
+  const delay = (error as TranslationError).retryAfterMs;
+  expect(delay).toBeDefined();
+  expect(delay).toBeGreaterThan(0);
+  expect(delay).toBeLessThanOrEqual(5000);
+});
+
+// TR-07, TR-18: a timeout abort maps to timeout without leaking the key or the prompt.
+test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
+  const controller = new AbortController();
+  controller.abort(new DOMException('timed out', 'TimeoutError'));
+  const fetch: Fetch = () => Promise.reject(controller.signal.reason);
+  const error: unknown = await goProvider(fetch)
+    .translate({ ...request, signal: controller.signal })
+    .catch((reason: unknown) => reason);
+  expect(error).toMatchObject({ code: 'timeout' });
   const message = (error as TranslationError).message;
-  expect(message).toContain('500');
   expect(message).not.toContain(apiKey);
   expect(message).not.toContain(prompt);
 });
+
+// TR-07, TR-18: a user cancel is rethrown unchanged and is not a translation error.
+test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const fetch: Fetch = () => Promise.reject(controller.signal.reason);
+  const error: unknown = await goProvider(fetch)
+    .translate({ ...request, signal: controller.signal })
+    .catch((reason: unknown) => reason);
+  expect(error).not.toBeInstanceOf(TranslationError);
+  expect(error).toMatchObject({ name: 'AbortError' });
+});
+
+// NFR-PRIV-02, TR-35: a failure message carries the status, neither the key nor the prompt.
+const privacyCases: Array<[string, number]> = [
+  ['BadRequest', 400],
+  ['ServerError', 500],
+];
+
+test.each(privacyCases)(
+  'TestCreateOpenCodeProvider_%sFailure_Rejected_MessageLeaksNothing',
+  async (_case, status) => {
+    const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
+    const error: unknown = await goProvider(fetch)
+      .translate(request)
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(TranslationError);
+    const message = (error as TranslationError).message;
+    expect(message).toContain(String(status));
+    expect(message).not.toContain(apiKey);
+    expect(message).not.toContain(prompt);
+  },
+);
 
 // TR-21: the model list goes to the profile with the key and returns the IDs.
 test('TestListModels_GoProfile_Fetched_ReturnsIDs', async () => {
