@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { EpisodeRecordKeyInput } from './episode-record-key';
-import { episodeRecordKey, matchesProviderModel } from './episode-record-key';
+import { episodeRecordKey, episodeRecordPrefix, matchesProviderModel } from './episode-record-key';
 
 const base: EpisodeRecordKeyInput = {
   kind: 'translation',
@@ -28,6 +28,12 @@ test.each(variants)('TestEpisodeRecordKey_Changed%s_Computed_DifferentKey', (_ca
 test('TestEpisodeRecordKey_EachKind_Computed_Prefixed', () => {
   expect(episodeRecordKey({ ...base, kind: 'translation' })).toBe('translation:101:202');
   expect(episodeRecordKey({ ...base, kind: 'checkpoint' })).toBe('checkpoint:101:202');
+});
+
+// TR-22: each record kind has its own key prefix.
+test('TestEpisodeRecordPrefix_EachKind_Returned_Prefixed', () => {
+  expect(episodeRecordPrefix('translation')).toBe('translation:');
+  expect(episodeRecordPrefix('checkpoint')).toBe('checkpoint:');
 });
 
 // TR-26: a checkpoint resumes only with the same provider and model.

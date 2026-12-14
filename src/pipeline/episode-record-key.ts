@@ -21,6 +21,11 @@ export function episodeRecordKey({ kind, workId, episodeId }: EpisodeRecordKeyIn
   return `${kind}:${workId}:${episodeId}`;
 }
 
+/** The storage-key prefix of one record kind. */
+export function episodeRecordPrefix(kind: EpisodeRecordKind): string {
+  return `${kind}:`;
+}
+
 /** The provider fields that a checkpoint must match. */
 export interface ProviderModel {
   provider: ProviderId;
