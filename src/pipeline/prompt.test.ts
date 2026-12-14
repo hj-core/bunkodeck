@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Catalog, TermPair } from '@/domain/types';
-import { serializeCatalog } from './prompt';
+import type { Catalog, Paragraph, ParagraphPart, TermPair } from '@/domain/types';
+import { buildPrefix, buildPrompt, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
 function catalog(overrides: Partial<Catalog> = {}): Catalog {
@@ -15,6 +15,17 @@ function catalog(overrides: Partial<Catalog> = {}): Catalog {
     ...overrides,
   };
 }
+
+/** Builds a paragraph of plain text. */
+function textParagraph(id: string, text: string): Paragraph {
+  return { id, parts: [{ kind: 'text', text }] };
+}
+
+const catalogFixture = catalog({
+  style: '丁寧な文体',
+  terms: [{ source: '魔法', target: '魔術', enabled: true }],
+  notes: ['主人公は一人称'],
+});
 
 const pairCases: Array<[string, TermPair, boolean]> = [
   ['EnabledPair', { source: '魔法', target: '魔術', enabled: true }, true],
@@ -64,3 +75,72 @@ test.each(catalogCases)(
     expect(serializeCatalog(catalog(overrides))).toBe(expected);
   },
 );
+
+// TR-14: the serialized catalog is part of the stable prefix.
+test('TestBuildPrefix_Catalog_Returned_ContainsSerializedCatalog', () => {
+  expect(buildPrefix(catalogFixture)).toContain(serializeCatalog(catalogFixture));
+});
+
+// TR-14: the prefix is byte-identical across batches, and only the suffix varies.
+test('TestBuildPrompt_DifferentBatches_Prompted_ShareExactPrefixWithDifferentSuffixes', () => {
+  const prefix = buildPrefix(catalogFixture);
+  const first = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    paragraphs: [textParagraph('900:0', '一つ目。')],
+  });
+  const second = buildPrompt({
+    catalog: catalogFixture,
+    context: [textParagraph('900:0', '一つ目。')],
+    paragraphs: [textParagraph('900:1', '二つ目。')],
+  });
+  expect(first.startsWith(prefix)).toBe(true);
+  expect(second.startsWith(prefix)).toBe(true);
+  expect(first.slice(prefix.length)).not.toBe(second.slice(prefix.length));
+});
+
+const renderCases: Array<[string, ParagraphPart[], string]> = [
+  ['Ruby', [{ kind: 'ruby', base: '強敵', reading: 'とも' }], '強敵（とも）'],
+  [
+    'Mixed',
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'ruby', base: '剣', reading: 'つるぎ' },
+      { kind: 'text', text: '後' },
+    ],
+    '前剣（つるぎ）後',
+  ],
+];
+
+// TR-12: a ruby part renders as base（reading）.
+test.each(renderCases)('TestBuildPrompt_%sParts_Prompted_Rendered', (_case, parts, expected) => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    paragraphs: [{ id: '900:0', parts }],
+  });
+  expect(prompt).toContain(`[900:0] ${expected}`);
+});
+
+// TR-13: the context is rendered before the batch and its IDs are not returned.
+test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [textParagraph('900:0', '前の段落。')],
+    paragraphs: [textParagraph('900:1', '次の段落。')],
+  });
+  expect(prompt).toContain('前の段落。');
+  expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('## Paragraphs to translate'));
+  expect(prompt).not.toContain('900:0');
+  expect(prompt).toContain('[900:1] 次の段落。');
+});
+
+// TR-13: without context the prompt has no context section.
+test('TestBuildPrompt_NoContext_Prompted_NoContextSection', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    paragraphs: [textParagraph('900:0', '一文。')],
+  });
+  expect(prompt).not.toContain('## Context');
+});
