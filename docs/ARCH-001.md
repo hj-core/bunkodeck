@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-12 |
+| Last Updated | 2026-12-14 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -107,7 +107,7 @@ A provider adapter owns its request shape, its authentication header and its err
 A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
-2. It loads the catalog for the work ID and filters the terms that occur in the episode.
+2. It loads the catalog for the work ID; every enabled term pair is kept, with the style preset and the notes.
 3. It derives the stored-translation key from the work ID and the episode ID, reports the provider, model and catalog time at lookup, and injects the stored translation on a hit.
 4. On a miss it batches the paragraphs and assembles each prompt from the catalog, notes, the style preset and the rolling context.
 5. It sends one typed message per batch to `background.ts`.

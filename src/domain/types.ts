@@ -28,7 +28,10 @@ export type ParagraphPart = TextPart | RubyPart;
 
 /** One body paragraph of an episode. */
 export interface Paragraph {
-  /** The episode ID, a separator and the 0-based document index. A divider has no ID. */
+  /**
+   * The episode ID, a separator and the 0-based document index. A divider is an
+   * ordinary paragraph and keeps its ID.
+   */
   id: string;
   /** The Japanese source, kept as parts so a ruby pair survives to prompt assembly. */
   parts: ParagraphPart[];
