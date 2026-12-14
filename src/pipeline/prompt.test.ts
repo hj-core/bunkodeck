@@ -81,6 +81,16 @@ test('TestBuildPrefix_Catalog_Returned_ContainsSerializedCatalog', () => {
   expect(buildPrefix(catalogFixture)).toContain(serializeCatalog(catalogFixture));
 });
 
+const instructionCases: Array<[string, string]> = [
+  ['Divider', 'repeat it unchanged'],
+  ['RubyDoubleMeaning', 'Keep both senses'],
+];
+
+// TR-11, TR-12: the prefix carries the divider rule and the two-sense ruby rule.
+test.each(instructionCases)('TestBuildPrefix_%sInstruction_Returned_Present', (_case, fragment) => {
+  expect(buildPrefix(catalogFixture)).toContain(fragment);
+});
+
 // TR-14: the prefix is byte-identical across batches, and only the suffix varies.
 test('TestBuildPrompt_DifferentBatches_Prompted_ShareExactPrefixWithDifferentSuffixes', () => {
   const prefix = buildPrefix(catalogFixture);
@@ -120,6 +130,17 @@ test.each(renderCases)('TestBuildPrompt_%sParts_Prompted_Rendered', (_case, part
     paragraphs: [{ id: '900:0', parts }],
   });
   expect(prompt).toContain(`[900:0] ${expected}`);
+});
+
+// TR-16: an empty source paragraph renders as its ID with no text after it.
+test('TestBuildPrompt_EmptyParagraph_Prompted_RendersIDWithoutText', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    paragraphs: [{ id: '900:0', parts: [] }],
+  });
+  expect(prompt).toContain('[900:0]');
+  expect(prompt).not.toContain('[900:0] ');
 });
 
 // TR-13: the context is rendered before the batch and its IDs are not returned.
