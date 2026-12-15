@@ -1,0 +1,30 @@
+import { expect, test } from 'vitest';
+import { copy, fill } from './copy';
+
+const cases: Array<[string, string, string]> = [
+  ['Translate', copy.translate, '翻譯此章節'],
+  ['Stop', copy.stop, '停止翻譯'],
+  ['Bilingual', copy.bilingual, '雙語'],
+  ['TranslationOnly', copy.translationOnly, '僅譯文'],
+  ['OriginalOnly', copy.originalOnly, '僅原文'],
+  ['TranslationFailed', copy.translationFailed, '翻譯失敗，請稍後再試。'],
+  ['InvalidKey', copy.invalidKey, 'API 金鑰無效。'],
+  ['RequestLimit', copy.requestLimit, '已達請求上限，請稍後再試。'],
+  ['Progress', copy.progress, '翻譯進度 {done}/{total}'],
+  ['KeyPrompt', copy.keyPrompt, '請先設定 API 金鑰。'],
+  ['Refused', copy.refused, '此段無法翻譯。'],
+  ['Refresh', copy.refresh, '重新翻譯'],
+  ['Keep', copy.keep, '保留'],
+  ['SourceChanged', copy.sourceChanged, '原文已更新'],
+];
+
+// FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).
+test.each(cases)('TestCopy_%s_Read_IsPRDText', (_case, actual, expected) => {
+  expect(actual).toBe(expected);
+});
+
+// C-17: a placeholder is filled with its value, and an unknown one is kept.
+test('TestFill_Placeholders_Filled_KnownOnly', () => {
+  expect(fill('翻譯進度 {done}/{total}', { done: 1, total: 2 })).toBe('翻譯進度 1/2');
+  expect(fill('{unknown}', {})).toBe('{unknown}');
+});
