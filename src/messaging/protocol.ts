@@ -1,10 +1,14 @@
 import { z } from 'zod';
+import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/errors';
+import type { ProviderMessage } from '@/domain/ports';
+import type { ModelChoice } from '@/domain/types';
 import { PROVIDER_IDS } from '@/domain/types';
 import {
   CatalogSchema,
   KeyHintSchema,
   SettingsSchema,
   StoredTranslationSchema,
+  TranslatedParagraphSchema,
 } from '@/storage/schemas';
 
 /** A supported provider. */
@@ -86,6 +90,49 @@ export const ListModelsReplySchema = z.object({
   models: z.array(z.string().min(1)),
 });
 
+/** One message of a provider conversation. */
+export const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+});
+
+/** The provider and model a request uses. */
+export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
+  provider: ProviderSchema,
+  model: z.string().min(1),
+});
+
+/** The failure codes a batch reply can carry. */
+export const TranslationErrorCodeSchema: z.ZodType<TranslationErrorCode> =
+  z.enum(TRANSLATION_ERROR_CODES);
+
+export const TranslateBatchRequestSchema = z.object({
+  type: z.literal('translateBatch'),
+  requestId: z.string().min(1),
+  model: ModelChoiceSchema,
+  messages: z.array(ProviderMessageSchema).min(1),
+});
+export const TranslateBatchReplySchema = z.object({
+  type: z.literal('batch'),
+  requestId: z.string().min(1),
+  translations: z.array(TranslatedParagraphSchema),
+});
+export const TranslateBatchErrorReplySchema = z.object({
+  type: z.literal('batchError'),
+  requestId: z.string().min(1),
+  code: TranslationErrorCodeSchema,
+  message: z.string().min(1),
+});
+
+export const CancelRequestSchema = z.object({
+  type: z.literal('cancel'),
+  requestId: z.string().min(1),
+});
+export const CancelReplySchema = z.object({
+  type: z.literal('cancelled'),
+  requestId: z.string().min(1),
+});
+
 /** Every request the extension sends. */
 export const RequestSchema = z.discriminatedUnion('type', [
   ReadSettingsRequestSchema,
@@ -100,6 +147,8 @@ export const RequestSchema = z.discriminatedUnion('type', [
   ClearTranslationsRequestSchema,
   ListProvidersRequestSchema,
   ListModelsRequestSchema,
+  TranslateBatchRequestSchema,
+  CancelRequestSchema,
 ]);
 
 /** Every reply the extension returns. */
@@ -111,6 +160,9 @@ export const ReplySchema = z.discriminatedUnion('type', [
   ReadTranslationsReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
+  TranslateBatchReplySchema,
+  TranslateBatchErrorReplySchema,
+  CancelReplySchema,
 ]);
 
 /** One request. */

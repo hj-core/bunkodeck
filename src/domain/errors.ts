@@ -1,11 +1,15 @@
+/** The failure kinds the extension reports to the user, in reporting order. */
+export const TRANSLATION_ERROR_CODES = [
+  'invalid-key',
+  'rate-limit',
+  'timeout',
+  'refused',
+  'bad-request',
+  'provider',
+] as const;
+
 /** The failure kinds the extension reports to the user. */
-export type TranslationErrorCode =
-  | 'invalid-key'
-  | 'rate-limit'
-  | 'timeout'
-  | 'refused'
-  | 'bad-request'
-  | 'provider';
+export type TranslationErrorCode = (typeof TRANSLATION_ERROR_CODES)[number];
 
 /** The options of a TranslationError: the cause and the provider's retry delay. */
 export interface TranslationErrorOptions extends ErrorOptions {

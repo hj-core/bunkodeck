@@ -1,6 +1,7 @@
+import { TranslationError } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
 import type { ProviderGateway } from '@/providers/registry';
-import type { Reply } from './protocol';
+import type { Reply, Request } from './protocol';
 import { RequestSchema } from './protocol';
 
 /** The stores and services a message can reach. */
@@ -9,6 +10,22 @@ export interface MessageDeps {
   catalogs: CatalogStore;
   episodes: EpisodeStore;
   providers: ProviderGateway;
+}
+
+/** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
+async function translateBatch(
+  { requestId, model, messages }: Extract<Request, { type: 'translateBatch' }>,
+  providers: ProviderGateway,
+): Promise<Reply> {
+  try {
+    const reply = await providers.translate({ requestId, model, messages });
+    return { type: 'batch', requestId, translations: reply.translations };
+  } catch (error) {
+    if (error instanceof TranslationError) {
+      return { type: 'batchError', requestId, code: error.code, message: error.message };
+    }
+    return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
+  }
 }
 
 /**
@@ -55,5 +72,10 @@ export async function handleMessage(
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':
       return { type: 'models', models: await deps.providers.listModels(request.provider) };
+    case 'translateBatch':
+      return translateBatch(request, deps.providers);
+    case 'cancel':
+      deps.providers.cancel(request.requestId);
+      return { type: 'cancelled', requestId: request.requestId };
   }
 }

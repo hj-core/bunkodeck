@@ -27,6 +27,16 @@ const requests: Array<[string, unknown]> = [
   ['ClearTranslations', { type: 'clearTranslations' }],
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'openai' }],
+  [
+    'TranslateBatch',
+    {
+      type: 'translateBatch',
+      requestId: 'r1',
+      model: { provider: 'opencode-go', model: 'm1' },
+      messages: [{ role: 'user', content: '原文' }],
+    },
+  ],
+  ['Cancel', { type: 'cancel', requestId: 'r1' }],
 ];
 
 // TR-06: every request shape parses.
@@ -39,6 +49,15 @@ const invalidRequests: Array<[string, unknown]> = [
   ['MissingWorkID', { type: 'readCatalog' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
   ['ShortKey', { type: 'saveKey', provider: 'openai', key: 'abc' }],
+  [
+    'EmptyMessages',
+    {
+      type: 'translateBatch',
+      requestId: 'r1',
+      model: { provider: 'opencode-go', model: 'm1' },
+      messages: [],
+    },
+  ],
   ['ReplyAsRequest', { type: 'ack' }],
 ];
 
@@ -55,6 +74,9 @@ const replies: Array<[string, unknown]> = [
   ['Translations', { type: 'translations', translations: [] }],
   ['Providers', { type: 'providers', providers: ['openai'] }],
   ['Models', { type: 'models', models: ['m1'] }],
+  ['Batch', { type: 'batch', requestId: 'r1', translations: [] }],
+  ['BatchError', { type: 'batchError', requestId: 'r1', code: 'provider', message: 'failed' }],
+  ['Cancelled', { type: 'cancelled', requestId: 'r1' }],
 ];
 
 // TR-06: every reply shape parses.

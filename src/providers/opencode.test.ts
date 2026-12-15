@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/ports';
-import { createOpenCodeProvider, listModels, OPENCODE_GO_PROFILE } from './opencode';
+import { createOpenCodeProvider, OPENCODE_GO_PROFILE } from './opencode';
 import type { Fetch, ProviderProfile } from './types';
 
 const prompt = 'この段落を翻訳してください。';
@@ -267,14 +267,11 @@ test.each(privacyCases)(
 );
 
 // TR-21: the model list goes to the profile with the key and returns the IDs.
-test('TestListModels_GoProfile_Fetched_ReturnsIDs', async () => {
+test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async () => {
   const { fetch, calls } = recordingFetch(
     jsonResponse({ object: 'list', data: [{ id: 'model-1' }, { id: 'model-2' }] }),
   );
-  await expect(listModels({ profile: OPENCODE_GO_PROFILE, apiKey, fetch })).resolves.toEqual([
-    'model-1',
-    'model-2',
-  ]);
+  await expect(goProvider(fetch).listModels()).resolves.toEqual(['model-1', 'model-2']);
   const call = calls[0];
   if (call === undefined) {
     throw new Error('no request was sent');
@@ -286,15 +283,18 @@ test('TestListModels_GoProfile_Fetched_ReturnsIDs', async () => {
 });
 
 // TR-21: a failed model list maps its status.
-test.each(statusCases)('TestListModels_%s_Rejected_MapsCode', async (_case, status, code) => {
-  const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
-  const models = listModels({ profile: OPENCODE_GO_PROFILE, apiKey, fetch });
-  await expect(models).rejects.toMatchObject({ code });
-});
+test.each(statusCases)(
+  'TestCreateOpenCodeProviderListModels_%s_Rejected_MapsCode',
+  async (_case, status, code) => {
+    const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
+    const models = goProvider(fetch).listModels();
+    await expect(models).rejects.toMatchObject({ code });
+  },
+);
 
 // TR-21: a malformed model list is a provider error.
-test('TestListModels_MalformedBody_Rejected_AsProvider', async () => {
+test('TestCreateOpenCodeProviderListModels_MalformedBody_Rejected_AsProvider', async () => {
   const fetch: Fetch = () => Promise.resolve(jsonResponse({ data: [{ name: 'x' }] }));
-  const models = listModels({ profile: OPENCODE_GO_PROFILE, apiKey, fetch });
+  const models = goProvider(fetch).listModels();
   await expect(models).rejects.toMatchObject({ code: 'provider' });
 });

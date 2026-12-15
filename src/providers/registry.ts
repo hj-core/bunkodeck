@@ -1,41 +1,99 @@
-import type { ProviderId } from '@/domain/types';
-import { listModels as fetchOpencodeModels, OPENCODE_GO_PROFILE } from './opencode';
-import type { Fetch, ProviderProfile } from './types';
+import { TranslationError } from '@/domain/errors';
+import type { ProviderMessage, ProviderReply } from '@/domain/ports';
+import type { ModelChoice, ProviderId } from '@/domain/types';
+import { withRetry } from '@/pipeline/retry';
+import { OPENCODE_GO_ENTRY } from './opencode';
+import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The provider entries the extension can use, in FR-KEY-01 order. */
-export const PROVIDER_REGISTRY: readonly ProviderProfile[] = [OPENCODE_GO_PROFILE];
+export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [OPENCODE_GO_ENTRY];
 
-/** The provider access a caller needs: which exist, and their models. */
+/** One batch to translate through a provider. */
+export interface TranslateProviderInput {
+  requestId: string;
+  model: ModelChoice;
+  messages: ProviderMessage[];
+}
+
+/** The provider access a caller needs: which exist, their models, and a batch. */
 export interface ProviderGateway {
-  /** The provider entries, in FR-KEY-01 order. */
+  /** The provider profiles, in FR-KEY-01 order. */
   list(): readonly ProviderProfile[];
   /** The models of one provider, or [] without a key or adapter (TR-21). */
   listModels(provider: ProviderId): Promise<string[]>;
+  /** Translates one conversation, retried and abortable by request ID (TR-07, TR-18). A cancelled request rejects with the abort reason. */
+  translate(input: TranslateProviderInput): Promise<ProviderReply>;
+  /** Aborts the request with this ID, if it is still running. */
+  cancel(requestId: string): void;
+}
+
+/** Finds the entry of one provider. */
+function entryFor(provider: ProviderId): ProviderEntry | undefined {
+  return PROVIDER_ENTRIES.find((entry) => entry.profile.id === provider);
+}
+
+/** Runs one request under its abort controller, registered for cancel. */
+async function withController<T>(
+  controllers: Map<string, AbortController>,
+  requestId: string,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  controllers.set(requestId, controller);
+  try {
+    return await run(controller.signal);
+  } finally {
+    controllers.delete(requestId);
+  }
 }
 
 /**
- * Creates the provider gateway over a key reader and a fetch function, so the
- * provider layer stays free of storage (TR-05, TR-19).
+ * Creates the provider gateway over a key reader, a fetch function and a
+ * sleep, so the provider layer stays free of storage (TR-05, TR-19).
  */
 export function createProviderGateway({
   readApiKey,
   fetch,
+  sleep,
 }: {
   readApiKey: (provider: ProviderId) => Promise<string | null>;
   fetch: Fetch;
+  sleep: (ms: number) => Promise<void>;
 }): ProviderGateway {
+  const controllers = new Map<string, AbortController>();
   return {
-    list: () => PROVIDER_REGISTRY,
+    list: () => PROVIDER_ENTRIES.map((entry) => entry.profile),
     async listModels(provider) {
-      const profile = PROVIDER_REGISTRY.find((entry) => entry.id === provider);
-      if (profile === undefined) {
+      const entry = entryFor(provider);
+      if (entry === undefined) {
         return [];
       }
       const apiKey = await readApiKey(provider);
       if (apiKey === null) {
         return [];
       }
-      return fetchOpencodeModels({ profile, apiKey, fetch });
+      return entry.createProvider({ apiKey, fetch }).listModels();
+    },
+    async translate({ requestId, model, messages }) {
+      return withController(controllers, requestId, async (signal) => {
+        const entry = entryFor(model.provider);
+        if (entry === undefined) {
+          throw new TranslationError('provider', 'provider not available');
+        }
+        const apiKey = await readApiKey(model.provider);
+        if (apiKey === null) {
+          throw new TranslationError('invalid-key', 'no API key saved');
+        }
+        const provider = entry.createProvider({ apiKey, fetch });
+        return withRetry(
+          (attemptSignal) =>
+            provider.translate({ model: model.model, messages, signal: attemptSignal }),
+          { sleep, signal },
+        );
+      });
+    },
+    cancel(requestId) {
+      controllers.get(requestId)?.abort();
     },
   };
 }

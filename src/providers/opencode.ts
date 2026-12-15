@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/ports';
 import type { TranslatedParagraph } from '@/domain/types';
-import type { Fetch, ProviderProfile } from './types';
+import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The OpenCode Go provider entry. */
 export const OPENCODE_GO_PROFILE: ProviderProfile = {
@@ -177,36 +177,10 @@ async function readTranslations(response: Response): Promise<ProviderReply> {
 }
 
 /**
- * Creates the OpenCode provider for one profile. The caller injects the API
- * key, which the service worker reads (TR-24), and the fetch function, so a
- * test never reaches a real provider.
- */
-export function createOpenCodeProvider({
-  profile,
-  apiKey,
-  fetch,
-}: OpenCodeProviderOptions): Provider {
-  return {
-    async translate(request) {
-      const url = `${profile.baseUrl}/chat/completions`;
-      const response = await sendRequest(fetch, url, requestInit(apiKey, request), request.signal);
-      if (!response.ok) {
-        throwForStatus(response.status, readRetryAfterMs(response));
-      }
-      return readTranslations(response);
-    },
-  };
-}
-
-/**
  * Lists the models available for one profile. The list is fetched at runtime
  * and is not a stored setting (TR-21).
  */
-export async function listModels({
-  profile,
-  apiKey,
-  fetch,
-}: OpenCodeProviderOptions): Promise<string[]> {
+async function listModels({ profile, apiKey, fetch }: OpenCodeProviderOptions): Promise<string[]> {
   const response = await sendRequest(fetch, `${profile.baseUrl}/models`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${apiKey}` },
@@ -220,3 +194,40 @@ export async function listModels({
   }
   return body.data.data.map((model) => model.id);
 }
+
+/** Sends one translation request through the profile and reads the reply. */
+async function translateBatch(
+  { profile, apiKey, fetch }: OpenCodeProviderOptions,
+  request: ProviderRequest,
+): Promise<ProviderReply> {
+  const url = `${profile.baseUrl}/chat/completions`;
+  const response = await sendRequest(fetch, url, requestInit(apiKey, request), request.signal);
+  if (!response.ok) {
+    throwForStatus(response.status, readRetryAfterMs(response));
+  }
+  return readTranslations(response);
+}
+
+/**
+ * Creates the OpenCode provider for one profile. The caller injects the API
+ * key, which the service worker reads (TR-24), and the fetch function, so a
+ * test never reaches a real provider.
+ */
+export function createOpenCodeProvider(options: OpenCodeProviderOptions): Provider {
+  const { profile, apiKey, fetch } = options;
+  return {
+    translate: (request) => translateBatch(options, request),
+    listModels: () => listModels({ profile, apiKey, fetch }),
+  };
+}
+
+/** Builds an entry for one profile, so its factory always uses its own profile. */
+function entryFor(profile: ProviderProfile): ProviderEntry {
+  return {
+    profile,
+    createProvider: (options) => createOpenCodeProvider({ ...options, profile }),
+  };
+}
+
+/** The OpenCode Go entry: its profile and the factory of its adapter. */
+export const OPENCODE_GO_ENTRY: ProviderEntry = entryFor(OPENCODE_GO_PROFILE);

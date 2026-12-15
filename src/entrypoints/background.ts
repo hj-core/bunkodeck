@@ -16,6 +16,7 @@ export default defineBackground(() => {
     providers: createProviderGateway({
       readApiKey: (provider) => readApiKey(area, provider),
       fetch: (input, init) => fetch(input, init),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     }),
   };
   browser.runtime.onMessage.addListener((message: unknown) => handleMessage(message, deps));

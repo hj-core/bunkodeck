@@ -33,9 +33,14 @@ export interface ProviderReply {
   translations: TranslatedParagraph[];
 }
 
-/** Translates one prompt through a provider. */
+/**
+ * One provider adapter: it translates a conversation and lists the models it
+ * offers.
+ */
 export interface Provider {
   translate(request: ProviderRequest): Promise<ProviderReply>;
+  /** Lists the models this provider offers. */
+  listModels(): Promise<string[]>;
 }
 
 /**
