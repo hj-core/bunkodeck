@@ -1,0 +1,412 @@
+import { expect, test } from 'vitest';
+import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { Reply, Request } from '@/messaging/protocol';
+import { episodeRecordKey } from '@/pipeline/episode-record-key';
+import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+import { createCatalogStore } from '@/storage/catalogs';
+import { createEpisodeStore } from '@/storage/episodes';
+import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
+import { createSettingsStore } from '@/storage/settings';
+import type { RunDeps, RunView } from './run';
+import { runEpisode } from './run';
+
+const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
+
+const episode: Episode = {
+  workId: '101',
+  episodeId: '202',
+  title: '第一話',
+  paragraphs: [
+    { id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] },
+    { id: '202:1', parts: [{ kind: 'text', text: '二段落目。' }] },
+  ],
+};
+
+const longEpisode: Episode = {
+  ...episode,
+  paragraphs: Array.from({ length: 21 }, (_, index) => ({
+    id: `202:${index}`,
+    parts: [{ kind: 'text' as const, text: `段落${index}。` }],
+  })),
+};
+
+/** A record of one episode, as the stores hold it. */
+function translation(ids: string[], fingerprint: string | null): StoredTranslation {
+  return {
+    version: 2,
+    workId: '101',
+    episodeId: '202',
+    sourceFingerprint: fingerprint,
+    paragraphs: ids.map((id) => ({ id, text: `訳-${id}` })),
+    translatedBy: model,
+    updatedAtMs: 1,
+  };
+}
+
+/** A batch reply carrying one translation per ID. */
+function batchReply(requestId: string, ids: string[]): Reply {
+  return { type: 'batch', requestId, translations: ids.map((id) => ({ id, text: `訳-${id}` })) };
+}
+
+/** A view that records what it was shown. */
+interface RecordingView extends RunView {
+  shown: string[];
+  progressLog: string[];
+  refusedIds: string[];
+  staleHints: string[];
+  errors: string[];
+}
+
+function recordingView(): RecordingView {
+  const shown: string[] = [];
+  const progressLog: string[] = [];
+  const refusedIds: string[] = [];
+  const staleHints: string[] = [];
+  const errors: string[] = [];
+  return {
+    shown,
+    progressLog,
+    refusedIds,
+    staleHints,
+    errors,
+    showParagraph(value) {
+      shown.push(value.id);
+    },
+    showProgress(done, total) {
+      progressLog.push(`${done}/${total}`);
+    },
+    showRefused(id) {
+      refusedIds.push(id);
+    },
+    showStale(record) {
+      staleHints.push(record.episodeId);
+    },
+    showError(code) {
+      errors.push(code);
+    },
+  };
+}
+
+/** One run over an in-memory area with a queue of replies. */
+interface Harness {
+  area: MemoryArea;
+  runDeps: RunDeps;
+  view: RecordingView;
+  requests: Request[];
+  replies: Reply[];
+}
+
+function harness(initial: Record<string, unknown> = {}): Harness {
+  const area = memoryArea({
+    settings: { version: 1, activeModel: model, view: 'bilingual' },
+    ...initial,
+  });
+  const view = recordingView();
+  const requests: Request[] = [];
+  const replies: Reply[] = [];
+  const runDeps: RunDeps = {
+    settings: createSettingsStore(area),
+    catalogs: createCatalogStore(area),
+    episodes: createEpisodeStore(area),
+    send(request) {
+      requests.push(request);
+      if (request.type === 'cancel') {
+        return Promise.resolve({ type: 'cancelled', requestId: request.requestId });
+      }
+      const reply = replies.shift();
+      return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
+    },
+    view,
+    catalogEnabled: true,
+    now: () => 1000,
+  };
+  return { area, runDeps, view, requests, replies };
+}
+
+/** The prompt of a batch request. */
+function promptOf(request: Request | undefined): string {
+  if (request?.type !== 'translateBatch') {
+    throw new Error('expected a batch request');
+  }
+  return request.messages[0]?.content ?? '';
+}
+
+// TR-28: a stored hit is injected without a request.
+test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeTranslation(
+    translation(['202:0', '202:1'], sourceFingerprint(episode)),
+  );
+  await runEpisode(episode, h.runDeps);
+  expect(h.view.shown).toEqual(['202:0', '202:1']);
+  expect(h.requests).toEqual([]);
+});
+
+// TR-28: a stored hit from an earlier source is injected with the stale hint.
+test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeTranslation(translation(['202:0'], 'ffffffffffffffff'));
+  await runEpisode(episode, h.runDeps);
+  expect(h.view.shown).toEqual(['202:0']);
+  expect(h.view.staleHints).toEqual(['202']);
+  expect(h.requests).toEqual([]);
+});
+
+// TR-13: a long episode is sent in batches of 20, one at a time.
+test('TestRunEpisode_LongEpisode_Sent_OneBatchAtATime', async () => {
+  const h = harness();
+  h.replies.push(
+    batchReply(
+      '202:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+    batchReply('202:1', ['202:20']),
+  );
+  await runEpisode(longEpisode, h.runDeps);
+  expect(h.requests).toHaveLength(2);
+  expect(h.requests[0]).toMatchObject({ type: 'translateBatch', requestId: '202:0' });
+  expect(h.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:1' });
+  expect(h.view.shown).toHaveLength(21);
+});
+
+// TR-17: a missing ID is followed up once, with only that ID.
+test('TestRunEpisode_MissingID_FollowedUp_Once', async () => {
+  const h = harness();
+  h.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  await runEpisode(episode, h.runDeps);
+  expect(h.requests).toHaveLength(2);
+  expect(h.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:0:f' });
+  expect(h.view.shown).toEqual(['202:0', '202:1']);
+});
+
+// FR-ERR-02: a refused batch is marked and the next batch still runs.
+test('TestRunEpisode_RefusedBatch_Marked_NextBatchRuns', async () => {
+  const h = harness();
+  h.replies.push(
+    { type: 'batchError', requestId: '202:0', code: 'refused', message: 'refused' },
+    batchReply('202:1', ['202:20']),
+  );
+  await runEpisode(longEpisode, h.runDeps);
+  expect(h.view.refusedIds).toEqual(
+    longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+  );
+  expect(h.view.shown).toEqual(['202:20']);
+});
+
+// TR-08: a checkpoint is written after each batch.
+test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
+  const h = harness();
+  const key = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
+  const captured: { checkpoint: StoredTranslation | null } = { checkpoint: null };
+  h.runDeps.send = (request) => {
+    h.requests.push(request);
+    if (h.requests.length === 2) {
+      return createEpisodeStore(h.area)
+        .readCheckpoint(key)
+        .then((value) => {
+          captured.checkpoint = value;
+          return batchReply('202:1', ['202:20']);
+        });
+    }
+    return Promise.resolve(
+      batchReply(
+        '202:0',
+        longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+      ),
+    );
+  };
+  await runEpisode(longEpisode, h.runDeps);
+  expect(captured.checkpoint?.paragraphs).toHaveLength(20);
+  expect(captured.checkpoint?.paragraphs.at(0)).toEqual({ id: '202:0', text: '訳-202:0' });
+});
+
+// TR-26: a matching checkpoint resumes and skips its paragraphs.
+test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], sourceFingerprint(episode)));
+  h.replies.push(batchReply('202:0', ['202:1']));
+  await runEpisode(episode, h.runDeps);
+  expect(h.requests).toHaveLength(1);
+  expect(h.view.shown).toEqual(['202:0', '202:1']);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('[202:1]');
+  expect(prompt).not.toContain('[202:0]');
+});
+
+// TR-26: a checkpoint from another source is discarded and everything is translated.
+test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], 'ffffffffffffffff'));
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('[202:0]');
+  expect(prompt).toContain('[202:1]');
+});
+
+// TR-26: completion stores the translation, deletes the checkpoint and is a hit next time.
+test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
+  const h = harness();
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(h.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(h.runDeps.episodes.readTranslation(translationKey)).resolves.toMatchObject({
+    paragraphs: [{ id: '202:0' }, { id: '202:1' }],
+  });
+  h.view.shown.length = 0;
+  await runEpisode(episode, h.runDeps);
+  expect(h.view.shown).toEqual(['202:0', '202:1']);
+  expect(h.requests).toHaveLength(1);
+});
+
+// FR-CACHE-04: refresh re-runs a stored hit.
+test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeTranslation(
+    translation(['202:0', '202:1'], sourceFingerprint(episode)),
+  );
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, { ...h.runDeps, refresh: true });
+  expect(h.requests).toHaveLength(1);
+});
+
+// TR-07: a cancelled run ignores the late reply and shows no error.
+test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
+  const h = harness();
+  const controller = new AbortController();
+  let complete: (reply: Reply) => void = () => {};
+  const pending = new Promise<Reply>((resolve) => {
+    complete = resolve;
+  });
+  let sent: () => void = () => {};
+  const sentPromise = new Promise<void>((resolve) => {
+    sent = resolve;
+  });
+  h.runDeps.signal = controller.signal;
+  h.runDeps.send = (request) => {
+    h.requests.push(request);
+    if (request.type === 'cancel') {
+      return Promise.resolve({ type: 'cancelled', requestId: request.requestId });
+    }
+    sent();
+    return pending;
+  };
+  const running = runEpisode(episode, h.runDeps);
+  await sentPromise;
+  controller.abort();
+  complete({
+    type: 'batchError',
+    requestId: '202:0',
+    code: 'provider',
+    message: 'translation failed',
+  });
+  await running;
+  expect(h.requests).toContainEqual({ type: 'cancel', requestId: '202:0' });
+  expect(h.view.errors).toEqual([]);
+});
+
+// FR-TRANS-04: progress counts the translated paragraphs.
+test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
+  const h = harness();
+  h.replies.push(
+    batchReply(
+      '202:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+    batchReply('202:1', ['202:20']),
+  );
+  await runEpisode(longEpisode, h.runDeps);
+  expect(h.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
+});
+
+// TR-21: no active model is reported as an error and sends nothing.
+test('TestRunEpisode_NoActiveModel_Handled_Error', async () => {
+  const h = harness({ settings: { version: 1, activeModel: null, view: 'bilingual' } });
+  await runEpisode(episode, h.runDeps);
+  expect(h.view.errors).toEqual(['provider']);
+  expect(h.requests).toEqual([]);
+});
+
+// TR-14, TR-42: the stored catalog is in the prompt, and the session toggle removes it.
+test('TestRunEpisode_CatalogAndToggle_Prompt_IncludesOrDropsRules', async () => {
+  const catalog: Catalog = {
+    version: 1,
+    workId: '101',
+    name: '作品',
+    style: '冷靜',
+    terms: [{ source: '魔導', target: '魔法', enabled: true }],
+    notes: ['備註'],
+    updatedAtMs: 1,
+  };
+  const on = harness({ 'catalog:101': catalog });
+  on.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, on.runDeps);
+  expect(promptOf(on.requests[0])).toContain('魔導 → 魔法');
+  expect(promptOf(on.requests[0])).toContain('冷靜');
+
+  const off = harness({ 'catalog:101': catalog });
+  off.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, { ...off.runDeps, catalogEnabled: false });
+  expect(promptOf(off.requests[0])).not.toContain('魔導 → 魔法');
+  expect(promptOf(off.requests[0])).not.toContain('冷靜');
+});
+
+// TR-13: the 3 paragraphs before a batch are sent as context.
+test('TestRunEpisode_SecondBatch_Context_HasPreviousThree', async () => {
+  const h = harness();
+  h.replies.push(
+    batchReply(
+      '202:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+    batchReply('202:1', ['202:20']),
+  );
+  await runEpisode(longEpisode, h.runDeps);
+  const prompt = promptOf(h.requests[1]);
+  expect(prompt).toContain('段落17。');
+  expect(prompt).toContain('段落19。');
+  expect(prompt).not.toContain('段落16。');
+});
+
+// TR-17: the follow-up appends the reply and requests only the missing ID.
+test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
+  const h = harness();
+  h.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  await runEpisode(episode, h.runDeps);
+  const followUp = h.requests[1];
+  if (followUp?.type !== 'translateBatch') {
+    throw new Error('expected a batch request');
+  }
+  expect(followUp.messages).toHaveLength(3);
+  expect(followUp.messages[1]?.role).toBe('assistant');
+  expect(followUp.messages[2]?.content).toContain('202:1');
+  expect(followUp.messages[2]?.content).not.toContain('202:0');
+});
+
+// FR-ERR-02: an incomplete run stores no translation and keeps its checkpoint.
+test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
+  const h = harness();
+  h.replies.push(
+    batchReply(
+      '202:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+    { type: 'batchError', requestId: '202:1', code: 'refused', message: 'refused' },
+  );
+  await runEpisode(longEpisode, h.runDeps);
+  const translationKey = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  await expect(h.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
+  const checkpointKey = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
+  const checkpoint = await h.runDeps.episodes.readCheckpoint(checkpointKey);
+  expect(checkpoint?.paragraphs).toHaveLength(20);
+});

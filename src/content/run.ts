@@ -1,0 +1,311 @@
+import type { TranslationErrorCode } from '@/domain/errors';
+import type { CatalogStore, EpisodeStore, ProviderMessage, SettingsStore } from '@/domain/ports';
+import type {
+  Catalog,
+  Episode,
+  ModelChoice,
+  Paragraph,
+  StoredTranslation,
+  TranslatedParagraph,
+} from '@/domain/types';
+import type { Reply, Request } from '@/messaging/protocol';
+import { batchParagraphs, contextBefore } from '@/pipeline/batch';
+import { episodeRecordKey } from '@/pipeline/episode-record-key';
+import { decideCheckpointResume, decideStoredTranslation } from '@/pipeline/lookup';
+import { buildPrompt, followUpMissing } from '@/pipeline/prompt';
+import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+import { validateReply } from '@/pipeline/validate';
+
+/** What a run shows the panel. */
+export interface RunView {
+  /** Injects one translated paragraph; it may repeat for a resumed paragraph, so the panel injects by ID. */
+  showParagraph(translation: TranslatedParagraph): void;
+  /** Shows the translated count out of the total. */
+  showProgress(done: number, total: number): void;
+  /** Marks one paragraph the provider refused. */
+  showRefused(id: string): void;
+  /** Shows the hint that the stored translation came from an earlier source. */
+  showStale(record: StoredTranslation): void;
+  /** Shows the error of a failed run. */
+  showError(code: TranslationErrorCode): void;
+}
+
+/** What a run needs from the outside. */
+export interface RunDeps {
+  settings: SettingsStore;
+  catalogs: CatalogStore;
+  episodes: EpisodeStore;
+  /** Sends one request to the service worker. */
+  send: (request: Request) => Promise<Reply>;
+  view: RunView;
+  /** Whether the catalog applies for this session (TR-42). */
+  catalogEnabled: boolean;
+  /** Re-runs the episode with the current catalog and model (FR-CACHE-04). */
+  refresh?: boolean;
+  /** Stops the run between batches. */
+  signal?: AbortSignal;
+  /** The epoch-millisecond clock, injected for tests. */
+  now: () => number;
+}
+
+/** Returns whether the run was cancelled; a call, so a narrowing does not stick. */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+/** The catalog used when a work has none or the session disabled it. */
+function emptyCatalog(workId: string): Catalog {
+  return { version: 1, workId, name: '', style: null, terms: [], notes: [], updatedAtMs: 0 };
+}
+
+/** One episode record, complete or partial, with the fields the run knows. */
+function episodeRecord(
+  episode: Episode,
+  fingerprint: string,
+  paragraphs: TranslatedParagraph[],
+  model: ModelChoice,
+  now: number,
+): StoredTranslation {
+  return {
+    version: 2,
+    workId: episode.workId,
+    episodeId: episode.episodeId,
+    sourceFingerprint: fingerprint,
+    paragraphs,
+    translatedBy: model,
+    updatedAtMs: now,
+  };
+}
+
+/**
+ * Sends one request and returns its batch reply, a provider failure reply, or
+ * null when the run was cancelled. An abort sends a cancel for the request.
+ */
+async function sendBatch(
+  deps: RunDeps,
+  requestId: string,
+  model: ModelChoice,
+  messages: ProviderMessage[],
+): Promise<Extract<Reply, { type: 'batch' | 'batchError' }> | null> {
+  if (isAborted(deps.signal)) {
+    return null;
+  }
+  const cancel = (): void => {
+    deps.send({ type: 'cancel', requestId }).catch(() => undefined);
+  };
+  deps.signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    const reply = await deps.send({ type: 'translateBatch', requestId, model, messages });
+    if (isAborted(deps.signal)) {
+      return null;
+    }
+    return reply.type === 'batch' || reply.type === 'batchError' ? reply : null;
+  } catch {
+    if (isAborted(deps.signal)) {
+      return null;
+    }
+    return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
+  } finally {
+    deps.signal?.removeEventListener('abort', cancel);
+  }
+}
+
+/** The outcome of one batch, follow-up included. */
+type BatchOutcome =
+  | { kind: 'ok'; translations: TranslatedParagraph[] }
+  | { kind: 'refused' }
+  | { kind: 'error'; code: TranslationErrorCode }
+  | { kind: 'cancelled' };
+
+/**
+ * Translates one batch and, when IDs are missing, follows up once with only
+ * them (TR-17).
+ */
+async function translateBatchWithFollowUp(
+  deps: RunDeps,
+  requestId: string,
+  model: ModelChoice,
+  batch: Paragraph[],
+  messages: ProviderMessage[],
+): Promise<BatchOutcome> {
+  const translations: TranslatedParagraph[] = [];
+  let current = messages;
+  for (let round = 0; round < 2; round += 1) {
+    const reply = await sendBatch(deps, round === 0 ? requestId : `${requestId}:f`, model, current);
+    if (reply === null) {
+      return { kind: 'cancelled' };
+    }
+    if (reply.type === 'batchError') {
+      return reply.code === 'refused' ? { kind: 'refused' } : { kind: 'error', code: reply.code };
+    }
+    translations.push(...reply.translations);
+    const validated = validateReply(batch, { translations });
+    if (validated.missing.length === 0) {
+      return { kind: 'ok', translations };
+    }
+    current = followUpMissing(
+      { model: model.model, messages: current },
+      { translations: reply.translations },
+      validated.missing,
+    ).messages;
+  }
+  return { kind: 'ok', translations };
+}
+
+/**
+ * Injects a stored translation and its stale hint; returns whether one was
+ * stored.
+ */
+async function injectStored(deps: RunDeps, key: string, fingerprint: string): Promise<boolean> {
+  const record = await deps.episodes.readTranslation(key);
+  const decision = decideStoredTranslation({ record, sourceFingerprint: fingerprint });
+  if (decision.kind === 'miss') {
+    return false;
+  }
+  for (const translation of decision.record.paragraphs) {
+    deps.view.showParagraph(translation);
+  }
+  if (decision.stale) {
+    deps.view.showStale(decision.record);
+  }
+  return true;
+}
+
+/** The paragraphs a matching checkpoint already holds, injected again after a reload. */
+async function resumeFromCheckpoint(
+  deps: RunDeps,
+  key: string,
+  model: ModelChoice,
+  fingerprint: string,
+): Promise<Map<string, TranslatedParagraph>> {
+  const checkpoint = await deps.episodes.readCheckpoint(key);
+  const resume = decideCheckpointResume({
+    checkpoint,
+    activeModel: model,
+    sourceFingerprint: fingerprint,
+  });
+  const translated = new Map<string, TranslatedParagraph>();
+  for (const translation of resume?.paragraphs ?? []) {
+    translated.set(translation.id, translation);
+    deps.view.showParagraph(translation);
+  }
+  return translated;
+}
+
+/** What one batch reports back to the run. */
+type BatchControl = 'continue' | 'stop';
+
+/** The state one run carries between batches. */
+interface RunState {
+  episode: Episode;
+  catalog: Catalog;
+  model: ModelChoice;
+  fingerprint: string;
+  translated: Map<string, TranslatedParagraph>;
+}
+
+/**
+ * Translates one batch, reports it and checkpoints it. It returns stop after
+ * a cancel or a provider error, and continue otherwise (a refusal included).
+ */
+async function runBatch(
+  deps: RunDeps,
+  state: RunState,
+  batch: Paragraph[],
+  requestId: string,
+): Promise<BatchControl> {
+  const prompt = buildPrompt({
+    catalog: state.catalog,
+    context: contextBefore(state.episode.paragraphs, batch),
+    paragraphs: batch,
+  });
+  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch, [
+    { role: 'user', content: prompt },
+  ]);
+  if (outcome.kind === 'cancelled') {
+    return 'stop';
+  }
+  if (outcome.kind === 'refused') {
+    for (const paragraph of batch) {
+      deps.view.showRefused(paragraph.id);
+    }
+    return 'continue';
+  }
+  if (outcome.kind === 'error') {
+    deps.view.showError(outcome.code);
+    return 'stop';
+  }
+  for (const translation of outcome.translations) {
+    state.translated.set(translation.id, translation);
+    deps.view.showParagraph(translation);
+  }
+  await deps.episodes.writeCheckpoint(
+    episodeRecord(
+      state.episode,
+      state.fingerprint,
+      [...state.translated.values()],
+      state.model,
+      deps.now(),
+    ),
+  );
+  deps.view.showProgress(state.translated.size, state.episode.paragraphs.length);
+  return 'continue';
+}
+
+/**
+ * Runs one episode: a stored hit is injected, a checkpoint is resumed, and the
+ * remaining paragraphs are translated batch by batch, checkpointed after each
+ * one and stored when the run completes (TR-08, TR-26, TR-28, TR-43).
+ * @throws {StorageError} when a store fails; the caller reports it (TR-44).
+ */
+export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
+  const fingerprint = sourceFingerprint(episode);
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    workId: episode.workId,
+    episodeId: episode.episodeId,
+  });
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    workId: episode.workId,
+    episodeId: episode.episodeId,
+  });
+
+  if (deps.refresh !== true && (await injectStored(deps, translationKey, fingerprint))) {
+    return;
+  }
+
+  const settings = await deps.settings.read();
+  const activeModel = settings?.activeModel ?? null;
+  if (activeModel === null) {
+    deps.view.showError('provider');
+    return;
+  }
+
+  const catalogRecord = deps.catalogEnabled ? await deps.catalogs.read(episode.workId) : null;
+  const catalog = catalogRecord ?? emptyCatalog(episode.workId);
+  const translated =
+    deps.refresh === true
+      ? new Map<string, TranslatedParagraph>()
+      : await resumeFromCheckpoint(deps, checkpointKey, activeModel, fingerprint);
+
+  const state: RunState = { episode, catalog, model: activeModel, fingerprint, translated };
+  const total = episode.paragraphs.length;
+  deps.view.showProgress(translated.size, total);
+  const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
+  for (const [index, batch] of batchParagraphs(remaining).entries()) {
+    if (isAborted(deps.signal)) {
+      return;
+    }
+    if ((await runBatch(deps, state, batch, `${episode.episodeId}:${index}`)) === 'stop') {
+      return;
+    }
+  }
+  if (isAborted(deps.signal) || translated.size < total) {
+    return;
+  }
+  await deps.episodes.writeTranslation(
+    episodeRecord(episode, fingerprint, [...translated.values()], activeModel, deps.now()),
+  );
+  await deps.episodes.deleteCheckpoint(checkpointKey);
+}
