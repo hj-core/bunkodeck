@@ -3,9 +3,9 @@ import type { ProviderId } from '@/domain/types';
 /**
  * The two records kept per translated episode: the completed translation, and
  * the checkpoint written after each batch. A checkpoint resumes an interrupted
- * run only when its key, provider and model match and the catalog is not
- * newer; it is discarded on a mismatch and deleted on completion or when
- * stored translations are cleared.
+ * run only when its key, provider and model match and the source is unchanged;
+ * it is discarded on a mismatch and deleted on completion or when stored
+ * translations are cleared.
  */
 export type EpisodeRecordKind = 'translation' | 'checkpoint';
 
