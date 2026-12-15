@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.6 |
+| Version | 1.7 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -29,6 +29,9 @@ src/
     content.ts
     popup/
     options/
+  content/
+    run.ts
+    panel.ts
   domain/
     types.ts
     ports.ts
@@ -70,6 +73,7 @@ src/
 | `entrypoints/content.ts` | Runs on a Kakuyomu episode. It extracts paragraphs, runs the pipeline, injects the in-page UI, and saves episode checkpoints. |
 | `entrypoints/popup/` | The toolbar popup. It shows the catalog state and the provider status, toggles the catalog for the session, and links to the options page. |
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, presets and stored translations. |
+| `content/` | The content-script orchestration and the in-page panel, composed by `entrypoints/content.ts`. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
 | `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry, episode record key derivation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu is the only one in the first version. |
@@ -77,7 +81,7 @@ src/
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode. |
-| `ui/` | Shared Svelte components for the popup and options page. |
+| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page panel. |
 
 A checkpoint is a partial stored translation, written after each batch. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
