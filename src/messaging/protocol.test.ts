@@ -1,0 +1,63 @@
+import { expect, test } from 'vitest';
+import { ReplySchema, RequestSchema } from './protocol';
+
+const catalog = {
+  version: 1,
+  workId: '101',
+  name: 'テスト作品',
+  style: null,
+  terms: [],
+  notes: [],
+  updatedAtMs: 1,
+};
+
+const requests: Array<[string, unknown]> = [
+  ['ReadSettings', { type: 'readSettings' }],
+  [
+    'SaveSettings',
+    { type: 'saveSettings', settings: { version: 1, activeModel: null, view: 'bilingual' } },
+  ],
+  ['SaveKey', { type: 'saveKey', provider: 'openai', key: 'sk-test' }],
+  ['DeleteKey', { type: 'deleteKey', provider: 'openai' }],
+  ['ReadKeyHint', { type: 'readKeyHint', provider: 'openai' }],
+  ['ReadCatalog', { type: 'readCatalog', workId: '101' }],
+  ['SaveCatalog', { type: 'saveCatalog', catalog }],
+  ['DeleteCatalog', { type: 'deleteCatalog', workId: '101' }],
+  ['ReadTranslations', { type: 'readTranslations' }],
+  ['ClearTranslations', { type: 'clearTranslations' }],
+  ['ListProviders', { type: 'listProviders' }],
+  ['ListModels', { type: 'listModels', provider: 'openai' }],
+];
+
+// TR-06: every request shape parses.
+test.each(requests)('TestRequestSchema_%s_Parsed_Accepted', (_case, request) => {
+  expect(RequestSchema.safeParse(request).success).toBe(true);
+});
+
+const invalidRequests: Array<[string, unknown]> = [
+  ['UnknownType', { type: 'unknown' }],
+  ['MissingWorkID', { type: 'readCatalog' }],
+  ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
+  ['ShortKey', { type: 'saveKey', provider: 'openai', key: 'abc' }],
+  ['ReplyAsRequest', { type: 'ack' }],
+];
+
+// TR-06: a message outside the request union is rejected.
+test.each(invalidRequests)('TestRequestSchema_%s_Parsed_Rejected', (_case, request) => {
+  expect(RequestSchema.safeParse(request).success).toBe(false);
+});
+
+const replies: Array<[string, unknown]> = [
+  ['Ack', { type: 'ack' }],
+  ['Settings', { type: 'settings', settings: null }],
+  ['KeyHint', { type: 'keyHint', hint: { version: 1, present: false, last4: '' } }],
+  ['Catalog', { type: 'catalog', catalog: null }],
+  ['Translations', { type: 'translations', translations: [] }],
+  ['Providers', { type: 'providers', providers: ['openai'] }],
+  ['Models', { type: 'models', models: ['m1'] }],
+];
+
+// TR-06: every reply shape parses.
+test.each(replies)('TestReplySchema_%s_Parsed_Accepted', (_case, reply) => {
+  expect(ReplySchema.safeParse(reply).success).toBe(true);
+});

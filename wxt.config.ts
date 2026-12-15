@@ -6,5 +6,13 @@ export default defineConfig({
   manifest: {
     name: 'BunkoDeck',
     minimum_chrome_version: '130',
+    permissions: ['storage'],
+    host_permissions: [
+      'https://kakuyomu.jp/*',
+      'https://opencode.ai/*',
+      'https://generativelanguage.googleapis.com/*',
+      'https://api.openai.com/*',
+      'https://api.anthropic.com/*',
+    ],
   },
 });

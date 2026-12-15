@@ -1,5 +1,6 @@
+import { StorageError } from '@/domain/errors';
 import type { SettingsStore } from '@/domain/ports';
-import type { KeyHint } from '@/domain/types';
+import type { KeyHint, ProviderId } from '@/domain/types';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';
@@ -27,4 +28,21 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
         : parseStored(KeyHintSchema, value);
     },
   };
+}
+
+/**
+ * Reads one provider's full API key. Only the service worker's provider path
+ * calls it; every other context reads the hint (TR-24).
+ */
+export async function readApiKey(area: StorageArea, provider: ProviderId): Promise<string | null> {
+  const key = apiKeyRecordKey(provider);
+  const values = await area.get([key]);
+  const value = values[key];
+  if (value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'string' || value === '') {
+    throw new StorageError('corrupt', 'corrupt stored value');
+  }
+  return value;
 }

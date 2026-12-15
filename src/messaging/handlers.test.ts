@@ -1,0 +1,168 @@
+import { expect, test } from 'vitest';
+import type { Catalog, Settings, StoredTranslation } from '@/domain/types';
+import { OPENCODE_GO_PROFILE } from '@/providers/opencode';
+import type { ProviderGateway } from '@/providers/registry';
+import { createCatalogStore } from '@/storage/catalogs';
+import { createEpisodeStore } from '@/storage/episodes';
+import { memoryArea } from '@/storage/memory-area.fixture';
+import { createSettingsStore } from '@/storage/settings';
+import type { MessageDeps } from './handlers';
+import { handleMessage } from './handlers';
+
+const settings: Settings = {
+  version: 1,
+  activeModel: { provider: 'openai', model: 'm1' },
+  view: 'bilingual',
+};
+
+const catalog: Catalog = {
+  version: 1,
+  workId: '101',
+  name: 'テスト作品',
+  style: null,
+  terms: [],
+  notes: [],
+  updatedAtMs: 1,
+};
+
+const translation: StoredTranslation = {
+  version: 2,
+  workId: '101',
+  episodeId: '202',
+  sourceFingerprint: 'a1b2c3d4e5f60718',
+  paragraphs: [{ id: '202:0', text: '訳文' }],
+  translatedBy: { provider: 'openai', model: 'm1' },
+  updatedAtMs: 1,
+};
+
+/** Dependencies over an area, with a recorded provider gateway. */
+function deps(area = memoryArea()): MessageDeps & { modelCalls: string[] } {
+  const modelCalls: string[] = [];
+  const providers: ProviderGateway = {
+    list: () => [OPENCODE_GO_PROFILE],
+    listModels(provider) {
+      modelCalls.push(provider);
+      return Promise.resolve(['m1', 'm2']);
+    },
+  };
+  return {
+    modelCalls,
+    settings: createSettingsStore(area),
+    catalogs: createCatalogStore(area),
+    episodes: createEpisodeStore(area),
+    providers,
+  };
+}
+
+// TR-06: a settings read routes to the store.
+test('TestHandleMessage_ReadSettings_Routed_Settings', async () => {
+  const area = memoryArea({ settings });
+  await expect(handleMessage({ type: 'readSettings' }, deps(area))).resolves.toEqual({
+    type: 'settings',
+    settings,
+  });
+});
+
+// TR-06: a settings write routes to the store.
+test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
+  const area = memoryArea();
+  await expect(handleMessage({ type: 'saveSettings', settings }, deps(area))).resolves.toEqual({
+    type: 'ack',
+  });
+  expect(area.values.get('settings')).toEqual(settings);
+});
+
+// TR-06, TR-24: a key save routes, and the hint reply never carries the key.
+test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
+  const messageDeps = deps();
+  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
+  const reply = await handleMessage({ type: 'readKeyHint', provider: 'openai' }, messageDeps);
+  expect(reply).toEqual({
+    type: 'keyHint',
+    hint: { version: 1, present: true, last4: '1234' },
+  });
+  expect(JSON.stringify(reply)).not.toContain('sk-secret-1234');
+});
+
+// TR-06, TR-37: a key delete routes and removes the key.
+test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
+  const area = memoryArea();
+  const messageDeps = deps(area);
+  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
+  await expect(
+    handleMessage({ type: 'deleteKey', provider: 'openai' }, messageDeps),
+  ).resolves.toEqual({ type: 'ack' });
+  expect([...area.values.keys()]).toEqual([]);
+});
+
+// TR-06, TR-25: a catalog read routes to the store.
+test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
+  const area = memoryArea({ 'catalog:101': catalog });
+  await expect(handleMessage({ type: 'readCatalog', workId: '101' }, deps(area))).resolves.toEqual({
+    type: 'catalog',
+    catalog,
+  });
+});
+
+// TR-06, TR-25: a catalog save routes to the store.
+test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
+  const area = memoryArea();
+  await expect(handleMessage({ type: 'saveCatalog', catalog }, deps(area))).resolves.toEqual({
+    type: 'ack',
+  });
+  expect(area.values.get('catalog:101')).toEqual(catalog);
+});
+
+// TR-06, TR-25: a catalog delete routes to the store.
+test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
+  const area = memoryArea({ 'catalog:101': catalog });
+  await expect(
+    handleMessage({ type: 'deleteCatalog', workId: '101' }, deps(area)),
+  ).resolves.toEqual({ type: 'ack' });
+  expect(area.values.has('catalog:101')).toBe(false);
+});
+
+// TR-06: a translations read routes to the store.
+test('TestHandleMessage_ReadTranslations_Routed_List', async () => {
+  const area = memoryArea({ 'translation:101:202': translation });
+  await expect(handleMessage({ type: 'readTranslations' }, deps(area))).resolves.toEqual({
+    type: 'translations',
+    translations: [translation],
+  });
+});
+
+// TR-06: a translations clear routes to the store.
+test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
+  const area = memoryArea({ 'translation:101:202': translation, settings });
+  await expect(handleMessage({ type: 'clearTranslations' }, deps(area))).resolves.toEqual({
+    type: 'ack',
+  });
+  expect([...area.values.keys()]).toEqual(['settings']);
+});
+
+// TR-06, TR-21: a model list routes to the provider for the selected provider.
+test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
+  const messageDeps = deps();
+  await expect(
+    handleMessage({ type: 'listModels', provider: 'openai' }, messageDeps),
+  ).resolves.toEqual({ type: 'models', models: ['m1', 'm2'] });
+  expect(messageDeps.modelCalls).toEqual(['openai']);
+});
+
+// TR-06, TR-19: the provider list routes to the registry.
+test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
+  await expect(handleMessage({ type: 'listProviders' }, deps())).resolves.toEqual({
+    type: 'providers',
+    providers: ['opencode-go'],
+  });
+});
+
+// TR-06: an unknown message is ignored.
+test('TestHandleMessage_Unknown_Handled_Undefined', async () => {
+  await expect(handleMessage({ type: 'unknown' }, deps())).resolves.toBeUndefined();
+});
+
+// TR-06: a malformed message is ignored.
+test('TestHandleMessage_Malformed_Handled_Undefined', async () => {
+  await expect(handleMessage({ type: 'readCatalog' }, deps())).resolves.toBeUndefined();
+});

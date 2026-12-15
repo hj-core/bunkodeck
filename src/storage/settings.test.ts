@@ -3,7 +3,7 @@ import { StorageError } from '@/domain/errors';
 import type { Settings } from '@/domain/types';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import { memoryArea } from './memory-area.fixture';
-import { createSettingsStore } from './settings';
+import { createSettingsStore, readApiKey } from './settings';
 
 const settings: Settings = {
   version: 1,
@@ -79,4 +79,25 @@ test('TestSettingsStoreWrite_AreaRejects_Write_Propagates', async () => {
   const area = memoryArea();
   area.set = () => Promise.reject(failure);
   await expect(createSettingsStore(area).write(settings)).rejects.toBe(failure);
+});
+
+// TR-24: the worker path reads a saved key.
+test('TestReadAPIKey_KeySaved_Read_Key', async () => {
+  const area = memoryArea();
+  await createSettingsStore(area).writeKey('openai', 'sk-secret-1234');
+  await expect(readApiKey(area, 'openai')).resolves.toBe('sk-secret-1234');
+});
+
+// TR-24: an absent key reads as null.
+test('TestReadAPIKey_Absent_Read_Null', async () => {
+  await expect(readApiKey(memoryArea(), 'openai')).resolves.toBeNull();
+});
+
+// TR-44: a non-string stored key is corrupt.
+test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
+  const area = memoryArea({ 'key:openai': 42 });
+  const failure: unknown = await readApiKey(area, 'openai').catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).message).toBe('corrupt stored value');
 });

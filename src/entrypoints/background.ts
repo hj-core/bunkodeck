@@ -1,13 +1,22 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { PingRequestSchema, type PingResponse } from '@/messaging/protocol';
+import { handleMessage, type MessageDeps } from '@/messaging/handlers';
+import { createProviderGateway } from '@/providers/registry';
+import { chromeStorageArea } from '@/storage/area';
+import { createCatalogStore } from '@/storage/catalogs';
+import { createEpisodeStore } from '@/storage/episodes';
+import { createSettingsStore, readApiKey } from '@/storage/settings';
 
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message: unknown) => {
-    if (!PingRequestSchema.safeParse(message).success) {
-      return undefined;
-    }
-    const reply: PingResponse = { type: 'pong' };
-    return Promise.resolve(reply);
-  });
+  const area = chromeStorageArea(browser.storage.local);
+  const deps: MessageDeps = {
+    settings: createSettingsStore(area),
+    catalogs: createCatalogStore(area),
+    episodes: createEpisodeStore(area),
+    providers: createProviderGateway({
+      readApiKey: (provider) => readApiKey(area, provider),
+      fetch: (input, init) => fetch(input, init),
+    }),
+  };
+  browser.runtime.onMessage.addListener((message: unknown) => handleMessage(message, deps));
 });
