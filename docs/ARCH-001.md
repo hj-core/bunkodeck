@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.4 |
+| Version | 1.5 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-14 |
+| Last Updated | 2026-12-15 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -40,6 +40,7 @@ src/
     validate.ts
     retry.ts
     episode-record-key.ts
+    lookup.ts
   adapters/
     kakuyomu.ts
   providers/
