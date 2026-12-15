@@ -4,43 +4,7 @@ import type { StoredTranslation } from '@/domain/types';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import type { StorageArea } from './area';
 import { createEpisodeStore } from './episodes';
-
-/** An in-memory storage area with recorded reads. */
-function memoryArea(initial: Record<string, unknown> = {}): StorageArea & {
-  values: Map<string, unknown>;
-  reads: Array<string | string[] | null>;
-} {
-  const values = new Map(Object.entries(initial));
-  const reads: Array<string | string[] | null> = [];
-  return {
-    values,
-    reads,
-    get(keys) {
-      reads.push(keys);
-      const names = keys === null ? [...values.keys()] : Array.isArray(keys) ? keys : [keys];
-      return Promise.resolve(
-        Object.fromEntries(
-          names.filter((name) => values.has(name)).map((name) => [name, values.get(name)]),
-        ),
-      );
-    },
-    set(items) {
-      for (const [name, value] of Object.entries(items)) {
-        values.set(name, value);
-      }
-      return Promise.resolve();
-    },
-    remove(keys) {
-      for (const name of keys) {
-        values.delete(name);
-      }
-      return Promise.resolve();
-    },
-    keys() {
-      return Promise.resolve([...values.keys()]);
-    },
-  };
-}
+import { memoryArea } from './memory-area.fixture';
 
 const stored: StoredTranslation = {
   version: 2,
