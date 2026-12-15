@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -41,6 +41,7 @@ src/
     retry.ts
     episode-record-key.ts
     lookup.ts
+    source-fingerprint.ts
   adapters/
     kakuyomu.ts
   providers/
@@ -70,15 +71,15 @@ src/
 | `entrypoints/popup/` | The toolbar popup. It shows the catalog state and the provider status, toggles the catalog for the session, and links to the options page. |
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, presets and stored translations. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
-| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry and episode record key derivation. |
+| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry, episode record key derivation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu is the only one in the first version. |
 | `providers/` | Implementations of `Provider` behind one interface. OpenCode Go and OpenCode Zen share one adapter. |
-| `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema and a migration per stored shape. |
+| `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode. |
 | `ui/` | Shared Svelte components for the popup and options page. |
 
-A checkpoint is a partial stored translation, written after each batch. Reopening an episode resumes a checkpoint when its key, provider and model match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
+A checkpoint is a partial stored translation, written after each batch. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
 ## 3. Dependency rule
 
@@ -110,7 +111,7 @@ A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
 2. It loads the catalog for the work ID; every enabled term pair is kept, with the style preset and the notes.
-3. It derives the stored-translation key from the work ID and the episode ID, reports the provider, model and catalog time at lookup, and injects the stored translation on a hit.
+3. It derives the stored-translation key from the work ID and the episode ID, reports the provider, model and source staleness at lookup, and injects the stored translation on a hit.
 4. On a miss it batches the paragraphs and assembles each prompt from the catalog, notes, the style preset and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from settings, reads the API key, calls the provider adapter and returns the validated paragraphs.
