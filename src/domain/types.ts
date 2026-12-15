@@ -45,8 +45,17 @@ export interface Episode {
   paragraphs: Paragraph[];
 }
 
-/** The schema version of every stored record. */
-export type StoredRecordVersion = 1;
+/** The schema version of the settings record. */
+export type SettingsRecordVersion = 1;
+
+/** The schema version of the catalog record. */
+export type CatalogRecordVersion = 1;
+
+/** The schema version of the episode records: the translation and the checkpoint. */
+export type EpisodeRecordVersion = 2;
+
+/** The schema version of the key-hint record. */
+export type KeyHintRecordVersion = 1;
 
 /** One provider's selected model. */
 export interface ModelChoice {
@@ -56,7 +65,7 @@ export interface ModelChoice {
 
 /** The extension-wide settings: the active provider and model, or null, and the view mode. */
 export interface Settings {
-  version: StoredRecordVersion;
+  version: SettingsRecordVersion;
   activeModel: ModelChoice | null;
   view: 'bilingual' | 'translation' | 'original';
 }
@@ -70,7 +79,7 @@ export interface TermPair {
 
 /** The catalog of one novel. */
 export interface Catalog {
-  version: StoredRecordVersion;
+  version: CatalogRecordVersion;
   workId: string;
   name: string;
   /** The overall style instruction for the translation, or null. */
@@ -90,9 +99,11 @@ export interface TranslatedParagraph {
 
 /** A completed translation of one episode. */
 export interface StoredTranslation {
-  version: StoredRecordVersion;
+  version: EpisodeRecordVersion;
   workId: string;
   episodeId: string;
+  /** The fingerprint of the source this translation was made from, or null when unknown. */
+  sourceFingerprint: string | null;
   paragraphs: TranslatedParagraph[];
   /** The provider and model that produced the translation. */
   translatedBy: ModelChoice;
@@ -102,13 +113,13 @@ export interface StoredTranslation {
 
 /**
  * A partial translation of one episode, resumed when its key, provider and
- * model match and the catalog is not newer.
+ * model match and the source is unchanged.
  */
 export type Checkpoint = StoredTranslation;
 
 /** The non-secret summary of a saved API key. */
 export interface KeyHint {
-  version: StoredRecordVersion;
+  version: KeyHintRecordVersion;
   present: boolean;
   last4: string;
 }

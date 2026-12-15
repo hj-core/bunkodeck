@@ -8,9 +8,10 @@ import type {
 import { decideCheckpointResume, decideStoredTranslation } from './lookup';
 
 const record: StoredTranslation = {
-  version: 1,
+  version: 2,
   workId: '101',
   episodeId: '202',
+  sourceFingerprint: 'a1b2c3d4e5f60718',
   paragraphs: [{ id: '202:0', text: '訳文' }],
   translatedBy: { provider: 'openai', model: 'm1' },
   updatedAtMs: 1000,

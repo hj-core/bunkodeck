@@ -29,9 +29,10 @@ const catalog = {
 } as const;
 
 const stored = {
-  version: 1,
+  version: 2,
   workId: 'w1',
   episodeId: 'e1',
+  sourceFingerprint: 'a1b2c3d4e5f60718',
   paragraphs: [paragraph],
   translatedBy: { provider: 'openai', model: 'm1' },
   updatedAtMs: 1,
@@ -104,10 +105,18 @@ test('TestStoredTranslationSchema_UnknownCatalogHash_Parsed_Dropped', () => {
   expect(parsed).not.toHaveProperty('catalogHash');
 });
 
+// TR-26: an unknown source fingerprint parses as null.
+test('TestStoredTranslationSchema_NullFingerprint_Parsed_Kept', () => {
+  const value = { ...stored, sourceFingerprint: null };
+  expect(StoredTranslationSchema.parse(value).sourceFingerprint).toBeNull();
+});
+
 const invalidTranslations: Array<[string, unknown]> = [
   ['SeparatorInEpisodeId', { ...stored, episodeId: 'e:1' }],
   ['MissingUpdatedAtMs', { ...stored, updatedAtMs: undefined }],
-  ['WrongVersion', { ...stored, version: 2 }],
+  ['NonStringFingerprint', { ...stored, sourceFingerprint: 42 }],
+  ['EmptyFingerprint', { ...stored, sourceFingerprint: '' }],
+  ['Version1', { ...stored, version: 1 }],
 ];
 
 // TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
@@ -127,6 +136,11 @@ test('TestCheckpointSchema_MissingProvider_Parsed_Rejected', () => {
   expect(CheckpointSchema.safeParse({ ...stored, translatedBy: { model: 'm1' } }).success).toBe(
     false,
   );
+});
+
+// TR-23: a version 1 checkpoint has no migration and is rejected.
+test('TestCheckpointSchema_Version1_Parsed_Rejected', () => {
+  expect(CheckpointSchema.safeParse({ ...stored, version: 1 }).success).toBe(false);
 });
 
 // TR-24: a hint keeps presence and the last 4 characters, whatever they are.

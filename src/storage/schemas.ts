@@ -10,8 +10,17 @@ import {
   type TranslatedParagraph,
 } from '@/domain/types';
 
-/** The schema version of every stored record. */
-const VersionSchema = z.literal(1);
+/** The schema version of the settings record. */
+const SettingsVersionSchema = z.literal(1);
+
+/** The schema version of the catalog record. */
+const CatalogVersionSchema = z.literal(1);
+
+/** The schema version of the episode records: the translation and the checkpoint. */
+const EpisodeVersionSchema = z.literal(2);
+
+/** The schema version of the key-hint record. */
+const KeyHintVersionSchema = z.literal(1);
 
 /** A supported provider. */
 const ProviderSchema = z.enum(PROVIDER_IDS);
@@ -37,14 +46,14 @@ export const TermPairSchema: z.ZodType<TermPair> = z.object({
 
 /** Validates the record stored under the `settings` key. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
-  version: VersionSchema,
+  version: SettingsVersionSchema,
   activeModel: ModelChoiceSchema.nullable(),
   view: z.enum(['bilingual', 'translation', 'original']),
 });
 
 /** Validates the catalog of one novel. */
 export const CatalogSchema: z.ZodType<Catalog> = z.object({
-  version: VersionSchema,
+  version: CatalogVersionSchema,
   workId: IdentifierSchema,
   name: z.string().min(1),
   style: z.string().min(1).nullable(),
@@ -61,9 +70,10 @@ export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.objec
 
 /** Validates a completed translation of one episode. */
 export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
-  version: VersionSchema,
+  version: EpisodeVersionSchema,
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
+  sourceFingerprint: z.string().min(1).nullable(),
   paragraphs: z.array(TranslatedParagraphSchema),
   translatedBy: ModelChoiceSchema,
   updatedAtMs: z.number().int().nonnegative(),
@@ -75,7 +85,7 @@ export const CheckpointSchema: z.ZodType<StoredTranslation> = StoredTranslationS
 /** Validates the non-secret summary of a saved API key. */
 export const KeyHintSchema: z.ZodType<KeyHint> = z
   .object({
-    version: VersionSchema,
+    version: KeyHintVersionSchema,
     present: z.boolean(),
     last4: z.string(),
   })

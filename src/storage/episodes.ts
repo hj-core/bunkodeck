@@ -38,7 +38,8 @@ async function writeRecord(
 
 /**
  * Creates the EpisodeStore over a StorageArea. A record that fails its schema
- * is a corrupt StorageError; version 1 is identity (TR-23).
+ * is a corrupt StorageError; the episode record has no version 1 migration
+ * (TR-23).
  */
 export function createEpisodeStore(area: StorageArea): EpisodeStore {
   return {

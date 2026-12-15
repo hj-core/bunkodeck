@@ -43,9 +43,10 @@ function memoryArea(initial: Record<string, unknown> = {}): StorageArea & {
 }
 
 const stored: StoredTranslation = {
-  version: 1,
+  version: 2,
   workId: '101',
   episodeId: '202',
+  sourceFingerprint: 'a1b2c3d4e5f60718',
   paragraphs: [{ id: '202:0', text: '訳文' }],
   translatedBy: { provider: 'opencode-go', model: 'm1' },
   updatedAtMs: 1,
@@ -69,6 +70,16 @@ test('TestEpisodeStoreWriteCheckpoint_Record_Written_ReadBack', async () => {
   const key = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
   expect(area.values.get(key)).toEqual(stored);
   await expect(store.readCheckpoint(key)).resolves.toEqual(stored);
+});
+
+// TR-26: a record with an unknown source fingerprint is written and read back.
+test('TestEpisodeStoreWriteTranslation_NullFingerprint_Written_ReadBack', async () => {
+  const area = memoryArea();
+  const store = createEpisodeStore(area);
+  const record = { ...stored, sourceFingerprint: null };
+  await store.writeTranslation(record);
+  const key = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  await expect(store.readTranslation(key)).resolves.toEqual(record);
 });
 
 // TR-26: an absent record reads as null.
