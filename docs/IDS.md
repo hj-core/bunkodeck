@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | IDS |
 | Title | Identifier register |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Living register |
 | Authority | None — register |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-15 |
+| Last Updated | 2026-12-16 |
 
 This register is the authority for identifier allocation (AGENTS.md §2.3). A counter never decreases; a retired number is noted beside its counter and never reused. A class with no members is minted when its first requirement is written.
 
@@ -17,11 +17,11 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | Class | Scope | Highest minted | Retired | Home |
 | --- | --- | --- | --- | --- |
 | FR | TRANS | 06 | | PRD-001 |
-| FR | VIEW | 02 | | PRD-001 |
+| FR | VIEW | 03 | | PRD-001 |
 | FR | CAT | 05 | | PRD-001 |
 | FR | CACHE | 04 | | PRD-001 |
 | FR | EXPORT | 03 | | PRD-001 |
-| FR | KEY | 04 | | PRD-001 |
+| FR | KEY | 05 | | PRD-001 |
 | FR | SITE | 01 | | PRD-001 |
 | FR | ERR | 02 | | PRD-001 |
 | FR | UI | 02 | | PRD-001 |
@@ -30,4 +30,4 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | NFR | ETH | 01 | | PRD-001 |
 | NFR | PERF | 01 | | PRD-001 |
 | TR | — | 44 | 27 | TDD-001 |
-| C | — | 38 | 10, 23, 33 | PRD-001 |
+| C | — | 39 | 10, 23, 25, 26, 33, 35 | PRD-001 |
