@@ -1,0 +1,47 @@
+import type { TranslationErrorCode } from '@/domain/errors';
+import type { RunState } from '@/messaging/protocol';
+import { copy, fill } from './copy';
+
+/** What the popup shows for the active tab. */
+export type PopupState = { kind: 'unsupported' } | { kind: 'episode'; run: RunState };
+
+/** The copy of each failure code. */
+const ERROR_COPY: Record<TranslationErrorCode, string> = {
+  'invalid-key': copy.invalidKey,
+  'rate-limit': copy.requestLimit,
+  timeout: copy.translationFailed,
+  refused: copy.refused,
+  'bad-request': copy.translationFailed,
+  provider: copy.translationFailed,
+};
+
+/** The copy of one failure code. */
+export function errorCopy(code: TranslationErrorCode): string {
+  return ERROR_COPY[code];
+}
+
+/** Builds the popup state: unsupported when the tab has no session. */
+export function popupState(run: RunState | null): PopupState {
+  return run === null ? { kind: 'unsupported' } : { kind: 'episode', run };
+}
+
+/** The start control's label: Translate while idle, Stop while running (TR-31). */
+export function startLabel(running: boolean): string {
+  return running ? copy.stop : copy.translate;
+}
+
+/** The one hint the popup shows, in priority order: error, stale, key prompt. */
+export function hintOf(run: RunState): string | null {
+  if (run.error !== null) {
+    return errorCopy(run.error);
+  }
+  if (run.stale && !run.running) {
+    return copy.sourceChanged;
+  }
+  return run.keyPresent ? null : copy.keyPrompt;
+}
+
+/** The progress line. */
+export function progressText(run: RunState): string {
+  return fill(copy.progress, { done: run.done, total: run.total });
+}

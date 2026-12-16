@@ -7,14 +7,19 @@ const cases: Array<[string, string, string]> = [
   ['Bilingual', copy.bilingual, '雙語'],
   ['TranslationOnly', copy.translationOnly, '僅譯文'],
   ['OriginalOnly', copy.originalOnly, '僅原文'],
+  ['Settings', copy.settings, '設定'],
   ['TranslationFailed', copy.translationFailed, '翻譯失敗，請稍後再試。'],
   ['InvalidKey', copy.invalidKey, 'API 金鑰無效。'],
   ['RequestLimit', copy.requestLimit, '已達請求上限，請稍後再試。'],
+  ['UnsupportedPage', copy.unsupportedPage, '不支援此頁面。'],
   ['Progress', copy.progress, '翻譯進度 {done}/{total}'],
   ['KeyPrompt', copy.keyPrompt, '請先設定 API 金鑰。'],
   ['Refused', copy.refused, '此段無法翻譯。'],
+  ['Provider', copy.provider, '服務提供者'],
+  ['Model', copy.model, '模型'],
   ['Refresh', copy.refresh, '重新翻譯'],
   ['SourceChanged', copy.sourceChanged, '原文已更新'],
+  ['CreateCatalog', copy.createCatalog, '建立譯文規則'],
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).
