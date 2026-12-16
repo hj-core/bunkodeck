@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { badgeColor, badgeText } from '@/background/badge';
 import { handleMessage, type MessageDeps } from '@/messaging/handlers';
 import { createProviderGateway } from '@/providers/registry';
 import { chromeStorageArea } from '@/storage/area';
@@ -21,6 +22,13 @@ export default defineBackground(() => {
     async openOptions() {
       await browser.runtime.openOptionsPage();
     },
+    setBadge(state, tabId) {
+      browser.action.setBadgeText({ text: badgeText(state), tabId });
+      browser.action.setBadgeBackgroundColor({ color: badgeColor(state), tabId });
+      return Promise.resolve();
+    },
   };
-  browser.runtime.onMessage.addListener((message: unknown) => handleMessage(message, deps));
+  browser.runtime.onMessage.addListener((message: unknown, sender) =>
+    handleMessage(message, deps, sender.tab?.id),
+  );
 });

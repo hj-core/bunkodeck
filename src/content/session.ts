@@ -1,8 +1,19 @@
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
 import type { Episode, ModelChoice } from '@/domain/types';
-import type { Reply, Request } from '@/messaging/protocol';
-import type { Panel, PanelActions, ViewMode } from './panel';
-import { type RunView, runEpisode } from './run';
+import type {
+  BadgeState,
+  Reply,
+  Request,
+  RunState,
+  SessionReply,
+  SessionRequest,
+} from '@/messaging/protocol';
+import { SessionRequestSchema } from '@/messaging/protocol';
+import { episodeRecordKey } from '@/pipeline/episode-record-key';
+import { decideStoredTranslation } from '@/pipeline/lookup';
+import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+import type { Panel, ViewMode } from './panel';
+import { injectStored, type RunView, runEpisode } from './run';
 
 /** The stores a session reads and writes. */
 export interface SessionStores {
@@ -25,18 +36,27 @@ export interface SessionOptions {
 
 /** The panel wiring of one episode tab. */
 export interface Session {
-  readonly actions: PanelActions;
   readonly initialView: ViewMode;
-  /** Binds the mounted panel and returns the run's view. */
-  attach(panel: Panel): RunView;
+  /** Binds the mounted panel. */
+  attach(panel: Panel): void;
+  /** Injects a stored translation on load and sets the badge. */
+  load(): Promise<void>;
+  /** Answers one popup message, or returns undefined when it is not one. */
+  handle(message: unknown): Promise<SessionReply | undefined>;
+}
+
+/** The part of the run state the session accumulates. */
+interface RunProgress {
+  done: number;
+  total: number;
+  error: RunState['error'];
+  stale: boolean;
+  refused: string[];
 }
 
 /**
- * Creates the panel wiring of one episode: start and stop a run, and keep the
- * hint for the session. The view is per tab: it is seeded from the saved
- * default but the panel switch does not write it back. The panel is attached
- * after it is created, so the actions and the view reach it through one
- * binding.
+ * Creates the panel wiring of one episode: it owns the per-tab model, runs the
+ * episode on the popup's requests, and keeps the state the popup reads.
  */
 export function createSession({
   episode,
@@ -46,87 +66,167 @@ export function createSession({
   now = Date.now,
 }: SessionOptions): Session {
   let panel: Panel | null = null;
-  let kept = false;
   let running: AbortController | null = null;
-
-  const view: RunView = {
-    showParagraph: (translation) => panel?.showParagraph(translation),
-    showProgress: (done, total) => panel?.showProgress(done, total),
-    showRefused: (id) => panel?.showRefused(id),
-    showStale: (record) => {
-      if (!kept) {
-        panel?.showStale(record);
-      }
-    },
-    showError: (code) => panel?.showError(code),
+  let view: ViewMode = initialView;
+  let model: ModelChoice | null = null;
+  let modelSeeded = false;
+  let badge: BadgeState | null = null;
+  const progress: RunProgress = {
+    done: 0,
+    total: episode.paragraphs.length,
+    error: null,
+    stale: false,
+    refused: [],
   };
 
-  /** Returns the active model, or asks for a key and returns null (TR-38). */
-  async function activeModelOrPrompt(): Promise<ModelChoice | null> {
-    const active = (await stores.settings.read())?.activeModel ?? null;
-    const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
-    if (hint === null || !hint.present) {
-      panel?.showKeyPrompt();
-      await send({ type: 'openOptions' });
-      return null;
+  /** The per-tab model, read once from the settings default. */
+  async function activeModel(): Promise<ModelChoice | null> {
+    if (!modelSeeded) {
+      model = (await stores.settings.read())?.activeModel ?? null;
+      modelSeeded = true;
     }
-    return active;
+    return model;
   }
 
-  /** Starts a run, or asks for a key first (TR-38). */
-  async function start(refresh: boolean): Promise<void> {
+  /** Re-reads the stored decision, so the stale state and the badge stay current. */
+  async function syncStale(): Promise<void> {
+    const key = episodeRecordKey({
+      kind: 'translation',
+      workId: episode.workId,
+      episodeId: episode.episodeId,
+    });
+    const record = await stores.episodes.readTranslation(key);
+    const decision = decideStoredTranslation({
+      record,
+      sourceFingerprint: sourceFingerprint(episode),
+    });
+    progress.stale = decision.kind === 'hit' && decision.stale;
+  }
+
+  /** Sets the toolbar badge for this tab, once per state. */
+  function setBadge(state: BadgeState): void {
+    if (badge === state) {
+      return;
+    }
+    badge = state;
+    send({ type: 'setBadge', state }).catch(() => undefined);
+  }
+
+  const runView: RunView = {
+    showParagraph: (translation) => panel?.showParagraph(translation),
+    showRefused: (id) => {
+      progress.refused.push(id);
+      panel?.showRefused(id);
+    },
+    showProgress: (done, total) => {
+      progress.done = done;
+      progress.total = total;
+    },
+    showStale: () => {
+      progress.stale = true;
+      setBadge('stale');
+    },
+    showError: (code) => {
+      progress.error = code;
+    },
+  };
+
+  /** Runs the episode, or asks for a key first (TR-38). */
+  async function startRun(refresh: boolean): Promise<void> {
     if (running !== null) {
       return;
     }
     const controller = new AbortController();
     running = controller;
+    progress.error = null;
+    progress.refused.length = 0;
     try {
-      const active = await activeModelOrPrompt();
-      if (active === null || controller.signal.aborted) {
+      const active = await activeModel();
+      const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
+      if (active === null || hint === null || !hint.present) {
+        await send({ type: 'openOptions' });
         return;
       }
+      setBadge('running');
       await runEpisode(episode, {
-        settings: stores.settings,
         catalogs: stores.catalogs,
         episodes: stores.episodes,
         send,
-        view,
-        catalogEnabled: true,
+        activeModel: active,
+        view: runView,
         now,
         signal: controller.signal,
         refresh,
       });
     } catch {
-      panel?.showError('provider');
+      progress.error = 'provider';
     } finally {
-      running = null;
+      try {
+        await syncStale().catch(() => undefined);
+        setBadge(progress.stale ? 'stale' : 'idle');
+      } finally {
+        running = null;
+      }
     }
   }
 
-  const actions: PanelActions = {
-    translate() {
-      void start(false);
-    },
-    stop() {
-      running?.abort();
-    },
-    refresh() {
-      void start(true);
-    },
-    keep() {
-      kept = true;
-    },
-    setView(next) {
-      panel?.setView(next);
-    },
-  };
+  /** The state the popup reads. */
+  async function snapshot(): Promise<RunState> {
+    const active = await activeModel();
+    const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
+    const catalog = await stores.catalogs.read(episode.workId);
+    return {
+      running: running !== null,
+      done: progress.done,
+      total: progress.total,
+      error: progress.error,
+      stale: progress.stale,
+      view,
+      model: active,
+      refused: [...progress.refused],
+      keyPresent: hint?.present ?? false,
+      catalogName: catalog?.name ?? null,
+    };
+  }
 
   return {
-    actions,
     initialView,
     attach(next) {
       panel = next;
-      return view;
+      panel.setView(view);
+    },
+    async load() {
+      const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
+      progress.stale = decision.kind === 'hit' && decision.stale;
+      setBadge(progress.stale ? 'stale' : 'idle');
+    },
+    async handle(message) {
+      const parsed = SessionRequestSchema.safeParse(message);
+      if (!parsed.success) {
+        return undefined;
+      }
+      const request: SessionRequest = parsed.data;
+      switch (request.type) {
+        case 'startRun':
+          void startRun(false);
+          return { type: 'ack' };
+        case 'stopRun':
+          running?.abort();
+          return { type: 'ack' };
+        case 'refreshRun':
+          void startRun(true);
+          return { type: 'ack' };
+        case 'setView':
+          view = request.view;
+          panel?.setView(view);
+          return { type: 'ack' };
+        case 'setModel':
+          model = request.model;
+          modelSeeded = true;
+          return { type: 'ack' };
+        case 'readRunState':
+          return { type: 'runState', state: await snapshot() };
+      }
     },
   };
 }

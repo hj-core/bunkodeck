@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
 import type { ParagraphPart } from '@/domain/types';
-import { episodeBody, kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
+import { episodeBody, episodeParagraphs, kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
@@ -171,4 +171,16 @@ test('TestEpisodeBody_Fixture_Read_ReturnsBody', () => {
 // TR-10: a page without the body reads null.
 test('TestEpisodeBody_EmptyDocument_Read_Null', () => {
   expect(episodeBody(pageAt(''))).toBeNull();
+});
+
+// TR-10: the body paragraph elements are read in document order.
+test('TestEpisodeParagraphs_Fixture_Read_ReturnsParagraphs', () => {
+  const paragraphs = episodeParagraphs(pageAt(fixture));
+  expect(paragraphs.length).toBeGreaterThan(0);
+  expect(paragraphs[0]?.tagName).toBe('P');
+});
+
+// TR-10: a page without the body reads no paragraphs.
+test('TestEpisodeParagraphs_EmptyDocument_Read_Empty', () => {
+  expect(episodeParagraphs(pageAt(''))).toEqual([]);
 });

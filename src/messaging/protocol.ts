@@ -142,6 +142,17 @@ export const ListModelsReplySchema = z.object({
 /** A request that opens the options page from a context that cannot. */
 export const OpenOptionsRequestSchema = z.object({ type: z.literal('openOptions') });
 
+/** The badge states of the toolbar icon (TR-45). */
+export const BadgeStateSchema = z.enum(['idle', 'running', 'stale']);
+
+/** The badge state of the toolbar icon. */
+export type BadgeState = z.infer<typeof BadgeStateSchema>;
+
+export const SetBadgeRequestSchema = z.object({
+  type: z.literal('setBadge'),
+  state: BadgeStateSchema,
+});
+
 /** The reply to a request that only writes. */
 export const AckReplySchema = z.object({ type: z.literal('ack') });
 
@@ -162,6 +173,7 @@ export const RequestSchema = z.discriminatedUnion('type', [
   ListProvidersRequestSchema,
   ListModelsRequestSchema,
   OpenOptionsRequestSchema,
+  SetBadgeRequestSchema,
 ]);
 
 /** Every reply the extension returns, grouped in the request order. */
@@ -183,3 +195,56 @@ export type Request = z.infer<typeof RequestSchema>;
 
 /** One reply. */
 export type Reply = z.infer<typeof ReplySchema>;
+
+/** The state of the run in one tab. */
+export const RunStateSchema = z.object({
+  running: z.boolean(),
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  error: TranslationErrorCodeSchema.nullable(),
+  stale: z.boolean(),
+  view: z.enum(['bilingual', 'translation', 'original']),
+  model: ModelChoiceSchema.nullable(),
+  refused: z.array(z.string().min(1)),
+  keyPresent: z.boolean(),
+  catalogName: z.string().nullable(),
+});
+
+/** The state of the run in one tab. */
+export type RunState = z.infer<typeof RunStateSchema>;
+
+export const StartRunRequestSchema = z.object({ type: z.literal('startRun') });
+export const StopRunRequestSchema = z.object({ type: z.literal('stopRun') });
+export const RefreshRunRequestSchema = z.object({ type: z.literal('refreshRun') });
+export const SetViewRequestSchema = z.object({
+  type: z.literal('setView'),
+  view: z.enum(['bilingual', 'translation', 'original']),
+});
+export const SetModelRequestSchema = z.object({
+  type: z.literal('setModel'),
+  model: ModelChoiceSchema,
+});
+export const ReadRunStateRequestSchema = z.object({ type: z.literal('readRunState') });
+export const RunStateReplySchema = z.object({ type: z.literal('runState'), state: RunStateSchema });
+
+/** Every request to the content script. */
+export const SessionRequestSchema = z.discriminatedUnion('type', [
+  StartRunRequestSchema,
+  StopRunRequestSchema,
+  RefreshRunRequestSchema,
+  SetViewRequestSchema,
+  SetModelRequestSchema,
+  ReadRunStateRequestSchema,
+]);
+
+/** The reply to a session request. */
+export const SessionReplySchema = z.discriminatedUnion('type', [
+  AckReplySchema,
+  RunStateReplySchema,
+]);
+
+/** One request to the content script. */
+export type SessionRequest = z.infer<typeof SessionRequestSchema>;
+
+/** One reply from the content script. */
+export type SessionReply = z.infer<typeof SessionReplySchema>;

@@ -15,7 +15,6 @@ export const copy = {
   keyPrompt: '請先設定 API 金鑰。', // C-27
   refused: '此段無法翻譯。', // C-28
   refresh: '重新翻譯', // C-31
-  keep: '保留', // C-35
   sourceChanged: '原文已更新', // C-36
 } as const;
 

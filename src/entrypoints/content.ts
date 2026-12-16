@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
-import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { episodeBody, kakuyomuAdapter } from '@/adapters/kakuyomu';
+import { episodeBody, episodeParagraphs, kakuyomuAdapter } from '@/adapters/kakuyomu';
 import { createPanel } from '@/content/panel';
 import { createSession } from '@/content/session';
 import { type Reply, ReplySchema, type Request } from '@/messaging/protocol';
@@ -12,10 +11,11 @@ import { createSettingsStore } from '@/storage/settings';
 
 export default defineContentScript({
   matches: ['https://kakuyomu.jp/works/*/episodes/*'],
-  async main(ctx) {
+  async main() {
     if (!kakuyomuAdapter.match(location.href)) {
       return;
     }
+    const episode = kakuyomuAdapter.parse(document);
     const area = chromeStorageArea(browser.storage.local);
     const stores = {
       settings: createSettingsStore(area),
@@ -24,7 +24,7 @@ export default defineContentScript({
     };
     const saved = await stores.settings.read();
     const session = createSession({
-      episode: kakuyomuAdapter.parse(document),
+      episode,
       stores,
       initialView: saved?.view ?? 'bilingual',
       async send(request: Request): Promise<Reply> {
@@ -32,21 +32,15 @@ export default defineContentScript({
         return ReplySchema.parse(reply);
       },
     });
-    const ui = await createShadowRootUi(ctx, {
-      name: 'bunkodeck-panel',
-      position: 'inline',
-      anchor: 'body',
-      onMount(container) {
-        const panel = createPanel({
-          actions: session.actions,
-          initialView: session.initialView,
-          original: episodeBody(document),
-        });
-        session.attach(panel);
-        container.append(panel.element);
-        return panel;
-      },
+    const paragraphs = episodeParagraphs(document);
+    const panel = createPanel({
+      host: (id) => paragraphs[Number(id.slice(id.lastIndexOf(':') + 1))] ?? null,
+      body: episodeBody(document),
+      initialView: session.initialView,
     });
-    ui.mount();
+    session.attach(panel);
+    document.body.append(panel.element);
+    browser.runtime.onMessage.addListener((message: unknown) => session.handle(message));
+    await session.load();
   },
 });

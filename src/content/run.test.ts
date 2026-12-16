@@ -6,9 +6,8 @@ import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
-import { createSettingsStore } from '@/storage/settings';
 import type { RunDeps, RunView } from './run';
-import { runEpisode } from './run';
+import { injectStored, runEpisode } from './run';
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
@@ -97,15 +96,11 @@ interface Harness {
 }
 
 function harness(initial: Record<string, unknown> = {}): Harness {
-  const area = memoryArea({
-    settings: { version: 1, activeModel: model, view: 'bilingual' },
-    ...initial,
-  });
+  const area = memoryArea(initial);
   const view = recordingView();
   const requests: Request[] = [];
   const replies: Reply[] = [];
   const runDeps: RunDeps = {
-    settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
     send(request) {
@@ -117,7 +112,7 @@ function harness(initial: Record<string, unknown> = {}): Harness {
       return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
     },
     view,
-    catalogEnabled: true,
+    activeModel: model,
     now: () => 1000,
   };
   return { area, runDeps, view, requests, replies };
@@ -329,16 +324,26 @@ test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
   expect(h.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
 });
 
-// TR-21: no active model is reported as an error and sends nothing.
-test('TestRunEpisode_NoActiveModel_Handled_Error', async () => {
-  const h = harness({ settings: { version: 1, activeModel: null, view: 'bilingual' } });
-  await runEpisode(episode, h.runDeps);
-  expect(h.view.errors).toEqual(['provider']);
-  expect(h.requests).toEqual([]);
+// TR-28: the load path injects a stored translation and reports the decision.
+test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeTranslation(translation(['202:0'], sourceFingerprint(episode)));
+  const decision = await injectStored(episode, { episodes: h.runDeps.episodes, view: h.view });
+  expect(decision).toMatchObject({ kind: 'hit', stale: false });
+  expect(h.view.shown).toEqual(['202:0']);
 });
 
-// TR-14, TR-42: the stored catalog is in the prompt, and the session toggle removes it.
-test('TestRunEpisode_CatalogAndToggle_Prompt_IncludesOrDropsRules', async () => {
+// TR-28: the load path reports a miss and injects nothing.
+test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
+  const h = harness();
+  await expect(
+    injectStored(episode, { episodes: h.runDeps.episodes, view: h.view }),
+  ).resolves.toEqual({ kind: 'miss' });
+  expect(h.view.shown).toEqual([]);
+});
+
+// TR-14: the stored catalog is in the prompt.
+test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
   const catalog: Catalog = {
     version: 1,
     workId: '101',
@@ -348,17 +353,11 @@ test('TestRunEpisode_CatalogAndToggle_Prompt_IncludesOrDropsRules', async () => 
     notes: ['備註'],
     updatedAtMs: 1,
   };
-  const on = harness({ 'catalog:101': catalog });
-  on.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, on.runDeps);
-  expect(promptOf(on.requests[0])).toContain('魔導 → 魔法');
-  expect(promptOf(on.requests[0])).toContain('冷靜');
-
-  const off = harness({ 'catalog:101': catalog });
-  off.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, { ...off.runDeps, catalogEnabled: false });
-  expect(promptOf(off.requests[0])).not.toContain('魔導 → 魔法');
-  expect(promptOf(off.requests[0])).not.toContain('冷靜');
+  const h = harness({ 'catalog:101': catalog });
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  expect(promptOf(h.requests[0])).toContain('魔導 → 魔法');
+  expect(promptOf(h.requests[0])).toContain('冷靜');
 });
 
 // TR-13: the 3 paragraphs before a batch are sent as context.

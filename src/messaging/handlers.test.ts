@@ -37,12 +37,16 @@ const translation: StoredTranslation = {
 };
 
 /** Dependencies over an area, with a recorded provider gateway. */
-function deps(
-  area = memoryArea(),
-): MessageDeps & { modelCalls: string[]; cancels: string[]; options: { calls: number } } {
+function deps(area = memoryArea()): MessageDeps & {
+  modelCalls: string[];
+  cancels: string[];
+  options: { calls: number };
+  badges: string[];
+} {
   const modelCalls: string[] = [];
   const cancels: string[] = [];
   const options = { calls: 0 };
+  const badges: string[] = [];
   const providers: ProviderGateway = {
     list: () => [OPENCODE_GO_PROFILE],
     listModels(provider) {
@@ -60,12 +64,17 @@ function deps(
     modelCalls,
     cancels,
     options,
+    badges,
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
     providers,
     openOptions() {
       options.calls += 1;
+      return Promise.resolve();
+    },
+    setBadge(state, tabId) {
+      badges.push(`${state}:${String(tabId)}`);
       return Promise.resolve();
     },
   };
@@ -235,6 +244,15 @@ test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {
     type: 'ack',
   });
   expect(messageDeps.options.calls).toBe(1);
+});
+
+// TR-45: the badge request routes with the sender's tab.
+test('TestHandleMessage_SetBadge_Routed_Ack', async () => {
+  const messageDeps = deps();
+  await expect(
+    handleMessage({ type: 'setBadge', state: 'stale' }, messageDeps, 7),
+  ).resolves.toEqual({ type: 'ack' });
+  expect(messageDeps.badges).toEqual(['stale:7']);
 });
 
 // TR-06: an unknown message is ignored.

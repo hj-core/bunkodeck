@@ -14,7 +14,6 @@ const cases: Array<[string, string, string]> = [
   ['KeyPrompt', copy.keyPrompt, '請先設定 API 金鑰。'],
   ['Refused', copy.refused, '此段無法翻譯。'],
   ['Refresh', copy.refresh, '重新翻譯'],
-  ['Keep', copy.keep, '保留'],
   ['SourceChanged', copy.sourceChanged, '原文已更新'],
 ];
 

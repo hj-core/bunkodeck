@@ -1,5 +1,5 @@
 import type { TranslationErrorCode } from '@/domain/errors';
-import type { CatalogStore, EpisodeStore, ProviderMessage, SettingsStore } from '@/domain/ports';
+import type { CatalogStore, EpisodeStore, ProviderMessage } from '@/domain/ports';
 import type {
   Catalog,
   Episode,
@@ -11,7 +11,11 @@ import type {
 import type { Reply, Request } from '@/messaging/protocol';
 import { batchParagraphs, contextBefore } from '@/pipeline/batch';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
-import { decideCheckpointResume, decideStoredTranslation } from '@/pipeline/lookup';
+import {
+  decideCheckpointResume,
+  decideStoredTranslation,
+  type StoredTranslationDecision,
+} from '@/pipeline/lookup';
 import { buildPrompt, followUpMissing } from '@/pipeline/prompt';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import { validateReply } from '@/pipeline/validate';
@@ -32,14 +36,13 @@ export interface RunView {
 
 /** What a run needs from the outside. */
 export interface RunDeps {
-  settings: SettingsStore;
   catalogs: CatalogStore;
   episodes: EpisodeStore;
   /** Sends one request to the service worker. */
   send: (request: Request) => Promise<Reply>;
   view: RunView;
-  /** Whether the catalog applies for this session (TR-42). */
-  catalogEnabled: boolean;
+  /** The model of this tab, which the session owns (TR-21). */
+  activeModel: ModelChoice;
   /** Re-runs the episode with the current catalog and model (FR-CACHE-04). */
   refresh?: boolean;
   /** Stops the run between batches. */
@@ -152,23 +155,52 @@ async function translateBatchWithFollowUp(
   return { kind: 'ok', translations };
 }
 
-/**
- * Injects a stored translation and its stale hint; returns whether one was
- * stored.
- */
-async function injectStored(deps: RunDeps, key: string, fingerprint: string): Promise<boolean> {
-  const record = await deps.episodes.readTranslation(key);
-  const decision = decideStoredTranslation({ record, sourceFingerprint: fingerprint });
+/** What a stored-translation injection needs. */
+export interface StoredDeps {
+  episodes: EpisodeStore;
+  view: RunView;
+}
+
+/** Reads and decides the stored translation of one key, without showing it. */
+async function storedDecision(
+  episodes: EpisodeStore,
+  key: string,
+  fingerprint: string,
+): Promise<StoredTranslationDecision> {
+  const record = await episodes.readTranslation(key);
+  return decideStoredTranslation({ record, sourceFingerprint: fingerprint });
+}
+
+/** Shows a stored translation and its stale hint, if there is one. */
+function showStored(view: RunView, decision: StoredTranslationDecision): void {
   if (decision.kind === 'miss') {
-    return false;
+    return;
   }
   for (const translation of decision.record.paragraphs) {
-    deps.view.showParagraph(translation);
+    view.showParagraph(translation);
   }
   if (decision.stale) {
-    deps.view.showStale(decision.record);
+    view.showStale(decision.record);
   }
-  return true;
+}
+
+/**
+ * Injects the stored translation of an episode on load, if any, and returns the
+ * decision so the caller can set the badge (TR-28).
+ */
+export async function injectStored(
+  episode: Episode,
+  deps: StoredDeps,
+): Promise<StoredTranslationDecision> {
+  const fingerprint = sourceFingerprint(episode);
+  const key = episodeRecordKey({
+    kind: 'translation',
+    workId: episode.workId,
+    episodeId: episode.episodeId,
+  });
+  const decision = await storedDecision(deps.episodes, key, fingerprint);
+  showStored(deps.view, decision);
+  return decision;
 }
 
 /** The paragraphs a matching checkpoint already holds, injected again after a reload. */
@@ -271,18 +303,17 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     episodeId: episode.episodeId,
   });
 
-  if (deps.refresh !== true && (await injectStored(deps, translationKey, fingerprint))) {
-    return;
+  if (deps.refresh !== true) {
+    const decision = await storedDecision(deps.episodes, translationKey, fingerprint);
+    showStored(deps.view, decision);
+    if (decision.kind === 'hit') {
+      return;
+    }
   }
 
-  const settings = await deps.settings.read();
-  const activeModel = settings?.activeModel ?? null;
-  if (activeModel === null) {
-    deps.view.showError('provider');
-    return;
-  }
+  const activeModel = deps.activeModel;
 
-  const catalogRecord = deps.catalogEnabled ? await deps.catalogs.read(episode.workId) : null;
+  const catalogRecord = await deps.catalogs.read(episode.workId);
   const catalog = catalogRecord ?? emptyCatalog(episode.workId);
   const translated =
     deps.refresh === true

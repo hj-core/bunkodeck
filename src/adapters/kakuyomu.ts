@@ -20,6 +20,11 @@ export function episodeBody(document: Document): HTMLElement | null {
   return document.querySelector<HTMLElement>(SELECTORS.body);
 }
 
+/** The body paragraph elements, in document order. */
+export function episodeParagraphs(document: Document): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(SELECTORS.bodyParagraph)];
+}
+
 /** Parses a Kakuyomu episode URL, or returns null when it is not one. */
 export function parseEpisodeUrl(url: string): EpisodeUrl | null {
   if (!URL.canParse(url)) {

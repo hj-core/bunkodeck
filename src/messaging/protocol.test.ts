@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ReplySchema, RequestSchema } from './protocol';
+import { ReplySchema, RequestSchema, SessionReplySchema, SessionRequestSchema } from './protocol';
 
 const catalog = {
   version: 1,
@@ -38,6 +38,7 @@ const requests: Array<[string, unknown]> = [
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'openai' }],
   ['OpenOptions', { type: 'openOptions' }],
+  ['SetBadge', { type: 'setBadge', state: 'stale' }],
 ];
 
 // TR-06: every request shape parses.
@@ -83,4 +84,40 @@ const replies: Array<[string, unknown]> = [
 // TR-06: every reply shape parses.
 test.each(replies)('TestReplySchema_%s_Parsed_Accepted', (_case, reply) => {
   expect(ReplySchema.safeParse(reply).success).toBe(true);
+});
+
+const sessionRequests: Array<[string, unknown]> = [
+  ['Start', { type: 'startRun' }],
+  ['Stop', { type: 'stopRun' }],
+  ['Refresh', { type: 'refreshRun' }],
+  ['SetView', { type: 'setView', view: 'original' }],
+  ['SetModel', { type: 'setModel', model: { provider: 'opencode-go', model: 'm1' } }],
+  ['ReadRunState', { type: 'readRunState' }],
+];
+
+// TR-06: every session request shape parses.
+test.each(sessionRequests)('TestSessionRequestSchema_%s_Parsed_Accepted', (_case, request) => {
+  expect(SessionRequestSchema.safeParse(request).success).toBe(true);
+});
+
+// TR-06: a worker request is not a session request.
+test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
+  expect(SessionRequestSchema.safeParse({ type: 'readSettings' }).success).toBe(false);
+});
+
+// TR-06: the run-state reply parses.
+test('TestSessionReplySchema_RunState_Parsed_Accepted', () => {
+  const state = {
+    running: false,
+    done: 0,
+    total: 0,
+    error: null,
+    stale: false,
+    view: 'bilingual',
+    model: null,
+    refused: [],
+    keyPresent: false,
+    catalogName: null,
+  };
+  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(true);
 });

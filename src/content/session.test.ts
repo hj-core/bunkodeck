@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import type { Episode, StoredTranslation } from '@/domain/types';
+import type { Episode, ModelChoice, StoredTranslation } from '@/domain/types';
 import type { Reply, Request } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
@@ -9,7 +9,7 @@ import { createSettingsStore } from '@/storage/settings';
 import type { Panel } from './panel';
 import { createSession, type SessionStores } from './session';
 
-const model = { provider: 'opencode-go' as const, model: 'm1' };
+const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
 const episode: Episode = {
   workId: '101',
@@ -18,11 +18,11 @@ const episode: Episode = {
   paragraphs: [{ id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
 };
 
-const stored: StoredTranslation = {
+const stale: StoredTranslation = {
   version: 2,
   workId: '101',
   episodeId: '202',
-  sourceFingerprint: 'a1b2c3d4e5f60718',
+  sourceFingerprint: 'ffffffffffffffff',
   paragraphs: [{ id: '202:0', text: '旧訳' }],
   translatedBy: model,
   updatedAtMs: 1,
@@ -38,38 +38,23 @@ function stores(area = memoryArea()): SessionStores {
 }
 
 /** A panel that records what it shows. */
-function fakePanel(): Panel & {
-  shown: string[];
-  stale: string[];
-  views: string[];
-  errors: string[];
-} {
+function fakePanel(): Panel & { shown: string[]; refusedIds: string[]; views: string[] } {
   const shown: string[] = [];
-  const stale: string[] = [];
+  const refusedIds: string[] = [];
   const views: string[] = [];
-  const errors: string[] = [];
   return {
     shown,
-    stale,
+    refusedIds,
     views,
-    errors,
-    element: document.createElement('section'),
+    element: document.createElement('div'),
     setView(view) {
       views.push(view);
-    },
-    showKeyPrompt() {
-      views.push('key');
     },
     showParagraph(value) {
       shown.push(value.id);
     },
-    showProgress() {},
-    showRefused() {},
-    showStale(record) {
-      stale.push(record.episodeId);
-    },
-    showError(code) {
-      errors.push(code);
+    showRefused(id) {
+      refusedIds.push(id);
     },
   };
 }
@@ -79,151 +64,181 @@ function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-// TR-38: with no key, Translate shows C-27 and opens the options page, with no batch.
-test('TestSessionTranslate_NoKey_Prompted_OpensOptions', async () => {
-  const sent: Request[] = [];
-  const session = createSession({
-    episode,
-    stores: stores(),
-    initialView: 'bilingual',
-    send: (request) => {
-      sent.push(request);
-      return Promise.resolve({ type: 'ack' });
-    },
-  });
-  const panel = fakePanel();
-  session.attach(panel);
-  session.actions.translate();
-  await flush();
-  expect(panel.views).toEqual(['key']);
-  expect(sent).toEqual([{ type: 'openOptions' }]);
-});
+/** What the session sent. */
+interface Sent {
+  requests: Request[];
+  replies: Array<Reply | Promise<Reply>>;
+  badges: string[];
+}
 
-// FR-TRANS-01: with a key, Translate runs the episode and injects its paragraph.
-test('TestSessionTranslate_KeySaved_Runs_ShowsParagraph', async () => {
-  const area = memoryArea();
+/** One session over a memory area, with a recording panel. */
+function harness(initial: Record<string, unknown> = {}) {
+  const area = memoryArea(initial);
   const sessionStores = stores(area);
-  await sessionStores.settings.write({ version: 1, activeModel: model, view: 'bilingual' });
-  await sessionStores.settings.writeKey('opencode-go', 'sk-secret-1234');
-  const sent: Request[] = [];
+  const sent: Sent = { requests: [], replies: [], badges: [] };
   const session = createSession({
     episode,
     stores: sessionStores,
     initialView: 'bilingual',
-    send: (request) => {
-      sent.push(request);
-      return Promise.resolve(
-        request.type === 'translateBatch'
-          ? {
-              type: 'batch',
-              requestId: request.requestId,
-              translations: [{ id: '202:0', text: '訳' }],
-            }
-          : { type: 'ack' },
-      );
+    now: () => 1000,
+    send(request) {
+      sent.requests.push(request);
+      if (request.type === 'setBadge') {
+        sent.badges.push(request.state);
+        return Promise.resolve({ type: 'ack' });
+      }
+      if (request.type === 'openOptions') {
+        return Promise.resolve({ type: 'ack' });
+      }
+      const reply = sent.replies.shift();
+      return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
     },
   });
   const panel = fakePanel();
   session.attach(panel);
-  session.actions.translate();
-  await flush();
-  expect(panel.shown).toEqual(['202:0']);
-  expect(sent.map((request) => request.type)).toContain('translateBatch');
-});
+  return { area, session, sent, panel, stores: sessionStores };
+}
 
-// TR-43: a second Translate while one runs is ignored.
-test('TestSessionTranslate_SecondClick_Ignored_OneBatch', async () => {
-  const area = memoryArea();
-  const sessionStores = stores(area);
+/** Saves a model and a key. */
+async function withKey(sessionStores: SessionStores): Promise<void> {
   await sessionStores.settings.write({ version: 1, activeModel: model, view: 'bilingual' });
   await sessionStores.settings.writeKey('opencode-go', 'sk-secret-1234');
-  const sent: Request[] = [];
+}
+
+// TR-38: with no key, Start sends the options open and no batch.
+test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
+  const h = harness();
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  const types = h.sent.requests.map((request) => request.type);
+  expect(types).toContain('openOptions');
+  expect(types).not.toContain('translateBatch');
+});
+
+// FR-TRANS-01: with a key, Start runs and injects.
+test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
+  const h = harness();
+  await withKey(h.stores);
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  expect(h.panel.shown).toEqual(['202:0']);
+  expect(h.sent.badges).toEqual(['running', 'idle']);
+});
+
+// TR-43: a second Start while one runs is ignored.
+test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
+  const h = harness();
+  await withKey(h.stores);
   let complete: (reply: Reply) => void = () => {};
-  const pending = new Promise<Reply>((resolve) => {
-    complete = resolve;
-  });
-  const session = createSession({
-    episode,
-    stores: sessionStores,
-    initialView: 'bilingual',
-    send: (request) => {
-      sent.push(request);
-      return request.type === 'translateBatch' ? pending : Promise.resolve({ type: 'ack' });
-    },
-  });
-  session.attach(fakePanel());
-  session.actions.translate();
-  session.actions.translate();
+  h.sent.replies.push(
+    new Promise<Reply>((resolve) => {
+      complete = resolve;
+    }),
+  );
+  await h.session.handle({ type: 'startRun' });
+  await h.session.handle({ type: 'startRun' });
   await flush();
-  expect(sent.filter((request) => request.type === 'translateBatch')).toHaveLength(1);
+  expect(h.sent.requests.filter((request) => request.type === 'translateBatch')).toHaveLength(1);
   complete({ type: 'batch', requestId: '202:0', translations: [] });
   await flush();
 });
 
-// FR-CACHE-04: Keep suppresses the stale hint for the session.
-test('TestSessionKeep_AfterKeep_StaleShown_Suppressed', () => {
-  const session = createSession({
-    episode,
-    stores: stores(),
-    initialView: 'bilingual',
-    send: () => Promise.resolve({ type: 'ack' }),
-  });
-  const panel = fakePanel();
-  const view = session.attach(panel);
-  view.showStale(stored);
-  session.actions.keep();
-  view.showStale(stored);
-  expect(panel.stale).toEqual(['202']);
+// FR-VIEW-01: a view request is applied to the panel.
+test('TestSessionHandle_SetView_Applied_Panel', async () => {
+  const h = harness();
+  await h.session.handle({ type: 'setView', view: 'original' });
+  expect(h.panel.views).toEqual(['bilingual', 'original']);
 });
 
-// FR-VIEW-01: a view change applies to the panel for this tab only.
-test('TestSessionSetView_Original_Applied_PerTab', async () => {
-  const area = memoryArea();
-  const sessionStores = stores(area);
-  const session = createSession({
-    episode,
-    stores: sessionStores,
-    initialView: 'bilingual',
-    send: () => Promise.resolve({ type: 'ack' }),
-  });
-  const panel = fakePanel();
-  session.attach(panel);
-  session.actions.setView('original');
-  await flush();
-  expect(panel.views).toEqual(['original']);
-  await expect(sessionStores.settings.read()).resolves.toBeNull();
+// FR-KEY-05: a model set for the tab is reported without a settings read.
+test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
+  const h = harness();
+  await h.session.handle({ type: 'setModel', model });
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { model } });
 });
 
-// FR-ERR-01: a failed run shows C-12.
-test('TestSessionTranslate_SendRejects_Shown_Error', async () => {
-  const area = memoryArea();
-  const sessionStores = stores(area);
-  await sessionStores.settings.write({ version: 1, activeModel: model, view: 'bilingual' });
-  await sessionStores.settings.writeKey('opencode-go', 'sk-secret-1234');
-  const session = createSession({
-    episode,
-    stores: sessionStores,
-    initialView: 'bilingual',
-    send: () => Promise.reject(new Error('boom')),
+// TR-31: the run state reports progress after a run.
+test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
+  const h = harness();
+  await withKey(h.stores);
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
   });
-  const panel = fakePanel();
-  session.attach(panel);
-  session.actions.translate();
+  await h.session.handle({ type: 'startRun' });
   await flush();
-  expect(panel.errors).toEqual(['provider']);
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { done: 1, total: 1, running: false } });
 });
 
-// FR-ERR-01: a failed options open is reported.
-test('TestSessionTranslate_NoKeySendRejects_Shown_Error', async () => {
-  const session = createSession({
-    episode,
-    stores: stores(),
-    initialView: 'bilingual',
-    send: () => Promise.reject(new Error('boom')),
-  });
-  const panel = fakePanel();
-  session.attach(panel);
-  session.actions.translate();
+// TR-28: a stale stored translation is injected on load and badged.
+test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
+  const h = harness();
+  await h.stores.episodes.writeTranslation(stale);
+  await h.session.load();
+  expect(h.panel.shown).toEqual(['202:0']);
+  expect(h.sent.badges).toEqual(['stale']);
+});
+
+// TR-06: a worker request is not a session message.
+test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
+  const h = harness();
+  await expect(h.session.handle({ type: 'readSettings' })).resolves.toBeUndefined();
+});
+
+// TR-07: Stop aborts the in-flight request and cancels it in the worker.
+test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
+  const h = harness();
+  await withKey(h.stores);
+  let complete: (reply: Reply) => void = () => {};
+  h.sent.replies.push(
+    new Promise<Reply>((resolve) => {
+      complete = resolve;
+    }),
+  );
+  await h.session.handle({ type: 'startRun' });
   await flush();
-  expect(panel.errors).toEqual(['provider']);
+  await h.session.handle({ type: 'stopRun' });
+  expect(h.sent.requests.map((request) => request.type)).toContain('cancel');
+  complete({ type: 'batch', requestId: '202:0', translations: [] });
+  await flush();
+});
+
+// FR-CACHE-04: Refresh re-runs a stored hit.
+test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
+  const h = harness();
+  await withKey(h.stores);
+  await h.stores.episodes.writeTranslation(stale);
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '新訳' }],
+  });
+  await h.session.handle({ type: 'refreshRun' });
+  await flush();
+  expect(h.sent.requests.map((request) => request.type)).toContain('translateBatch');
+  expect(h.panel.shown).toEqual(['202:0']);
+});
+
+// TR-45: a refresh of a stale record returns the badge to idle.
+test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
+  const h = harness();
+  await withKey(h.stores);
+  await h.stores.episodes.writeTranslation(stale);
+  await h.session.load();
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '新訳' }],
+  });
+  await h.session.handle({ type: 'refreshRun' });
+  await flush();
+  expect(h.sent.badges.at(-1)).toBe('idle');
 });

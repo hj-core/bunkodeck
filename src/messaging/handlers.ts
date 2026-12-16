@@ -1,7 +1,7 @@
 import { TranslationError } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
 import type { ProviderGateway } from '@/providers/registry';
-import type { Reply, Request } from './protocol';
+import type { BadgeState, Reply, Request } from './protocol';
 import { RequestSchema } from './protocol';
 
 /** The stores and services a message can reach. */
@@ -12,6 +12,8 @@ export interface MessageDeps {
   providers: ProviderGateway;
   /** Opens the options page, which a content script cannot do itself. */
   openOptions: () => Promise<void>;
+  /** Sets the toolbar badge of one tab (TR-45). */
+  setBadge: (state: BadgeState, tabId: number | undefined) => Promise<void>;
 }
 
 /** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
@@ -37,6 +39,7 @@ async function translateBatch(
 export async function handleMessage(
   message: unknown,
   deps: MessageDeps,
+  tabId?: number,
 ): Promise<Reply | undefined> {
   const parsed = RequestSchema.safeParse(message);
   if (!parsed.success) {
@@ -81,6 +84,9 @@ export async function handleMessage(
       return { type: 'models', models: await deps.providers.listModels(request.provider) };
     case 'openOptions':
       await deps.openOptions();
+      return { type: 'ack' };
+    case 'setBadge':
+      await deps.setBadge(request.state, tabId);
       return { type: 'ack' };
   }
 }

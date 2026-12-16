@@ -11,6 +11,5 @@ test('TestContentScript_KakuyomuEpisode_Loaded_MountedPanel', async ({ extension
     route.fulfill({ path: fixturePath, contentType: 'text/html' }),
   );
   await page.goto(episodeUrl);
-  await expect(page.locator('bunkodeck-panel')).toBeAttached();
-  await expect(page.getByText('翻譯此章節')).toBeVisible();
+  await expect(page.locator('.bunkodeck')).toBeAttached();
 });

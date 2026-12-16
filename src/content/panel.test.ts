@@ -1,210 +1,140 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
 import type { TranslatedParagraph } from '@/domain/types';
-import type { PanelActions, ViewMode } from './panel';
-import { applyWritingMode, createPanel } from './panel';
+import { createPanel, type Panel, type ViewMode } from './panel';
 
-/** Actions that record their calls. */
-function recordingActions(): PanelActions & { calls: string[] } {
-  const calls: string[] = [];
-  return {
-    calls,
-    translate() {
-      calls.push('translate');
-    },
-    stop() {
-      calls.push('stop');
-    },
-    refresh() {
-      calls.push('refresh');
-    },
-    keep() {
-      calls.push('keep');
-    },
-    setView(view: ViewMode) {
-      calls.push(`view:${view}`);
-    },
-  };
-}
-
-/** The panel and its parts. */
-function setup(): {
-  panel: ReturnType<typeof createPanel>;
-  actions: ReturnType<typeof recordingActions>;
-  original: HTMLElement;
+/** The panel over two source paragraphs. */
+function setup(initialView: ViewMode = 'bilingual'): {
+  panel: Panel;
+  body: HTMLElement;
+  first: HTMLElement;
+  second: HTMLElement;
 } {
-  const actions = recordingActions();
-  const original = document.createElement('div');
-  document.body.append(original);
-  const panel = createPanel({ actions, initialView: 'bilingual', original });
+  const body = document.createElement('div');
+  document.body.replaceChildren();
+  const first = document.createElement('p');
+  first.id = '202:0';
+  const second = document.createElement('p');
+  second.id = '202:1';
+  body.append(first, second);
+  document.body.append(body);
+  const hosts = new Map([
+    ['202:0', first],
+    ['202:1', second],
+  ]);
+  const panel = createPanel({
+    host: (id) => hosts.get(id) ?? null,
+    body,
+    initialView,
+  });
   document.body.append(panel.element);
-  return { panel, actions, original };
+  return { panel, body, first, second };
 }
 
-/** Finds a button by its label. */
-function control(panel: ReturnType<typeof createPanel>, label: string): HTMLButtonElement {
-  const found = [...panel.element.querySelectorAll('button')].find(
-    (element) => element.textContent === label,
-  );
-  if (found === undefined) {
-    throw new Error(`no control ${label}`);
-  }
-  return found;
-}
+const translated: TranslatedParagraph = { id: '202:0', text: '訳文' };
 
-// FR-TRANS-01, TR-31, TR-32: Translate asks the content script to start.
-test('TestCreatePanel_Translate_Clicked_CallsAction', () => {
-  const { panel, actions } = setup();
-  control(panel, '翻譯此章節').click();
-  expect(actions.calls).toEqual(['translate']);
+// TR-40: a translation is injected right after its source paragraph.
+test('TestCreatePanel_ShowParagraph_Injected_AfterSource', () => {
+  const { panel, first } = setup();
+  panel.showParagraph(translated);
+  const block = first.nextElementSibling;
+  expect(block?.textContent).toBe('訳文');
+  expect((block as HTMLElement | null)?.dataset.id).toBe('202:0');
 });
 
-// FR-TRANS-04, TR-31: Stop asks the content script to stop.
-test('TestCreatePanel_Stop_Clicked_CallsAction', () => {
-  const { panel, actions } = setup();
-  control(panel, '停止翻譯').click();
-  expect(actions.calls).toEqual(['stop']);
+// TR-40: a repeated ID updates its block instead of adding another.
+test('TestCreatePanel_ShowParagraphTwice_Updated_OneBlock', () => {
+  const { panel } = setup();
+  panel.showParagraph(translated);
+  panel.showParagraph({ id: '202:0', text: '第二訳' });
+  expect(panel.element.ownerDocument.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
+  expect(document.querySelector('.bunkodeck-translation')?.textContent).toBe('第二訳');
 });
 
-// FR-VIEW-01, TR-31, TR-40: the original-only view hides the translation and keeps the original.
-test('TestCreatePanel_SetViewOriginal_Toggled_TranslationHidden', () => {
-  const { panel, original } = setup();
+// TR-40: a paragraph without a source element falls back to the body.
+test('TestCreatePanel_ShowParagraphWithoutHost_Appended_ToBody', () => {
+  const { panel, body } = setup();
+  panel.showParagraph({ id: '202:9', text: '孤立' });
+  expect(body.lastElementChild?.textContent).toBe('孤立');
+});
+
+// TR-41: the block copies its source paragraph's writing mode.
+test('TestCreatePanel_ShowParagraph_Copied_WritingMode', () => {
+  const { panel, first } = setup();
+  first.style.writingMode = 'vertical-rl';
+  panel.showParagraph(translated);
+  expect((first.nextElementSibling as HTMLElement | null)?.style.writingMode).toBe('vertical-rl');
+});
+
+// TR-40: original-only hides the translation, translation-only hides the source, bilingual shows both.
+test('TestCreatePanel_SetView_Toggled_HidesNamedText', () => {
+  const { panel, first } = setup();
+  panel.showParagraph(translated);
+  const block = first.nextElementSibling as HTMLElement;
   panel.setView('original');
-  const translations = panel.element.querySelector('.translations');
-  expect(translations?.classList).toContain('view-original');
-  expect((translations as HTMLElement | null)?.hidden).toBe(true);
-  expect(original.style.display).toBe('');
-});
-
-// FR-VIEW-01, TR-40: the translation-only view hides the original and keeps the translation.
-test('TestCreatePanel_SetViewTranslation_Toggled_OriginalHidden', () => {
-  const { panel, original } = setup();
+  expect(block.style.display).toBe('none');
+  expect(first.style.display).toBe('');
   panel.setView('translation');
-  expect(panel.element.querySelector('.translations')?.classList).not.toContain('view-original');
-  expect(original.style.display).toBe('none');
+  expect(block.style.display).toBe('');
+  expect(first.style.display).toBe('none');
+  panel.setView('bilingual');
+  expect(block.style.display).toBe('');
+  expect(first.style.display).toBe('');
 });
 
-// FR-VIEW-01: the bilingual view shows both.
-test('TestCreatePanel_SetViewBilingual_Toggled_BothShown', () => {
-  const { panel, original } = setup();
+// TR-40: a prior inline display is restored, not cleared.
+test('TestCreatePanel_SetViewWithPriorDisplay_Restored_Display', () => {
+  const { panel, first } = setup();
+  first.style.display = 'inline';
+  panel.showParagraph(translated);
   panel.setView('translation');
   panel.setView('bilingual');
-  expect(original.style.display).toBe('');
-  expect(panel.element.querySelector('.translations')?.classList).not.toContain('view-original');
+  expect(first.style.display).toBe('inline');
 });
 
-// FR-CACHE-04: the stale hint shows C-36 and Keep hides it.
-test('TestCreatePanel_ShowStale_Shown_KeepHidesIt', () => {
-  const { panel, actions } = setup();
-  panel.showStale({
-    version: 2,
-    workId: '101',
-    episodeId: '202',
-    sourceFingerprint: 'a1b2c3d4e5f60718',
-    paragraphs: [],
-    translatedBy: { provider: 'opencode-go', model: 'm1' },
-    updatedAtMs: 1,
-  });
-  const status = panel.element.querySelector('.status');
-  expect(status?.textContent).toBe('原文已更新');
-  const keep = control(panel, '保留');
-  expect(keep.hidden).toBe(false);
-  keep.click();
-  expect(actions.calls).toEqual(['keep']);
-  expect(keep.hidden).toBe(true);
-  expect(status?.textContent).toBe('');
-});
-
-// FR-TRANS-04: progress shows the count out of the total.
-test('TestCreatePanel_ShowProgress_Shown_Filled', () => {
-  const { panel } = setup();
-  panel.showProgress(1, 2);
-  expect(panel.element.querySelector('.status')?.textContent).toBe('翻譯進度 1/2');
-});
-
-// FR-CACHE-04: a later status withdraws the stale hint's Keep control.
-test('TestCreatePanel_StaleThenProgress_Shown_KeepWithdrawn', () => {
-  const { panel } = setup();
-  panel.showStale({
-    version: 2,
-    workId: '101',
-    episodeId: '202',
-    sourceFingerprint: 'a1b2c3d4e5f60718',
-    paragraphs: [],
-    translatedBy: { provider: 'opencode-go', model: 'm1' },
-    updatedAtMs: 1,
-  });
-  panel.showProgress(1, 2);
-  expect(control(panel, '保留').hidden).toBe(true);
-});
-
-// FR-ERR-01: each failure code shows its copy.
-test('TestCreatePanel_ShowError_Shown_CopyForCode', () => {
-  const { panel } = setup();
-  const status = panel.element.querySelector('.status');
-  panel.showError('invalid-key');
-  expect(status?.textContent).toBe('API 金鑰無效。');
-  panel.showError('rate-limit');
-  expect(status?.textContent).toBe('已達請求上限，請稍後再試。');
-  panel.showError('provider');
-  expect(status?.textContent).toBe('翻譯失敗，請稍後再試。');
-});
-
-// FR-TRANS-01: a paragraph is injected once per ID, with its latest text.
-test('TestCreatePanel_ShowParagraph_Appended_ByID', () => {
-  const { panel } = setup();
-  const first: TranslatedParagraph = { id: '202:0', text: '第一' };
-  const second: TranslatedParagraph = { id: '202:0', text: '第二' };
-  panel.showParagraph(first);
-  panel.showParagraph(second);
-  const blocks = panel.element.querySelectorAll('.translation');
-  expect(blocks).toHaveLength(1);
-  expect(blocks[0]?.textContent).toBe('第二');
-});
-
-// FR-ERR-02: a refused paragraph shows its marker with its ID.
+// FR-ERR-02: a refusal marker carries the paragraph ID and C-28.
 test('TestCreatePanel_ShowRefused_Appended_Marker', () => {
-  const { panel } = setup();
+  const { panel, second } = setup();
   panel.showRefused('202:1');
-  const marker = panel.element.querySelector('.refused');
+  const marker = second.nextElementSibling as HTMLElement | null;
   expect(marker?.textContent).toBe('此段無法翻譯。');
-  expect((marker as HTMLElement | null)?.dataset.id).toBe('202:1');
+  expect(marker?.dataset.id).toBe('202:1');
 });
 
-// FR-KEY-04, TR-38: the key prompt shows C-27.
-test('TestCreatePanel_ShowKeyPrompt_Shown_KeyCopy', () => {
-  const { panel } = setup();
-  panel.showKeyPrompt();
-  expect(panel.element.querySelector('.status')?.textContent).toBe('請先設定 API 金鑰。');
+// FR-ERR-02: a repeated refusal updates nothing and adds no marker.
+test('TestCreatePanel_ShowRefusedTwice_Appended_OneMarker', () => {
+  const { panel, second } = setup();
+  panel.showRefused('202:1');
+  panel.showRefused('202:1');
+  expect(second.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 });
 
-// FR-VIEW-01: a prior inline display of the original is restored.
-test('TestCreatePanel_OriginalWithDisplay_Views_RestoresDisplay', () => {
-  const original = document.createElement('div');
-  original.style.display = 'flex';
-  const panel = createPanel({ actions: recordingActions(), initialView: 'bilingual', original });
-  panel.setView('translation');
-  expect(original.style.display).toBe('none');
+// TR-40: a block inserted in the original-only view is hidden, and a later view shows it.
+test('TestCreatePanel_OriginalViewWithInsertion_Hidden_Block', () => {
+  const { panel, first } = setup('original');
+  panel.showParagraph(translated);
+  const block = first.nextElementSibling as HTMLElement | null;
+  expect(block?.style.display).toBe('none');
   panel.setView('bilingual');
-  expect(original.style.display).toBe('flex');
+  expect(block?.style.display).toBe('');
 });
 
-// TR-41: the container takes the host's writing mode.
-test('TestApplyWritingMode_VerticalHost_Copied_WritingMode', () => {
-  const host = document.createElement('p');
-  host.style.writingMode = 'vertical-rl';
-  document.body.append(host);
-  const container = document.createElement('div');
-  applyWritingMode(host, container);
-  expect(container.style.writingMode).toBe('vertical-rl');
+// TR-40: a source inserted in the translation-only view is hidden, and a later view shows it.
+test('TestCreatePanel_TranslationViewWithInsertion_Hidden_Source', () => {
+  const { panel, first } = setup('translation');
+  panel.showParagraph(translated);
+  expect(first.style.display).toBe('none');
+  panel.setView('bilingual');
+  expect(first.style.display).toBe('');
 });
 
-// TR-41: the panel applies the host's writing mode to its translations.
-test('TestCreatePanel_VerticalHost_Mounted_TranslationsInheritWritingMode', () => {
-  const original = document.createElement('div');
-  original.style.writingMode = 'vertical-rl';
-  document.body.append(original);
-  const panel = createPanel({ actions: recordingActions(), initialView: 'bilingual', original });
-  const translations = panel.element.querySelector('.translations');
-  expect((translations as HTMLElement | null)?.style.writingMode).toBe('vertical-rl');
+// TR-40: a source shared by a translation and a refusal keeps its prior display.
+test('TestCreatePanel_SharedSource_PriorDisplay_Restored', () => {
+  const { panel, first } = setup('translation');
+  first.style.display = 'inline';
+  panel.showParagraph(translated);
+  panel.showRefused('202:0');
+  expect(first.style.display).toBe('none');
+  panel.setView('bilingual');
+  expect(first.style.display).toBe('inline');
 });

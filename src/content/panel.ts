@@ -1,185 +1,124 @@
-import type { RunView } from '@/content/run';
-import type { TranslationErrorCode } from '@/domain/errors';
-import type { StoredTranslation, TranslatedParagraph } from '@/domain/types';
-import { copy, fill } from '@/ui/copy';
+import type { TranslatedParagraph } from '@/domain/types';
+import { copy } from '@/ui/copy';
 
 /** The three views of TR-40. */
 export type ViewMode = 'bilingual' | 'translation' | 'original';
 
-/** What the panel's controls ask the content script to do. */
-export interface PanelActions {
-  translate(): void;
-  stop(): void;
-  refresh(): void;
-  keep(): void;
-  setView(view: ViewMode): void;
+/** What the in-page surface shows. */
+export interface InPageView {
+  /** Injects or updates one translation, by paragraph ID. */
+  showParagraph(translation: TranslatedParagraph): void;
+  /** Marks one paragraph the provider refused. */
+  showRefused(id: string): void;
 }
 
 /** What the panel is given. */
 export interface PanelOptions {
-  actions: PanelActions;
-  /** The view applied on mount. */
+  /** The page element of one paragraph, by paragraph ID. */
+  host: (id: string) => HTMLElement | null;
+  /** The episode body: the writing-mode source and the fallback host. */
+  body: HTMLElement | null;
   initialView: ViewMode;
-  /** The episode body the views show or hide, if it is on the page. */
-  original: HTMLElement | null;
 }
 
-/** The in-page panel: its controls and the run's output. */
-export interface Panel extends RunView {
+/** The in-page panel: the injected translation only (TR-40, TR-41). */
+export interface Panel extends InPageView {
+  /** The root the content script appends to the page. */
   readonly element: HTMLElement;
-  /** Shows the key prompt instead of translating (TR-38). */
-  showKeyPrompt(): void;
-  /** Applies one view and updates the pressed controls. */
+  /** Applies one view to the injected blocks and their sources. */
   setView(view: ViewMode): void;
 }
 
-/** Builds one control button. */
-function button(label: string, onClick: () => void): HTMLButtonElement {
-  const element = document.createElement('button');
-  element.type = 'button';
-  element.textContent = label;
-  element.addEventListener('click', onClick);
-  return element;
+/** Copies the host's writing mode onto the injected block (TR-41). */
+export function applyWritingMode(host: HTMLElement, block: HTMLElement): void {
+  block.style.writingMode = getComputedStyle(host).writingMode;
 }
 
-/** Copies the host's writing mode onto the injected container (TR-41). */
-export function applyWritingMode(host: HTMLElement, container: HTMLElement): void {
-  container.style.writingMode = getComputedStyle(host).writingMode;
-}
+/** The prior inline display of each element a view hid. */
+type Displays = Map<HTMLElement, string>;
 
-/** The panel's static elements. */
-interface PanelElements {
-  element: HTMLElement;
-  controls: HTMLElement;
-  status: HTMLElement;
-  translations: HTMLElement;
-  views: Record<ViewMode, HTMLButtonElement>;
-}
-
-/** Builds the panel's elements and its fixed controls. */
-function createElements(actions: PanelActions): PanelElements {
-  const element = document.createElement('section');
-  element.className = 'panel';
-  const status = document.createElement('p');
-  status.className = 'status';
-  const translations = document.createElement('div');
-  translations.className = 'translations';
-  const views: Record<ViewMode, HTMLButtonElement> = {
-    bilingual: button(copy.bilingual, () => actions.setView('bilingual')),
-    translation: button(copy.translationOnly, () => actions.setView('translation')),
-    original: button(copy.originalOnly, () => actions.setView('original')),
-  };
-  const controls = document.createElement('div');
-  controls.className = 'controls';
-  controls.append(
-    button(copy.translate, () => actions.translate()),
-    button(copy.stop, () => actions.stop()),
-    button(copy.refresh, () => actions.refresh()),
-    ...Object.values(views),
-  );
-  element.append(controls, status, translations);
-  return { element, controls, status, translations, views };
-}
-
-/** Applies one view: the class and visibility, the original, and the pressed controls (TR-40). */
-function applyView(
-  { translations, views }: PanelElements,
-  original: HTMLElement | null,
-  originalDisplay: string,
-  next: ViewMode,
-): void {
-  translations.classList.toggle('view-original', next === 'original');
-  translations.hidden = next === 'original';
-  if (original !== null) {
-    original.style.display = next === 'translation' ? 'none' : originalDisplay;
-  }
-  for (const [name, control] of Object.entries(views)) {
-    control.setAttribute('aria-pressed', String(name === next));
+/** Hides or shows one element, keeping its prior display. */
+function setHidden(element: HTMLElement, hidden: boolean, displays: Displays): void {
+  if (hidden) {
+    if (!displays.has(element)) {
+      displays.set(element, element.style.display);
+    }
+    element.style.display = 'none';
+  } else if (displays.has(element)) {
+    element.style.display = displays.get(element) ?? '';
+    displays.delete(element);
   }
 }
 
-/** Inserts or updates one translation block, by paragraph ID. */
-function upsertParagraph(container: HTMLElement, translation: TranslatedParagraph): void {
-  const existing = container.querySelector(`[data-id="${translation.id}"]`);
-  const block = existing instanceof HTMLElement ? existing : document.createElement('p');
-  block.className = 'translation';
-  block.dataset.id = translation.id;
-  block.textContent = translation.text;
-  if (existing === null) {
-    container.append(block);
-  }
-}
-
-/** Appends the refusal marker of one paragraph. */
-function appendRefused(container: HTMLElement, id: string): void {
+/** Builds one injected block with its class and paragraph ID. */
+function injectedBlock(id: string, text: string, className: string): HTMLElement {
   const block = document.createElement('p');
-  block.className = 'refused';
+  block.className = className;
   block.dataset.id = id;
-  block.textContent = copy.refused;
-  container.append(block);
+  block.textContent = text;
+  return block;
 }
-
-/** The copy of each failure code. */
-const ERROR_COPY: Record<TranslationErrorCode, string> = {
-  'invalid-key': copy.invalidKey,
-  'rate-limit': copy.requestLimit,
-  timeout: copy.translationFailed,
-  refused: copy.refused,
-  'bad-request': copy.translationFailed,
-  provider: copy.translationFailed,
-};
 
 /**
- * Creates the in-page panel. The views toggle a class on the translations
- * container and hide the original body only in the translation-only view, so
- * the translation stays in the DOM (TR-40, TR-41).
+ * Creates the in-page panel: a root for the view state and the injected
+ * translation blocks, which sit after their source paragraphs.
  */
-export function createPanel({ actions, initialView, original }: PanelOptions): Panel {
-  const elements = createElements(actions);
-  const { element, controls, status, translations } = elements;
-  const originalDisplay = original?.style.display ?? '';
-  const keep = button(copy.keep, () => {
-    actions.keep();
-    setStatus('');
-  });
-  keep.hidden = true;
-  controls.append(keep);
-  if (original !== null) {
-    applyWritingMode(original, translations);
-  }
-
-  /** Shows one status and withdraws the stale hint's Keep control. */
-  function setStatus(text: string): void {
-    status.textContent = text;
-    keep.hidden = true;
-  }
+export function createPanel({ host, body, initialView }: PanelOptions): Panel {
+  const element = document.createElement('div');
+  element.className = 'bunkodeck';
+  const blocks = new Map<string, HTMLElement>();
+  const markers: HTMLElement[] = [];
+  const sources = new Set<HTMLElement>();
+  const displays: Displays = new Map();
+  let view: ViewMode = initialView;
 
   function setView(next: ViewMode): void {
-    applyView(elements, original, originalDisplay, next);
+    view = next;
+    element.dataset.view = next;
+    for (const block of [...blocks.values(), ...markers]) {
+      setHidden(block, next === 'original', displays);
+    }
+    for (const source of sources) {
+      setHidden(source, next === 'translation', displays);
+    }
   }
-  setView(initialView);
 
+  /** Inserts one block after its source, or into the body, and applies the view to it. */
+  function insert(id: string, block: HTMLElement): void {
+    const source = host(id);
+    if (source !== null) {
+      source.after(block);
+      sources.add(source);
+      applyWritingMode(source, block);
+      setHidden(source, view === 'translation', displays);
+    } else if (body !== null) {
+      body.append(block);
+      applyWritingMode(body, block);
+    }
+    setHidden(block, view === 'original', displays);
+  }
+
+  setView(initialView);
   return {
     element,
     setView,
-    showKeyPrompt() {
-      setStatus(copy.keyPrompt);
-    },
-    showParagraph(translation: TranslatedParagraph) {
-      upsertParagraph(translations, translation);
-    },
-    showProgress(done, total) {
-      setStatus(fill(copy.progress, { done, total }));
+    showParagraph(translation) {
+      const existing = blocks.get(translation.id);
+      if (existing !== undefined) {
+        existing.textContent = translation.text;
+        return;
+      }
+      const block = injectedBlock(translation.id, translation.text, 'bunkodeck-translation');
+      blocks.set(translation.id, block);
+      insert(translation.id, block);
     },
     showRefused(id) {
-      appendRefused(translations, id);
-    },
-    showStale(_record: StoredTranslation) {
-      status.textContent = copy.sourceChanged;
-      keep.hidden = false;
-    },
-    showError(code) {
-      setStatus(ERROR_COPY[code]);
+      if (markers.some((marker) => marker.dataset.id === id)) {
+        return;
+      }
+      const block = injectedBlock(id, copy.refused, 'bunkodeck-refused');
+      markers.push(block);
+      insert(id, block);
     },
   };
 }
