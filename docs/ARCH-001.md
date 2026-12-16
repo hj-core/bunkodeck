@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.8 |
+| Version | 1.9 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -115,7 +115,7 @@ A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
 2. It loads the catalog for the work ID; every enabled term pair is kept, with the style preset and the notes.
-3. It derives the stored-translation key from the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the badge on the toolbar icon when the source changed.
+3. It derives the stored-translation key from the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
 4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, notes, the style preset and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.

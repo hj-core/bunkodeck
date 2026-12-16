@@ -29,5 +29,5 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | NFR | PERM | 01 | | PRD-001 |
 | NFR | ETH | 01 | | PRD-001 |
 | NFR | PERF | 01 | | PRD-001 |
-| TR | — | 44 | 27, 42 | TDD-001 |
+| TR | — | 45 | 27, 42 | TDD-001 |
 | C | — | 39 | 10, 23, 25, 26, 33, 35 | PRD-001 |
