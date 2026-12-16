@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
 import type { ParagraphPart } from '@/domain/types';
-import { kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
+import { episodeBody, kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
@@ -160,4 +160,15 @@ const partCases: Array<[string, string, ParagraphPart[]]> = [
 // TR-12: each case reads the expected parts.
 test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual(parts);
+});
+
+// TR-10: the episode body element is found by the adapter's selector.
+test('TestEpisodeBody_Fixture_Read_ReturnsBody', () => {
+  const body = episodeBody(pageAt(fixture));
+  expect(body?.querySelectorAll('p').length).toBeGreaterThan(0);
+});
+
+// TR-10: a page without the body reads null.
+test('TestEpisodeBody_EmptyDocument_Read_Null', () => {
+  expect(episodeBody(pageAt(''))).toBeNull();
 });

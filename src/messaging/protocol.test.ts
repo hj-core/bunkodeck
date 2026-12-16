@@ -12,6 +12,16 @@ const catalog = {
 };
 
 const requests: Array<[string, unknown]> = [
+  [
+    'TranslateBatch',
+    {
+      type: 'translateBatch',
+      requestId: 'r1',
+      model: { provider: 'opencode-go', model: 'm1' },
+      messages: [{ role: 'user', content: '原文' }],
+    },
+  ],
+  ['Cancel', { type: 'cancel', requestId: 'r1' }],
   ['ReadSettings', { type: 'readSettings' }],
   [
     'SaveSettings',
@@ -27,16 +37,7 @@ const requests: Array<[string, unknown]> = [
   ['ClearTranslations', { type: 'clearTranslations' }],
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'openai' }],
-  [
-    'TranslateBatch',
-    {
-      type: 'translateBatch',
-      requestId: 'r1',
-      model: { provider: 'opencode-go', model: 'm1' },
-      messages: [{ role: 'user', content: '原文' }],
-    },
-  ],
-  ['Cancel', { type: 'cancel', requestId: 'r1' }],
+  ['OpenOptions', { type: 'openOptions' }],
 ];
 
 // TR-06: every request shape parses.
@@ -67,16 +68,16 @@ test.each(invalidRequests)('TestRequestSchema_%s_Parsed_Rejected', (_case, reque
 });
 
 const replies: Array<[string, unknown]> = [
-  ['Ack', { type: 'ack' }],
+  ['Batch', { type: 'batch', requestId: 'r1', translations: [] }],
+  ['BatchError', { type: 'batchError', requestId: 'r1', code: 'provider', message: 'failed' }],
+  ['Cancelled', { type: 'cancelled', requestId: 'r1' }],
   ['Settings', { type: 'settings', settings: null }],
   ['KeyHint', { type: 'keyHint', hint: { version: 1, present: false, last4: '' } }],
   ['Catalog', { type: 'catalog', catalog: null }],
   ['Translations', { type: 'translations', translations: [] }],
   ['Providers', { type: 'providers', providers: ['openai'] }],
   ['Models', { type: 'models', models: ['m1'] }],
-  ['Batch', { type: 'batch', requestId: 'r1', translations: [] }],
-  ['BatchError', { type: 'batchError', requestId: 'r1', code: 'provider', message: 'failed' }],
-  ['Cancelled', { type: 'cancelled', requestId: 'r1' }],
+  ['Ack', { type: 'ack' }],
 ];
 
 // TR-06: every reply shape parses.

@@ -14,10 +14,54 @@ import {
 /** A supported provider. */
 const ProviderSchema = z.enum(PROVIDER_IDS);
 
-/** The reply to a request that only writes. */
-export const AckReplySchema = z.object({ type: z.literal('ack') });
+/** One message of a provider conversation. */
+export const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+});
+
+/** The provider and model a request uses. */
+export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
+  provider: ProviderSchema,
+  model: z.string().min(1),
+});
+
+/** The failure codes a batch reply can carry. */
+export const TranslationErrorCodeSchema: z.ZodType<TranslationErrorCode> =
+  z.enum(TRANSLATION_ERROR_CODES);
+
+export const TranslateBatchRequestSchema = z.object({
+  type: z.literal('translateBatch'),
+  requestId: z.string().min(1),
+  model: ModelChoiceSchema,
+  messages: z.array(ProviderMessageSchema).min(1),
+});
+
+export const TranslateBatchReplySchema = z.object({
+  type: z.literal('batch'),
+  requestId: z.string().min(1),
+  translations: z.array(TranslatedParagraphSchema),
+});
+
+export const TranslateBatchErrorReplySchema = z.object({
+  type: z.literal('batchError'),
+  requestId: z.string().min(1),
+  code: TranslationErrorCodeSchema,
+  message: z.string().min(1),
+});
+
+export const CancelRequestSchema = z.object({
+  type: z.literal('cancel'),
+  requestId: z.string().min(1),
+});
+
+export const CancelReplySchema = z.object({
+  type: z.literal('cancelled'),
+  requestId: z.string().min(1),
+});
 
 export const ReadSettingsRequestSchema = z.object({ type: z.literal('readSettings') });
+
 export const ReadSettingsReplySchema = z.object({
   type: z.literal('settings'),
   settings: SettingsSchema.nullable(),
@@ -43,6 +87,7 @@ export const ReadKeyHintRequestSchema = z.object({
   type: z.literal('readKeyHint'),
   provider: ProviderSchema,
 });
+
 export const ReadKeyHintReplySchema = z.object({
   type: z.literal('keyHint'),
   hint: KeyHintSchema,
@@ -52,6 +97,7 @@ export const ReadCatalogRequestSchema = z.object({
   type: z.literal('readCatalog'),
   workId: z.string().min(1),
 });
+
 export const ReadCatalogReplySchema = z.object({
   type: z.literal('catalog'),
   catalog: CatalogSchema.nullable(),
@@ -68,6 +114,7 @@ export const DeleteCatalogRequestSchema = z.object({
 });
 
 export const ReadTranslationsRequestSchema = z.object({ type: z.literal('readTranslations') });
+
 export const ReadTranslationsReplySchema = z.object({
   type: z.literal('translations'),
   translations: z.array(StoredTranslationSchema),
@@ -76,6 +123,7 @@ export const ReadTranslationsReplySchema = z.object({
 export const ClearTranslationsRequestSchema = z.object({ type: z.literal('clearTranslations') });
 
 export const ListProvidersRequestSchema = z.object({ type: z.literal('listProviders') });
+
 export const ListProvidersReplySchema = z.object({
   type: z.literal('providers'),
   providers: z.array(ProviderSchema),
@@ -85,56 +133,22 @@ export const ListModelsRequestSchema = z.object({
   type: z.literal('listModels'),
   provider: ProviderSchema,
 });
+
 export const ListModelsReplySchema = z.object({
   type: z.literal('models'),
   models: z.array(z.string().min(1)),
 });
 
-/** One message of a provider conversation. */
-export const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string(),
-});
+/** A request that opens the options page from a context that cannot. */
+export const OpenOptionsRequestSchema = z.object({ type: z.literal('openOptions') });
 
-/** The provider and model a request uses. */
-export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
-  provider: ProviderSchema,
-  model: z.string().min(1),
-});
+/** The reply to a request that only writes. */
+export const AckReplySchema = z.object({ type: z.literal('ack') });
 
-/** The failure codes a batch reply can carry. */
-export const TranslationErrorCodeSchema: z.ZodType<TranslationErrorCode> =
-  z.enum(TRANSLATION_ERROR_CODES);
-
-export const TranslateBatchRequestSchema = z.object({
-  type: z.literal('translateBatch'),
-  requestId: z.string().min(1),
-  model: ModelChoiceSchema,
-  messages: z.array(ProviderMessageSchema).min(1),
-});
-export const TranslateBatchReplySchema = z.object({
-  type: z.literal('batch'),
-  requestId: z.string().min(1),
-  translations: z.array(TranslatedParagraphSchema),
-});
-export const TranslateBatchErrorReplySchema = z.object({
-  type: z.literal('batchError'),
-  requestId: z.string().min(1),
-  code: TranslationErrorCodeSchema,
-  message: z.string().min(1),
-});
-
-export const CancelRequestSchema = z.object({
-  type: z.literal('cancel'),
-  requestId: z.string().min(1),
-});
-export const CancelReplySchema = z.object({
-  type: z.literal('cancelled'),
-  requestId: z.string().min(1),
-});
-
-/** Every request the extension sends. */
+/** Every request the extension sends, in TR-06's order. */
 export const RequestSchema = z.discriminatedUnion('type', [
+  TranslateBatchRequestSchema,
+  CancelRequestSchema,
   ReadSettingsRequestSchema,
   SaveSettingsRequestSchema,
   SaveKeyRequestSchema,
@@ -147,22 +161,21 @@ export const RequestSchema = z.discriminatedUnion('type', [
   ClearTranslationsRequestSchema,
   ListProvidersRequestSchema,
   ListModelsRequestSchema,
-  TranslateBatchRequestSchema,
-  CancelRequestSchema,
+  OpenOptionsRequestSchema,
 ]);
 
-/** Every reply the extension returns. */
+/** Every reply the extension returns, grouped in the request order. */
 export const ReplySchema = z.discriminatedUnion('type', [
-  AckReplySchema,
+  TranslateBatchReplySchema,
+  TranslateBatchErrorReplySchema,
+  CancelReplySchema,
   ReadSettingsReplySchema,
   ReadKeyHintReplySchema,
   ReadCatalogReplySchema,
   ReadTranslationsReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
-  TranslateBatchReplySchema,
-  TranslateBatchErrorReplySchema,
-  CancelReplySchema,
+  AckReplySchema,
 ]);
 
 /** One request. */

@@ -37,9 +37,12 @@ const translation: StoredTranslation = {
 };
 
 /** Dependencies over an area, with a recorded provider gateway. */
-function deps(area = memoryArea()): MessageDeps & { modelCalls: string[]; cancels: string[] } {
+function deps(
+  area = memoryArea(),
+): MessageDeps & { modelCalls: string[]; cancels: string[]; options: { calls: number } } {
   const modelCalls: string[] = [];
   const cancels: string[] = [];
+  const options = { calls: 0 };
   const providers: ProviderGateway = {
     list: () => [OPENCODE_GO_PROFILE],
     listModels(provider) {
@@ -56,12 +59,71 @@ function deps(area = memoryArea()): MessageDeps & { modelCalls: string[]; cancel
   return {
     modelCalls,
     cancels,
+    options,
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
     providers,
+    openOptions() {
+      options.calls += 1;
+      return Promise.resolve();
+    },
   };
 }
+
+// TR-06, TR-07, TR-32: a batch routes to the provider and its translations return.
+test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
+  await expect(
+    handleMessage(
+      {
+        type: 'translateBatch',
+        requestId: 'r1',
+        model: { provider: 'opencode-go', model: 'm1' },
+        messages: [{ role: 'user', content: '原文' }],
+      },
+      deps(),
+    ),
+  ).resolves.toEqual({
+    type: 'batch',
+    requestId: 'r1',
+    translations: [{ id: '202:0', text: '訳文' }],
+  });
+});
+
+// TR-06: a provider error returns its code.
+test('TestHandleMessage_TranslateBatch_ProviderError_Replied_BatchError', async () => {
+  const messageDeps = deps();
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    translate: () => Promise.reject(new TranslationError('rate-limit', 'rate limited')),
+  };
+  await expect(
+    handleMessage(
+      {
+        type: 'translateBatch',
+        requestId: 'r1',
+        model: { provider: 'opencode-go', model: 'm1' },
+        messages: [{ role: 'user', content: '原文' }],
+      },
+      messageDeps,
+    ),
+  ).resolves.toEqual({
+    type: 'batchError',
+    requestId: 'r1',
+    code: 'rate-limit',
+    message: 'rate limited',
+  });
+});
+
+// TR-06, TR-07, TR-32: a cancel routes to the provider.
+test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
+  const messageDeps = deps();
+  await expect(handleMessage({ type: 'cancel', requestId: 'r1' }, messageDeps)).resolves.toEqual({
+    type: 'cancelled',
+    requestId: 'r1',
+  });
+  expect(messageDeps.cancels).toEqual(['r1']);
+});
 
 // TR-06: a settings read routes to the store.
 test('TestHandleMessage_ReadSettings_Routed_Settings', async () => {
@@ -149,6 +211,14 @@ test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
   expect([...area.values.keys()]).toEqual(['settings']);
 });
 
+// TR-06, TR-19: the provider list routes to the registry.
+test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
+  await expect(handleMessage({ type: 'listProviders' }, deps())).resolves.toEqual({
+    type: 'providers',
+    providers: ['opencode-go'],
+  });
+});
+
 // TR-06, TR-21: a model list routes to the provider for the selected provider.
 test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   const messageDeps = deps();
@@ -158,66 +228,13 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['openai']);
 });
 
-// TR-06, TR-19: the provider list routes to the registry.
-test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
-  await expect(handleMessage({ type: 'listProviders' }, deps())).resolves.toEqual({
-    type: 'providers',
-    providers: ['opencode-go'],
-  });
-});
-
-// TR-06, TR-07, TR-32: a batch routes to the provider and its translations return.
-test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
-  await expect(
-    handleMessage(
-      {
-        type: 'translateBatch',
-        requestId: 'r1',
-        model: { provider: 'opencode-go', model: 'm1' },
-        messages: [{ role: 'user', content: '原文' }],
-      },
-      deps(),
-    ),
-  ).resolves.toEqual({
-    type: 'batch',
-    requestId: 'r1',
-    translations: [{ id: '202:0', text: '訳文' }],
-  });
-});
-
-// TR-06: a provider error returns its code.
-test('TestHandleMessage_TranslateBatch_ProviderError_Replied_BatchError', async () => {
+// TR-38: opening the options page routes to the worker.
+test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {
   const messageDeps = deps();
-  messageDeps.providers = {
-    ...messageDeps.providers,
-    translate: () => Promise.reject(new TranslationError('rate-limit', 'rate limited')),
-  };
-  await expect(
-    handleMessage(
-      {
-        type: 'translateBatch',
-        requestId: 'r1',
-        model: { provider: 'opencode-go', model: 'm1' },
-        messages: [{ role: 'user', content: '原文' }],
-      },
-      messageDeps,
-    ),
-  ).resolves.toEqual({
-    type: 'batchError',
-    requestId: 'r1',
-    code: 'rate-limit',
-    message: 'rate limited',
+  await expect(handleMessage({ type: 'openOptions' }, messageDeps)).resolves.toEqual({
+    type: 'ack',
   });
-});
-
-// TR-06, TR-07, TR-32: a cancel routes to the provider.
-test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
-  const messageDeps = deps();
-  await expect(handleMessage({ type: 'cancel', requestId: 'r1' }, messageDeps)).resolves.toEqual({
-    type: 'cancelled',
-    requestId: 'r1',
-  });
-  expect(messageDeps.cancels).toEqual(['r1']);
+  expect(messageDeps.options.calls).toBe(1);
 });
 
 // TR-06: an unknown message is ignored.

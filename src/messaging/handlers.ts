@@ -10,6 +10,8 @@ export interface MessageDeps {
   catalogs: CatalogStore;
   episodes: EpisodeStore;
   providers: ProviderGateway;
+  /** Opens the options page, which a content script cannot do itself. */
+  openOptions: () => Promise<void>;
 }
 
 /** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
@@ -42,6 +44,11 @@ export async function handleMessage(
   }
   const request = parsed.data;
   switch (request.type) {
+    case 'translateBatch':
+      return translateBatch(request, deps.providers);
+    case 'cancel':
+      deps.providers.cancel(request.requestId);
+      return { type: 'cancelled', requestId: request.requestId };
     case 'readSettings':
       return { type: 'settings', settings: await deps.settings.read() };
     case 'saveSettings':
@@ -72,10 +79,8 @@ export async function handleMessage(
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':
       return { type: 'models', models: await deps.providers.listModels(request.provider) };
-    case 'translateBatch':
-      return translateBatch(request, deps.providers);
-    case 'cancel':
-      deps.providers.cancel(request.requestId);
-      return { type: 'cancelled', requestId: request.requestId };
+    case 'openOptions':
+      await deps.openOptions();
+      return { type: 'ack' };
   }
 }

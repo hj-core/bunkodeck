@@ -18,6 +18,9 @@ export default defineBackground(() => {
       fetch: (input, init) => fetch(input, init),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     }),
+    async openOptions() {
+      await browser.runtime.openOptionsPage();
+    },
   };
   browser.runtime.onMessage.addListener((message: unknown) => handleMessage(message, deps));
 });

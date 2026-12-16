@@ -11,8 +11,14 @@ const EPISODE_PATH = /^\/works\/(\d+)\/episodes\/(\d+)\/?$/;
 
 const SELECTORS = {
   title: ['.widget-episodeTitle', '.widget-episodeHeader h1'],
+  body: '.widget-episodeBody',
   bodyParagraph: '.widget-episodeBody p',
 } as const;
+
+/** The episode body element, or null when the page has none. */
+export function episodeBody(document: Document): HTMLElement | null {
+  return document.querySelector<HTMLElement>(SELECTORS.body);
+}
 
 /** Parses a Kakuyomu episode URL, or returns null when it is not one. */
 export function parseEpisodeUrl(url: string): EpisodeUrl | null {
