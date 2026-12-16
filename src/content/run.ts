@@ -8,7 +8,7 @@ import type {
   StoredTranslation,
   TranslatedParagraph,
 } from '@/domain/types';
-import type { Reply, Request } from '@/messaging/protocol';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { batchParagraphs, contextBefore } from '@/pipeline/batch';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import {
@@ -20,9 +20,9 @@ import { buildPrompt, followUpMissing } from '@/pipeline/prompt';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import { validateReply } from '@/pipeline/validate';
 
-/** What a run shows the panel. */
+/** What a run shows the in-page view. */
 export interface RunView {
-  /** Injects one translated paragraph; it may repeat for a resumed paragraph, so the panel injects by ID. */
+  /** Injects one translated paragraph; it may repeat for a resumed paragraph, so the view injects by ID. */
   showParagraph(translation: TranslatedParagraph): void;
   /** Shows the translated count out of the total. */
   showProgress(done: number, total: number): void;
@@ -39,7 +39,7 @@ export interface RunDeps {
   catalogs: CatalogStore;
   episodes: EpisodeStore;
   /** Sends one request to the service worker. */
-  send: (request: Request) => Promise<Reply>;
+  send: (request: WorkerRequest) => Promise<WorkerReply>;
   view: RunView;
   /** The model of this tab, which the session owns (TR-21). */
   activeModel: ModelChoice;
@@ -89,7 +89,7 @@ async function sendBatch(
   requestId: string,
   model: ModelChoice,
   messages: ProviderMessage[],
-): Promise<Extract<Reply, { type: 'batch' | 'batchError' }> | null> {
+): Promise<Extract<WorkerReply, { type: 'batch' | 'batchError' }> | null> {
   if (isAborted(deps.signal)) {
     return null;
   }

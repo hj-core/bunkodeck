@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.9 |
+| Version | 1.10 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -31,7 +31,10 @@ src/
     options/
   content/
     run.ts
-    panel.ts
+    in-page.ts
+  background/
+    handlers.ts
+    badge.ts
   domain/
     types.ts
     ports.ts
@@ -74,6 +77,7 @@ src/
 | `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, provider and model - by reading the tab through messages. |
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, presets and stored translations. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
+| `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
 | `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry, episode record key derivation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu is the only one in the first version. |

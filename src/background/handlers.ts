@@ -1,8 +1,8 @@
 import { TranslationError } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
+import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
+import { WorkerRequestSchema } from '@/messaging/protocol';
 import type { ProviderGateway } from '@/providers/registry';
-import type { BadgeState, Reply, Request } from './protocol';
-import { RequestSchema } from './protocol';
 
 /** The stores and services a message can reach. */
 export interface MessageDeps {
@@ -18,9 +18,9 @@ export interface MessageDeps {
 
 /** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
 async function translateBatch(
-  { requestId, model, messages }: Extract<Request, { type: 'translateBatch' }>,
+  { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
-): Promise<Reply> {
+): Promise<WorkerReply> {
   try {
     const reply = await providers.translate({ requestId, model, messages });
     return { type: 'batch', requestId, translations: reply.translations };
@@ -40,8 +40,8 @@ export async function handleMessage(
   message: unknown,
   deps: MessageDeps,
   tabId?: number,
-): Promise<Reply | undefined> {
-  const parsed = RequestSchema.safeParse(message);
+): Promise<WorkerReply | undefined> {
+  const parsed = WorkerRequestSchema.safeParse(message);
   if (!parsed.success) {
     return undefined;
   }

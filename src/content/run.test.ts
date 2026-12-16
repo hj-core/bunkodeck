@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
-import type { Reply, Request } from '@/messaging/protocol';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -43,7 +43,7 @@ function translation(ids: string[], fingerprint: string | null): StoredTranslati
 }
 
 /** A batch reply carrying one translation per ID. */
-function batchReply(requestId: string, ids: string[]): Reply {
+function batchReply(requestId: string, ids: string[]): WorkerReply {
   return { type: 'batch', requestId, translations: ids.map((id) => ({ id, text: `訳-${id}` })) };
 }
 
@@ -91,15 +91,15 @@ interface Harness {
   area: MemoryArea;
   runDeps: RunDeps;
   view: RecordingView;
-  requests: Request[];
-  replies: Reply[];
+  requests: WorkerRequest[];
+  replies: WorkerReply[];
 }
 
 function harness(initial: Record<string, unknown> = {}): Harness {
   const area = memoryArea(initial);
   const view = recordingView();
-  const requests: Request[] = [];
-  const replies: Reply[] = [];
+  const requests: WorkerRequest[] = [];
+  const replies: WorkerReply[] = [];
   const runDeps: RunDeps = {
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
@@ -119,7 +119,7 @@ function harness(initial: Record<string, unknown> = {}): Harness {
 }
 
 /** The prompt of a batch request. */
-function promptOf(request: Request | undefined): string {
+function promptOf(request: WorkerRequest | undefined): string {
   if (request?.type !== 'translateBatch') {
     throw new Error('expected a batch request');
   }
@@ -279,8 +279,8 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
 test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
   const h = harness();
   const controller = new AbortController();
-  let complete: (reply: Reply) => void = () => {};
-  const pending = new Promise<Reply>((resolve) => {
+  let complete: (reply: WorkerReply) => void = () => {};
+  const pending = new Promise<WorkerReply>((resolve) => {
     complete = resolve;
   });
   let sent: () => void = () => {};

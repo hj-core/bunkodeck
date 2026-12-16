@@ -157,7 +157,7 @@ export const SetBadgeRequestSchema = z.object({
 export const AckReplySchema = z.object({ type: z.literal('ack') });
 
 /** Every request the extension sends, in TR-06's order. */
-export const RequestSchema = z.discriminatedUnion('type', [
+export const WorkerRequestSchema = z.discriminatedUnion('type', [
   TranslateBatchRequestSchema,
   CancelRequestSchema,
   ReadSettingsRequestSchema,
@@ -177,7 +177,7 @@ export const RequestSchema = z.discriminatedUnion('type', [
 ]);
 
 /** Every reply the extension returns, grouped in the request order. */
-export const ReplySchema = z.discriminatedUnion('type', [
+export const WorkerReplySchema = z.discriminatedUnion('type', [
   TranslateBatchReplySchema,
   TranslateBatchErrorReplySchema,
   CancelReplySchema,
@@ -191,10 +191,10 @@ export const ReplySchema = z.discriminatedUnion('type', [
 ]);
 
 /** One request. */
-export type Request = z.infer<typeof RequestSchema>;
+export type WorkerRequest = z.infer<typeof WorkerRequestSchema>;
 
 /** One reply. */
-export type Reply = z.infer<typeof ReplySchema>;
+export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
 /** The state of the run in one tab. */
 export const RunStateSchema = z.object({

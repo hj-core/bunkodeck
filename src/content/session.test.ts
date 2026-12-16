@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
 import type { Episode, ModelChoice, StoredTranslation } from '@/domain/types';
-import type { Reply, Request } from '@/messaging/protocol';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { memoryArea } from '@/storage/memory-area.fixture';
 import { createSettingsStore } from '@/storage/settings';
-import type { Panel } from './panel';
+import type { InPageTranslation } from './in-page';
 import { createSession, type SessionStores } from './session';
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
@@ -37,8 +37,12 @@ function stores(area = memoryArea()): SessionStores {
   };
 }
 
-/** A panel that records what it shows. */
-function fakePanel(): Panel & { shown: string[]; refusedIds: string[]; views: string[] } {
+/** An in-page translation that records what it shows. */
+function fakeInPage(): InPageTranslation & {
+  shown: string[];
+  refusedIds: string[];
+  views: string[];
+} {
   const shown: string[] = [];
   const refusedIds: string[] = [];
   const views: string[] = [];
@@ -66,12 +70,12 @@ function flush(): Promise<void> {
 
 /** What the session sent. */
 interface Sent {
-  requests: Request[];
-  replies: Array<Reply | Promise<Reply>>;
+  requests: WorkerRequest[];
+  replies: Array<WorkerReply | Promise<WorkerReply>>;
   badges: string[];
 }
 
-/** One session over a memory area, with a recording panel. */
+/** One session over a memory area, with a recording in-page translation. */
 function harness(initial: Record<string, unknown> = {}) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
@@ -94,9 +98,9 @@ function harness(initial: Record<string, unknown> = {}) {
       return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
     },
   });
-  const panel = fakePanel();
-  session.attach(panel);
-  return { area, session, sent, panel, stores: sessionStores };
+  const inPage = fakeInPage();
+  session.attach(inPage);
+  return { area, session, sent, inPage, stores: sessionStores };
 }
 
 /** Saves a model and a key. */
@@ -126,7 +130,7 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   });
   await h.session.handle({ type: 'startRun' });
   await flush();
-  expect(h.panel.shown).toEqual(['202:0']);
+  expect(h.inPage.shown).toEqual(['202:0']);
   expect(h.sent.badges).toEqual(['running', 'idle']);
 });
 
@@ -134,9 +138,9 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
 test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
   const h = harness();
   await withKey(h.stores);
-  let complete: (reply: Reply) => void = () => {};
+  let complete: (reply: WorkerReply) => void = () => {};
   h.sent.replies.push(
-    new Promise<Reply>((resolve) => {
+    new Promise<WorkerReply>((resolve) => {
       complete = resolve;
     }),
   );
@@ -148,11 +152,11 @@ test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
   await flush();
 });
 
-// FR-VIEW-01: a view request is applied to the panel.
+// FR-VIEW-01: a view request is applied to the in-page translation.
 test('TestSessionHandle_SetView_Applied_Panel', async () => {
   const h = harness();
   await h.session.handle({ type: 'setView', view: 'original' });
-  expect(h.panel.views).toEqual(['bilingual', 'original']);
+  expect(h.inPage.views).toEqual(['bilingual', 'original']);
 });
 
 // FR-KEY-05: a model set for the tab is reported without a settings read.
@@ -183,7 +187,7 @@ test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   const h = harness();
   await h.stores.episodes.writeTranslation(stale);
   await h.session.load();
-  expect(h.panel.shown).toEqual(['202:0']);
+  expect(h.inPage.shown).toEqual(['202:0']);
   expect(h.sent.badges).toEqual(['stale']);
 });
 
@@ -197,9 +201,9 @@ test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
   const h = harness();
   await withKey(h.stores);
-  let complete: (reply: Reply) => void = () => {};
+  let complete: (reply: WorkerReply) => void = () => {};
   h.sent.replies.push(
-    new Promise<Reply>((resolve) => {
+    new Promise<WorkerReply>((resolve) => {
       complete = resolve;
     }),
   );
@@ -224,7 +228,7 @@ test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
   await h.session.handle({ type: 'refreshRun' });
   await flush();
   expect(h.sent.requests.map((request) => request.type)).toContain('translateBatch');
-  expect(h.panel.shown).toEqual(['202:0']);
+  expect(h.inPage.shown).toEqual(['202:0']);
 });
 
 // TR-45: a refresh of a stale record returns the badge to idle.

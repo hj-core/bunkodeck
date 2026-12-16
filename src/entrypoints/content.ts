@@ -1,9 +1,9 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { episodeBody, episodeParagraphs, kakuyomuAdapter } from '@/adapters/kakuyomu';
-import { createPanel } from '@/content/panel';
+import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
-import { type Reply, ReplySchema, type Request } from '@/messaging/protocol';
+import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
@@ -27,19 +27,19 @@ export default defineContentScript({
       episode,
       stores,
       initialView: saved?.view ?? 'bilingual',
-      async send(request: Request): Promise<Reply> {
+      async send(request: WorkerRequest): Promise<WorkerReply> {
         const reply: unknown = await browser.runtime.sendMessage(request);
-        return ReplySchema.parse(reply);
+        return WorkerReplySchema.parse(reply);
       },
     });
     const paragraphs = episodeParagraphs(document);
-    const panel = createPanel({
+    const inPage = createInPageTranslation({
       host: (id) => paragraphs[Number(id.slice(id.lastIndexOf(':') + 1))] ?? null,
       body: episodeBody(document),
       initialView: session.initialView,
     });
-    session.attach(panel);
-    document.body.append(panel.element);
+    session.attach(inPage);
+    document.body.append(inPage.element);
     browser.runtime.onMessage.addListener((message: unknown) => session.handle(message));
     await session.load();
   },

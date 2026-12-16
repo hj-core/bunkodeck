@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { badgeColor, badgeText } from '@/background/badge';
-import { handleMessage, type MessageDeps } from '@/messaging/handlers';
+import { handleMessage, type MessageDeps } from '@/background/handlers';
 import { createProviderGateway } from '@/providers/registry';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';

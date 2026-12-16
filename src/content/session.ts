@@ -2,17 +2,17 @@ import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
 import type { Episode, ModelChoice } from '@/domain/types';
 import type {
   BadgeState,
-  Reply,
-  Request,
   RunState,
   SessionReply,
   SessionRequest,
+  WorkerReply,
+  WorkerRequest,
 } from '@/messaging/protocol';
 import { SessionRequestSchema } from '@/messaging/protocol';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { decideStoredTranslation } from '@/pipeline/lookup';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
-import type { Panel, ViewMode } from './panel';
+import type { InPageTranslation, ViewMode } from './in-page';
 import { injectStored, type RunView, runEpisode } from './run';
 
 /** The stores a session reads and writes. */
@@ -27,18 +27,18 @@ export interface SessionOptions {
   episode: Episode;
   stores: SessionStores;
   /** Sends one request to the service worker. */
-  send: (request: Request) => Promise<Reply>;
-  /** The view the panel starts in. */
+  send: (request: WorkerRequest) => Promise<WorkerReply>;
+  /** The view the in-page translation starts in. */
   initialView: ViewMode;
   /** The epoch-millisecond clock. */
   now?: () => number;
 }
 
-/** The panel wiring of one episode tab. */
+/** The in-page wiring of one episode tab. */
 export interface Session {
   readonly initialView: ViewMode;
-  /** Binds the mounted panel. */
-  attach(panel: Panel): void;
+  /** Binds the mounted in-page translation. */
+  attach(inPage: InPageTranslation): void;
   /** Injects a stored translation on load and sets the badge. */
   load(): Promise<void>;
   /** Answers one popup message, or returns undefined when it is not one. */
@@ -55,7 +55,7 @@ interface RunProgress {
 }
 
 /**
- * Creates the panel wiring of one episode: it owns the per-tab model, runs the
+ * Creates the in-page wiring of one episode: it owns the per-tab model, runs the
  * episode on the popup's requests, and keeps the state the popup reads.
  */
 export function createSession({
@@ -65,7 +65,7 @@ export function createSession({
   initialView,
   now = Date.now,
 }: SessionOptions): Session {
-  let panel: Panel | null = null;
+  let inPage: InPageTranslation | null = null;
   let running: AbortController | null = null;
   let view: ViewMode = initialView;
   let model: ModelChoice | null = null;
@@ -113,10 +113,10 @@ export function createSession({
   }
 
   const runView: RunView = {
-    showParagraph: (translation) => panel?.showParagraph(translation),
+    showParagraph: (translation) => inPage?.showParagraph(translation),
     showRefused: (id) => {
       progress.refused.push(id);
-      panel?.showRefused(id);
+      inPage?.showRefused(id);
     },
     showProgress: (done, total) => {
       progress.done = done;
@@ -192,8 +192,8 @@ export function createSession({
   return {
     initialView,
     attach(next) {
-      panel = next;
-      panel.setView(view);
+      inPage = next;
+      inPage.setView(view);
     },
     async load() {
       const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
@@ -218,7 +218,7 @@ export function createSession({
           return { type: 'ack' };
         case 'setView':
           view = request.view;
-          panel?.setView(view);
+          inPage?.setView(view);
           return { type: 'ack' };
         case 'setModel':
           model = request.model;

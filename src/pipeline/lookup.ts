@@ -16,8 +16,7 @@ export interface StoredTranslationDecisionInput {
 /**
  * Decides the stored translation for its episode whatever the provider, model
  * or catalog, and reports it stale when the source changed. An unknown
- * fingerprint on either side is not stale (TR-28). The panel applies Keep
- * when it decides whether to show the hint.
+ * fingerprint on either side is not stale (TR-28).
  */
 export function decideStoredTranslation({
   record,

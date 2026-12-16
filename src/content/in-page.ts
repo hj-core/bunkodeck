@@ -12,8 +12,8 @@ export interface InPageView {
   showRefused(id: string): void;
 }
 
-/** What the panel is given. */
-export interface PanelOptions {
+/** What the in-page translation is given. */
+export interface InPageOptions {
   /** The page element of one paragraph, by paragraph ID. */
   host: (id: string) => HTMLElement | null;
   /** The episode body: the writing-mode source and the fallback host. */
@@ -21,8 +21,8 @@ export interface PanelOptions {
   initialView: ViewMode;
 }
 
-/** The in-page panel: the injected translation only (TR-40, TR-41). */
-export interface Panel extends InPageView {
+/** The in-page translation: the injected blocks only (TR-40, TR-41). */
+export interface InPageTranslation extends InPageView {
   /** The root the content script appends to the page. */
   readonly element: HTMLElement;
   /** Applies one view to the injected blocks and their sources. */
@@ -60,10 +60,14 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
 }
 
 /**
- * Creates the in-page panel: a root for the view state and the injected
+ * Creates the in-page translation: a root for the view state and the injected
  * translation blocks, which sit after their source paragraphs.
  */
-export function createPanel({ host, body, initialView }: PanelOptions): Panel {
+export function createInPageTranslation({
+  host,
+  body,
+  initialView,
+}: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
   const blocks = new Map<string, HTMLElement>();

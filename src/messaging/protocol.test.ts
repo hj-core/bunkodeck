@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { ReplySchema, RequestSchema, SessionReplySchema, SessionRequestSchema } from './protocol';
+import {
+  SessionReplySchema,
+  SessionRequestSchema,
+  WorkerReplySchema,
+  WorkerRequestSchema,
+} from './protocol';
 
 const catalog = {
   version: 1,
@@ -42,8 +47,8 @@ const requests: Array<[string, unknown]> = [
 ];
 
 // TR-06: every request shape parses.
-test.each(requests)('TestRequestSchema_%s_Parsed_Accepted', (_case, request) => {
-  expect(RequestSchema.safeParse(request).success).toBe(true);
+test.each(requests)('TestWorkerRequestSchema_%s_Parsed_Accepted', (_case, request) => {
+  expect(WorkerRequestSchema.safeParse(request).success).toBe(true);
 });
 
 const invalidRequests: Array<[string, unknown]> = [
@@ -64,8 +69,8 @@ const invalidRequests: Array<[string, unknown]> = [
 ];
 
 // TR-06: a message outside the request union is rejected.
-test.each(invalidRequests)('TestRequestSchema_%s_Parsed_Rejected', (_case, request) => {
-  expect(RequestSchema.safeParse(request).success).toBe(false);
+test.each(invalidRequests)('TestWorkerRequestSchema_%s_Parsed_Rejected', (_case, request) => {
+  expect(WorkerRequestSchema.safeParse(request).success).toBe(false);
 });
 
 const replies: Array<[string, unknown]> = [
@@ -82,8 +87,8 @@ const replies: Array<[string, unknown]> = [
 ];
 
 // TR-06: every reply shape parses.
-test.each(replies)('TestReplySchema_%s_Parsed_Accepted', (_case, reply) => {
-  expect(ReplySchema.safeParse(reply).success).toBe(true);
+test.each(replies)('TestWorkerReplySchema_%s_Parsed_Accepted', (_case, reply) => {
+  expect(WorkerReplySchema.safeParse(reply).success).toBe(true);
 });
 
 const sessionRequests: Array<[string, unknown]> = [
