@@ -4,7 +4,7 @@
 
 A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen, Gemini, OpenAI or Anthropic. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
 
-Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style preset, activated by work ID from the URL. Episodes are stored locally and can be exported for offline reading.
+Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style, activated by work ID from the URL. Episodes are stored locally and can be exported for offline reading.
 
 The project is a personal reading utility. It uses site-specific adapters for official Japanese web-novel platforms rather than generic crawling; Kakuyomu is the first baseline. It does not scrape episodes in bulk, link to pirated copies, or share stored translations between users. An export is for personal use.
 
@@ -71,9 +71,9 @@ This file changes the same way: by user decision, recorded in the change itself.
 
 - Write to inform, not to persuade. No pitch voice, evaluative adjectives, metaphors, or rhetorical questions.
 - Say each thing once, in the section that owns it. Reference it elsewhere; do not restate it.
-- One idea per sentence, present tense. Prefer active voice: "The user can set the style preset", not "the style preset may be set by the user". Use passive when the actor is unknown or irrelevant.
+- One idea per sentence, present tense. Prefer active voice: "The user can set the style", not "the style may be set by the user". Use passive when the actor is unknown or irrelevant.
 - Use `must`, `can`, and `may` deliberately. Never `should` or `we`; `would` only in a conditional.
-- One name per thing, used everywhere; do not rotate synonyms for paragraph, batch, catalog, term, preset, adapter, provider, API key, or episode.
+- One name per thing, used everywhere; do not rotate synonyms for paragraph, batch, catalog, term, style, adapter, provider, API key, or episode.
 - Digits for quantities, times, and dates: 7 days, 20 paragraphs, 08:00, 2026-11-03.
 - Cut filler: "in order to", "it is important to note", "various", "as needed", "etc.".
 - Copy lives only in PRD-001, as an exact string with its C- ID. Never paraphrase or retranslate it in code, tests, or another document. Japanese source text and Traditional Chinese output are data, not copy.
