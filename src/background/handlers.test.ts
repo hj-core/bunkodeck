@@ -39,11 +39,13 @@ const translation: StoredTranslation = {
 /** Dependencies over an area, with a recorded provider gateway. */
 function deps(area = memoryArea()): MessageDeps & {
   modelCalls: string[];
+  modelClears: string[];
   cancels: string[];
   options: { calls: number };
   badges: string[];
 } {
   const modelCalls: string[] = [];
+  const modelClears: string[] = [];
   const cancels: string[] = [];
   const options = { calls: 0 };
   const badges: string[] = [];
@@ -52,6 +54,9 @@ function deps(area = memoryArea()): MessageDeps & {
     listModels(provider) {
       modelCalls.push(provider);
       return Promise.resolve(['m1', 'm2']);
+    },
+    clearModels(provider) {
+      modelClears.push(provider);
     },
     translate() {
       return Promise.resolve({ translations: [{ id: '202:0', text: '訳文' }] });
@@ -62,6 +67,7 @@ function deps(area = memoryArea()): MessageDeps & {
   };
   return {
     modelCalls,
+    modelClears,
     cancels,
     options,
     badges,
@@ -173,6 +179,14 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
     handleMessage({ type: 'deleteKey', provider: 'openai' }, messageDeps),
   ).resolves.toEqual({ type: 'ack' });
   expect([...area.values.keys()]).toEqual([]);
+});
+
+// TR-21: a key save or delete drops the cached model list.
+test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
+  const messageDeps = deps();
+  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
+  await handleMessage({ type: 'deleteKey', provider: 'openai' }, messageDeps);
+  expect(messageDeps.modelClears).toEqual(['openai', 'openai']);
 });
 
 // TR-06, TR-25: a catalog read routes to the store.

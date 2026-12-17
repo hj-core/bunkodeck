@@ -21,6 +21,8 @@ export interface ProviderGateway {
   list(): readonly ProviderProfile[];
   /** The models of one provider, or [] without a key or adapter (TR-21). */
   listModels(provider: ProviderId): Promise<string[]>;
+  /** Drops one provider's cached model list, so the next call fetches again. */
+  clearModels(provider: ProviderId): void;
   /** Translates one conversation, retried and abortable by request ID (TR-07, TR-18). A cancelled request rejects with the abort reason. */
   translate(input: TranslateProviderInput): Promise<ProviderReply>;
   /** Aborts the request with this ID, if it is still running. */
@@ -61,18 +63,35 @@ export function createProviderGateway({
   sleep: (ms: number) => Promise<void>;
 }): ProviderGateway {
   const controllers = new Map<string, AbortController>();
+  const modelLists = new Map<ProviderId, Promise<string[]>>();
   return {
     list: () => PROVIDER_ENTRIES.map((entry) => entry.profile),
-    async listModels(provider) {
+    listModels(provider) {
+      const cached = modelLists.get(provider);
+      if (cached !== undefined) {
+        return cached;
+      }
       const entry = entryFor(provider);
       if (entry === undefined) {
-        return [];
+        return Promise.resolve([]);
       }
-      const apiKey = await readApiKey(provider);
-      if (apiKey === null) {
-        return [];
-      }
-      return entry.createProvider({ apiKey, fetch }).listModels();
+      const request = (async () => {
+        const apiKey = await readApiKey(provider);
+        if (apiKey === null) {
+          return [];
+        }
+        return entry.createProvider({ apiKey, fetch }).listModels();
+      })();
+      modelLists.set(provider, request);
+      request.catch(() => {
+        if (modelLists.get(provider) === request) {
+          modelLists.delete(provider);
+        }
+      });
+      return request;
+    },
+    clearModels(provider) {
+      modelLists.delete(provider);
     },
     async translate({ requestId, model, messages }) {
       return withController(controllers, requestId, async (signal) => {

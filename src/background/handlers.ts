@@ -59,9 +59,11 @@ export async function handleMessage(
       return { type: 'ack' };
     case 'saveKey':
       await deps.settings.writeKey(request.provider, request.key);
+      deps.providers.clearModels(request.provider);
       return { type: 'ack' };
     case 'deleteKey':
       await deps.settings.deleteKey(request.provider);
+      deps.providers.clearModels(request.provider);
       return { type: 'ack' };
     case 'readKeyHint':
       return { type: 'keyHint', hint: await deps.settings.readKeyHint(request.provider) };
