@@ -165,7 +165,7 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 
 **Does not.** Edit files, assume a finding is resolved without checking, or reopen a resolved finding without new evidence.
 
-**Severity.** Blocker — cannot ship, or breaks an authority rule. Major — wrong behaviour or an unsound design. Minor — precision, wording, or a missing test. Nano — cosmetic, or a single word with no effect on behaviour, mechanism, or a rule; it is recorded and may be accepted without change.
+**Severity.** Blocker — cannot ship, or breaks an authority rule. Major — wrong behaviour or an unsound design. Minor — precision, wording, or a missing test. Nano — cosmetic, or a single word with no effect on behaviour, mechanism, or a rule; it is recorded and fixed when the fix is reasonable, otherwise accepted without change.
 
 **Output.** For a plan, a verdict on whether it is buildable. For a proposed commit, a verdict and the status of every previous finding. Each claim cites where it was verified.
 
