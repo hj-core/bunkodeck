@@ -1,10 +1,248 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { browser } from 'wxt/browser';
+  import type { KeyHint, ProviderId, Settings } from '@/domain/types';
+  import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
+  import { copy } from '@/ui/copy';
+  import {
+    keyToWrite,
+    keyValid,
+    maskedKey,
+    mergeSettings,
+    mergedModels,
+    type ModelGroup,
+    modelKey,
+    modelOptions,
+    parseModelKey,
+    withoutModelOfDeletedKey,
+    withoutUnbackedModel,
+    withDefaultModel,
+    withInitialView,
+  } from '@/ui/options-state';
+
+  let providers: ProviderId[] = [];
+  let hints: Partial<Record<ProviderId, KeyHint>> = {};
+  let modelLists: Partial<Record<ProviderId, string[]>> = {};
+  let settings: Settings = mergeSettings(null, {});
+  let provider: ProviderId | '' = '';
+  let keyDraft = '';
+  let loaded = false;
+
+  const views = [
+    ['bilingual', copy.bilingual],
+    ['translation', copy.translationOnly],
+    ['original', copy.originalOnly],
+  ] as const;
+
+  async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
+    return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
+  }
+
+  /** Runs an action, keeping the page state when a request fails. */
+  async function attempt(run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch {
+      // A failed request leaves the page as it was; there is no copy for it.
+    }
+  }
+
+  /** Writes the next settings record, applying it only when it is saved. */
+  async function writeSettings(next: Settings): Promise<void> {
+    await requestWorker({ type: 'saveSettings', settings: next });
+    settings = next;
+  }
+
+  /** Reads every provider's key hint. */
+  async function readHints(): Promise<void> {
+    const next: Partial<Record<ProviderId, KeyHint>> = {};
+    for (const id of providers) {
+      const reply = await requestWorker({ type: 'readKeyHint', provider: id });
+      if (reply.type === 'keyHint') {
+        next[id] = reply.hint;
+      }
+    }
+    hints = next;
+  }
+
+  /** Reads one provider's models, or none. */
+  async function readModels(id: ProviderId): Promise<string[]> {
+    const reply = await requestWorker({ type: 'listModels', provider: id });
+    return reply.type === 'models' ? reply.models : [];
+  }
+
+  /** Reads the models of every provider that has a saved key. */
+  async function readAllModels(): Promise<void> {
+    const next: Partial<Record<ProviderId, string[]>> = {};
+    for (const id of providers) {
+      if (hints[id]?.present === true) {
+        next[id] = await readModels(id);
+      }
+    }
+    modelLists = next;
+  }
+
+  /** The merged model groups of the dropdown. */
+  function modelGroups(): ModelGroup[] {
+    return modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel);
+  }
+
+  /** The selected provider's key hint, or undefined. */
+  function providerHint(): KeyHint | undefined {
+    return provider === '' ? undefined : hints[provider];
+  }
+
+  /** The dropdown value of the active model. */
+  function activeModelValue(): string {
+    return settings.activeModel === null ? '' : modelKey(settings.activeModel);
+  }
+
+  function selectProvider(event: Event): void {
+    provider = (event.currentTarget as HTMLSelectElement).value as ProviderId | '';
+    keyDraft = '';
+  }
+
+  function editKey(id: ProviderId): void {
+    provider = id;
+    keyDraft = '';
+  }
+
+  function selectModel(event: Event): void {
+    const choice = parseModelKey((event.currentTarget as HTMLSelectElement).value);
+    if (choice === null) {
+      return;
+    }
+    void attempt(async () =>
+      writeSettings(withDefaultModel(settings, choice.provider, choice.model)),
+    );
+  }
+
+  function selectView(view: Settings['view']): void {
+    void attempt(async () => writeSettings(withInitialView(settings, view)));
+  }
+
+  async function saveKey(): Promise<void> {
+    if (provider === '' || !keyValid(keyDraft)) {
+      return;
+    }
+    await requestWorker({ type: 'saveKey', provider, key: keyToWrite(keyDraft) });
+    keyDraft = '';
+    await readHints();
+    await readAllModels();
+  }
+
+  async function deleteKey(id: ProviderId): Promise<void> {
+    await requestWorker({ type: 'deleteKey', provider: id });
+    await readHints();
+    if (settings.activeModel?.provider === id) {
+      const patch = withoutModelOfDeletedKey(settings.activeModel, id);
+      if (patch !== null) {
+        await writeSettings(mergeSettings(settings, patch));
+      }
+    }
+    await readAllModels();
+  }
+
+  onMount(() => {
+    void attempt(async () => {
+      const reply = await requestWorker({ type: 'listProviders' });
+      providers = reply.type === 'providers' ? reply.providers : [];
+      const stored = await requestWorker({ type: 'readSettings' });
+      settings = mergeSettings(stored.type === 'settings' ? stored.settings : null, {});
+      await readHints();
+      const reconciled = withoutUnbackedModel(settings, hints);
+      if (reconciled !== null) {
+        await writeSettings(reconciled);
+      }
+      await readAllModels();
+      provider = settings.activeModel?.provider ?? providers[0] ?? '';
+    }).finally(() => {
+      loaded = true;
+    });
+  });
+</script>
+
 <main>
   <h1>BunkoDeck</h1>
+  {#if loaded}
+    <section>
+      <h2>{copy.defaultView}</h2>
+      <div class="row">
+        {#each views as [view, label]}
+          <button aria-pressed={settings.view === view} onclick={() => selectView(view)}>
+            {label}
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <section>
+      <h2>{copy.defaultModel}</h2>
+      <select aria-label={copy.defaultModel} value={activeModelValue()} onchange={selectModel}>
+        <option value=""></option>
+        {#each modelGroups() as group}
+          <optgroup label={group.provider}>
+            {#each group.models as name}
+              <option value={modelKey({ provider: group.provider, model: name })}>{name}</option>
+            {/each}
+          </optgroup>
+        {/each}
+      </select>
+    </section>
+
+    <section>
+      <h2>{copy.apiKey}</h2>
+      {#each providers as id}
+        {#if maskedKey(hints[id]) !== ''}
+          <div class="row">
+            <span>{id}</span>
+            <code>{maskedKey(hints[id])}</code>
+            <button onclick={() => editKey(id)}>{copy.edit}</button>
+            <button onclick={() => void attempt(() => deleteKey(id))}>{copy.delete}</button>
+          </div>
+        {/if}
+      {/each}
+      <div class="row">
+        <select aria-label={copy.provider} value={provider} onchange={selectProvider}>
+          <option value=""></option>
+          {#each providers as id}
+            <option value={id}>{id}</option>
+          {/each}
+        </select>
+        <input
+          type="password"
+          aria-label={copy.apiKey}
+          placeholder={maskedKey(providerHint())}
+          bind:value={keyDraft}
+        />
+        <button
+          aria-label={copy.save}
+          onclick={() => void attempt(saveKey)}
+          disabled={provider === '' || !keyValid(keyDraft)}
+        >
+          +
+        </button>
+      </div>
+    </section>
+  {/if}
 </main>
 
 <style>
   main {
+    display: grid;
+    gap: 1rem;
     max-width: 48rem;
     padding: 1rem;
+  }
+
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .row {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
   }
 </style>
