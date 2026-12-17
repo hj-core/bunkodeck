@@ -74,7 +74,6 @@ export interface Settings {
 export interface TermPair {
   source: string;
   target: string;
-  enabled: boolean;
 }
 
 /** The catalog of one novel. */

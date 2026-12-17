@@ -103,6 +103,13 @@ export const ReadCatalogReplySchema = z.object({
   catalog: CatalogSchema.nullable(),
 });
 
+export const ListCatalogsRequestSchema = z.object({ type: z.literal('listCatalogs') });
+
+export const ListCatalogsReplySchema = z.object({
+  type: z.literal('catalogs'),
+  catalogs: z.array(CatalogSchema),
+});
+
 export const SaveCatalogRequestSchema = z.object({
   type: z.literal('saveCatalog'),
   catalog: CatalogSchema,
@@ -166,6 +173,7 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   DeleteKeyRequestSchema,
   ReadKeyHintRequestSchema,
   ReadCatalogRequestSchema,
+  ListCatalogsRequestSchema,
   SaveCatalogRequestSchema,
   DeleteCatalogRequestSchema,
   ReadTranslationsRequestSchema,
@@ -184,6 +192,7 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   ReadSettingsReplySchema,
   ReadKeyHintReplySchema,
   ReadCatalogReplySchema,
+  ListCatalogsReplySchema,
   ReadTranslationsReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
@@ -198,6 +207,7 @@ export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
 /** The state of the run in one tab. */
 export const RunStateSchema = z.object({
+  workId: z.string().min(1),
   running: z.boolean(),
   done: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),

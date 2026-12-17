@@ -41,7 +41,6 @@ const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
 export const TermPairSchema: z.ZodType<TermPair> = z.object({
   source: z.string().min(1),
   target: z.string().min(1),
-  enabled: z.boolean(),
 });
 
 /** Validates the record stored under the `settings` key. */

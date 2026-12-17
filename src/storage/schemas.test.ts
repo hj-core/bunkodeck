@@ -17,7 +17,7 @@ const settings = {
   view: 'bilingual',
 } as const;
 
-const term = { source: '魔導', target: '魔法', enabled: true };
+const term = { source: '魔導', target: '魔法' };
 const catalog = {
   version: 1,
   workId: 'w1',
@@ -82,6 +82,15 @@ test.each(invalidSettings)('TestSettingsSchema_%s_Parsed_Rejected', (_case, valu
 // TR-25: a catalog parses with its terms.
 test('TestCatalogSchema_ValidRecord_Parsed_KeepsTerms', () => {
   expect(CatalogSchema.parse(catalog).terms).toHaveLength(1);
+});
+
+// TR-25: a stored term with the retired enabled field parses, and the field is dropped.
+test('TestCatalogSchema_RetiredEnabledField_Parsed_Dropped', () => {
+  const parsed = CatalogSchema.parse({
+    ...catalog,
+    terms: [{ source: '勇者', target: '勇者', enabled: true }],
+  });
+  expect(parsed.terms).toEqual([{ source: '勇者', target: '勇者' }]);
 });
 
 const invalidCatalogs: Array<[string, unknown]> = [

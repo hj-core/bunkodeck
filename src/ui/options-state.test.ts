@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import type { KeyHint, ModelChoice, Settings } from '@/domain/types';
 import {
+  attempted,
+  isKeyValid,
   keyToWrite,
-  keyValid,
   maskedKey,
   mergedModels,
   mergeSettings,
@@ -21,11 +22,11 @@ function hint(present: boolean): KeyHint {
 }
 
 // TR-06: a key draft needs at least 4 characters after trimming.
-test('TestKeyValid_Drafts_Checked_Valid', () => {
-  expect(keyValid('')).toBe(false);
-  expect(keyValid('abc')).toBe(false);
-  expect(keyValid('abcd')).toBe(true);
-  expect(keyValid('  abcd  ')).toBe(true);
+test('TestIsKeyValid_Drafts_Checked_Valid', () => {
+  expect(isKeyValid('')).toBe(false);
+  expect(isKeyValid('abc')).toBe(false);
+  expect(isKeyValid('abcd')).toBe(true);
+  expect(isKeyValid('  abcd  ')).toBe(true);
 });
 
 // FR-KEY-02: a saved or replaced key is shown masked with its last 4 characters.
@@ -92,6 +93,20 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
     ...groups,
     { provider: 'openai', models: ['g1'] },
   ]);
+});
+
+// TR-32: a failed request settles without a rejection.
+test('TestAttempted_FailedAction_Read_Settled', async () => {
+  let ran = 0;
+  await attempted(async () => {
+    ran += 1;
+  });
+  await expect(
+    attempted(async () => {
+      throw new Error('failed');
+    }),
+  ).resolves.toBeUndefined();
+  expect(ran).toBe(1);
 });
 
 // TR-21: a settings change keeps the record shape and the current values.

@@ -198,6 +198,15 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   });
 });
 
+// TR-06, TR-25: a catalog list routes to the store.
+test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
+  const area = memoryArea({ 'catalog:101': catalog });
+  await expect(handleMessage({ type: 'listCatalogs' }, deps(area))).resolves.toEqual({
+    type: 'catalogs',
+    catalogs: [catalog],
+  });
+});
+
 // TR-06, TR-25: a catalog save routes to the store.
 test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
   const area = memoryArea();

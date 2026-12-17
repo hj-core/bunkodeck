@@ -202,7 +202,10 @@ test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
   await h.session.handle({ type: 'startRun' });
   await flush();
   const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { done: 1, total: 1, running: false } });
+  expect(reply).toMatchObject({
+    type: 'runState',
+    state: { done: 1, total: 1, running: false, workId: '101' },
+  });
 });
 
 // TR-28: a stale stored translation is injected on load and badged.

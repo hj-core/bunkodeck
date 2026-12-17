@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ProviderReply, ProviderRequest } from '@/domain/ports';
-import type { Catalog, Paragraph, ParagraphPart, TermPair } from '@/domain/types';
+import type { Catalog, Paragraph, ParagraphPart } from '@/domain/types';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
@@ -24,23 +24,22 @@ function textParagraph(id: string, text: string): Paragraph {
 
 const catalogFixture = catalog({
   style: '丁寧な文体',
-  terms: [{ source: '魔法', target: '魔術', enabled: true }],
+  terms: [{ source: '魔法', target: '魔術' }],
   notes: ['主人公は一人称'],
 });
 
-const pairCases: Array<[string, TermPair, boolean]> = [
-  ['EnabledPair', { source: '魔法', target: '魔術', enabled: true }, true],
-  ['DisabledPair', { source: '魔法', target: '魔術', enabled: false }, false],
-];
-
-// TR-14: an enabled pair is included and a disabled one is not. The function takes no
-// episode, so no enabled pair can be filtered by occurrence.
-test.each(pairCases)(
-  'TestSerializeCatalog_%s_Serialized_IncludedAsExpected',
-  (_case, term, expected) => {
-    expect(serializeCatalog(catalog({ terms: [term] })).includes(term.source)).toBe(expected);
-  },
-);
+// TR-14: every term pair is included. The function takes no episode, so no pair
+// can be filtered by occurrence.
+test('TestSerializeCatalog_Terms_Serialized_IncludesEveryPair', () => {
+  const terms = [
+    { source: '魔法', target: '魔術' },
+    { source: '剣', target: '劍' },
+  ];
+  const serialized = serializeCatalog(catalog({ terms }));
+  for (const term of terms) {
+    expect(serialized).toContain(term.source);
+  }
+});
 
 const catalogCases: Array<[string, Partial<Catalog>, string]> = [
   [
@@ -48,28 +47,28 @@ const catalogCases: Array<[string, Partial<Catalog>, string]> = [
     {
       style: '丁寧な文体',
       terms: [
-        { source: '魔法', target: '魔術', enabled: true },
-        { source: '剣', target: '劍', enabled: false },
-        { source: '勇者', target: '勇者', enabled: true },
+        { source: '魔法', target: '魔術' },
+        { source: '剣', target: '劍' },
+        { source: '勇者', target: '勇者' },
       ],
       notes: ['主人公は一人称', '関西弁'],
     },
     [
       '## Translation rules',
       '### Style\n丁寧な文体',
-      '### Terms\n魔法 → 魔術\n勇者 → 勇者',
+      '### Terms\n魔法 → 魔術\n剣 → 劍\n勇者 → 勇者',
       '### Notes\n主人公は一人称\n関西弁',
     ].join('\n\n'),
   ],
   [
     'TermsOnly',
-    { terms: [{ source: '魔法', target: '魔術', enabled: true }] },
+    { terms: [{ source: '魔法', target: '魔術' }] },
     ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
   ],
   ['EmptyCatalog', {}, ''],
 ];
 
-// TR-15: the style, the enabled pairs and the notes are serialized in their stored order.
+// TR-15: the style, the pairs and the notes are serialized in their stored order.
 test.each(catalogCases)(
   'TestSerializeCatalog_%s_Serialized_MatchesExpected',
   (_case, overrides, expected) => {

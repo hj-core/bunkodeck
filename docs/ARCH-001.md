@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.10 |
+| Version | 1.11 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -75,7 +75,7 @@ src/
 | `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
 | `entrypoints/content.ts` | Runs on a Kakuyomu episode. It extracts paragraphs, injects each translation next to its paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
 | `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, provider and model - by reading the tab through messages. |
-| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, presets and stored translations. |
+| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and stored translations. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
@@ -108,7 +108,7 @@ A module in an inner layer never imports an outer one.
 | `SiteAdapter` | Match a page and read its episode | Kakuyomu |
 | `Provider` | Translate one batch and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini, OpenAI, Anthropic |
 | `SettingsStore` | Read and write provider, model and view settings; write API keys; read the key hint | `chrome.storage.local` |
-| `CatalogStore` | Read and write per-novel catalogs and presets | `chrome.storage.local` |
+| `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
 
 A provider adapter owns its request shape, its authentication header and its error mapping. The pipeline never branches on a provider name.
@@ -118,9 +118,9 @@ A provider adapter owns its request shape, its authentication header and its err
 A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
-2. It loads the catalog for the work ID; every enabled term pair is kept, with the style preset and the notes.
+2. It loads the catalog for the work ID; every term pair is kept, with the style and the notes.
 3. It derives the stored-translation key from the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
-4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, notes, the style preset and the rolling context.
+4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, notes, the style and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.
 7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.

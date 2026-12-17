@@ -3,10 +3,13 @@
   import { browser } from 'wxt/browser';
   import type { KeyHint, ProviderId, Settings } from '@/domain/types';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
+  import { anchorWorkId } from '@/ui/catalog-state';
+  import CatalogSection from '@/ui/CatalogSection.svelte';
   import { copy } from '@/ui/copy';
   import {
+    attempted,
     keyToWrite,
-    keyValid,
+    isKeyValid,
     maskedKey,
     mergeSettings,
     mergedModels,
@@ -18,6 +21,7 @@
     withDefaultModel,
     withInitialView,
   } from '@/ui/options-state';
+  import TranslationsSection from '@/ui/TranslationsSection.svelte';
 
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
@@ -35,15 +39,6 @@
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
-  }
-
-  /** Runs an action, keeping the page state when a request fails. */
-  async function attempt(run: () => Promise<void>): Promise<void> {
-    try {
-      await run();
-    } catch {
-      // A failed request leaves the page as it was; there is no copy for it.
-    }
   }
 
   /** Writes the next settings record, applying it only when it is saved. */
@@ -109,17 +104,17 @@
     if (choice === null) {
       return;
     }
-    void attempt(async () =>
+    void attempted(async () =>
       writeSettings(withDefaultModel(settings, choice.provider, choice.model)),
     );
   }
 
   function selectView(view: Settings['view']): void {
-    void attempt(async () => writeSettings(withInitialView(settings, view)));
+    void attempted(async () => writeSettings(withInitialView(settings, view)));
   }
 
   async function saveKey(): Promise<void> {
-    if (provider === '' || !keyValid(keyDraft)) {
+    if (provider === '' || !isKeyValid(keyDraft)) {
       return;
     }
     await requestWorker({ type: 'saveKey', provider, key: keyToWrite(keyDraft) });
@@ -141,7 +136,7 @@
   }
 
   onMount(() => {
-    void attempt(async () => {
+    void attempted(async () => {
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
@@ -195,7 +190,7 @@
             <span>{id}</span>
             <code>{maskedKey(hints[id])}</code>
             <button onclick={() => editKey(id)}>{copy.edit}</button>
-            <button onclick={() => void attempt(() => deleteKey(id))}>{copy.delete}</button>
+            <button onclick={() => void attempted(() => deleteKey(id))}>{copy.delete}</button>
           </div>
         {/if}
       {/each}
@@ -214,13 +209,17 @@
         />
         <button
           aria-label={copy.save}
-          onclick={() => void attempt(saveKey)}
-          disabled={provider === '' || !keyValid(keyDraft)}
+          onclick={() => void attempted(saveKey)}
+          disabled={provider === '' || !isKeyValid(keyDraft)}
         >
           +
         </button>
       </div>
     </section>
+
+    <CatalogSection send={requestWorker} anchor={anchorWorkId(location.hash)} />
+
+    <TranslationsSection send={requestWorker} />
   {/if}
 </main>
 

@@ -11,6 +11,7 @@
     type WorkerRequest,
   } from '@/messaging/protocol';
   import { copy } from '@/ui/copy';
+  import { catalogAnchor } from '@/ui/catalog-state';
   import { hintOf, popupState, progressText, startLabel, type PopupState } from '@/ui/popup-state';
 
   const views = [
@@ -260,7 +261,7 @@
         {/each}
       </select>
     </label>
-    <button onclick={() => openOptions('#catalog')}>
+    <button onclick={() => openOptions(catalogAnchor(run.workId))}>
       {run.catalogName ?? copy.createCatalog}
     </button>
     <button onclick={() => openOptions()}>{copy.settings}</button>

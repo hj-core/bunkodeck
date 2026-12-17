@@ -6,6 +6,15 @@ import {
   type Settings,
 } from '@/domain/types';
 
+/** Runs an action, keeping the caller's state when it fails. */
+export async function attempted(run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch {
+    // The caller keeps its state; there is no copy for a failed request.
+  }
+}
+
 /** The settings a missing record falls back to. */
 const DEFAULT_SETTINGS: Settings = { version: 1, activeModel: null, view: 'bilingual' };
 
@@ -64,7 +73,7 @@ export function keyToWrite(draft: string): string {
 }
 
 /** Whether a key draft can be written: at least 4 characters after trimming (TR-06). */
-export function keyValid(draft: string): boolean {
+export function isKeyValid(draft: string): boolean {
   return keyToWrite(draft).length >= 4;
 }
 

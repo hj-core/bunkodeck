@@ -10,6 +10,7 @@ export const copy = {
   originalOnly: '僅原文', // C-05
   settings: '設定', // C-08
   apiKey: 'API 金鑰', // C-09
+  clearTranslations: '清除翻譯', // C-11
   translationFailed: '翻譯失敗，請稍後再試。', // C-12
   invalidKey: 'API 金鑰無效。', // C-13
   requestLimit: '已達請求上限，請稍後再試。', // C-14
@@ -18,12 +19,19 @@ export const copy = {
   save: '儲存', // C-18
   cancel: '取消', // C-19
   delete: '刪除', // C-20
+  rename: '重新命名', // C-21
+  addTerm: '新增詞彙', // C-22
+  style: '翻譯風格', // C-24
   keyPrompt: '請先設定 API 金鑰。', // C-27
   refused: '此段無法翻譯。', // C-28
   provider: '服務提供者', // C-29
   model: '模型', // C-30
   refresh: '重新翻譯', // C-31
+  notes: '備註', // C-32
+  catalog: '譯文規則', // C-34
   sourceChanged: '原文已更新', // C-36
+  moveUp: '上移', // C-37
+  moveDown: '下移', // C-38
   createCatalog: '建立譯文規則', // C-39
   edit: '編輯', // C-40
   defaultView: '預設顯示模式', // C-41

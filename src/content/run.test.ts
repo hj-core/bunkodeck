@@ -349,7 +349,7 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
     workId: '101',
     name: '作品',
     style: '冷靜',
-    terms: [{ source: '魔導', target: '魔法', enabled: true }],
+    terms: [{ source: '魔導', target: '魔法' }],
     notes: ['備註'],
     updatedAtMs: 1,
   };

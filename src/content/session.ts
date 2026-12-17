@@ -227,6 +227,7 @@ export function createSession({
     await refreshQueue;
     const active = await activeModel();
     return {
+      workId: episode.workId,
       running: running !== null,
       done: progress.done,
       total: progress.total,

@@ -69,6 +69,8 @@ export async function handleMessage(
       return { type: 'keyHint', hint: await deps.settings.readKeyHint(request.provider) };
     case 'readCatalog':
       return { type: 'catalog', catalog: await deps.catalogs.read(request.workId) };
+    case 'listCatalogs':
+      return { type: 'catalogs', catalogs: await deps.catalogs.list() };
     case 'saveCatalog':
       await deps.catalogs.write(request.catalog);
       return { type: 'ack' };

@@ -10,7 +10,7 @@ const catalog: Catalog = {
   workId: '101',
   name: 'テスト作品',
   style: null,
-  terms: [{ source: '魔導', target: '魔法', enabled: true }],
+  terms: [{ source: '魔導', target: '魔法' }],
   notes: [],
   updatedAtMs: 1,
 };
