@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { episodeBody, episodeParagraphs, kakuyomuAdapter } from '@/adapters/kakuyomu';
 import { createInPageTranslation } from '@/content/in-page';
-import { createSession } from '@/content/session';
+import { createSession, matchesWatch } from '@/content/session';
 import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -27,6 +27,15 @@ export default defineContentScript({
       episode,
       stores,
       initialView: saved?.view ?? 'bilingual',
+      watch(keys, listener) {
+        const onChanged = (changes: Record<string, unknown>, areaName: string): void => {
+          if (areaName === 'local' && matchesWatch(keys, Object.keys(changes))) {
+            listener();
+          }
+        };
+        browser.storage.onChanged.addListener(onChanged);
+        return () => browser.storage.onChanged.removeListener(onChanged);
+      },
       async send(request: WorkerRequest): Promise<WorkerReply> {
         const reply: unknown = await browser.runtime.sendMessage(request);
         return WorkerReplySchema.parse(reply);

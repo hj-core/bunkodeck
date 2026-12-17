@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import type { Episode, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { memoryArea } from '@/storage/memory-area.fixture';
 import { createSettingsStore } from '@/storage/settings';
 import type { InPageTranslation } from './in-page';
-import { createSession, type SessionStores } from './session';
+import { createSession, matchesWatch, type SessionStores } from './session';
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
@@ -75,16 +75,33 @@ interface Sent {
   badges: string[];
 }
 
+/** One storage subscription the session made. */
+interface Watch {
+  keys: string[];
+  fire: () => void;
+  active: boolean;
+}
+
 /** One session over a memory area, with a recording in-page translation. */
-function harness(initial: Record<string, unknown> = {}) {
+function harness(initial: Record<string, unknown> = {}, watchStorage = true) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
   const sent: Sent = { requests: [], replies: [], badges: [] };
+  const watches: Watch[] = [];
   const session = createSession({
     episode,
     stores: sessionStores,
     initialView: 'bilingual',
     now: () => 1000,
+    watch: watchStorage
+      ? (keys, listener) => {
+          const entry: Watch = { keys, fire: listener, active: true };
+          watches.push(entry);
+          return () => {
+            entry.active = false;
+          };
+        }
+      : undefined,
     send(request) {
       sent.requests.push(request);
       if (request.type === 'setBadge') {
@@ -100,13 +117,22 @@ function harness(initial: Record<string, unknown> = {}) {
   });
   const inPage = fakeInPage();
   session.attach(inPage);
-  return { area, session, sent, inPage, stores: sessionStores };
+  /** Fires the active subscriptions, as a storage change would. */
+  const fireWatch = (): void => {
+    for (const entry of watches.filter((watch) => watch.active)) {
+      entry.fire();
+    }
+  };
+  return { area, session, sent, inPage, stores: sessionStores, watches, fireWatch };
 }
 
-/** Saves a model and a key. */
-async function withKey(sessionStores: SessionStores): Promise<void> {
-  await sessionStores.settings.write({ version: 1, activeModel: model, view: 'bilingual' });
-  await sessionStores.settings.writeKey('opencode-go', 'sk-secret-1234');
+/** The stored values of a saved model and key. */
+function keyed(): Record<string, unknown> {
+  return {
+    settings: { version: 1, activeModel: model, view: 'bilingual' },
+    'key:opencode-go': 'sk-secret-1234',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+  };
 }
 
 // TR-38: with no key, Start sends the options open and no batch.
@@ -121,8 +147,7 @@ test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
 
 // FR-TRANS-01: with a key, Start runs and injects.
 test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   h.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
@@ -136,8 +161,7 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
 
 // TR-43: a second Start while one runs is ignored.
 test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
   h.sent.replies.push(
     new Promise<WorkerReply>((resolve) => {
@@ -169,8 +193,7 @@ test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
 
 // TR-31: the run state reports progress after a run.
 test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   h.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
@@ -199,8 +222,7 @@ test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
 
 // TR-07: Stop aborts the in-flight request and cancels it in the worker.
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
   h.sent.replies.push(
     new Promise<WorkerReply>((resolve) => {
@@ -217,8 +239,7 @@ test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
 
 // FR-CACHE-04: Refresh re-runs a stored hit.
 test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   await h.stores.episodes.writeTranslation(stale);
   h.sent.replies.push({
     type: 'batch',
@@ -233,8 +254,7 @@ test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
 
 // TR-45: a refresh of a stale record returns the badge to idle.
 test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
-  const h = harness();
-  await withKey(h.stores);
+  const h = harness(keyed());
   await h.stores.episodes.writeTranslation(stale);
   await h.session.load();
   h.sent.replies.push({
@@ -245,4 +265,94 @@ test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
   await h.session.handle({ type: 'refreshRun' });
   await flush();
   expect(h.sent.badges.at(-1)).toBe('idle');
+});
+
+// TR-31: the subscription follows the active provider's hint record.
+test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
+  const h = harness();
+  await flush();
+  await h.session.handle({ type: 'setModel', model });
+  await flush();
+  expect(h.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
+  expect(h.watches.at(-2)?.active).toBe(false);
+});
+
+// TR-24: the watched keys never include the key value itself.
+test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
+  const keys = ['settings', 'catalog:101', 'keyHint:opencode-go'];
+  const cases: Array<[string, boolean]> = [
+    ['keyHint:opencode-go', true],
+    ['settings', true],
+    ['catalog:101', true],
+    ['key:opencode-go', false],
+    ['translation:101:202', false],
+  ];
+  for (const [changed, expected] of cases) {
+    expect(matchesWatch(keys, [changed]), changed).toBe(expected);
+  }
+});
+
+// TR-31: a key saved while the tab is open is reported by the next read.
+test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
+  const h = harness();
+  await h.session.handle({ type: 'setModel', model });
+  await flush();
+  await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  h.fireWatch();
+  await flush();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { keyPresent: true } });
+});
+
+// TR-31: a catalog saved while the tab is open is reported by the next read.
+test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
+  const catalog: Catalog = {
+    version: 1,
+    workId: '101',
+    name: '作品名',
+    style: null,
+    terms: [],
+    notes: [],
+    updatedAtMs: 1,
+  };
+  const h = harness();
+  await h.session.handle({ type: 'setModel', model });
+  await flush();
+  await h.stores.catalogs.write(catalog);
+  h.fireWatch();
+  await flush();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { catalogName: '作品名' } });
+});
+
+// TR-31: the popup's read is served from the cache, not from storage.
+test('TestSessionHandle_ReadRunStateAfterModelSet_Reads_NoStorage', async () => {
+  const h = harness();
+  await h.session.handle({ type: 'setModel', model });
+  await flush();
+  h.area.reads.length = 0;
+  await h.session.handle({ type: 'readRunState' });
+  expect(h.area.reads).toEqual([]);
+});
+
+// TR-31: a read right after setModel waits for the queued refresh.
+test('TestSessionHandle_SetModelThenRead_Reports_NewKeyPresent', async () => {
+  const h = harness();
+  await flush();
+  await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  await h.session.handle({ type: 'setModel', model });
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { keyPresent: true } });
+});
+
+// TR-31: the session works without an injected subscription.
+test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
+  const h = harness({}, false);
+  await flush();
+  expect(h.watches).toEqual([]);
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({
+    type: 'runState',
+    state: { keyPresent: false, catalogName: null },
+  });
 });

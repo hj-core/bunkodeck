@@ -1,5 +1,5 @@
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
-import type { Episode, ModelChoice } from '@/domain/types';
+import type { Episode, ModelChoice, ProviderId } from '@/domain/types';
 import type {
   BadgeState,
   RunState,
@@ -11,6 +11,7 @@ import type {
 import { SessionRequestSchema } from '@/messaging/protocol';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { decideStoredTranslation } from '@/pipeline/lookup';
+import { catalogRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import type { InPageTranslation, ViewMode } from './in-page';
 import { injectStored, type RunView, runEpisode } from './run';
@@ -22,6 +23,14 @@ export interface SessionStores {
   episodes: EpisodeStore;
 }
 
+/** Subscribes to changes of stored keys and returns an unsubscribe function. */
+export type WatchStorage = (keys: string[], listener: () => void) => () => void;
+
+/** Whether a storage change touches one of the watched keys (TR-24). */
+export function matchesWatch(keys: string[], changed: string[]): boolean {
+  return changed.some((key) => keys.includes(key));
+}
+
 /** What one episode tab needs. */
 export interface SessionOptions {
   episode: Episode;
@@ -30,6 +39,8 @@ export interface SessionOptions {
   send: (request: WorkerRequest) => Promise<WorkerReply>;
   /** The view the in-page translation starts in. */
   initialView: ViewMode;
+  /** Subscribes to storage changes; the entrypoint wires it to the browser. */
+  watch?: WatchStorage;
   /** The epoch-millisecond clock. */
   now?: () => number;
 }
@@ -63,14 +74,19 @@ export function createSession({
   stores,
   send,
   initialView,
+  watch,
   now = Date.now,
 }: SessionOptions): Session {
   let inPage: InPageTranslation | null = null;
   let running: AbortController | null = null;
   let view: ViewMode = initialView;
-  let model: ModelChoice | null = null;
-  let modelSeeded = false;
+  let modelRead: Promise<ModelChoice | null> | undefined;
   let badge: BadgeState | null = null;
+  let keyPresent = false;
+  let catalogName: string | null = null;
+  let watchedProvider: ProviderId | null | undefined;
+  let unwatch: (() => void) | undefined;
+  let refreshQueue: Promise<void> = Promise.resolve();
   const progress: RunProgress = {
     done: 0,
     total: episode.paragraphs.length,
@@ -80,12 +96,47 @@ export function createSession({
   };
 
   /** The per-tab model, read once from the settings default. */
-  async function activeModel(): Promise<ModelChoice | null> {
-    if (!modelSeeded) {
-      model = (await stores.settings.read())?.activeModel ?? null;
-      modelSeeded = true;
+  function activeModel(): Promise<ModelChoice | null> {
+    modelRead ??= stores.settings.read().then((settings) => settings?.activeModel ?? null);
+    return modelRead;
+  }
+
+  /**
+   * Keeps the storage subscription on the records the session caches: settings,
+   * the work's catalog and, when a provider is known, its key hint.
+   */
+  function syncWatch(provider: ProviderId | null): void {
+    if (watchedProvider === provider) {
+      return;
     }
-    return model;
+    watchedProvider = provider;
+    unwatch?.();
+    unwatch = undefined;
+    if (watch === undefined) {
+      return;
+    }
+    const keys = [SETTINGS_KEY, catalogRecordKey(episode.workId)];
+    if (provider !== null) {
+      keys.push(keyHintRecordKey(provider));
+    }
+    unwatch = watch(keys, () => {
+      void refreshContext().catch(() => undefined);
+    });
+  }
+
+  /** Re-reads the cached context in call order, then realigns the watch. */
+  function refreshContext(): Promise<void> {
+    const next = refreshQueue
+      .catch(() => undefined)
+      .then(async () => {
+        const active = await activeModel();
+        const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
+        keyPresent = hint?.present ?? false;
+        catalogName = (await stores.catalogs.read(episode.workId))?.name ?? null;
+        syncWatch(active?.provider ?? null);
+      });
+    refreshQueue = next.catch(() => undefined);
+    return next;
   }
 
   /** Re-reads the stored decision, so the stale state and the badge stay current. */
@@ -141,9 +192,9 @@ export function createSession({
     progress.error = null;
     progress.refused.length = 0;
     try {
+      await refreshContext();
       const active = await activeModel();
-      const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
-      if (active === null || hint === null || !hint.present) {
+      if (active === null || !keyPresent) {
         await send({ type: 'openOptions' });
         return;
       }
@@ -163,6 +214,7 @@ export function createSession({
     } finally {
       try {
         await syncStale().catch(() => undefined);
+        await refreshContext().catch(() => undefined);
         setBadge(progress.stale ? 'stale' : 'idle');
       } finally {
         running = null;
@@ -170,11 +222,10 @@ export function createSession({
     }
   }
 
-  /** The state the popup reads. */
+  /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<RunState> {
+    await refreshQueue;
     const active = await activeModel();
-    const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
-    const catalog = await stores.catalogs.read(episode.workId);
     return {
       running: running !== null,
       done: progress.done,
@@ -184,8 +235,8 @@ export function createSession({
       view,
       model: active,
       refused: [...progress.refused],
-      keyPresent: hint?.present ?? false,
-      catalogName: catalog?.name ?? null,
+      keyPresent,
+      catalogName,
     };
   }
 
@@ -194,6 +245,7 @@ export function createSession({
     attach(next) {
       inPage = next;
       inPage.setView(view);
+      void refreshContext().catch(() => undefined);
     },
     async load() {
       const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
@@ -221,8 +273,8 @@ export function createSession({
           inPage?.setView(view);
           return { type: 'ack' };
         case 'setModel':
-          model = request.model;
-          modelSeeded = true;
+          modelRead = Promise.resolve(request.model);
+          void refreshContext().catch(() => undefined);
           return { type: 'ack' };
         case 'readRunState':
           return { type: 'runState', state: await snapshot() };
