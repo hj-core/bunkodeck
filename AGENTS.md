@@ -82,13 +82,15 @@ This file changes the same way: by user decision, recorded in the change itself.
 
 A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews both. The user starts each loop and accepts its result; a role does not accept its own work, and no agent hands work to another. A role is a mode of work, not a separate agent: one session may act as PLAN for one request and as BUILD for the next, at the user's direction.
 
+`.tmp` is the control repository: a private git repository, version-controlled separately from the project repository. It holds the plan container, the handovers and the review artifacts; nothing under it enters the project repository. Its commits are made only with the user's permission.
+
 ### 3.1 Workflow
 
 **Plan loop**
 
 - The user asks PLAN for an implementation plan and, when another session will build, a build handover for BUILD.
 - PLAN slices the work into subtasks, each a proposed commit, sized for a single review.
-- PLAN writes the plan block directly to `.tmp/plan/PLAN.active.md`, the plan container, and the build handover to `.tmp/handover/`. `.tmp` is a separate private repository; nothing under it enters the project repository.
+- PLAN writes the plan block directly to `.tmp/plan/PLAN.active.md`, the plan container, and the build handover to `.tmp/handover/`.
 - The user and REVIEW review the plan and reply with feedback.
 - PLAN revises the plan and answers every point in writing.
 - A plan revision N is filed under `.tmp/review/` as `<PLAN-ID>__plan.r<N>.delta.diff`, numbered from `r1` and compared against the previous revision, and the files are deleted when the plan is accepted. The plan container is a git working tree in the control repository: the staged block is the previous revision, and the delta is a path-limited `git diff` of it. PLAN stages the block after sending it, and never copies a revision elsewhere to produce a diff.
@@ -99,14 +101,14 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 
 - The user asks BUILD to read the build handover, if any, and the plan block in the container. There is no separate copy.
 - BUILD implements the next change, proposes a commit message, and hard-stops before committing. An instruction to make a change is not approval to commit it; the user's acceptance of the proposed commit is that approval.
-- When a review uses files, the staged tree is the revision under review and the working tree is the revision being prepared; before a revision, `git diff` is empty. A proposal stages the change first, so its full diff is `git diff --cached`; a revision's delta is `git diff` against the revision REVIEW holds, filed as the next number and never overwriting an earlier artifact, then staged after sending. The full diff returns as `.r<N>.diff` when a fix changes a reviewed line.
-- Review artifacts are filed under `.tmp/review/` as `<PLAN-ID>__<SUB>.diff` and `<PLAN-ID>__<SUB>.message` for a proposal, and `<PLAN-ID>__<SUB>.r<N>.delta.diff` (with `.r<N>.diff` when the full diff returns) for revision N, numbered from `r1`. `<SUB>` is the subtask label (`S1`, `S2`, …), and a delta compares against the previous revision.
+- Review artifacts are filed under `.tmp/review/` as `<PLAN-ID>__<SUB>.diff` and `<PLAN-ID>__<SUB>.message` for a proposal, and `<PLAN-ID>__<SUB>.r<N>.delta.diff` (with `.r<N>.diff` when the full diff returns) for revision N, numbered from `r1`, never overwriting an earlier artifact. `<SUB>` is the subtask label (`S1`, `S2`, …), and a delta compares against the previous revision.
+- When a review uses files, the staged tree is the revision under review and the working tree is the revision being prepared; before a revision, `git diff` is empty. A proposal stages the change first, so its full diff is `git diff --cached`; a revision's delta is `git diff` against the revision REVIEW holds, then staged after sending. The full diff returns as `.r<N>.diff` when a fix changes a reviewed line.
 - The user and REVIEW review the proposed commit and reply with feedback.
 - BUILD revises, answers every point in writing, and proposes the commit again.
 - The review and revision repeat until the user accepts the proposed commit.
+- BUILD relays REVIEW's verdict and every finding, with its severity and status, to the user.
 - BUILD commits the accepted change and continues to the next change without stopping; it stops again only at the next proposal.
 - After the accepted commit, BUILD deletes the temporary diff, message, and delta files; `git show` carries the diff and the message.
-- BUILD relays REVIEW's verdict and every finding, with its severity and status, to the user.
 
 **Sessions**
 
@@ -128,11 +130,10 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 - Read the PRD, then the TDD. Start from behaviour, not from the code.
 - The plan orders the work; the PRD and TDD remain the authority. A subtask that conflicts with them stops the work until the plan is corrected.
 - Never invent product behaviour. If a rule is missing, or rules disagree, stop and ask.
+- Do not claim more than the owning document claims. If a limit is missing, raise it for a decision.
 - Raise decisions in the conversation and get them confirmed before they become document text.
 - Keep behaviour and mechanism in step within one change: code that alters behaviour needs the document patch in the same change.
 - Do not edit another agent's session.
-- The control repository is committed only with the user's permission.
-- Do not claim more than the owning document claims. If a limit is missing, raise it for a decision.
 
 ### 3.3 PLAN
 
