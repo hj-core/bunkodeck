@@ -10,7 +10,6 @@
     maskedKey,
     mergeSettings,
     mergedModels,
-    type ModelGroup,
     modelKey,
     modelOptions,
     parseModelKey,
@@ -20,13 +19,13 @@
     withInitialView,
   } from '@/ui/options-state';
 
-  let providers: ProviderId[] = [];
-  let hints: Partial<Record<ProviderId, KeyHint>> = {};
-  let modelLists: Partial<Record<ProviderId, string[]>> = {};
-  let settings: Settings = mergeSettings(null, {});
-  let provider: ProviderId | '' = '';
-  let keyDraft = '';
-  let loaded = false;
+  let providers: ProviderId[] = $state([]);
+  let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
+  let modelLists: Partial<Record<ProviderId, string[]>> = $state({});
+  let settings: Settings = $state(mergeSettings(null, {}));
+  let provider: ProviderId | '' = $state('');
+  let keyDraft = $state('');
+  let loaded = $state(false);
 
   const views = [
     ['bilingual', copy.bilingual],
@@ -83,19 +82,17 @@
   }
 
   /** The merged model groups of the dropdown. */
-  function modelGroups(): ModelGroup[] {
-    return modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel);
-  }
+  let modelGroups = $derived(
+    modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel),
+  );
 
   /** The selected provider's key hint, or undefined. */
-  function providerHint(): KeyHint | undefined {
-    return provider === '' ? undefined : hints[provider];
-  }
+  let providerHint = $derived(provider === '' ? undefined : hints[provider]);
 
   /** The dropdown value of the active model. */
-  function activeModelValue(): string {
-    return settings.activeModel === null ? '' : modelKey(settings.activeModel);
-  }
+  let activeModelValue = $derived(
+    settings.activeModel === null ? '' : modelKey(settings.activeModel),
+  );
 
   function selectProvider(event: Event): void {
     provider = (event.currentTarget as HTMLSelectElement).value as ProviderId | '';
@@ -178,9 +175,9 @@
 
     <section>
       <h2>{copy.defaultModel}</h2>
-      <select aria-label={copy.defaultModel} value={activeModelValue()} onchange={selectModel}>
+      <select aria-label={copy.defaultModel} value={activeModelValue} onchange={selectModel}>
         <option value=""></option>
-        {#each modelGroups() as group}
+        {#each modelGroups as group}
           <optgroup label={group.provider}>
             {#each group.models as name}
               <option value={modelKey({ provider: group.provider, model: name })}>{name}</option>
@@ -212,7 +209,7 @@
         <input
           type="password"
           aria-label={copy.apiKey}
-          placeholder={maskedKey(providerHint())}
+          placeholder={maskedKey(providerHint)}
           bind:value={keyDraft}
         />
         <button

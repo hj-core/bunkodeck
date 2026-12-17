@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
-| Last Updated | 2026-12-12 |
+| Last Updated | 2026-12-17 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -57,7 +57,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 - A `.svelte` file holds one component. Its `<script lang="ts">` follows §2.
 - A component declares its props with a typed interface. A prop never has type `any`.
 - A component renders and forwards events. The translation pipeline stays in `.ts` modules.
-- Do not mix the runes API with legacy stores. Use the idiom of the installed Svelte version.
+- Use runes (`$state`, `$derived`, `$props`, `$effect`) in new and changed components. Do not mix the runes API with legacy stores.
 - An interactive element is a `button`, `input`, `select` or `textarea` with a label. A clickable `div` is not an interactive element.
 
 ## 6. Tests

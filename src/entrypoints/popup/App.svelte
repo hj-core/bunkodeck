@@ -19,13 +19,13 @@
     ['original', copy.originalOnly],
   ] as const;
 
-  let state: PopupState = { kind: 'unsupported' };
-  let loaded = false;
+  let popup: PopupState = $state({ kind: 'unsupported' });
+  let loaded = $state(false);
   let tabId: number | undefined;
-  let providers: ProviderId[] = [];
+  let providers: ProviderId[] = $state([]);
   let providersLoaded = false;
-  let selectedProvider = '';
-  let models: string[] = [];
+  let selectedProvider = $state('');
+  let models: string[] = $state([]);
   let modelsProvider: string | null = null;
   let busy = false;
   let rerun = false;
@@ -43,7 +43,7 @@
   async function readRunState(): Promise<void> {
     const reply = await requestTab({ type: 'readRunState' });
     if (reply.type === 'runState') {
-      state = popupState(reply.state);
+      popup = popupState(reply.state);
     }
   }
 
@@ -57,10 +57,13 @@
     return reply.type === 'models' ? reply.models : [];
   }
 
-  /** The provider of the tab's model, or an empty string. */
-  function currentProvider(): string {
-    return state.kind === 'episode' ? (state.run.model?.provider ?? '') : '';
+  /** The provider of a popup state's tab model, or an empty string. */
+  function providerOf(value: PopupState): string {
+    return value.kind === 'episode' ? (value.run.model?.provider ?? '') : '';
   }
+
+  /** The provider of the tab's model, or an empty string. */
+  let currentProvider = $derived(providerOf(popup));
 
   /** Reads one provider's models and applies them only if it is still selected. */
   async function syncModels(provider: string): Promise<void> {
@@ -96,7 +99,7 @@
     }
     const first = models[0];
     if (first === undefined) {
-      const fallback = currentProvider();
+      const fallback = currentProvider;
       selectedProvider = fallback;
       if (fallback !== '' && fallback !== modelsProvider) {
         const list = await readModels(fallback).catch(() => []);
@@ -124,16 +127,16 @@
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id;
       if (tabId === undefined) {
-        state = popupState(null);
+        popup = popupState(null);
         return;
       }
       try {
         await readRunState();
       } catch {
-        state = popupState(null);
+        popup = popupState(null);
         return;
       }
-      if (state.kind !== 'episode') {
+      if (popup.kind !== 'episode') {
         return;
       }
       if (!providersLoaded) {
@@ -145,17 +148,17 @@
           providers = [];
         }
       }
-      const run = state.run;
+      const run = popup.run;
       if (selectedProvider === '' && run.model !== null) {
         selectedProvider = run.model.provider;
       }
       await syncModels(selectedProvider);
     } catch {
-      state = popupState(null);
+      popup = popupState(null);
     } finally {
       busy = false;
       loaded = true;
-      syncTimer(state.kind === 'episode' && state.run.running);
+      syncTimer(popup.kind === 'episode' && popup.run.running);
       if (rerun && !destroyed) {
         rerun = false;
         void refreshState();
@@ -201,11 +204,11 @@
 <main>
   {#if !loaded}
     <p></p>
-  {:else if state.kind === 'unsupported'}
+  {:else if popup.kind === 'unsupported'}
     <p>{copy.unsupportedPage}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else}
-    {@const run = state.run}
+    {@const run = popup.run}
     <p>{progressText(run)}</p>
     {#if hintOf(run) !== null}
       <p>{hintOf(run)}</p>
