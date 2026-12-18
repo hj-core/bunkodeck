@@ -90,6 +90,17 @@ export interface EpisodeStore {
   readCheckpoint(key: string): Promise<Checkpoint | null>;
   writeCheckpoint(record: Checkpoint): Promise<void>;
   deleteCheckpoint(key: string): Promise<void>;
-  /** Removes every stored translation and checkpoint. */
-  clear(): Promise<void>;
+  /** Removes every stored translation and checkpoint, or those older than the cutoff. */
+  clear(cutoff?: number): Promise<void>;
+}
+
+/** The local storage usage in bytes. */
+export interface StorageUsage {
+  usedBytes: number;
+  allowedBytes: number;
+}
+
+/** Reads the local storage usage for the storage section (TR-49). */
+export interface StorageUsageStore {
+  read(): Promise<StorageUsage>;
 }

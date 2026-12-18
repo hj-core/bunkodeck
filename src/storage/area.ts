@@ -10,6 +10,8 @@ export interface RawStorageLocal {
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string | string[]): Promise<void>;
   getKeys(): Promise<string[]>;
+  getBytesInUse(keys?: string | string[] | null): Promise<number>;
+  QUOTA_BYTES: number;
 }
 
 /**
@@ -24,6 +26,10 @@ export interface StorageArea {
   remove(keys: string[]): Promise<void>;
   /** Lists the stored key names without reading their values. */
   keys(): Promise<string[]>;
+  /** The bytes this area uses, without reading a value. */
+  getBytesInUse(): Promise<number>;
+  /** The area's quota in bytes. */
+  quotaBytes(): number;
 }
 
 /** The operation that failed, for the error mapping. */
@@ -78,5 +84,7 @@ export function chromeStorageArea(local: RawStorageLocal): StorageArea {
     set: (items) => guarded('write', recordKeyOf(Object.keys(items)), () => local.set(items)),
     remove: (keys) => guarded('remove', recordKeyOf(keys), () => local.remove(keys)),
     keys: () => guarded('read', 'storage', () => local.getKeys()),
+    getBytesInUse: () => guarded('read', 'storage', () => local.getBytesInUse(null)),
+    quotaBytes: () => local.QUOTA_BYTES,
   };
 }

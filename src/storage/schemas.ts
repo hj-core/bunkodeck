@@ -10,6 +10,9 @@ import {
   type TranslatedParagraph,
 } from '@/domain/types';
 
+/** An epoch-millisecond time. */
+export const TimestampSchema = z.number().int().nonnegative();
+
 /** The schema version of the settings record. */
 const SettingsVersionSchema = z.literal(1);
 
@@ -58,7 +61,7 @@ export const CatalogShape = z.object({
   style: z.string().min(1).nullable(),
   terms: z.array(TermPairSchema),
   notes: z.array(z.string().min(1)),
-  updatedAtMs: z.number().int().nonnegative(),
+  updatedAtMs: TimestampSchema,
 });
 
 /** Validates the catalog of one novel. */
@@ -78,7 +81,7 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   sourceFingerprint: z.string().min(1).nullable(),
   paragraphs: z.array(TranslatedParagraphSchema),
   translatedBy: ModelChoiceSchema,
-  updatedAtMs: z.number().int().nonnegative(),
+  updatedAtMs: TimestampSchema,
 });
 
 /** Validates a checkpoint, which has the stored-translation shape. */

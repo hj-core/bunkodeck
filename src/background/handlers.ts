@@ -1,5 +1,5 @@
 import { StorageError, TranslationError } from '@/domain/errors';
-import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
+import type { CatalogStore, EpisodeStore, SettingsStore, StorageUsageStore } from '@/domain/ports';
 import type { KeyHint, ProviderId } from '@/domain/types';
 import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { WorkerRequestSchema } from '@/messaging/protocol';
@@ -10,6 +10,7 @@ export interface MessageDeps {
   settings: SettingsStore;
   catalogs: CatalogStore;
   episodes: EpisodeStore;
+  usage: StorageUsageStore;
   providers: ProviderGateway;
   /** Opens the options page, which a content script cannot do itself. */
   openOptions: () => Promise<void>;
@@ -98,8 +99,12 @@ export async function handleMessage(
     case 'readTranslations':
       return { type: 'translations', translations: await deps.episodes.listTranslations() };
     case 'clearTranslations':
-      await deps.episodes.clear();
+      await deps.episodes.clear(request.cutoff);
       return { type: 'ack' };
+    case 'readStorageUsage': {
+      const usage = await deps.usage.read();
+      return { type: 'storageUsage', usedBytes: usage.usedBytes, allowedBytes: usage.allowedBytes };
+    }
     case 'listProviders':
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':

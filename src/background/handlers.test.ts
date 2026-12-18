@@ -7,6 +7,7 @@ import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { memoryArea } from '@/storage/memory-area.fixture';
 import { createSettingsStore } from '@/storage/settings';
+import { createStorageUsage } from '@/storage/usage';
 import type { MessageDeps } from './handlers';
 import { handleMessage } from './handlers';
 
@@ -74,6 +75,7 @@ function deps(area = memoryArea()): MessageDeps & {
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
+    usage: createStorageUsage(area),
     providers,
     openOptions() {
       options.calls += 1;
@@ -106,7 +108,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
 });
 
 // TR-06: a provider error returns its code.
-test('TestHandleMessage_TranslateBatch_ProviderError_Replied_BatchError', async () => {
+test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
   const messageDeps = deps();
   messageDeps.providers = {
     ...messageDeps.providers,
@@ -275,6 +277,30 @@ test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
     type: 'ack',
   });
   expect([...area.values.keys()]).toEqual(['settings']);
+});
+
+// TR-06, TR-47: a cutoff clear routes and keeps newer records.
+test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', async () => {
+  const area = memoryArea({
+    'translation:101:202': { ...translation, updatedAtMs: 100 },
+    'translation:101:203': { ...translation, updatedAtMs: 300 },
+    settings,
+  });
+  await expect(
+    handleMessage({ type: 'clearTranslations', cutoff: 200 }, deps(area)),
+  ).resolves.toEqual({ type: 'ack' });
+  expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:101:203']);
+});
+
+// TR-06, FR-STOR-03: a storage usage read routes to the area.
+test('TestHandleMessage_ReadStorageUsage_Routed_Usage', async () => {
+  const area = memoryArea();
+  area.getBytesInUse = () => Promise.resolve(1234);
+  await expect(handleMessage({ type: 'readStorageUsage' }, deps(area))).resolves.toEqual({
+    type: 'storageUsage',
+    usedBytes: 1234,
+    allowedBytes: 10 * 1024 * 1024,
+  });
 });
 
 // TR-06, TR-19: the provider list routes to the registry.

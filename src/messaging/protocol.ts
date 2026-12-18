@@ -9,6 +9,7 @@ import {
   KeyHintSchema,
   SettingsSchema,
   StoredTranslationSchema,
+  TimestampSchema,
   TranslatedParagraphSchema,
 } from '@/storage/schemas';
 
@@ -149,7 +150,18 @@ export const ReadTranslationsReplySchema = z.object({
   translations: z.array(StoredTranslationSchema),
 });
 
-export const ClearTranslationsRequestSchema = z.object({ type: z.literal('clearTranslations') });
+export const ClearTranslationsRequestSchema = z.object({
+  type: z.literal('clearTranslations'),
+  cutoff: TimestampSchema.optional(),
+});
+
+export const ReadStorageUsageRequestSchema = z.object({ type: z.literal('readStorageUsage') });
+
+export const ReadStorageUsageReplySchema = z.object({
+  type: z.literal('storageUsage'),
+  usedBytes: z.number().nonnegative(),
+  allowedBytes: z.number().positive(),
+});
 
 export const ListProvidersRequestSchema = z.object({ type: z.literal('listProviders') });
 
@@ -201,6 +213,7 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   DeleteCatalogRequestSchema,
   ReadTranslationsRequestSchema,
   ClearTranslationsRequestSchema,
+  ReadStorageUsageRequestSchema,
   ListProvidersRequestSchema,
   ListModelsRequestSchema,
   OpenOptionsRequestSchema,
@@ -218,6 +231,7 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   SalvageCatalogReplySchema,
   ListCatalogsReplySchema,
   ReadTranslationsReplySchema,
+  ReadStorageUsageReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
   AckReplySchema,

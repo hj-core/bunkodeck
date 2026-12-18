@@ -119,6 +119,31 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   expect([...area.values.keys()]).toEqual(['catalog:101', 'settings']);
 });
 
+// TR-47: a range clear removes only the records older than the cutoff, both kinds.
+test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
+  const area = memoryArea({
+    'translation:101:202': { ...stored, updatedAtMs: 100 },
+    'checkpoint:101:203': { ...stored, updatedAtMs: 100 },
+    'translation:101:204': { ...stored, updatedAtMs: 300 },
+    'checkpoint:101:205': { ...stored, updatedAtMs: 300 },
+    'translation:101:206': { version: 2 },
+    'translation:101:207': { version: 2, updatedAtMs: 100 },
+    'translation:101:208': { version: 2, updatedAtMs: 300 },
+    'translation:101:209': { ...stored, updatedAtMs: -1 },
+    'checkpoint:101:210': { version: 2, updatedAtMs: 100 },
+    'catalog:101': { version: 1 },
+  });
+  await createEpisodeStore(area).clear(200);
+  expect([...area.values.keys()].sort()).toEqual([
+    'catalog:101',
+    'checkpoint:101:205',
+    'translation:101:204',
+    'translation:101:206',
+    'translation:101:208',
+    'translation:101:209',
+  ]);
+});
+
 // TR-44: a storage rejection propagates from the store.
 test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () => {
   const failure = new StorageError(
@@ -131,6 +156,8 @@ test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () =
     set: () => Promise.reject(failure),
     remove: () => Promise.resolve(),
     keys: () => Promise.resolve([]),
+    getBytesInUse: () => Promise.resolve(0),
+    quotaBytes: () => 0,
   };
   await expect(createEpisodeStore(area).writeTranslation(stored)).rejects.toBe(failure);
 });

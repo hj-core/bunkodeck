@@ -37,5 +37,11 @@ export function memoryArea(initial: Record<string, unknown> = {}): MemoryArea {
     keys() {
       return Promise.resolve([...values.keys()]);
     },
+    getBytesInUse() {
+      return Promise.resolve(0);
+    },
+    quotaBytes() {
+      return 10 * 1024 * 1024;
+    },
   };
 }

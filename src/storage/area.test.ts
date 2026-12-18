@@ -9,6 +9,8 @@ function spyLocal(read: Record<string, unknown>, keys: string[]) {
     set: vi.fn(() => Promise.resolve()),
     remove: vi.fn(() => Promise.resolve()),
     getKeys: vi.fn(() => Promise.resolve(keys)),
+    getBytesInUse: vi.fn(() => Promise.resolve(5)),
+    QUOTA_BYTES: 10,
   };
 }
 
@@ -20,10 +22,13 @@ test('TestChromeStorageArea_Calls_Forwarded_KeepsArguments', async () => {
   await area.set({ 'catalog:101': { version: 2 } });
   await area.remove(['catalog:101']);
   await expect(area.keys()).resolves.toEqual(['catalog:101']);
+  await expect(area.getBytesInUse()).resolves.toBe(5);
+  expect(area.quotaBytes()).toBe(10);
   expect(local.get).toHaveBeenCalledWith(['catalog:101']);
   expect(local.set).toHaveBeenCalledWith({ 'catalog:101': { version: 2 } });
   expect(local.remove).toHaveBeenCalledWith(['catalog:101']);
   expect(local.getKeys).toHaveBeenCalledWith();
+  expect(local.getBytesInUse).toHaveBeenCalledWith(null);
 });
 
 // TR-24, TR-44: keys come from getKeys, and no stored value is read.
@@ -34,21 +39,17 @@ test('TestChromeStorageArea_Keys_Read_WithoutReadingValues', async () => {
   expect(local.get).not.toHaveBeenCalled();
 });
 
-const failureCases: Array<[string, 'get' | 'set' | 'remove' | 'getKeys', unknown, string, string]> =
-  [
-    ['ReadRejected', 'get', new Error('boom'), 'unavailable', 'storage operation failed'],
-    ['WriteRejected', 'set', new Error('boom'), 'unavailable', 'storage operation failed'],
-    [
-      'QuotaWrite',
-      'set',
-      new Error('QUOTA_BYTES quota exceeded'),
-      'quota',
-      'storage quota exceeded',
-    ],
-    ['RemoveRejected', 'remove', new Error('boom'), 'unavailable', 'storage operation failed'],
-    ['KeysRejected', 'getKeys', new Error('boom'), 'unavailable', 'storage operation failed'],
-    ['NonErrorRejection', 'get', 'oops', 'unknown', 'unknown storage failure'],
-  ];
+const failureCases: Array<
+  [string, 'get' | 'set' | 'remove' | 'getKeys' | 'getBytesInUse', unknown, string, string]
+> = [
+  ['ReadRejected', 'get', new Error('boom'), 'unavailable', 'storage operation failed'],
+  ['WriteRejected', 'set', new Error('boom'), 'unavailable', 'storage operation failed'],
+  ['QuotaWrite', 'set', new Error('QUOTA_BYTES quota exceeded'), 'quota', 'storage quota exceeded'],
+  ['RemoveRejected', 'remove', new Error('boom'), 'unavailable', 'storage operation failed'],
+  ['KeysRejected', 'getKeys', new Error('boom'), 'unavailable', 'storage operation failed'],
+  ['BytesRejected', 'getBytesInUse', new Error('boom'), 'unavailable', 'storage operation failed'],
+  ['NonErrorRejection', 'get', 'oops', 'unknown', 'unknown storage failure'],
+];
 
 /** A storage whose named method rejects with `error`. */
 function failingLocal(method: string, error: unknown): RawStorageLocal {
@@ -58,6 +59,8 @@ function failingLocal(method: string, error: unknown): RawStorageLocal {
     set: method === 'set' ? reject : () => Promise.resolve(),
     remove: method === 'remove' ? reject : () => Promise.resolve(),
     getKeys: method === 'getKeys' ? reject : () => Promise.resolve([]),
+    getBytesInUse: method === 'getBytesInUse' ? reject : () => Promise.resolve(0),
+    QUOTA_BYTES: 10,
   };
 }
 
@@ -71,6 +74,7 @@ test.each(failureCases)(
       set: () => area.set({}),
       remove: () => area.remove([]),
       getKeys: () => area.keys(),
+      getBytesInUse: () => area.getBytesInUse(),
     };
     const failure: unknown = await calls[method]().catch((reason: unknown) => reason);
     expect(failure).toBeInstanceOf(StorageError);
