@@ -1,4 +1,4 @@
-import type { Catalog, StoredTranslation, TermPair } from '@/domain/types';
+import type { Catalog, TermPair } from '@/domain/types';
 
 // The catalog record
 
@@ -95,13 +95,6 @@ export function isCatalogValid(catalog: Catalog): boolean {
   );
 }
 
-// Stored translations
-
-/** The stored translations, newest first for the list (TR-26). */
-export function newestFirst(records: StoredTranslation[]): StoredTranslation[] {
-  return [...records].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
-}
-
 // The catalog anchor
 
 /** The options anchor that opens one work's catalog (TR-31). */
@@ -109,7 +102,7 @@ export function catalogAnchor(workId: string): string {
   return `#catalog/${encodeURIComponent(workId)}`;
 }
 
-/** The work ID of a `#catalog/<workId>` anchor, or null when it is absent or malformed (TR-31). */
+/** The work ID of a `#catalog/<workId>` anchor, or null when it is absent or malformed (TR-49). */
 export function anchorWorkId(hash: string): string | null {
   const prefix = '#catalog/';
   if (!hash.startsWith(prefix)) {

@@ -36,6 +36,14 @@ export const copy = {
   edit: '編輯', // C-40
   defaultView: '預設顯示模式', // C-41
   defaultModel: '預設模型', // C-42
+  storageUnreadable: '{record}無法讀取（{detail}），已略過。', // C-43
+  storageFull: '儲存空間已滿，無法儲存{record}。', // C-44
+  catalogDamaged: '{record}已損毀（{detail}），請修正標示的內容後儲存。', // C-45
+  rangeHour: '1 小時', // C-46
+  rangeDay: '24 小時', // C-47
+  rangeWeek: '7 天', // C-48
+  rangeAll: '全部', // C-49
+  storage: '儲存空間', // C-50
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

@@ -85,7 +85,6 @@ export interface CatalogStore {
  */
 export interface EpisodeStore {
   readTranslation(key: string): Promise<StoredTranslation | null>;
-  listTranslations(): Promise<StoredTranslation[]>;
   writeTranslation(record: StoredTranslation): Promise<void>;
   readCheckpoint(key: string): Promise<Checkpoint | null>;
   writeCheckpoint(record: Checkpoint): Promise<void>;

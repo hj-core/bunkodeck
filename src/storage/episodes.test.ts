@@ -83,20 +83,6 @@ test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () 
   expect((failure as StorageError).recordKey).toBe('checkpoint:101:202');
 });
 
-// TR-22: the list returns only translation records.
-test('TestEpisodeStoreListTranslations_MixedKeys_Listed_OnlyTranslations', async () => {
-  const area = memoryArea({
-    'translation:101:202': stored,
-    'translation:101:203': { ...stored, episodeId: '203' },
-    'checkpoint:101:202': stored,
-    'catalog:101': { version: 1 },
-    settings: { version: 1 },
-  });
-  const translations = await createEpisodeStore(area).listTranslations();
-  expect(translations.map((record) => record.episodeId)).toEqual(['202', '203']);
-  expect(area.reads).toEqual([['translation:101:202', 'translation:101:203']]);
-});
-
 // TR-26: deleting a checkpoint leaves the translation.
 test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
   const checkpoint = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });

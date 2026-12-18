@@ -30,6 +30,9 @@ async function translateBatch(
     if (error instanceof TranslationError) {
       return { type: 'batchError', requestId, code: error.code, message: error.message };
     }
+    if (error instanceof StorageError) {
+      throw error;
+    }
     return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
   }
 }
@@ -59,7 +62,22 @@ export async function handleMessage(
   if (!parsed.success) {
     return undefined;
   }
-  const request = parsed.data;
+  try {
+    return await route(parsed.data, deps, tabId);
+  } catch (error) {
+    if (error instanceof StorageError) {
+      return { type: 'storageError', failure: error.failure };
+    }
+    throw error;
+  }
+}
+
+/** Routes one parsed request to its store or service. */
+async function route(
+  request: WorkerRequest,
+  deps: MessageDeps,
+  tabId: number | undefined,
+): Promise<WorkerReply | undefined> {
   switch (request.type) {
     case 'translateBatch':
       return translateBatch(request, deps.providers);
@@ -96,8 +114,6 @@ export async function handleMessage(
     case 'deleteCatalog':
       await deps.catalogs.delete(request.workId);
       return { type: 'ack' };
-    case 'readTranslations':
-      return { type: 'translations', translations: await deps.episodes.listTranslations() };
     case 'clearTranslations':
       await deps.episodes.clear(request.cutoff);
       return { type: 'ack' };

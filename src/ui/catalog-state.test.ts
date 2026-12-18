@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Catalog, StoredTranslation } from '@/domain/types';
+import type { Catalog } from '@/domain/types';
 import {
   addedNote,
   addedTerm,
@@ -12,7 +12,6 @@ import {
   movedNote,
   movedTerm,
   newCatalog,
-  newestFirst,
   removedNote,
   removedTerm,
   renamedCatalog,
@@ -32,19 +31,6 @@ function catalog(): Catalog {
     ],
     notes: ['一人称'],
     updatedAtMs: 1,
-  };
-}
-
-/** A stored translation. */
-function translation(episodeId: string, updatedAtMs: number): StoredTranslation {
-  return {
-    version: 2,
-    workId: '101',
-    episodeId,
-    sourceFingerprint: null,
-    paragraphs: [],
-    translatedBy: { provider: 'opencode-go', model: 'm1' },
-    updatedAtMs,
   };
 }
 
@@ -153,14 +139,7 @@ test('TestIsCatalogValid_Catalog_Checked_Valid', () => {
   expect(isCatalogValid({ ...catalog(), terms: [{ source: '勇者', target: '' }] })).toBe(false);
 });
 
-// TR-26: the stored translations are listed newest first, without reordering the input.
-test('TestNewestFirst_Records_Read_Sorted', () => {
-  const records = [translation('1', 5), translation('2', 9), translation('3', 7)];
-  expect(newestFirst(records).map((record) => record.episodeId)).toEqual(['2', '3', '1']);
-  expect(records[0]?.episodeId).toBe('1');
-});
-
-// TR-31: the catalog anchor yields a numeric work ID, and nothing for an absent or malformed one.
+// TR-49: the catalog anchor yields a numeric work ID, and nothing for an absent or malformed one.
 test('TestAnchorWorkID_Hash_Read_WorkID', () => {
   expect(anchorWorkId('#catalog/101')).toBe('101');
   expect(anchorWorkId('#catalog/')).toBeNull();

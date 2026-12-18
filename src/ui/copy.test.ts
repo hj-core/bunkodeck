@@ -35,6 +35,14 @@ const cases: Array<[string, string, string]> = [
   ['Edit', copy.edit, '編輯'],
   ['DefaultView', copy.defaultView, '預設顯示模式'],
   ['DefaultModel', copy.defaultModel, '預設模型'],
+  ['StorageUnreadable', copy.storageUnreadable, '{record}無法讀取（{detail}），已略過。'],
+  ['StorageFull', copy.storageFull, '儲存空間已滿，無法儲存{record}。'],
+  ['CatalogDamaged', copy.catalogDamaged, '{record}已損毀（{detail}），請修正標示的內容後儲存。'],
+  ['RangeHour', copy.rangeHour, '1 小時'],
+  ['RangeDay', copy.rangeDay, '24 小時'],
+  ['RangeWeek', copy.rangeWeek, '7 天'],
+  ['RangeAll', copy.rangeAll, '全部'],
+  ['Storage', copy.storage, '儲存空間'],
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

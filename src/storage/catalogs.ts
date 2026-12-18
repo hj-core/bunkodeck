@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { StorageError } from '@/domain/errors';
 import type { CatalogRepair, CatalogStore } from '@/domain/ports';
 import type { TermPair } from '@/domain/types';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
-import { parseStored, readRecord } from './record';
+import { readRecord } from './record';
 import { CatalogSchema } from './schemas';
 
 /** A non-empty text value, for the per-leaf repair checks. */
@@ -127,7 +128,15 @@ export function repairCatalog(workId: string, value: unknown): CatalogRepair | n
 /** Creates the CatalogStore over a StorageArea (TR-25). */
 export function createCatalogStore(area: StorageArea): CatalogStore {
   return {
-    read: (workId) => readRecord(area, catalogRecordKey(workId), CatalogSchema),
+    async read(workId) {
+      const catalog = await readRecord(area, catalogRecordKey(workId), CatalogSchema);
+      if (catalog !== null && catalog.workId !== workId) {
+        throw new StorageError('corrupt', catalogRecordKey(workId), 'corrupt stored value', {
+          detail: 'workId: invalid_literal',
+        });
+      }
+      return catalog;
+    },
     async readForRepair(workId) {
       const key = catalogRecordKey(workId);
       const values = await area.get([key]);
@@ -140,7 +149,11 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
       const values = await area.get(keys);
       return keys.flatMap((key) => {
         const value = values[key];
-        return value === undefined ? [] : [parseStored(CatalogSchema, value, key)];
+        if (value === undefined) {
+          return [];
+        }
+        const parsed = CatalogSchema.safeParse(value);
+        return parsed.success && catalogRecordKey(parsed.data.workId) === key ? [parsed.data] : [];
       });
     },
     write: (catalog) => area.set({ [catalogRecordKey(catalog.workId)]: catalog }),

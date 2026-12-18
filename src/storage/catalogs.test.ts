@@ -42,6 +42,28 @@ test('TestCatalogStoreList_MixedKeys_Listed_OnlyCatalogs', async () => {
   expect(area.reads).toEqual([['catalog:101', 'catalog:102']]);
 });
 
+// TR-25: a corrupt or mismatched record is skipped by the list, not fatal.
+test('TestCatalogStoreList_CorruptRecord_Listed_ReadableOnly', async () => {
+  const area = memoryArea({
+    'catalog:101': catalog,
+    'catalog:102': { version: 1, name: '作品' },
+    'catalog:103': { ...catalog, workId: '104' },
+  });
+  const catalogs = await createCatalogStore(area).list();
+  expect(catalogs.map((entry) => entry.workId)).toEqual(['101']);
+});
+
+// TR-46: a record stored under another work's key is corrupt, not adopted.
+test('TestCatalogStoreRead_MismatchedWorkID_Read_ThrowsCorrupt', async () => {
+  const area = memoryArea({ 'catalog:101': { ...catalog, workId: '102' } });
+  const failure: unknown = await createCatalogStore(area)
+    .read('101')
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe('catalog:101');
+});
+
 // TR-25: deleting a catalog leaves the other records.
 test('TestCatalogStoreDelete_Key_Removed_OnlyThatKey', async () => {
   const area = memoryArea({ 'catalog:101': catalog, 'catalog:102': catalog, settings: {} });

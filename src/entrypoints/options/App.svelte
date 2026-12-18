@@ -5,7 +5,7 @@
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { anchorWorkId } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
-  import { copy } from '@/ui/copy';
+  import { copy, fill } from '@/ui/copy';
   import {
     attempted,
     keyToWrite,
@@ -21,7 +21,7 @@
     withDefaultModel,
     withInitialView,
   } from '@/ui/options-state';
-  import TranslationsSection from '@/ui/TranslationsSection.svelte';
+  import StorageSection from '@/ui/StorageSection.svelte';
 
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
@@ -29,7 +29,30 @@
   let settings: Settings = $state(mergeSettings(null, {}));
   let provider: ProviderId | '' = $state('');
   let keyDraft = $state('');
+  let keyMessage = $state<string | null>(null);
   let loaded = $state(false);
+
+  async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
+    return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
+  }
+
+  /** The message of a storage failure. */
+  function failureMessage(failure: {
+    code: 'unavailable' | 'quota' | 'corrupt' | 'unknown';
+    recordKey: string;
+    detail: string | null;
+  }): string {
+    if (failure.code === 'corrupt') {
+      return fill(copy.storageUnreadable, {
+        record: failure.recordKey,
+        detail: failure.detail ?? '',
+      });
+    }
+    if (failure.code === 'quota') {
+      return fill(copy.storageFull, { record: failure.recordKey, detail: '' });
+    }
+    return copy.translationFailed;
+  }
 
   const views = [
     ['bilingual', copy.bilingual],
@@ -37,14 +60,12 @@
     ['original', copy.originalOnly],
   ] as const;
 
-  async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
-    return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
-  }
-
   /** Writes the next settings record, applying it only when it is saved. */
   async function writeSettings(next: Settings): Promise<void> {
-    await requestWorker({ type: 'saveSettings', settings: next });
-    settings = next;
+    const reply = await requestWorker({ type: 'saveSettings', settings: next });
+    if (reply.type !== 'storageError') {
+      settings = next;
+    }
   }
 
   /** Reads every provider's key hint. */
@@ -54,6 +75,8 @@
       const reply = await requestWorker({ type: 'readKeyHint', provider: id });
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
+      } else if (reply.type === 'storageError') {
+        keyMessage = failureMessage(reply.failure);
       }
     }
     hints = next;
@@ -140,7 +163,11 @@
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
-      settings = mergeSettings(stored.type === 'settings' ? stored.settings : null, {});
+      if (stored.type === 'storageError' && stored.failure.code === 'corrupt') {
+        await writeSettings(mergeSettings(null, {}));
+      } else {
+        settings = mergeSettings(stored.type === 'settings' ? stored.settings : null, {});
+      }
       await readHints();
       const reconciled = withoutUnbackedModel(settings, hints);
       if (reconciled !== null) {
@@ -184,6 +211,9 @@
 
     <section>
       <h2>{copy.apiKey}</h2>
+      {#if keyMessage !== null}
+        <p class="error">{keyMessage}</p>
+      {/if}
       {#each providers as id}
         {#if maskedKey(hints[id]) !== ''}
           <div class="row">
@@ -219,7 +249,7 @@
 
     <CatalogSection send={requestWorker} anchor={anchorWorkId(location.hash)} />
 
-    <TranslationsSection send={requestWorker} />
+    <StorageSection send={requestWorker} />
   {/if}
 </main>
 
@@ -240,5 +270,9 @@
     align-items: center;
     display: flex;
     gap: 0.5rem;
+  }
+
+  .error {
+    color: #b00020;
   }
 </style>

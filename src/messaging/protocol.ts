@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/errors';
+import {
+  STORAGE_ERROR_CODES,
+  type StorageFailure,
+  TRANSLATION_ERROR_CODES,
+  type TranslationErrorCode,
+} from '@/domain/errors';
 import type { CatalogRepair, ProviderMessage } from '@/domain/ports';
 import type { ModelChoice } from '@/domain/types';
 import { PROVIDER_IDS } from '@/domain/types';
@@ -8,7 +13,6 @@ import {
   CatalogShape,
   KeyHintSchema,
   SettingsSchema,
-  StoredTranslationSchema,
   TimestampSchema,
   TranslatedParagraphSchema,
 } from '@/storage/schemas';
@@ -50,6 +54,20 @@ export const TranslateBatchErrorReplySchema = z.object({
   requestId: z.string().min(1),
   code: TranslationErrorCodeSchema,
   message: z.string().min(1),
+});
+
+/** The failure codes a storage error reply can carry. */
+export const StorageErrorCodeSchema = z.enum(STORAGE_ERROR_CODES);
+
+export const StorageFailureSchema: z.ZodType<StorageFailure> = z.object({
+  code: StorageErrorCodeSchema,
+  recordKey: z.string().min(1),
+  detail: z.string().nullable(),
+});
+
+export const StorageErrorReplySchema = z.object({
+  type: z.literal('storageError'),
+  failure: StorageFailureSchema,
 });
 
 export const CancelRequestSchema = z.object({
@@ -143,13 +161,6 @@ export const DeleteCatalogRequestSchema = z.object({
   workId: z.string().min(1),
 });
 
-export const ReadTranslationsRequestSchema = z.object({ type: z.literal('readTranslations') });
-
-export const ReadTranslationsReplySchema = z.object({
-  type: z.literal('translations'),
-  translations: z.array(StoredTranslationSchema),
-});
-
 export const ClearTranslationsRequestSchema = z.object({
   type: z.literal('clearTranslations'),
   cutoff: TimestampSchema.optional(),
@@ -211,7 +222,6 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   ListCatalogsRequestSchema,
   SaveCatalogRequestSchema,
   DeleteCatalogRequestSchema,
-  ReadTranslationsRequestSchema,
   ClearTranslationsRequestSchema,
   ReadStorageUsageRequestSchema,
   ListProvidersRequestSchema,
@@ -224,13 +234,13 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
 export const WorkerReplySchema = z.discriminatedUnion('type', [
   TranslateBatchReplySchema,
   TranslateBatchErrorReplySchema,
+  StorageErrorReplySchema,
   CancelReplySchema,
   ReadSettingsReplySchema,
   ReadKeyHintReplySchema,
   ReadCatalogReplySchema,
   SalvageCatalogReplySchema,
   ListCatalogsReplySchema,
-  ReadTranslationsReplySchema,
   ReadStorageUsageReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,

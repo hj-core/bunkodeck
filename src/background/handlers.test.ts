@@ -184,15 +184,49 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Healed', async () => {
   expect(area.values.get('keyHint:openai')).toEqual({ version: 1, present: true, last4: '1234' });
 });
 
-// TR-44: a corrupt key record rejects with its record.
-test('TestHandleMessage_ReadKeyHint_CorruptKey_Rejected', async () => {
+// TR-44: a corrupt key record returns the storage failure with its record.
+test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
   const area = memoryArea({ 'key:openai': 42, 'keyHint:openai': { version: 1 } });
-  const failure: unknown = await handleMessage(
-    { type: 'readKeyHint', provider: 'openai' },
-    deps(area),
-  ).catch((reason: unknown) => reason);
-  expect(failure).toBeInstanceOf(StorageError);
-  expect((failure as StorageError).recordKey).toBe('key:openai');
+  await expect(
+    handleMessage({ type: 'readKeyHint', provider: 'openai' }, deps(area)),
+  ).resolves.toEqual({
+    type: 'storageError',
+    failure: { code: 'corrupt', recordKey: 'key:openai', detail: 'value: invalid_type' },
+  });
+});
+
+// TR-44: a store failure returns the storage failure reply.
+test('TestHandleMessage_SaveSettings_AreaRejects_RepliedStorageError', async () => {
+  const area = memoryArea();
+  area.set = () => Promise.reject(new StorageError('quota', 'settings', 'storage quota exceeded'));
+  await expect(handleMessage({ type: 'saveSettings', settings }, deps(area))).resolves.toEqual({
+    type: 'storageError',
+    failure: { code: 'quota', recordKey: 'settings', detail: null },
+  });
+});
+
+// TR-44: a storage failure during a batch is not a provider error.
+test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
+  const messageDeps = deps();
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    translate: () =>
+      Promise.reject(new StorageError('corrupt', 'key:openai', 'corrupt stored value')),
+  };
+  await expect(
+    handleMessage(
+      {
+        type: 'translateBatch',
+        requestId: 'r1',
+        model: { provider: 'opencode-go', model: 'm1' },
+        messages: [{ role: 'user', content: '原文' }],
+      },
+      messageDeps,
+    ),
+  ).resolves.toEqual({
+    type: 'storageError',
+    failure: { code: 'corrupt', recordKey: 'key:openai', detail: null },
+  });
 });
 
 // TR-06, TR-37: a key delete routes and removes the key.
@@ -259,15 +293,6 @@ test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
     handleMessage({ type: 'deleteCatalog', workId: '101' }, deps(area)),
   ).resolves.toEqual({ type: 'ack' });
   expect(area.values.has('catalog:101')).toBe(false);
-});
-
-// TR-06: a translations read routes to the store.
-test('TestHandleMessage_ReadTranslations_Routed_List', async () => {
-  const area = memoryArea({ 'translation:101:202': translation });
-  await expect(handleMessage({ type: 'readTranslations' }, deps(area))).resolves.toEqual({
-    type: 'translations',
-    translations: [translation],
-  });
 });
 
 // TR-06: a translations clear routes to the store.
