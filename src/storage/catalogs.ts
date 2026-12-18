@@ -14,7 +14,7 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
       const values = await area.get(keys);
       return keys.flatMap((key) => {
         const value = values[key];
-        return value === undefined ? [] : [parseStored(CatalogSchema, value)];
+        return value === undefined ? [] : [parseStored(CatalogSchema, value, key)];
       });
     },
     write: (catalog) => area.set({ [catalogRecordKey(catalog.workId)]: catalog }),

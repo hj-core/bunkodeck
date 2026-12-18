@@ -29,7 +29,7 @@ export function createEpisodeStore(area: StorageArea): EpisodeStore {
       const values = await area.get(keys);
       return keys.flatMap((key) => {
         const value = values[key];
-        return value === undefined ? [] : [parseStored(StoredTranslationSchema, value)];
+        return value === undefined ? [] : [parseStored(StoredTranslationSchema, value, key)];
       });
     },
     writeTranslation: (record) => writeRecord(area, 'translation', record),

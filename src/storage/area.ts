@@ -29,26 +29,42 @@ export interface StorageArea {
 /** The operation that failed, for the error mapping. */
 type StorageOperation = 'read' | 'write' | 'remove';
 
+/** The storage keys of an operation, joined, or `storage` when it targets none. */
+function recordKeyOf(keys: string | string[] | null | undefined): string {
+  if (typeof keys === 'string') {
+    return keys;
+  }
+  return Array.isArray(keys) && keys.length > 0 ? keys.join(', ') : 'storage';
+}
+
 /**
  * Maps a storage rejection to a StorageError (TR-44). The message is fixed, so
  * the underlying text, a stored value or an API key never reaches it (TR-35).
  */
-function storageError(error: unknown, operation: StorageOperation): StorageError {
+function storageError(
+  error: unknown,
+  operation: StorageOperation,
+  recordKey: string,
+): StorageError {
   if (!(error instanceof Error)) {
-    return new StorageError('unknown', 'unknown storage failure', { cause: error });
+    return new StorageError('unknown', recordKey, 'unknown storage failure', { cause: error });
   }
   if (operation === 'write' && /quota/i.test(error.message)) {
-    return new StorageError('quota', 'storage quota exceeded', { cause: error });
+    return new StorageError('quota', recordKey, 'storage quota exceeded', { cause: error });
   }
-  return new StorageError('unavailable', 'storage operation failed', { cause: error });
+  return new StorageError('unavailable', recordKey, 'storage operation failed', { cause: error });
 }
 
 /** Runs a storage call, mapping its rejection to a StorageError. */
-async function guarded<T>(operation: StorageOperation, run: () => Promise<T>): Promise<T> {
+async function guarded<T>(
+  operation: StorageOperation,
+  recordKey: string,
+  run: () => Promise<T>,
+): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    throw storageError(error, operation);
+    throw storageError(error, operation, recordKey);
   }
 }
 
@@ -58,9 +74,9 @@ async function guarded<T>(operation: StorageOperation, run: () => Promise<T>): P
  */
 export function chromeStorageArea(local: RawStorageLocal): StorageArea {
   return {
-    get: (keys) => guarded('read', () => local.get(keys)),
-    set: (items) => guarded('write', () => local.set(items)),
-    remove: (keys) => guarded('remove', () => local.remove(keys)),
-    keys: () => guarded('read', () => local.getKeys()),
+    get: (keys) => guarded('read', recordKeyOf(keys), () => local.get(keys)),
+    set: (items) => guarded('write', recordKeyOf(Object.keys(items)), () => local.set(items)),
+    remove: (keys) => guarded('remove', recordKeyOf(keys), () => local.remove(keys)),
+    keys: () => guarded('read', 'storage', () => local.getKeys()),
   };
 }

@@ -76,7 +76,64 @@ test.each(failureCases)(
     expect(failure).toBeInstanceOf(StorageError);
     const mapped = failure as StorageError;
     expect(mapped.code).toBe(code);
+    expect(mapped.recordKey).toBe('storage');
     expect(mapped.message).toBe(message);
     expect(mapped.message).not.toContain(error instanceof Error ? error.message : String(error));
   },
 );
+
+// TR-44: a failed read of one key names its record.
+test('TestChromeStorageArea_GetKey_Rejected_RecordIsKey', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('get', new Error('boom')))
+    .get(['catalog:101'])
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('catalog:101');
+});
+
+// TR-44: a failed read of one key string names its record.
+test('TestChromeStorageArea_GetKeyString_Rejected_RecordIsKey', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('get', new Error('boom')))
+    .get('catalog:101')
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('catalog:101');
+});
+
+// TR-44: a failed one-key remove names its key.
+test('TestChromeStorageArea_RemoveOneKey_Rejected_RecordIsKey', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('remove', new Error('boom')))
+    .remove(['checkpoint:101:202'])
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('checkpoint:101:202');
+});
+
+// TR-44: a failed multi-key read names every key it targeted.
+test('TestChromeStorageArea_GetManyKeys_Rejected_RecordIsKeys', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('get', new Error('boom')))
+    .get(['catalog:101', 'catalog:102'])
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('catalog:101, catalog:102');
+});
+
+// TR-44: a failed one-item write names its key.
+test('TestChromeStorageArea_SetOneItem_Rejected_RecordIsKey', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('set', new Error('boom')))
+    .set({ 'catalog:101': {} })
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('catalog:101');
+});
+
+// TR-44: a failed many-item write names every key it targeted.
+test('TestChromeStorageArea_SetTwoItems_Rejected_RecordIsKeys', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('set', new Error('boom')))
+    .set({ 'key:openai': 'sk', 'keyHint:openai': {} })
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('key:openai, keyHint:openai');
+});
+
+// TR-44: a failed remove names every key it targeted.
+test('TestChromeStorageArea_RemoveTwoKeys_Rejected_RecordIsKeys', async () => {
+  const failure: unknown = await chromeStorageArea(failingLocal('remove', new Error('boom')))
+    .remove(['translation:101:202', 'checkpoint:101:202'])
+    .catch((reason: unknown) => reason);
+  expect((failure as StorageError).recordKey).toBe('translation:101:202, checkpoint:101:202');
+});

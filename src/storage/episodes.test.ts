@@ -65,8 +65,22 @@ test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   expect(failure).toBeInstanceOf(StorageError);
   const error = failure as StorageError;
   expect(error.code).toBe('corrupt');
+  expect(error.recordKey).toBe('translation:101:202');
+  expect(error.detail).toContain('workId: invalid_type');
   expect(error.message).toBe('corrupt stored value');
   expect(error.message).not.toContain(novelText);
+  expect(error.detail).not.toContain(novelText);
+});
+
+// TR-23, TR-35: a corrupt checkpoint also raises, with its record.
+test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () => {
+  const store = createEpisodeStore(memoryArea({ 'checkpoint:101:202': { version: 2 } }));
+  const failure: unknown = await store
+    .readCheckpoint('checkpoint:101:202')
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe('checkpoint:101:202');
 });
 
 // TR-22: the list returns only translation records.
@@ -107,7 +121,11 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
 
 // TR-44: a storage rejection propagates from the store.
 test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () => {
-  const failure = new StorageError('unavailable', 'storage operation failed');
+  const failure = new StorageError(
+    'unavailable',
+    'translation:101:202',
+    'storage operation failed',
+  );
   const area: StorageArea = {
     get: () => Promise.resolve({}),
     set: () => Promise.reject(failure),

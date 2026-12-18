@@ -1,5 +1,6 @@
-import { TranslationError } from '@/domain/errors';
+import { StorageError, TranslationError } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
+import type { KeyHint, ProviderId } from '@/domain/types';
 import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { WorkerRequestSchema } from '@/messaging/protocol';
 import type { ProviderGateway } from '@/providers/registry';
@@ -29,6 +30,18 @@ async function translateBatch(
       return { type: 'batchError', requestId, code: error.code, message: error.message };
     }
     return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
+  }
+}
+
+/** Reads a key hint, healing a corrupt one in the worker (TR-24). */
+async function readOrHealHint(settings: SettingsStore, provider: ProviderId): Promise<KeyHint> {
+  try {
+    return await settings.readKeyHint(provider);
+  } catch (error) {
+    if (error instanceof StorageError && error.code === 'corrupt') {
+      return settings.healKeyHint(provider);
+    }
+    throw error;
   }
 }
 
@@ -66,7 +79,10 @@ export async function handleMessage(
       deps.providers.clearModels(request.provider);
       return { type: 'ack' };
     case 'readKeyHint':
-      return { type: 'keyHint', hint: await deps.settings.readKeyHint(request.provider) };
+      return {
+        type: 'keyHint',
+        hint: await readOrHealHint(deps.settings, request.provider),
+      };
     case 'readCatalog':
       return { type: 'catalog', catalog: await deps.catalogs.read(request.workId) };
     case 'listCatalogs':

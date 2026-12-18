@@ -70,12 +70,80 @@ test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe(SETTINGS_KEY);
+  expect((failure as StorageError).detail).toBe('activeModel: invalid_type');
   expect((failure as StorageError).message).toBe('corrupt stored value');
+});
+
+// TR-24: a corrupt hint is healed from the key record, and the hint is written.
+test('TestSettingsStoreHealKeyHint_KeySaved_Derived_HintWritten', async () => {
+  const area = memoryArea({ 'key:openai': 'sk-secret-1234', 'keyHint:openai': { version: 1 } });
+  await expect(createSettingsStore(area).healKeyHint('openai')).resolves.toEqual({
+    version: 1,
+    present: true,
+    last4: '1234',
+  });
+  expect(area.values.get(keyHintRecordKey('openai'))).toEqual({
+    version: 1,
+    present: true,
+    last4: '1234',
+  });
+});
+
+// TR-24: a failed hint write still returns the derived hint.
+test('TestSettingsStoreHealKeyHint_WriteFails_Derived_HintReturned', async () => {
+  const area = memoryArea({ 'key:openai': 'sk-secret-1234' });
+  area.set = () => Promise.reject(new Error('boom'));
+  await expect(createSettingsStore(area).healKeyHint('openai')).resolves.toEqual({
+    version: 1,
+    present: true,
+    last4: '1234',
+  });
+});
+
+// TR-24, TR-44: a corrupt key record is a corrupt error naming the key, and nothing is written.
+test('TestSettingsStoreHealKeyHint_KeyCorrupt_Healed_ThrowsCorrupt', async () => {
+  const area = memoryArea({ 'key:openai': 42, 'keyHint:openai': { version: 1 } });
+  const failure: unknown = await createSettingsStore(area)
+    .healKeyHint('openai')
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('openai'));
+  expect(area.values.get('keyHint:openai')).toEqual({ version: 1 });
+});
+
+// TR-24, TR-44: a key shorter than 4 characters cannot produce a valid hint and is corrupt.
+test('TestSettingsStoreHealKeyHint_KeyShort_Healed_ThrowsCorrupt', async () => {
+  const failure: unknown = await createSettingsStore(memoryArea({ 'key:openai': 'abc' }))
+    .healKeyHint('openai')
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('openai'));
+  expect((failure as StorageError).detail).toBe('value: too_small');
+});
+
+// TR-24: an absent key gives the absent hint without a write.
+test('TestSettingsStoreHealKeyHint_KeyAbsent_Healed_AbsentHintNoWrite', async () => {
+  const area = memoryArea();
+  const writes: string[] = [];
+  const originalSet = area.set.bind(area);
+  area.set = (items) => {
+    writes.push(...Object.keys(items));
+    return originalSet(items);
+  };
+  await expect(createSettingsStore(area).healKeyHint('openai')).resolves.toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+  expect(writes).toEqual([]);
 });
 
 // TR-44: a storage rejection propagates from the store.
 test('TestSettingsStoreWrite_AreaRejects_Write_Propagates', async () => {
-  const failure = new StorageError('unavailable', 'storage operation failed');
+  const failure = new StorageError('unavailable', 'settings', 'storage operation failed');
   const area = memoryArea();
   area.set = () => Promise.reject(failure);
   await expect(createSettingsStore(area).write(settings)).rejects.toBe(failure);
@@ -99,5 +167,16 @@ test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
   const failure: unknown = await readApiKey(area, 'openai').catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).detail).toBe('value: invalid_type');
   expect((failure as StorageError).message).toBe('corrupt stored value');
+});
+
+// TR-44: an empty stored key is corrupt for its length, not its type.
+test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
+  const failure: unknown = await readApiKey(memoryArea({ 'key:openai': '' }), 'openai').catch(
+    (reason: unknown) => reason,
+  );
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).detail).toBe('value: too_small');
 });

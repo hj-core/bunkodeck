@@ -6,6 +6,16 @@ import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';
 import { KeyHintSchema, SettingsSchema } from './schemas';
 
+/** A corrupt stored record, with its sanitized detail. */
+function corruptStored(recordKey: string, detail: string): StorageError {
+  return new StorageError('corrupt', recordKey, 'corrupt stored value', { detail });
+}
+
+/** The hint of no saved key. */
+function absentHint(): KeyHint {
+  return { version: 1, present: false, last4: '' };
+}
+
 /**
  * Creates the SettingsStore over a StorageArea. A full key is written and
  * deleted here but never returned: the port exposes only the hint (TR-24).
@@ -23,9 +33,28 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
       const key = keyHintRecordKey(provider);
       const values = await area.get([key]);
       const value = values[key];
-      return value === undefined
-        ? { version: 1, present: false, last4: '' }
-        : parseStored(KeyHintSchema, value);
+      return value === undefined ? absentHint() : parseStored(KeyHintSchema, value, key);
+    },
+    async healKeyHint(provider) {
+      const keyRecord = apiKeyRecordKey(provider);
+      const values = await area.get([keyRecord]);
+      const value = values[keyRecord];
+      if (value === undefined) {
+        return absentHint();
+      }
+      if (typeof value !== 'string') {
+        throw corruptStored(keyRecord, 'value: invalid_type');
+      }
+      if (value.length < 4) {
+        throw corruptStored(keyRecord, 'value: too_small');
+      }
+      const hint: KeyHint = { version: 1, present: true, last4: value.slice(-4) };
+      try {
+        await area.set({ [keyHintRecordKey(provider)]: hint });
+      } catch {
+        // Best effort: the derived hint is returned even when it cannot be stored.
+      }
+      return hint;
     },
   };
 }
@@ -41,8 +70,11 @@ export async function readApiKey(area: StorageArea, provider: ProviderId): Promi
   if (value === undefined) {
     return null;
   }
-  if (typeof value !== 'string' || value === '') {
-    throw new StorageError('corrupt', 'corrupt stored value');
+  if (typeof value !== 'string') {
+    throw corruptStored(key, 'value: invalid_type');
+  }
+  if (value === '') {
+    throw corruptStored(key, 'value: too_small');
   }
   return value;
 }

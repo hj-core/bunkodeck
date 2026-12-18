@@ -34,13 +34,30 @@ export class TranslationError extends Error {
 /** The failure kinds of a storage operation. */
 export type StorageErrorCode = 'unavailable' | 'quota' | 'corrupt' | 'unknown';
 
-/** A storage failure with a stable code. */
+/** The options of a StorageError: the cause and the sanitized issue detail. */
+export interface StorageErrorOptions extends ErrorOptions {
+  /** The Zod issue paths and codes, never a message or a received value. */
+  detail?: string;
+}
+
+/** A storage failure with a stable code and the record it concerns. */
 export class StorageError extends Error {
   readonly code: StorageErrorCode;
+  /** The storage key of the affected record, or `storage` when none single one is involved. */
+  readonly recordKey: string;
+  /** The sanitized issue detail, for a corrupt error. */
+  readonly detail: string | undefined;
 
-  constructor(code: StorageErrorCode, message: string, options?: ErrorOptions) {
+  constructor(
+    code: StorageErrorCode,
+    recordKey: string,
+    message: string,
+    options?: StorageErrorOptions,
+  ) {
     super(message, options);
     this.name = 'StorageError';
     this.code = code;
+    this.recordKey = recordKey;
+    this.detail = options?.detail;
   }
 }

@@ -55,6 +55,8 @@ export interface SettingsStore {
   writeKey(provider: ProviderId, key: string): Promise<void>;
   deleteKey(provider: ProviderId): Promise<void>;
   readKeyHint(provider: ProviderId): Promise<KeyHint>;
+  /** Derives the hint from the key record and writes it back, best effort; the worker only. */
+  healKeyHint(provider: ProviderId): Promise<KeyHint>;
 }
 
 /**

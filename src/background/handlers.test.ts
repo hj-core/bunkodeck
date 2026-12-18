@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { TranslationError } from '@/domain/errors';
+import { StorageError, TranslationError } from '@/domain/errors';
 import type { Catalog, Settings, StoredTranslation } from '@/domain/types';
 import { OPENCODE_GO_PROFILE } from '@/providers/opencode';
 import type { ProviderGateway } from '@/providers/registry';
@@ -168,6 +168,29 @@ test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
     hint: { version: 1, present: true, last4: '1234' },
   });
   expect(JSON.stringify(reply)).not.toContain('sk-secret-1234');
+});
+
+// TR-24: a corrupt hint is healed from the key record in the worker.
+test('TestHandleMessage_ReadKeyHint_CorruptHint_Healed', async () => {
+  const area = memoryArea({ 'key:openai': 'sk-secret-1234', 'keyHint:openai': { version: 1 } });
+  await expect(
+    handleMessage({ type: 'readKeyHint', provider: 'openai' }, deps(area)),
+  ).resolves.toEqual({
+    type: 'keyHint',
+    hint: { version: 1, present: true, last4: '1234' },
+  });
+  expect(area.values.get('keyHint:openai')).toEqual({ version: 1, present: true, last4: '1234' });
+});
+
+// TR-44: a corrupt key record rejects with its record.
+test('TestHandleMessage_ReadKeyHint_CorruptKey_Rejected', async () => {
+  const area = memoryArea({ 'key:openai': 42, 'keyHint:openai': { version: 1 } });
+  const failure: unknown = await handleMessage(
+    { type: 'readKeyHint', provider: 'openai' },
+    deps(area),
+  ).catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).recordKey).toBe('key:openai');
 });
 
 // TR-06, TR-37: a key delete routes and removes the key.

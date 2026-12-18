@@ -1,12 +1,19 @@
-import type { ZodType } from 'zod';
+import type { ZodError, ZodType } from 'zod';
 import { StorageError } from '@/domain/errors';
 import type { StorageArea } from './area';
 
-/** Parses a stored value, or throws a corrupt StorageError. */
-export function parseStored<T>(schema: ZodType<T>, value: unknown): T {
+/** The issue paths and codes of a failed parse, joined; it drops every received value. */
+export function issueDetail(error: ZodError): string {
+  return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.code}`).join('; ');
+}
+
+/** Parses a stored value, or throws a corrupt StorageError naming its record. */
+export function parseStored<T>(schema: ZodType<T>, value: unknown, recordKey: string): T {
   const parsed = schema.safeParse(value);
   if (!parsed.success) {
-    throw new StorageError('corrupt', 'corrupt stored value');
+    throw new StorageError('corrupt', recordKey, 'corrupt stored value', {
+      detail: issueDetail(parsed.error),
+    });
   }
   return parsed.data;
 }
@@ -19,5 +26,5 @@ export async function readRecord<T>(
 ): Promise<T | null> {
   const values = await area.get([key]);
   const value = values[key];
-  return value === undefined ? null : parseStored(schema, value);
+  return value === undefined ? null : parseStored(schema, value, key);
 }

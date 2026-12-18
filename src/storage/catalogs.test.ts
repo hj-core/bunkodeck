@@ -57,5 +57,7 @@ test('TestCatalogStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).recordKey).toBe(catalogRecordKey('101'));
+  expect((failure as StorageError).detail).toContain('workId: invalid_type');
   expect((failure as StorageError).message).toBe('corrupt stored value');
 });
