@@ -88,42 +88,43 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 
 **Plan loop**
 
-- The user asks PLAN for an implementation plan and, when another session will build, a build handover for BUILD.
-- PLAN slices the work into subtasks, each a proposed commit, sized for a single review.
-- PLAN writes the plan block directly to `.tmp/plan/PLAN.active.md`, the plan container, and the build handover to `.tmp/handover/`.
-- The user and REVIEW review the plan and reply with feedback.
-- PLAN revises the plan and answers every point in writing.
-- A plan revision N is filed under `.tmp/review/` as `<PLAN-ID>__plan.r<N>.delta.diff`, numbered from `r1` and compared against the previous revision, and the files are deleted when the plan is accepted. The plan container is a git working tree in the control repository: the staged block is the previous revision, and the delta is a path-limited `git diff` of it. PLAN stages the block after sending it, and never copies a revision elsewhere to produce a diff.
-- The review and revision repeat until the user accepts the plan.
-- Plan numbers are 3 digits and are never reused. A plan kept beyond its phase is archived with the accepted commit hashes, verdicts, and gates.
+- Entry: the user asks PLAN for an implementation plan and, when another session will build, a build handover for BUILD.
+- Draft: PLAN slices the work into subtasks, each a proposed commit, sized for a single review.
+- Write: PLAN writes the plan block directly to `.tmp/plan/PLAN.active.md`, the plan container, and the build handover to `.tmp/handover/`.
+- Review: the user and REVIEW review the plan and reply with feedback.
+- Revise: PLAN revises the plan and answers every point in writing.
+- Artifact: a plan revision N is filed under `.tmp/review/` as `<PLAN-ID>__plan.r<N>.delta.diff`, numbered from `r1` and compared against the previous revision; the files are deleted when the plan is accepted. The plan container is a git working tree in the control repository: the staged block is the revision REVIEW holds, and the delta is a path-limited `git diff` of it. PLAN stages the block after sending it, and never copies a revision elsewhere to produce a diff.
+- Repeat: review and revision continue until the user accepts the plan; PLAN does not accept its own plan.
+- Relay: PLAN relays REVIEW's verdict and every finding, with its severity and status, to the user.
+- Record: plan numbers are 3 digits and are never reused. A plan kept beyond its phase is archived with the accepted commit hashes, verdicts, and gates.
 
 **Build loop**
 
-- The user asks BUILD to read the build handover, if any, and the plan block in the container. There is no separate copy.
-- BUILD implements the next change, proposes a commit message, and hard-stops before committing. An instruction to make a change is not approval to commit it; the user's acceptance of the proposed commit is that approval.
-- Review artifacts are filed under `.tmp/review/` as `<PLAN-ID>__<SUB>.diff` and `<PLAN-ID>__<SUB>.message` for a proposal, and `<PLAN-ID>__<SUB>.r<N>.delta.diff` (with `.r<N>.diff` when the full diff returns) for revision N, numbered from `r1`, never overwriting an earlier artifact. `<SUB>` is the subtask label (`S1`, `S2`, …), and a delta compares against the previous revision.
-- When a review uses files, the staged tree is the revision under review and the working tree is the revision being prepared; before a revision, `git diff` is empty. A proposal stages the change first, so its full diff is `git diff --cached`; a revision's delta is `git diff` against the revision REVIEW holds, then staged after sending. The full diff returns as `.r<N>.diff` when a fix changes a reviewed line.
-- The user and REVIEW review the proposed commit and reply with feedback.
-- BUILD revises, answers every point in writing, and proposes the commit again.
-- The review and revision repeat until the user accepts the proposed commit.
-- BUILD relays REVIEW's verdict and every finding, with its severity and status, to the user.
-- BUILD commits the accepted change and continues to the next change without stopping; it stops again only at the next proposal.
-- After the accepted commit, BUILD deletes the temporary diff, message, and delta files; `git show` carries the diff and the message.
+- Entry: the user asks BUILD to read the build handover, if any, and the plan block in the container. There is no separate copy.
+- Implement: BUILD implements the next change, proposes a commit message, and hard-stops before committing. An instruction to make a change is not approval to commit it; the user's acceptance of the proposed commit is that approval.
+- Artifact: review artifacts are filed under `.tmp/review/` as `<PLAN-ID>__<SUB>.diff` and `<PLAN-ID>__<SUB>.message` for a proposal, and `<PLAN-ID>__<SUB>.r<N>.delta.diff` (with `.r<N>.diff` when the full diff returns) for revision N, numbered from `r1`, never overwriting an earlier artifact. `<SUB>` is the subtask label (`S1`, `S2`, …), and a delta compares against the previous revision.
+- Diff: when a review uses files, the staged tree is the revision under review and the working tree is the revision being prepared; before a revision, `git diff` is empty. A proposal stages the change first, so its full diff is `git diff --cached`; a revision's delta is `git diff` against the revision REVIEW holds, then staged after sending. The full diff returns as `.r<N>.diff` when a fix changes a reviewed line.
+- Review: the user and REVIEW review the proposed commit and reply with feedback.
+- Revise: BUILD revises, answers every point in writing, and proposes the commit again.
+- Repeat: review and revision continue until the user accepts the proposed commit.
+- Relay: BUILD relays REVIEW's verdict and every finding, with its severity and status, to the user.
+- Commit: BUILD commits the accepted change, records the subtask as the Sessions rule requires, and continues to the next change without stopping; it stops again only at the next proposal.
+- Clean: after the accepted commit, BUILD deletes the temporary diff, message, and delta files; `git show` carries the diff and the message.
 
 **Sessions**
 
-One REVIEW session serves a whole phase: the first review starts it, later reviews resume it. Record its ID in the plan header and in the active block; resume it for every review. Start a new session when the phase changes, the session is lost, or the user directs one.
-
-The plan block is the review record: BUILD folds REVIEW's verdict and every finding into it, each finding under the subtask it reviews with its severity and status, and does not soften a finding.
+- Session: one REVIEW session serves a whole phase; the first review starts it and later reviews resume it. Its ID is recorded in the plan header and in the active block, and it is resumed for every review.
+- Restart: start a new session when the phase changes, the session is lost, or the user directs one.
+- Record: the plan block is the review record, not a copy of every finding. When a subtask's commit is accepted, its line records the commit hash and the final REVIEW verdict. A finding left unaddressed is registered in the block's `Open findings` with its severity, status and reason, recorded without softening; an addressed finding is not repeated. A finding accepted without change is closed with its reason. Every unaddressed finding is disposed at plan closure: accepted without change, or registered as a deferred item or a candidate activity.
 
 **Handovers**
 
-- A handover is a snapshot, not a plan or a living record. It declares `Authority: none`.
-- It carries the state, the decisions not to reopen, the evidence owed, and the open findings. It names the plan it continues and the code revision it describes. A later session reads it before the plan it continues.
-- It repeats no rule from the plan; it points to the plan and records only what a fresh session cannot recover from it.
-- A handover is numbered in its own 3-digit sequence and kept in `.tmp/handover/`; a number is never reused. The register at `.tmp/handover/REGISTER.md` lists every handover, and its row is added in the same change that writes the handover.
-- It is not edited after it is handed over. A correction is a new handover; the earlier file stays as the record of the state it described.
-- It can be audited as a review artifact; it is not reviewed as a plan.
+- Snapshot: a handover is a snapshot, not a plan or a living record. It declares `Authority: none`.
+- Content: it carries the state, the decisions not to reopen, the evidence owed, and the open findings. It names the plan it continues and the code revision it describes; a later session reads it before the plan it continues.
+- No rules: it repeats no rule from the plan; it points to the plan and records only what a fresh session cannot recover from it.
+- Numbering: it is numbered in its own 3-digit sequence and kept in `.tmp/handover/`; a number is never reused. The register at `.tmp/handover/REGISTER.md` lists every handover, and its row is added in the same change that writes the handover.
+- Immutable: it is not edited after it is handed over. A correction is a new handover; the earlier file stays as the record of the state it described.
+- Audit: it can be audited as a review artifact; it is not reviewed as a plan.
 
 ### 3.2 Shared rules
 
@@ -132,8 +133,8 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 - Never invent product behaviour. If a rule is missing, or rules disagree, stop and ask.
 - Do not claim more than the owning document claims. If a limit is missing, raise it for a decision.
 - Raise decisions in the conversation and get them confirmed before they become document text.
-- Keep behaviour and mechanism in step within one change: code that alters behaviour needs the document patch in the same change.
-- Do not edit another agent's session.
+- Keep behaviour and mechanism in step within one change: code that alters behaviour needs the document patch in the same change. The change is the plan's, not each commit's: a plan may land the documents first (§2.4) as long as it lands the code before it closes.
+- Do not edit a session you do not own, such as the REVIEW session.
 
 ### 3.3 PLAN
 
@@ -141,7 +142,7 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 
 **Does.** Reads the documents and the code; analyses gaps, contradictions and risks; slices the work into reviewable subtasks; writes the plan and, when needed, the build handover (§3.1); revises the plan and answers review feedback in writing.
 
-**Does not.** Edit project files or code, run migrations or tests, or decide product questions on the user's behalf.
+**Does not.** Edit project files or code (the plan container in the control repository is PLAN's own document), run migrations or tests, or decide product questions on the user's behalf.
 
 **Output.** An ordered plan of subtasks. Each subtask names its dependencies, the identifiers it implements, its acceptance check, and the constraints BUILD must not miss. The build handover names the decisions BUILD must not reopen. Implementation detail is left to BUILD. Done when the user accepts the plan.
 
@@ -163,7 +164,7 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 
 **Purpose.** Review plans and proposed commits against the documents.
 
-**Does.** Reads the plan or the proposed commit and verifies every claim in it; checks the authority rules, the invariants, the privacy constraints, and that each changed rule carries a test (§4.1); replies with findings, each with a severity and a file reference. The checks the author highlights inform the review and never bound it.
+**Does.** Reads the plan or the proposed commit and verifies every claim in it; checks the authority rules, the invariants, the privacy constraints, and that each changed rule carries a test (§4.1) or that the plan sequences the test into a later subtask; replies with findings, each with a severity and a file reference. The checks the author highlights inform the review and never bound it.
 
 **Does not.** Edit files, assume a finding is resolved without checking, or reopen a resolved finding without new evidence.
 
@@ -177,7 +178,7 @@ The plan block is the review record: BUILD folds REVIEW's verdict and every find
 
 Write the test first for the translation pipeline: prompt assembly, catalog matching, stored-translation keys, batching and paragraph IDs, response validation, append-only retry, ruby handling, and DOM injection and export. Write it after for popup and UI handlers.
 
-Every minted `TR-`, `FR-` and `NFR-` identifier has at least one test, and a commit carries its tests. `ADR-` and `C-` identifiers carry no test. End-to-end tests cover an episode translation on the Kakuyomu adapter, catalog activation by work ID, a retry for a missing paragraph ID, a stored-translation hit, each view toggle, and export. Every privacy or security rule has at least one positive and one negative test, for example that an API key never reaches a log and that text is sent only to the configured provider.
+Every minted `TR-`, `FR-` and `NFR-` identifier has at least one test, and a commit carries its tests, unless the plan sequences the test into a later subtask. `ADR-` and `C-` identifiers carry no test. End-to-end tests cover an episode translation on the Kakuyomu adapter, catalog activation by work ID, a retry for a missing paragraph ID, a stored-translation hit, each view toggle, and export. Every privacy or security rule has at least one positive and one negative test, for example that an API key never reaches a log and that text is sent only to the configured provider.
 
 Tests do not depend on execution order or shared mutable state.
 
