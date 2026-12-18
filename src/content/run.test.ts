@@ -54,6 +54,7 @@ interface RecordingView extends RunView {
   refusedIds: string[];
   staleHints: string[];
   errors: string[];
+  storageErrors: string[];
 }
 
 function recordingView(): RecordingView {
@@ -62,12 +63,14 @@ function recordingView(): RecordingView {
   const refusedIds: string[] = [];
   const staleHints: string[] = [];
   const errors: string[] = [];
+  const storageErrors: string[] = [];
   return {
     shown,
     progressLog,
     refusedIds,
     staleHints,
     errors,
+    storageErrors,
     showParagraph(value) {
       shown.push(value.id);
     },
@@ -82,6 +85,9 @@ function recordingView(): RecordingView {
     },
     showError(code) {
       errors.push(code);
+    },
+    showStorageError(failure) {
+      storageErrors.push(failure.code);
     },
   };
 }
@@ -125,6 +131,19 @@ function promptOf(request: WorkerRequest | undefined): string {
   }
   return request.messages[0]?.content ?? '';
 }
+
+// TR-44: a storage failure reply stops the run and is shown, not a provider error.
+test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
+  const h = harness();
+  h.replies.push({
+    type: 'storageError',
+    failure: { code: 'quota', recordKey: 'checkpoint:101:202', detail: null },
+  });
+  await runEpisode(episode, h.runDeps);
+  expect(h.view.storageErrors).toEqual(['quota']);
+  expect(h.view.errors).toEqual([]);
+  expect([...h.area.values.keys()]).toEqual([]);
+});
 
 // TR-28: a stored hit is injected without a request.
 test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {

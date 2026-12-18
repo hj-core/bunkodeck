@@ -1,5 +1,5 @@
-import type { StorageErrorCode } from '@/domain/errors';
-import { copy } from './copy';
+import type { StorageFailure } from '@/domain/errors';
+import { copy, fill } from './copy';
 
 /** One choice of the storage range select. */
 export interface RangeOption {
@@ -44,13 +44,15 @@ export function usageText(usedBytes: number, allowedBytes: number): string {
   return `${formatBytes(usedBytes)} / ${formatBytes(allowedBytes)} (${usagePercent(usedBytes, allowedBytes)}%)`;
 }
 
-/** The message of a storage failure code. */
-export function storageMessage(code: StorageErrorCode): string {
-  if (code === 'corrupt') {
-    return copy.storageUnreadable;
+/** The message of a storage failure; C-43 needs a detail, C-44 needs none. */
+export function failureMessage(failure: StorageFailure): string {
+  if (failure.code === 'corrupt') {
+    return failure.detail === null
+      ? copy.translationFailed
+      : fill(copy.storageUnreadable, { record: failure.recordKey, detail: failure.detail });
   }
-  if (code === 'quota') {
-    return copy.storageFull;
+  if (failure.code === 'quota') {
+    return fill(copy.storageFull, { record: failure.recordKey, detail: '' });
   }
   return copy.translationFailed;
 }

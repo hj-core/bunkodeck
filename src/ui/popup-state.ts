@@ -1,6 +1,7 @@
 import type { TranslationErrorCode } from '@/domain/errors';
 import type { RunState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
+import { failureMessage } from './storage-section';
 
 /** What the popup shows for the active tab. */
 export type PopupState = { kind: 'unsupported' } | { kind: 'episode'; run: RunState };
@@ -39,6 +40,14 @@ export function hintOf(run: RunState): string | null {
     return copy.sourceChanged;
   }
   return run.keyPresent ? null : copy.keyPrompt;
+}
+
+/**
+ * The storage message line, or null when there is none. C-43 needs a detail;
+ * without one the generic failure shows (C-45 is options-only).
+ */
+export function storageHint(run: RunState): string | null {
+  return run.storageError === null ? null : failureMessage(run.storageError);
 }
 
 /** The progress line. */

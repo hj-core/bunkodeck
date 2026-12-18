@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { RunState } from '@/messaging/protocol';
-import { hintOf, popupState, progressText, startLabel } from './popup-state';
+import { hintOf, popupState, progressText, startLabel, storageHint } from './popup-state';
 
 const idle: RunState = {
   workId: '101',
@@ -14,6 +14,7 @@ const idle: RunState = {
   refused: [],
   keyPresent: true,
   catalogName: null,
+  storageError: null,
 };
 
 // FR-SITE-01: no session answer means the unsupported state.
@@ -39,6 +40,36 @@ test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf({ ...idle, stale: true })).toBe('原文已更新');
   expect(hintOf({ ...idle, stale: true, running: true })).toBeNull();
   expect(hintOf({ ...idle, stale: true, error: 'provider' })).toBe('翻譯失敗，請稍後再試。');
+});
+
+const storageCases: Array<[string, RunState['storageError'], string | null]> = [
+  ['None', null, null],
+  [
+    'CorruptWithDetail',
+    { code: 'corrupt', recordKey: 'catalog:101', detail: 'terms.0: invalid_type' },
+    'catalog:101無法讀取（terms.0: invalid_type），已略過。',
+  ],
+  [
+    'CorruptWithoutDetail',
+    { code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
+  [
+    'Quota',
+    { code: 'quota', recordKey: 'settings', detail: null },
+    '儲存空間已滿，無法儲存settings。',
+  ],
+  [
+    'Unavailable',
+    { code: 'unavailable', recordKey: 'storage', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
+  ['Unknown', { code: 'unknown', recordKey: 'storage', detail: null }, '翻譯失敗，請稍後再試。'],
+];
+
+// FR-STOR-01: each storage failure maps to its line, and C-43 needs a detail.
+test.each(storageCases)('TestStorageHint_%s_Read_Line', (_case, storageError, expected) => {
+  expect(storageHint({ ...idle, storageError })).toBe(expected);
 });
 
 // FR-TRANS-04: progress fills the count.

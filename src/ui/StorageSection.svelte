@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-  import { copy, fill } from '@/ui/copy';
-  import { storageMessage, storageRanges, usageText } from '@/ui/storage-section';
+  import { copy } from '@/ui/copy';
+  import { failureMessage, storageRanges, usageText } from '@/ui/storage-section';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -19,24 +19,13 @@
 
   const ranges = storageRanges(Date.now());
 
-  function messageOf(failure: {
-    code: Parameters<typeof storageMessage>[0];
-    recordKey: string;
-    detail: string | null;
-  }): string {
-    return fill(storageMessage(failure.code), {
-      record: failure.recordKey,
-      detail: failure.detail ?? '',
-    });
-  }
-
   async function readUsage(): Promise<void> {
     const reply = await send({ type: 'readStorageUsage' });
     if (reply.type === 'storageUsage') {
       usedBytes = reply.usedBytes;
       allowedBytes = reply.allowedBytes;
     } else if (reply.type === 'storageError') {
-      message = messageOf(reply.failure);
+      message = failureMessage(reply.failure);
     }
   }
 
@@ -45,7 +34,7 @@
     const cutoff = storageRanges(Date.now())[range]?.cutoff;
     const reply = await send({ type: 'clearTranslations', cutoff });
     if (reply.type === 'storageError') {
-      message = messageOf(reply.failure);
+      message = failureMessage(reply.failure);
       return;
     }
     await readUsage();

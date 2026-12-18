@@ -5,7 +5,7 @@
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { anchorWorkId } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
-  import { copy, fill } from '@/ui/copy';
+  import { copy } from '@/ui/copy';
   import {
     attempted,
     keyToWrite,
@@ -22,6 +22,7 @@
     withInitialView,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
+  import { failureMessage } from '@/ui/storage-section';
 
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
@@ -34,24 +35,6 @@
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
-  }
-
-  /** The message of a storage failure. */
-  function failureMessage(failure: {
-    code: 'unavailable' | 'quota' | 'corrupt' | 'unknown';
-    recordKey: string;
-    detail: string | null;
-  }): string {
-    if (failure.code === 'corrupt') {
-      return fill(copy.storageUnreadable, {
-        record: failure.recordKey,
-        detail: failure.detail ?? '',
-      });
-    }
-    if (failure.code === 'quota') {
-      return fill(copy.storageFull, { record: failure.recordKey, detail: '' });
-    }
-    return copy.translationFailed;
   }
 
   const views = [

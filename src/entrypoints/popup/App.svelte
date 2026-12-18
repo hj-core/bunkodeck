@@ -12,7 +12,14 @@
   } from '@/messaging/protocol';
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
-  import { hintOf, popupState, progressText, startLabel, type PopupState } from '@/ui/popup-state';
+  import {
+    hintOf,
+    popupState,
+    progressText,
+    startLabel,
+    storageHint,
+    type PopupState,
+  } from '@/ui/popup-state';
 
   const views = [
     ['bilingual', copy.bilingual],
@@ -211,6 +218,9 @@
   {:else}
     {@const run = popup.run}
     <p>{progressText(run)}</p>
+    {#if storageHint(run) !== null}
+      <p>{storageHint(run)}</p>
+    {/if}
     {#if hintOf(run) !== null}
       <p>{hintOf(run)}</p>
     {/if}

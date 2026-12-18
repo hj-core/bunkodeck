@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { formatBytes, storageMessage, storageRanges, usageText } from './storage-section';
+import type { StorageFailure } from '@/domain/errors';
+import { failureMessage, formatBytes, storageRanges, usageText } from './storage-section';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -41,14 +42,31 @@ test.each(usageCases)('TestUsageText_%iOf%i_Read_JoinedWithPercent', (used, allo
   expect(usageText(used, allowed)).toBe(expected);
 });
 
-const messages: Array<[string, Parameters<typeof storageMessage>[0], string]> = [
-  ['Corrupt', 'corrupt', '{record}無法讀取（{detail}），已略過。'],
-  ['Quota', 'quota', '儲存空間已滿，無法儲存{record}。'],
-  ['Unavailable', 'unavailable', '翻譯失敗，請稍後再試。'],
-  ['Unknown', 'unknown', '翻譯失敗，請稍後再試。'],
+const failures: Array<[string, StorageFailure, string]> = [
+  [
+    'Corrupt',
+    { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
+    'catalog:101無法讀取（name: too_small），已略過。',
+  ],
+  [
+    'CorruptWithoutDetail',
+    { code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
+  [
+    'Quota',
+    { code: 'quota', recordKey: 'settings', detail: null },
+    '儲存空間已滿，無法儲存settings。',
+  ],
+  [
+    'Unavailable',
+    { code: 'unavailable', recordKey: 'storage', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
+  ['Unknown', { code: 'unknown', recordKey: 'storage', detail: null }, '翻譯失敗，請稍後再試。'],
 ];
 
-// FR-STOR-01, FR-STOR-02: each code maps to its message, the rest to the generic one.
-test.each(messages)('TestStorageMessage_%s_Read_Message', (_case, code, expected) => {
-  expect(storageMessage(code)).toBe(expected);
+// FR-STOR-01, FR-STOR-02: each failure maps to its message, and C-43 needs a detail.
+test.each(failures)('TestFailureMessage_%s_Read_Message', (_case, failure, expected) => {
+  expect(failureMessage(failure)).toBe(expected);
 });

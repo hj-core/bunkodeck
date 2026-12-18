@@ -5,6 +5,7 @@ import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { memoryArea } from '@/storage/memory-area.fixture';
+import { KeyHintSchema } from '@/storage/schemas';
 import { createSettingsStore } from '@/storage/settings';
 import type { InPageTranslation } from './in-page';
 import { createSession, matchesWatch, type SessionStores } from './session';
@@ -111,6 +112,13 @@ function harness(initial: Record<string, unknown> = {}, watchStorage = true) {
       if (request.type === 'openOptions') {
         return Promise.resolve({ type: 'ack' });
       }
+      if (request.type === 'readKeyHint') {
+        const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.provider}`));
+        return Promise.resolve({
+          type: 'keyHint',
+          hint: parsed.success ? parsed.data : { version: 1, present: false, last4: '' },
+        });
+      }
       const reply = sent.replies.shift();
       return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
     },
@@ -157,6 +165,23 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   await flush();
   expect(h.inPage.shown).toEqual(['202:0']);
   expect(h.sent.badges).toEqual(['running', 'idle']);
+});
+
+// TR-44: a batch storage failure reaches the run state, not the provider error.
+test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
+  const h = harness(keyed());
+  h.sent.replies.push({
+    type: 'storageError',
+    failure: { code: 'quota', recordKey: 'checkpoint:101:202', detail: null },
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({
+    type: 'runState',
+    state: { storageError: { code: 'quota', recordKey: 'checkpoint:101:202' } },
+  });
 });
 
 // TR-43: a second Start while one runs is ignored.
@@ -268,6 +293,27 @@ test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
   await h.session.handle({ type: 'refreshRun' });
   await flush();
   expect(h.sent.badges.at(-1)).toBe('idle');
+});
+
+// TR-24: the hint comes through the worker, never from the key record.
+test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
+  const h = harness(keyed());
+  await flush();
+  expect(h.sent.requests.map((request) => request.type)).toContain('readKeyHint');
+  expect(h.area.reads).not.toContainEqual(['keyHint:opencode-go']);
+  expect(h.area.reads).not.toContainEqual(['key:opencode-go']);
+});
+
+// TR-44: a corrupt stored translation is recorded, not a startup failure.
+test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
+  const h = harness({ 'translation:101:202': { version: 2 } });
+  await flush();
+  await expect(h.session.load()).resolves.toBeUndefined();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({
+    type: 'runState',
+    state: { storageError: { code: 'corrupt', recordKey: 'translation:101:202' } },
+  });
 });
 
 // TR-31: the subscription follows the active provider's hint record.

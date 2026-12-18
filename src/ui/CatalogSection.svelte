@@ -19,6 +19,7 @@
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
   import { attempted } from '@/ui/options-state';
+  import { failureMessage } from '@/ui/storage-section';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -64,24 +65,6 @@
     issues = issues.filter((issue) => issue !== path && !issue.startsWith(`${path}:`));
   }
 
-  /** The message of a storage failure. */
-  function messageOf(failure: {
-    code: 'unavailable' | 'quota' | 'corrupt' | 'unknown';
-    recordKey: string;
-    detail: string | null;
-  }): string {
-    if (failure.code === 'corrupt') {
-      return fill(copy.storageUnreadable, {
-        record: failure.recordKey,
-        detail: failure.detail ?? '',
-      });
-    }
-    if (failure.code === 'quota') {
-      return fill(copy.storageFull, { record: failure.recordKey, detail: '' });
-    }
-    return copy.translationFailed;
-  }
-
   /** Reads the catalog list. */
   async function readCatalogs(): Promise<void> {
     const reply = await send({ type: 'listCatalogs' });
@@ -101,19 +84,19 @@
     const reply = await send({ type: 'readCatalog', workId });
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
-        message = messageOf(reply.failure);
+        message = failureMessage(reply.failure);
         editorOpen = true;
         return;
       }
       const repaired = await send({ type: 'salvageCatalog', workId });
       if (repaired.type === 'storageError') {
-        message = messageOf(repaired.failure);
+        message = failureMessage(repaired.failure);
         editorOpen = true;
         return;
       }
       if (repaired.type !== 'salvagedCatalog' || repaired.repair === null) {
         discardOnly = true;
-        message = messageOf(reply.failure);
+        message = failureMessage(reply.failure);
         editorOpen = true;
         return;
       }
@@ -138,7 +121,7 @@
     confirmWork = null;
     const reply = await send({ type: 'deleteCatalog', workId });
     if (reply.type === 'storageError') {
-      message = messageOf(reply.failure);
+      message = failureMessage(reply.failure);
       return;
     }
     await readCatalogs();
@@ -172,7 +155,7 @@
     const record = { ...draft, updatedAtMs: Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
     if (reply.type === 'storageError') {
-      message = messageOf(reply.failure);
+      message = failureMessage(reply.failure);
       return;
     }
     await readCatalogs();
@@ -187,7 +170,7 @@
     confirmDelete = false;
     const reply = await send({ type: 'deleteCatalog', workId: work });
     if (reply.type === 'storageError') {
-      message = messageOf(reply.failure);
+      message = failureMessage(reply.failure);
       return;
     }
     await readCatalogs();

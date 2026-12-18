@@ -1,4 +1,4 @@
-import type { TranslationErrorCode } from '@/domain/errors';
+import type { StorageFailure, TranslationErrorCode } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, ProviderMessage } from '@/domain/ports';
 import type {
   Catalog,
@@ -32,6 +32,8 @@ export interface RunView {
   showStale(record: StoredTranslation): void;
   /** Shows the error of a failed run. */
   showError(code: TranslationErrorCode): void;
+  /** Shows a storage failure of the run. */
+  showStorageError(failure: StorageFailure): void;
 }
 
 /** What a run needs from the outside. */
@@ -89,7 +91,7 @@ async function sendBatch(
   requestId: string,
   model: ModelChoice,
   messages: ProviderMessage[],
-): Promise<Extract<WorkerReply, { type: 'batch' | 'batchError' }> | null> {
+): Promise<Extract<WorkerReply, { type: 'batch' | 'batchError' | 'storageError' }> | null> {
   if (isAborted(deps.signal)) {
     return null;
   }
@@ -102,7 +104,9 @@ async function sendBatch(
     if (isAborted(deps.signal)) {
       return null;
     }
-    return reply.type === 'batch' || reply.type === 'batchError' ? reply : null;
+    return reply.type === 'batch' || reply.type === 'batchError' || reply.type === 'storageError'
+      ? reply
+      : null;
   } catch {
     if (isAborted(deps.signal)) {
       return null;
@@ -118,6 +122,7 @@ type BatchOutcome =
   | { kind: 'ok'; translations: TranslatedParagraph[] }
   | { kind: 'refused' }
   | { kind: 'error'; code: TranslationErrorCode }
+  | { kind: 'storage'; failure: StorageFailure }
   | { kind: 'cancelled' };
 
 /**
@@ -137,6 +142,9 @@ async function translateBatchWithFollowUp(
     const reply = await sendBatch(deps, round === 0 ? requestId : `${requestId}:f`, model, current);
     if (reply === null) {
       return { kind: 'cancelled' };
+    }
+    if (reply.type === 'storageError') {
+      return { kind: 'storage', failure: reply.failure };
     }
     if (reply.type === 'batchError') {
       return reply.code === 'refused' ? { kind: 'refused' } : { kind: 'error', code: reply.code };
@@ -236,6 +244,29 @@ interface RunState {
   translated: Map<string, TranslatedParagraph>;
 }
 
+/** Reports a failed batch outcome and returns its control. */
+function reportFailure(
+  outcome: Exclude<BatchOutcome, { kind: 'ok' }>,
+  batch: Paragraph[],
+  view: RunView,
+): BatchControl {
+  switch (outcome.kind) {
+    case 'cancelled':
+      return 'stop';
+    case 'refused':
+      for (const paragraph of batch) {
+        view.showRefused(paragraph.id);
+      }
+      return 'continue';
+    case 'error':
+      view.showError(outcome.code);
+      return 'stop';
+    case 'storage':
+      view.showStorageError(outcome.failure);
+      return 'stop';
+  }
+}
+
 /**
  * Translates one batch, reports it and checkpoints it. It returns stop after
  * a cancel or a provider error, and continue otherwise (a refusal included).
@@ -254,18 +285,8 @@ async function runBatch(
   const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch, [
     { role: 'user', content: prompt },
   ]);
-  if (outcome.kind === 'cancelled') {
-    return 'stop';
-  }
-  if (outcome.kind === 'refused') {
-    for (const paragraph of batch) {
-      deps.view.showRefused(paragraph.id);
-    }
-    return 'continue';
-  }
-  if (outcome.kind === 'error') {
-    deps.view.showError(outcome.code);
-    return 'stop';
+  if (outcome.kind !== 'ok') {
+    return reportFailure(outcome, batch, deps.view);
   }
   for (const translation of outcome.translations) {
     state.translated.set(translation.id, translation);

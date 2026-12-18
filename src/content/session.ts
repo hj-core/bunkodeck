@@ -1,5 +1,6 @@
+import { StorageError, type StorageFailure } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
-import type { Episode, ModelChoice, ProviderId } from '@/domain/types';
+import type { Episode, KeyHint, ModelChoice, ProviderId } from '@/domain/types';
 import type {
   BadgeState,
   RunState,
@@ -63,6 +64,7 @@ interface RunProgress {
   error: RunState['error'];
   stale: boolean;
   refused: string[];
+  storageError: StorageFailure | null;
 }
 
 /**
@@ -93,6 +95,7 @@ export function createSession({
     error: null,
     stale: false,
     refused: [],
+    storageError: null,
   };
 
   /** The per-tab model, read once from the settings default. */
@@ -124,16 +127,43 @@ export function createSession({
     });
   }
 
+  /**
+   * Reads the key hint through the worker, which heals a corrupt one. Records a
+   * storage failure instead of reading a full key here (TR-24).
+   */
+  async function readHint(provider: ProviderId): Promise<KeyHint | null> {
+    const reply = await send({ type: 'readKeyHint', provider });
+    if (reply.type === 'keyHint') {
+      return reply.hint;
+    }
+    if (reply.type === 'storageError') {
+      progress.storageError = reply.failure;
+    }
+    return null;
+  }
+
   /** Re-reads the cached context in call order, then realigns the watch. */
   function refreshContext(): Promise<void> {
     const next = refreshQueue
       .catch(() => undefined)
       .then(async () => {
-        const active = await activeModel();
-        const hint = active === null ? null : await stores.settings.readKeyHint(active.provider);
-        keyPresent = hint?.present ?? false;
-        catalogName = (await stores.catalogs.read(episode.workId))?.name ?? null;
-        syncWatch(active?.provider ?? null);
+        // A post-run refresh must not clear the failure the run just reported.
+        if (running === null) {
+          progress.storageError = null;
+        }
+        try {
+          const active = await activeModel();
+          const hint = active === null ? null : await readHint(active.provider);
+          keyPresent = hint?.present ?? false;
+          catalogName = (await stores.catalogs.read(episode.workId))?.name ?? null;
+          syncWatch(active?.provider ?? null);
+        } catch (error) {
+          if (error instanceof StorageError) {
+            progress.storageError = error.failure;
+            return;
+          }
+          throw error;
+        }
       });
     refreshQueue = next.catch(() => undefined);
     return next;
@@ -180,6 +210,9 @@ export function createSession({
     showError: (code) => {
       progress.error = code;
     },
+    showStorageError: (failure) => {
+      progress.storageError = failure;
+    },
   };
 
   /** Runs the episode, or asks for a key first (TR-38). */
@@ -191,6 +224,7 @@ export function createSession({
     running = controller;
     progress.error = null;
     progress.refused.length = 0;
+    progress.storageError = null;
     try {
       await refreshContext();
       const active = await activeModel();
@@ -209,11 +243,21 @@ export function createSession({
         signal: controller.signal,
         refresh,
       });
-    } catch {
-      progress.error = 'provider';
+    } catch (error) {
+      if (error instanceof StorageError) {
+        progress.storageError = error.failure;
+      } else {
+        progress.error = 'provider';
+      }
     } finally {
       try {
-        await syncStale().catch(() => undefined);
+        try {
+          await syncStale();
+        } catch (error) {
+          if (error instanceof StorageError) {
+            progress.storageError = error.failure;
+          }
+        }
         await refreshContext().catch(() => undefined);
         setBadge(progress.stale ? 'stale' : 'idle');
       } finally {
@@ -238,6 +282,7 @@ export function createSession({
       refused: [...progress.refused],
       keyPresent,
       catalogName,
+      storageError: progress.storageError,
     };
   }
 
@@ -249,8 +294,15 @@ export function createSession({
       void refreshContext().catch(() => undefined);
     },
     async load() {
-      const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
-      progress.stale = decision.kind === 'hit' && decision.stale;
+      try {
+        const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
+        progress.stale = decision.kind === 'hit' && decision.stale;
+      } catch (error) {
+        if (!(error instanceof StorageError)) {
+          throw error;
+        }
+        progress.storageError = error.failure;
+      }
       setBadge(progress.stale ? 'stale' : 'idle');
     },
     async handle(message) {

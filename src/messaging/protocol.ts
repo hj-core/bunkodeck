@@ -266,6 +266,7 @@ export const RunStateSchema = z.object({
   refused: z.array(z.string().min(1)),
   keyPresent: z.boolean(),
   catalogName: z.string().nullable(),
+  storageError: StorageFailureSchema.nullable(),
 });
 
 /** The state of the run in one tab. */

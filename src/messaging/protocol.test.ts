@@ -126,20 +126,37 @@ test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
   expect(SessionRequestSchema.safeParse({ type: 'readSettings' }).success).toBe(false);
 });
 
+const runState = {
+  workId: '101',
+  running: false,
+  done: 0,
+  total: 0,
+  error: null,
+  stale: false,
+  view: 'bilingual',
+  model: null,
+  refused: [],
+  keyPresent: false,
+  catalogName: null,
+  storageError: null,
+};
+
 // TR-06: the run-state reply parses.
 test('TestSessionReplySchema_RunState_Parsed_Accepted', () => {
+  expect(SessionReplySchema.safeParse({ type: 'runState', state: runState }).success).toBe(true);
+});
+
+// TR-06, TR-44: the run-state reply carries a storage failure.
+test('TestSessionReplySchema_RunStateStorageError_Parsed_Accepted', () => {
   const state = {
-    workId: '101',
-    running: false,
-    done: 0,
-    total: 0,
-    error: null,
-    stale: false,
-    view: 'bilingual',
-    model: null,
-    refused: [],
-    keyPresent: false,
-    catalogName: null,
+    ...runState,
+    storageError: { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
   };
   expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(true);
+});
+
+// TR-06, TR-44: a malformed storage failure is rejected.
+test('TestSessionReplySchema_MalformedStorageError_Parsed_Rejected', () => {
+  const state = { ...runState, storageError: { code: 'corrupt' } };
+  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(false);
 });
