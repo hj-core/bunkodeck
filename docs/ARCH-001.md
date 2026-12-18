@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.11 |
+| Version | 1.12 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-16 |
+| Last Updated | 2026-12-18 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -75,7 +75,7 @@ src/
 | `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
 | `entrypoints/content.ts` | Runs on a Kakuyomu episode. It extracts paragraphs, injects each translation next to its paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
 | `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, provider and model - by reading the tab through messages. |
-| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and stored translations. |
+| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
 | `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
