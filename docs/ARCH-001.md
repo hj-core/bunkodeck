@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.12 |
+| Version | 1.13 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -25,49 +25,16 @@ The source lives under `src/`, set as the WXT source directory.
 ```
 src/
   entrypoints/
-    background.ts
-    content.ts
-    popup/
-    options/
   content/
-    run.ts
-    in-page.ts
   background/
-    handlers.ts
-    badge.ts
   domain/
-    types.ts
-    ports.ts
-    errors.ts
   pipeline/
-    extract.ts
-    batch.ts
-    prompt.ts
-    validate.ts
-    retry.ts
-    episode-record-key.ts
-    lookup.ts
-    source-fingerprint.ts
   adapters/
-    kakuyomu.ts
   providers/
-    types.ts
-    opencode.ts
-    openai.ts
-    anthropic.ts
-    gemini.ts
   storage/
-    area.ts
-    settings.ts
-    catalogs.ts
-    episodes.ts
   messaging/
-    protocol.ts
   export/
-    html.ts
-    markdown.ts
   ui/
-    ...
 ```
 
 | Component | Responsibility |
@@ -118,9 +85,9 @@ A provider adapter owns its request shape, its authentication header and its err
 A translation of an open episode:
 
 1. `content.ts` matches the URL through `SiteAdapter` and reads the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
-2. It loads the catalog for the work ID; every term pair is kept, with the style and the notes.
+2. It loads the catalog for the work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
-4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, notes, the style and the rolling context.
+4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.
 7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.
