@@ -50,8 +50,8 @@ export const SettingsSchema: z.ZodType<Settings> = z.object({
   view: z.enum(['bilingual', 'translation', 'original']),
 });
 
-/** Validates the catalog of one novel. */
-export const CatalogSchema: z.ZodType<Catalog> = z.object({
+/** The catalog structure, before its type annotation. */
+export const CatalogShape = z.object({
   version: CatalogVersionSchema,
   workId: IdentifierSchema,
   name: z.string().min(1),
@@ -60,6 +60,9 @@ export const CatalogSchema: z.ZodType<Catalog> = z.object({
   notes: z.array(z.string().min(1)),
   updatedAtMs: z.number().int().nonnegative(),
 });
+
+/** Validates the catalog of one novel. */
+export const CatalogSchema: z.ZodType<Catalog> = CatalogShape;
 
 /** Validates one translated paragraph. */
 export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({

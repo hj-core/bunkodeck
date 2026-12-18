@@ -36,6 +36,7 @@ const requests: Array<[string, unknown]> = [
   ['DeleteKey', { type: 'deleteKey', provider: 'openai' }],
   ['ReadKeyHint', { type: 'readKeyHint', provider: 'openai' }],
   ['ReadCatalog', { type: 'readCatalog', workId: '101' }],
+  ['SalvageCatalog', { type: 'salvageCatalog', workId: '101' }],
   ['ListCatalogs', { type: 'listCatalogs' }],
   ['SaveCatalog', { type: 'saveCatalog', catalog }],
   ['DeleteCatalog', { type: 'deleteCatalog', workId: '101' }],
@@ -81,6 +82,14 @@ const replies: Array<[string, unknown]> = [
   ['Settings', { type: 'settings', settings: null }],
   ['KeyHint', { type: 'keyHint', hint: { version: 1, present: false, last4: '' } }],
   ['Catalog', { type: 'catalog', catalog: null }],
+  ['SalvagedCatalog', { type: 'salvagedCatalog', repair: null }],
+  [
+    'SalvagedCatalogRepair',
+    {
+      type: 'salvagedCatalog',
+      repair: { catalog: { ...catalog, name: '' }, issues: ['name: too_small'] },
+    },
+  ],
   ['Catalogs', { type: 'catalogs', catalogs: [catalog] }],
   ['Translations', { type: 'translations', translations: [] }],
   ['Providers', { type: 'providers', providers: ['openai'] }],

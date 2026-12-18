@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/errors';
-import type { ProviderMessage } from '@/domain/ports';
+import type { CatalogRepair, ProviderMessage } from '@/domain/ports';
 import type { ModelChoice } from '@/domain/types';
 import { PROVIDER_IDS } from '@/domain/types';
 import {
   CatalogSchema,
+  CatalogShape,
   KeyHintSchema,
   SettingsSchema,
   StoredTranslationSchema,
@@ -103,6 +104,27 @@ export const ReadCatalogReplySchema = z.object({
   catalog: CatalogSchema.nullable(),
 });
 
+export const SalvageCatalogRequestSchema = z.object({
+  type: z.literal('salvageCatalog'),
+  workId: z.string().min(1),
+});
+
+/** A catalog repair: the draft, with invalid text allowed, and its issue paths. */
+export const CatalogRepairSchema: z.ZodType<CatalogRepair> = z.object({
+  catalog: CatalogShape.extend({
+    name: z.string(),
+    style: z.string().nullable(),
+    terms: z.array(z.object({ source: z.string(), target: z.string() })),
+    notes: z.array(z.string()),
+  }),
+  issues: z.array(z.string()),
+});
+
+export const SalvageCatalogReplySchema = z.object({
+  type: z.literal('salvagedCatalog'),
+  repair: CatalogRepairSchema.nullable(),
+});
+
 export const ListCatalogsRequestSchema = z.object({ type: z.literal('listCatalogs') });
 
 export const ListCatalogsReplySchema = z.object({
@@ -173,6 +195,7 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   DeleteKeyRequestSchema,
   ReadKeyHintRequestSchema,
   ReadCatalogRequestSchema,
+  SalvageCatalogRequestSchema,
   ListCatalogsRequestSchema,
   SaveCatalogRequestSchema,
   DeleteCatalogRequestSchema,
@@ -192,6 +215,7 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   ReadSettingsReplySchema,
   ReadKeyHintReplySchema,
   ReadCatalogReplySchema,
+  SalvageCatalogReplySchema,
   ListCatalogsReplySchema,
   ReadTranslationsReplySchema,
   ListProvidersReplySchema,

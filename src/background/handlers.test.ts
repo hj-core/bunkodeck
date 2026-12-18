@@ -221,6 +221,17 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   });
 });
 
+// TR-06, TR-46: a catalog repair routes to the store.
+test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
+  const area = memoryArea({ 'catalog:101': { ...catalog, name: '' } });
+  await expect(
+    handleMessage({ type: 'salvageCatalog', workId: '101' }, deps(area)),
+  ).resolves.toEqual({
+    type: 'salvagedCatalog',
+    repair: { catalog: { ...catalog, name: '' }, issues: ['name: too_small'] },
+  });
+});
+
 // TR-06, TR-25: a catalog list routes to the store.
 test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
   const area = memoryArea({ 'catalog:101': catalog });

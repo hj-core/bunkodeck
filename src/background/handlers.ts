@@ -85,6 +85,8 @@ export async function handleMessage(
       };
     case 'readCatalog':
       return { type: 'catalog', catalog: await deps.catalogs.read(request.workId) };
+    case 'salvageCatalog':
+      return { type: 'salvagedCatalog', repair: await deps.catalogs.readForRepair(request.workId) };
     case 'listCatalogs':
       return { type: 'catalogs', catalogs: await deps.catalogs.list() };
     case 'saveCatalog':

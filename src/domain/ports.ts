@@ -59,12 +59,21 @@ export interface SettingsStore {
   healKeyHint(provider: ProviderId): Promise<KeyHint>;
 }
 
+/** A catalog opened for repair: the editable draft and the paths that failed. */
+export interface CatalogRepair {
+  catalog: Catalog;
+  /** The sanitized issue paths, never a stored value. */
+  issues: string[];
+}
+
 /**
  * Reads, writes and deletes the catalog of each novel.
  * @throws {StorageError} when the storage operation fails.
  */
 export interface CatalogStore {
   read(workId: string): Promise<Catalog | null>;
+  /** Reads a catalog that failed its schema for repair, or null when it is not trustworthy. */
+  readForRepair(workId: string): Promise<CatalogRepair | null>;
   list(): Promise<Catalog[]>;
   write(catalog: Catalog): Promise<void>;
   delete(workId: string): Promise<void>;
