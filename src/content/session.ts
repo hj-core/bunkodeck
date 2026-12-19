@@ -173,6 +173,7 @@ export function createSession({
   async function syncStale(): Promise<void> {
     const key = episodeRecordKey({
       kind: 'translation',
+      site: episode.site,
       workId: episode.workId,
       episodeId: episode.episodeId,
     });

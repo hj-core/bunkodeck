@@ -60,7 +60,7 @@ export type SettingsRecordVersion = 1;
 export type CatalogRecordVersion = 3;
 
 /** The schema version of the episode records: the translation and the checkpoint. */
-export type EpisodeRecordVersion = 2;
+export type EpisodeRecordVersion = 3;
 
 /** The schema version of the key-hint record. */
 export type KeyHintRecordVersion = 1;
@@ -106,6 +106,8 @@ export interface TranslatedParagraph {
 /** A completed translation of one episode. */
 export interface StoredTranslation {
   version: EpisodeRecordVersion;
+  /** The site of the episode, which with its work and episode ID identifies the record. */
+  site: SiteId;
   workId: string;
   episodeId: string;
   /** The fingerprint of the source this translation was made from, or null when unknown. */

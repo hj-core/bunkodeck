@@ -7,7 +7,8 @@ import { createEpisodeStore } from './episodes';
 import { memoryArea } from './memory-area.fixture';
 
 const stored: StoredTranslation = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   sourceFingerprint: 'a1b2c3d4e5f60718',
@@ -21,8 +22,24 @@ test('TestEpisodeStoreWriteTranslation_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
   await store.writeTranslation(stored);
-  const key = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  const key = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   expect(area.values.get(key)).toEqual(stored);
+  await expect(store.readTranslation(key)).resolves.toEqual(stored);
+  const narou: StoredTranslation = { ...stored, site: 'narou' };
+  await store.writeTranslation(narou);
+  const narouKey = episodeRecordKey({
+    kind: 'translation',
+    site: 'narou',
+    workId: '101',
+    episodeId: '202',
+  });
+  expect(area.values.get(narouKey)).toEqual(narou);
+  await expect(store.readTranslation(narouKey)).resolves.toEqual(narou);
   await expect(store.readTranslation(key)).resolves.toEqual(stored);
 });
 
@@ -31,7 +48,12 @@ test('TestEpisodeStoreWriteCheckpoint_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
   await store.writeCheckpoint(stored);
-  const key = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
+  const key = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   expect(area.values.get(key)).toEqual(stored);
   await expect(store.readCheckpoint(key)).resolves.toEqual(stored);
 });
@@ -42,30 +64,32 @@ test('TestEpisodeStoreWriteTranslation_NullFingerprint_Written_ReadBack', async 
   const store = createEpisodeStore(area);
   const record = { ...stored, sourceFingerprint: null };
   await store.writeTranslation(record);
-  const key = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  const key = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   await expect(store.readTranslation(key)).resolves.toEqual(record);
 });
 
 // TR-26: an absent record reads as null.
 test('TestEpisodeStoreRead_AbsentKey_Read_Null', async () => {
   const store = createEpisodeStore(memoryArea());
-  await expect(store.readTranslation('translation:101:202')).resolves.toBeNull();
-  await expect(store.readCheckpoint('checkpoint:101:202')).resolves.toBeNull();
+  await expect(store.readTranslation('translation:kakuyomu:101:202')).resolves.toBeNull();
+  await expect(store.readCheckpoint('checkpoint:kakuyomu:101:202')).resolves.toBeNull();
 });
 
 // TR-23, TR-35: a record that fails its schema is corrupt, and the message hides its text.
 test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const novelText = 'これは壊れた記録です。';
-  const store = createEpisodeStore(
-    memoryArea({ 'translation:101:202': { version: 2, novelText } }),
-  );
-  const failure: unknown = await store
-    .readTranslation('translation:101:202')
-    .catch((reason: unknown) => reason);
+  const key = 'translation:kakuyomu:101:202';
+  const store = createEpisodeStore(memoryArea({ [key]: { version: 3, novelText } }));
+  const failure: unknown = await store.readTranslation(key).catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   const error = failure as StorageError;
   expect(error.code).toBe('corrupt');
-  expect(error.recordKey).toBe('translation:101:202');
+  expect(error.recordKey).toBe(key);
   expect(error.detail).toContain('workId: invalid_type');
   expect(error.message).toBe('corrupt stored value');
   expect(error.message).not.toContain(novelText);
@@ -74,19 +98,43 @@ test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
 
 // TR-23, TR-35: a corrupt checkpoint also raises, with its record.
 test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () => {
-  const store = createEpisodeStore(memoryArea({ 'checkpoint:101:202': { version: 2 } }));
-  const failure: unknown = await store
-    .readCheckpoint('checkpoint:101:202')
-    .catch((reason: unknown) => reason);
+  const key = 'checkpoint:kakuyomu:101:202';
+  const store = createEpisodeStore(memoryArea({ [key]: { version: 3 } }));
+  const failure: unknown = await store.readCheckpoint(key).catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
-  expect((failure as StorageError).recordKey).toBe('checkpoint:101:202');
+  expect((failure as StorageError).recordKey).toBe(key);
+});
+
+// TR-23: a version 2 episode record was never released and has no migration.
+test('TestEpisodeStoreRead_Version2_Read_ThrowsCorrupt', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const checkpointKey = 'checkpoint:kakuyomu:101:202';
+  const area = memoryArea({
+    [translationKey]: { ...stored, version: 2 },
+    [checkpointKey]: { ...stored, version: 2 },
+  });
+  const store = createEpisodeStore(area);
+  await expect(store.readTranslation(translationKey)).rejects.toBeInstanceOf(StorageError);
+  await expect(store.readCheckpoint(checkpointKey)).rejects.toBeInstanceOf(StorageError);
+  expect(area.values.has(translationKey)).toBe(true);
+  expect(area.values.has(checkpointKey)).toBe(true);
 });
 
 // TR-26: deleting a checkpoint leaves the translation.
 test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
-  const checkpoint = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
-  const translation = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  const checkpoint = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  const translation = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   const area = memoryArea({ [checkpoint]: stored, [translation]: stored });
   await createEpisodeStore(area).deleteCheckpoint(checkpoint);
   expect(area.values.has(checkpoint)).toBe(false);
@@ -96,37 +144,37 @@ test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
 // TR-26: clear removes every episode key and keeps the rest.
 test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   const area = memoryArea({
-    'translation:101:202': stored,
-    'checkpoint:101:202': stored,
-    'catalog:101': { version: 1 },
+    'translation:kakuyomu:101:202': stored,
+    'checkpoint:kakuyomu:101:202': stored,
+    'catalog:kakuyomu:101': { version: 1 },
     settings: { version: 1 },
   });
   await createEpisodeStore(area).clear();
-  expect([...area.values.keys()]).toEqual(['catalog:101', 'settings']);
+  expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
 });
 
 // TR-47: a range clear removes only the records older than the cutoff, both kinds.
 test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
   const area = memoryArea({
-    'translation:101:202': { ...stored, updatedAtMs: 100 },
-    'checkpoint:101:203': { ...stored, updatedAtMs: 100 },
-    'translation:101:204': { ...stored, updatedAtMs: 300 },
-    'checkpoint:101:205': { ...stored, updatedAtMs: 300 },
-    'translation:101:206': { version: 2 },
-    'translation:101:207': { version: 2, updatedAtMs: 100 },
-    'translation:101:208': { version: 2, updatedAtMs: 300 },
-    'translation:101:209': { ...stored, updatedAtMs: -1 },
-    'checkpoint:101:210': { version: 2, updatedAtMs: 100 },
-    'catalog:101': { version: 1 },
+    'translation:kakuyomu:101:202': { ...stored, updatedAtMs: 100 },
+    'checkpoint:kakuyomu:101:203': { ...stored, updatedAtMs: 100 },
+    'translation:kakuyomu:101:204': { ...stored, updatedAtMs: 300 },
+    'checkpoint:kakuyomu:101:205': { ...stored, updatedAtMs: 300 },
+    'translation:kakuyomu:101:206': { version: 3 },
+    'translation:kakuyomu:101:207': { version: 3, updatedAtMs: 100 },
+    'translation:kakuyomu:101:208': { version: 3, updatedAtMs: 300 },
+    'translation:kakuyomu:101:209': { ...stored, updatedAtMs: -1 },
+    'checkpoint:kakuyomu:101:210': { version: 3, updatedAtMs: 100 },
+    'catalog:kakuyomu:101': { version: 1 },
   });
   await createEpisodeStore(area).clear(200);
   expect([...area.values.keys()].sort()).toEqual([
-    'catalog:101',
-    'checkpoint:101:205',
-    'translation:101:204',
-    'translation:101:206',
-    'translation:101:208',
-    'translation:101:209',
+    'catalog:kakuyomu:101',
+    'checkpoint:kakuyomu:101:205',
+    'translation:kakuyomu:101:204',
+    'translation:kakuyomu:101:206',
+    'translation:kakuyomu:101:208',
+    'translation:kakuyomu:101:209',
   ]);
 });
 
@@ -134,7 +182,7 @@ test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
 test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () => {
   const failure = new StorageError(
     'unavailable',
-    'translation:101:202',
+    'translation:kakuyomu:101:202',
     'storage operation failed',
   );
   const area: StorageArea = {

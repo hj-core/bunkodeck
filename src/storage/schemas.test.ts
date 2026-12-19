@@ -30,7 +30,8 @@ const catalog = {
 } as const;
 
 const stored = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: 'w1',
   episodeId: 'e1',
   sourceFingerprint: 'a1b2c3d4e5f60718',
@@ -132,7 +133,9 @@ const invalidTranslations: Array<[string, unknown]> = [
   ['MissingUpdatedAtMs', { ...stored, updatedAtMs: undefined }],
   ['NonStringFingerprint', { ...stored, sourceFingerprint: 42 }],
   ['EmptyFingerprint', { ...stored, sourceFingerprint: '' }],
-  ['Version1', { ...stored, version: 1 }],
+  ['UnknownSite', { ...stored, site: 'unknown' }],
+  ['MissingSite', { ...stored, site: undefined }],
+  ['Version2', { ...stored, version: 2 }],
 ];
 
 // TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
@@ -154,9 +157,14 @@ test('TestCheckpointSchema_MissingProvider_Parsed_Rejected', () => {
   );
 });
 
-// TR-23: a version 1 checkpoint has no migration and is rejected.
-test('TestCheckpointSchema_Version1_Parsed_Rejected', () => {
-  expect(CheckpointSchema.safeParse({ ...stored, version: 1 }).success).toBe(false);
+const unreleasedVersions: Array<[string, number]> = [
+  ['Version1', 1],
+  ['Version2', 2],
+];
+
+// TR-23: an unreleased checkpoint version has no migration and is rejected.
+test.each(unreleasedVersions)('TestCheckpointSchema_%s_Parsed_Rejected', (_case, version) => {
+  expect(CheckpointSchema.safeParse({ ...stored, version }).success).toBe(false);
 });
 
 // TR-24: a hint keeps presence and the last 4 characters, whatever they are.

@@ -21,7 +21,8 @@ const episode: Episode = {
 };
 
 const stale: StoredTranslation = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   sourceFingerprint: 'ffffffffffffffff',
@@ -177,7 +178,7 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   const h = harness(keyed());
   h.sent.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:101:202', detail: null },
+    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
   });
   await h.session.handle({ type: 'startRun' });
   await flush();
@@ -185,7 +186,7 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   const reply = await h.session.handle({ type: 'readRunState' });
   expect(reply).toMatchObject({
     type: 'runState',
-    state: { storageError: { code: 'quota', recordKey: 'checkpoint:101:202' } },
+    state: { storageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' } },
   });
 });
 
@@ -325,13 +326,13 @@ test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
 
 // TR-44: a corrupt stored translation is recorded, not a startup failure.
 test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
-  const h = harness({ 'translation:101:202': { version: 2 } });
+  const h = harness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
   await expect(h.session.load()).resolves.toBeUndefined();
   const reply = await h.session.handle({ type: 'readRunState' });
   expect(reply).toMatchObject({
     type: 'runState',
-    state: { storageError: { code: 'corrupt', recordKey: 'translation:101:202' } },
+    state: { storageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' } },
   });
 });
 
@@ -354,7 +355,7 @@ test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
     ['settings', true],
     ['catalog:kakuyomu:101', true],
     ['key:opencode-go', false],
-    ['translation:101:202', false],
+    ['translation:kakuyomu:101:202', false],
   ];
   for (const [changed, expected] of cases) {
     expect(matchesWatch(keys, [changed]), changed).toBe(expected);

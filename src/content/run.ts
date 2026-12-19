@@ -82,7 +82,8 @@ function episodeRecord(
   now: number,
 ): StoredTranslation {
   return {
-    version: 2,
+    version: 3,
+    site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
     sourceFingerprint: fingerprint,
@@ -213,6 +214,7 @@ export async function injectStored(
   const fingerprint = sourceFingerprint(episode);
   const key = episodeRecordKey({
     kind: 'translation',
+    site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
   });
@@ -325,11 +327,13 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   const fingerprint = sourceFingerprint(episode);
   const translationKey = episodeRecordKey({
     kind: 'translation',
+    site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
   });
   const checkpointKey = episodeRecordKey({
     kind: 'checkpoint',
+    site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
   });

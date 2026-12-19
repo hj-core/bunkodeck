@@ -10,7 +10,8 @@ import { decideCheckpointResume, decideStoredTranslation } from './lookup';
 const fingerprint = 'a1b2c3d4e5f60718';
 
 const record: StoredTranslation = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   sourceFingerprint: fingerprint,

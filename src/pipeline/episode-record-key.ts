@@ -1,4 +1,4 @@
-import type { ProviderId } from '@/domain/types';
+import type { ProviderId, SiteId } from '@/domain/types';
 
 /**
  * The two records kept per translated episode: the completed translation, and
@@ -12,13 +12,14 @@ export type EpisodeRecordKind = 'translation' | 'checkpoint';
 /** The fields that identify one stored record of an episode. */
 export interface EpisodeRecordKeyInput {
   kind: EpisodeRecordKind;
+  site: SiteId;
   workId: string;
   episodeId: string;
 }
 
 /** Derives the storage key of an episode record. */
-export function episodeRecordKey({ kind, workId, episodeId }: EpisodeRecordKeyInput): string {
-  return `${kind}:${workId}:${episodeId}`;
+export function episodeRecordKey({ kind, site, workId, episodeId }: EpisodeRecordKeyInput): string {
+  return `${kind}:${site}:${workId}:${episodeId}`;
 }
 
 /** The storage-key prefix of one record kind. */

@@ -29,7 +29,8 @@ const catalog: Catalog = {
 };
 
 const translation: StoredTranslation = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   sourceFingerprint: 'a1b2c3d4e5f60718',
@@ -301,7 +302,7 @@ test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
 
 // TR-06: a translations clear routes to the store.
 test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
-  const area = memoryArea({ 'translation:101:202': translation, settings });
+  const area = memoryArea({ 'translation:kakuyomu:101:202': translation, settings });
   await expect(handleMessage({ type: 'clearTranslations' }, deps(area))).resolves.toEqual({
     type: 'ack',
   });
@@ -311,14 +312,14 @@ test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
 // TR-06, TR-47: a cutoff clear routes and keeps newer records.
 test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', async () => {
   const area = memoryArea({
-    'translation:101:202': { ...translation, updatedAtMs: 100 },
-    'translation:101:203': { ...translation, updatedAtMs: 300 },
+    'translation:kakuyomu:101:202': { ...translation, updatedAtMs: 100 },
+    'translation:kakuyomu:101:203': { ...translation, updatedAtMs: 300 },
     settings,
   });
   await expect(
     handleMessage({ type: 'clearTranslations', cutoff: 200 }, deps(area)),
   ).resolves.toEqual({ type: 'ack' });
-  expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:101:203']);
+  expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:kakuyomu:101:203']);
 });
 
 // TR-06, FR-STOR-03: a storage usage read routes to the area.

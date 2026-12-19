@@ -21,7 +21,7 @@ const SettingsVersionSchema = z.literal(1);
 const CatalogVersionSchema = z.literal(3);
 
 /** The schema version of the episode records: the translation and the checkpoint. */
-const EpisodeVersionSchema = z.literal(2);
+const EpisodeVersionSchema = z.literal(3);
 
 /** The schema version of the key-hint record. */
 const KeyHintVersionSchema = z.literal(1);
@@ -78,6 +78,7 @@ export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.objec
 /** Validates a completed translation of one episode. */
 export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   version: EpisodeVersionSchema,
+  site: SiteSchema,
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
   sourceFingerprint: z.string().min(1).nullable(),

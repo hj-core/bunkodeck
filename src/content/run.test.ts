@@ -33,7 +33,8 @@ const longEpisode: Episode = {
 /** A record of one episode, as the stores hold it. */
 function translation(ids: string[], fingerprint: string | null): StoredTranslation {
   return {
-    version: 2,
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
     sourceFingerprint: fingerprint,
@@ -138,7 +139,7 @@ test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
   const h = harness();
   h.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:101:202', detail: null },
+    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
   });
   await runEpisode(episode, h.runDeps);
   expect(h.view.storageErrors).toEqual(['quota']);
@@ -211,7 +212,12 @@ test('TestRunEpisode_RefusedBatch_Marked_NextBatchRuns', async () => {
 // TR-08: a checkpoint is written after each batch.
 test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
   const h = harness();
-  const key = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
+  const key = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   const captured: { checkpoint: StoredTranslation | null } = { checkpoint: null };
   h.runDeps.send = (request) => {
     h.requests.push(request);
@@ -248,6 +254,21 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   expect(prompt).not.toContain('[202:0]');
 });
 
+// TR-26: a checkpoint of another site is not resumed, because its key misses.
+test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async () => {
+  const h = harness();
+  const checkpoint: StoredTranslation = {
+    ...translation(['202:0'], sourceFingerprint(episode)),
+    site: 'narou',
+  };
+  await h.runDeps.episodes.writeCheckpoint(checkpoint);
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('[202:0]');
+  expect(prompt).toContain('[202:1]');
+});
+
 // TR-26: a checkpoint from another source is discarded and everything is translated.
 test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => {
   const h = harness();
@@ -266,12 +287,14 @@ test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
   await runEpisode(episode, h.runDeps);
   const checkpointKey = episodeRecordKey({
     kind: 'checkpoint',
+    site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
   await expect(h.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
   const translationKey = episodeRecordKey({
     kind: 'translation',
+    site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
@@ -424,9 +447,19 @@ test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
     { type: 'batchError', requestId: '202:1', code: 'refused', message: 'refused' },
   );
   await runEpisode(longEpisode, h.runDeps);
-  const translationKey = episodeRecordKey({ kind: 'translation', workId: '101', episodeId: '202' });
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   await expect(h.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
-  const checkpointKey = episodeRecordKey({ kind: 'checkpoint', workId: '101', episodeId: '202' });
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
   const checkpoint = await h.runDeps.episodes.readCheckpoint(checkpointKey);
   expect(checkpoint?.paragraphs).toHaveLength(20);
 });

@@ -4,12 +4,14 @@ import { episodeRecordKey, episodeRecordPrefix, matchesProviderModel } from './e
 
 const base: EpisodeRecordKeyInput = {
   kind: 'translation',
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
 };
 
 const variants: Array<[string, EpisodeRecordKeyInput]> = [
   ['Kind', { ...base, kind: 'checkpoint' }],
+  ['Site', { ...base, site: 'narou' }],
   ['WorkId', { ...base, workId: '102' }],
   ['EpisodeId', { ...base, episodeId: '203' }],
 ];
@@ -26,8 +28,8 @@ test.each(variants)('TestEpisodeRecordKey_Changed%s_Computed_DifferentKey', (_ca
 
 // TR-22: the translation and the checkpoint use their own prefixes.
 test('TestEpisodeRecordKey_EachKind_Computed_Prefixed', () => {
-  expect(episodeRecordKey({ ...base, kind: 'translation' })).toBe('translation:101:202');
-  expect(episodeRecordKey({ ...base, kind: 'checkpoint' })).toBe('checkpoint:101:202');
+  expect(episodeRecordKey({ ...base, kind: 'translation' })).toBe('translation:kakuyomu:101:202');
+  expect(episodeRecordKey({ ...base, kind: 'checkpoint' })).toBe('checkpoint:kakuyomu:101:202');
 });
 
 // TR-22: each record kind has its own key prefix.
