@@ -4,10 +4,16 @@ import type { Provider, ProviderReply, ProviderRequest } from '@/domain/ports';
 import type { TranslatedParagraph } from '@/domain/types';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
-/** The OpenCode Go provider entry. */
+/** The OpenCode Go provider profile. */
 export const OPENCODE_GO_PROFILE: ProviderProfile = {
   id: 'opencode-go',
   baseUrl: 'https://opencode.ai/inference/go',
+};
+
+/** The OpenCode Zen provider profile. */
+export const OPENCODE_ZEN_PROFILE: ProviderProfile = {
+  id: 'opencode-zen',
+  baseUrl: 'https://opencode.ai/inference',
 };
 
 /** One translated paragraph in the model's reply. */
@@ -55,7 +61,7 @@ export interface OpenCodeProviderOptions {
 }
 
 /** Reads a response body as JSON, or returns null when it is not JSON. */
-async function readJson(response: Response): Promise<unknown> {
+async function readJsonBody(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch {
@@ -64,7 +70,7 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 /** Parses a JSON string, or returns null when it is not JSON. */
-function parseJson(text: string): unknown {
+function parseJsonText(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -155,7 +161,7 @@ async function sendRequest(
 
 /** Reads the translated paragraphs from a successful response. */
 async function readTranslations(response: Response): Promise<ProviderReply> {
-  const reply = ChatReplySchema.safeParse(await readJson(response));
+  const reply = ChatReplySchema.safeParse(await readJsonBody(response));
   if (!reply.success) {
     throw malformedReply();
   }
@@ -169,7 +175,7 @@ async function readTranslations(response: Response): Promise<ProviderReply> {
   if (choice.message.content === null) {
     throw new TranslationError('provider', 'provider reply is empty');
   }
-  const content = ReplyContentSchema.safeParse(parseJson(choice.message.content));
+  const content = ReplyContentSchema.safeParse(parseJsonText(choice.message.content));
   if (!content.success) {
     throw malformedReply();
   }
@@ -188,7 +194,7 @@ async function listModels({ profile, apiKey, fetch }: OpenCodeProviderOptions): 
   if (!response.ok) {
     throwForStatus(response.status, readRetryAfterMs(response));
   }
-  const body = ModelListResponseSchema.safeParse(await readJson(response));
+  const body = ModelListResponseSchema.safeParse(await readJsonBody(response));
   if (!body.success) {
     throw malformedReply();
   }
@@ -231,3 +237,6 @@ function entryFor(profile: ProviderProfile): ProviderEntry {
 
 /** The OpenCode Go entry: its profile and the factory of its adapter. */
 export const OPENCODE_GO_ENTRY: ProviderEntry = entryFor(OPENCODE_GO_PROFILE);
+
+/** The OpenCode Zen entry: its profile and the factory of its adapter. */
+export const OPENCODE_ZEN_ENTRY: ProviderEntry = entryFor(OPENCODE_ZEN_PROFILE);

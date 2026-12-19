@@ -43,13 +43,13 @@ function gateway(
   });
 }
 
-// TR-19: the gateway lists the Go entry.
-test('TestProviderGatewayList_NoInput_Listed_GoOnly', () => {
+// TR-19: the gateway lists the Go and Zen entries in order.
+test('TestProviderGatewayList_NoInput_Listed_GoAndZen', () => {
   expect(
     gateway(() => Promise.resolve(response()))
       .list()
       .map((entry) => entry.id),
-  ).toEqual(['opencode-go']);
+  ).toEqual(['opencode-go', 'opencode-zen']);
 });
 
 // TR-19, TR-21: the Go entry lists its models from the provider.

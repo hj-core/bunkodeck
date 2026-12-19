@@ -2,11 +2,11 @@ import { TranslationError } from '@/domain/errors';
 import type { ProviderMessage, ProviderReply } from '@/domain/ports';
 import type { ModelChoice, ProviderId } from '@/domain/types';
 import { withRetry } from '@/pipeline/retry';
-import { OPENCODE_GO_ENTRY } from './opencode';
+import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The provider entries the extension can use, in FR-KEY-01 order. */
-export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [OPENCODE_GO_ENTRY];
+export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY];
 
 /** One batch to translate through a provider. */
 export interface TranslateProviderInput {

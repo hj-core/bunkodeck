@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/ports';
-import { createOpenCodeProvider, OPENCODE_GO_PROFILE } from './opencode';
-import type { Fetch, ProviderProfile } from './types';
+import { createOpenCodeProvider, OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from './opencode';
+import type { Fetch } from './types';
 
 const prompt = 'この段落を翻訳してください。';
 const request: ProviderRequest = {
@@ -44,11 +44,24 @@ function goProvider(fetch: Fetch): Provider {
   return createOpenCodeProvider({ profile: OPENCODE_GO_PROFILE, apiKey, fetch });
 }
 
-// TR-19: the OpenCode Go entry has its own provider ID and base URL.
+/** Creates a Zen provider with the given fetch. */
+function zenProvider(fetch: Fetch): Provider {
+  return createOpenCodeProvider({ profile: OPENCODE_ZEN_PROFILE, apiKey, fetch });
+}
+
+// TR-19: the OpenCode Go profile has its own provider ID and base URL.
 test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(OPENCODE_GO_PROFILE).toEqual({
     id: 'opencode-go',
     baseUrl: 'https://opencode.ai/inference/go',
+  });
+});
+
+// TR-19: the OpenCode Zen profile has its own provider ID and base URL.
+test('TestOpenCodeZenProfile_Entry_Read_HasIDAndBaseURL', () => {
+  expect(OPENCODE_ZEN_PROFILE).toEqual({
+    id: 'opencode-zen',
+    baseUrl: 'https://opencode.ai/inference',
   });
 });
 
@@ -100,8 +113,7 @@ test('TestCreateOpenCodeProvider_Signal_Sent_ReachesFetch', async () => {
 // TR-19: the adapter uses the profile it is given, not a fixed URL.
 test('TestCreateOpenCodeProvider_AnotherProfile_Built_UsesThatBaseURL', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
-  const profile: ProviderProfile = { id: 'opencode-zen', baseUrl: 'https://opencode.ai/inference' };
-  await createOpenCodeProvider({ profile, apiKey, fetch }).translate(request);
+  await zenProvider(fetch).translate(request);
   expect(calls[0]?.url).toBe('https://opencode.ai/inference/openai/v1/chat/completions');
 });
 
@@ -280,6 +292,13 @@ test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async 
   expect(call.init?.method).toBe('GET');
   expect(call.url).toBe('https://opencode.ai/inference/go/v1/models');
   expect(new Headers(call.init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
+});
+
+// TR-21: the Zen model list goes to its own base.
+test('TestCreateOpenCodeProviderListModels_ZenProfile_Fetched_UsesZenURL', async () => {
+  const { fetch, calls } = recordingFetch(jsonResponse({ data: [{ id: 'model-1' }] }));
+  await expect(zenProvider(fetch).listModels()).resolves.toEqual(['model-1']);
+  expect(calls[0]?.url).toBe('https://opencode.ai/inference/v1/models');
 });
 
 // TR-21: a failed model list maps its status.

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { StorageError, TranslationError } from '@/domain/errors';
 import type { Catalog, Settings, StoredTranslation } from '@/domain/types';
-import { OPENCODE_GO_PROFILE } from '@/providers/opencode';
+import { OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from '@/providers/opencode';
 import type { ProviderGateway } from '@/providers/registry';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
@@ -51,7 +51,7 @@ function deps(area = memoryArea()): MessageDeps & {
   const options = { calls: 0 };
   const badges: string[] = [];
   const providers: ProviderGateway = {
-    list: () => [OPENCODE_GO_PROFILE],
+    list: () => [OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE],
     listModels(provider) {
       modelCalls.push(provider);
       return Promise.resolve(['m1', 'm2']);
@@ -333,7 +333,7 @@ test('TestHandleMessage_ReadStorageUsage_Routed_Usage', async () => {
 test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
   await expect(handleMessage({ type: 'listProviders' }, deps())).resolves.toEqual({
     type: 'providers',
-    providers: ['opencode-go'],
+    providers: ['opencode-go', 'opencode-zen'],
   });
 });
 
