@@ -19,7 +19,8 @@ const settings = {
 
 const term = ['魔導', '魔法'];
 const catalog = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: 'w1',
   name: 'テスト作品',
   style: null,
@@ -103,7 +104,9 @@ const invalidCatalogs: Array<[string, unknown]> = [
   ['NoteIsAList', { ...catalog, notes: ['語調冷靜'] }],
   ['SeparatorInWorkId', { ...catalog, workId: 'w:1' }],
   ['MissingUpdatedAtMs', { ...catalog, updatedAtMs: undefined }],
-  ['WrongVersion', { ...catalog, version: 1 }],
+  ['UnknownSite', { ...catalog, site: 'unknown' }],
+  ['MissingSite', { ...catalog, site: undefined }],
+  ['WrongVersion', { ...catalog, version: 2 }],
 ];
 
 // TR-22, TR-23, TR-25: each invalid catalog case is rejected.

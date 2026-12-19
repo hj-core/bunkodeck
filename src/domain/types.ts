@@ -57,7 +57,7 @@ export interface Episode {
 export type SettingsRecordVersion = 1;
 
 /** The schema version of the catalog record. */
-export type CatalogRecordVersion = 2;
+export type CatalogRecordVersion = 3;
 
 /** The schema version of the episode records: the translation and the checkpoint. */
 export type EpisodeRecordVersion = 2;
@@ -84,6 +84,8 @@ export type TermPair = [string, string];
 /** The catalog of one novel. */
 export interface Catalog {
   version: CatalogRecordVersion;
+  /** The site of the work, which with its work ID identifies the catalog. */
+  site: SiteId;
   workId: string;
   name: string;
   /** The overall style instruction for the translation, or null. */

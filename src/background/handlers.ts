@@ -103,16 +103,22 @@ async function route(
         hint: await readOrHealHint(deps.settings, request.provider),
       };
     case 'readCatalog':
-      return { type: 'catalog', catalog: await deps.catalogs.read(request.workId) };
+      return {
+        type: 'catalog',
+        catalog: await deps.catalogs.read(request.site, request.workId),
+      };
     case 'salvageCatalog':
-      return { type: 'salvagedCatalog', repair: await deps.catalogs.readForRepair(request.workId) };
+      return {
+        type: 'salvagedCatalog',
+        repair: await deps.catalogs.readForRepair(request.site, request.workId),
+      };
     case 'listCatalogs':
       return { type: 'catalogs', catalogs: await deps.catalogs.list() };
     case 'saveCatalog':
       await deps.catalogs.write(request.catalog);
       return { type: 'ack' };
     case 'deleteCatalog':
-      await deps.catalogs.delete(request.workId);
+      await deps.catalogs.delete(request.site, request.workId);
       return { type: 'ack' };
     case 'clearTranslations':
       await deps.episodes.clear(request.cutoff);

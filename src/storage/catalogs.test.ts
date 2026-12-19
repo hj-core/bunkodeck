@@ -6,7 +6,8 @@ import { createCatalogStore } from './catalogs';
 import { memoryArea } from './memory-area.fixture';
 
 const catalog: Catalog = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   name: 'テスト作品',
   style: null,
@@ -15,39 +16,52 @@ const catalog: Catalog = {
   updatedAtMs: 1,
 };
 
-// TR-25: a catalog round-trips under its work key.
+// TR-25: a catalog round-trips under its site and work key.
 test('TestCatalogStoreWrite_Catalog_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createCatalogStore(area);
   await store.write(catalog);
-  expect(area.values.get(catalogRecordKey('101'))).toEqual(catalog);
-  await expect(store.read('101')).resolves.toEqual(catalog);
+  expect(area.values.get(catalogRecordKey('kakuyomu', '101'))).toEqual(catalog);
+  await expect(store.read('kakuyomu', '101')).resolves.toEqual(catalog);
+  const narou: Catalog = { ...catalog, site: 'narou' };
+  await store.write(narou);
+  expect(area.values.get(catalogRecordKey('narou', '101'))).toEqual(narou);
+  await expect(store.read('narou', '101')).resolves.toEqual(narou);
+  await expect(store.read('kakuyomu', '101')).resolves.toEqual(catalog);
 });
 
 // TR-25: an absent catalog reads as null.
 test('TestCatalogStoreRead_AbsentKey_Read_Null', async () => {
-  await expect(createCatalogStore(memoryArea()).read('101')).resolves.toBeNull();
+  await expect(createCatalogStore(memoryArea()).read('kakuyomu', '101')).resolves.toBeNull();
 });
 
-// TR-25: the list returns only catalog records.
+// TR-25: one work ID on 2 sites is 2 records, and the list returns only catalog records.
 test('TestCatalogStoreList_MixedKeys_Listed_OnlyCatalogs', async () => {
   const area = memoryArea({
-    'catalog:101': catalog,
-    'catalog:102': { ...catalog, workId: '102' },
+    'catalog:kakuyomu:101': catalog,
+    'catalog:narou:101': { ...catalog, site: 'narou' },
+    'catalog:kakuyomu:102': { ...catalog, workId: '102' },
     'translation:101:202': { version: 2 },
     settings: { version: 1 },
   });
   const catalogs = await createCatalogStore(area).list();
-  expect(catalogs.map((entry) => entry.workId)).toEqual(['101', '102']);
-  expect(area.reads).toEqual([['catalog:101', 'catalog:102']]);
+  expect(catalogs.map((entry) => `${entry.site}:${entry.workId}`)).toEqual([
+    'kakuyomu:101',
+    'narou:101',
+    'kakuyomu:102',
+  ]);
+  expect(area.reads).toEqual([
+    ['catalog:kakuyomu:101', 'catalog:narou:101', 'catalog:kakuyomu:102'],
+  ]);
 });
 
 // TR-25: a corrupt or mismatched record is skipped by the list, not fatal.
 test('TestCatalogStoreList_CorruptRecord_Listed_ReadableOnly', async () => {
   const area = memoryArea({
-    'catalog:101': catalog,
-    'catalog:102': { version: 1, name: '作品' },
-    'catalog:103': { ...catalog, workId: '104' },
+    'catalog:kakuyomu:101': catalog,
+    'catalog:kakuyomu:102': { version: 2, name: '作品' },
+    'catalog:kakuyomu:103': { ...catalog, workId: '104' },
+    'catalog:narou:101': { ...catalog, site: 'kakuyomu' },
   });
   const catalogs = await createCatalogStore(area).list();
   expect(catalogs.map((entry) => entry.workId)).toEqual(['101']);
@@ -55,26 +69,42 @@ test('TestCatalogStoreList_CorruptRecord_Listed_ReadableOnly', async () => {
 
 // TR-46: a record stored under another work's key is corrupt, not adopted.
 test('TestCatalogStoreRead_MismatchedWorkID_Read_ThrowsCorrupt', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, workId: '102' } });
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, workId: '102' } });
   const failure: unknown = await createCatalogStore(area)
-    .read('101')
+    .read('kakuyomu', '101')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
-  expect((failure as StorageError).recordKey).toBe('catalog:101');
+  expect((failure as StorageError).recordKey).toBe('catalog:kakuyomu:101');
+  expect((failure as StorageError).detail).toContain('workId: invalid_literal');
+});
+
+// TR-46: a record stored under another site's key is corrupt, not adopted.
+test('TestCatalogStoreRead_MismatchedSite_Read_ThrowsCorrupt', async () => {
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, site: 'narou' } });
+  const failure: unknown = await createCatalogStore(area)
+    .read('kakuyomu', '101')
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).detail).toContain('site: invalid_literal');
 });
 
 // TR-25: deleting a catalog leaves the other records.
 test('TestCatalogStoreDelete_Key_Removed_OnlyThatKey', async () => {
-  const area = memoryArea({ 'catalog:101': catalog, 'catalog:102': catalog, settings: {} });
-  await createCatalogStore(area).delete('101');
-  expect([...area.values.keys()]).toEqual(['catalog:102', 'settings']);
+  const area = memoryArea({
+    'catalog:kakuyomu:101': catalog,
+    'catalog:narou:101': { ...catalog, site: 'narou' },
+    settings: {},
+  });
+  await createCatalogStore(area).delete('kakuyomu', '101');
+  expect([...area.values.keys()]).toEqual(['catalog:narou:101', 'settings']);
 });
 
 // TR-46: a valid catalog returns unchanged, with no issues.
 test('TestCatalogStoreReadForRepair_ValidCatalog_Read_Returned', async () => {
-  const area = memoryArea({ 'catalog:101': catalog });
-  await expect(createCatalogStore(area).readForRepair('101')).resolves.toEqual({
+  const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
+  await expect(createCatalogStore(area).readForRepair('kakuyomu', '101')).resolves.toEqual({
     catalog,
     issues: [],
   });
@@ -82,13 +112,15 @@ test('TestCatalogStoreReadForRepair_ValidCatalog_Read_Returned', async () => {
 
 // TR-46: an absent record reads as null.
 test('TestCatalogStoreReadForRepair_AbsentKey_Read_Null', async () => {
-  await expect(createCatalogStore(memoryArea()).readForRepair('101')).resolves.toBeNull();
+  await expect(
+    createCatalogStore(memoryArea()).readForRepair('kakuyomu', '101'),
+  ).resolves.toBeNull();
 });
 
 // TR-46: a wrong-typed scalar is kept as text and marked.
 test('TestCatalogStoreReadForRepair_NumberNote_Read_Marked', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, notes: 42 } });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: 42 } });
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.notes).toBe('42');
   expect(repair?.issues).toEqual(['notes: invalid_type']);
 });
@@ -96,9 +128,9 @@ test('TestCatalogStoreReadForRepair_NumberNote_Read_Marked', async () => {
 // TR-46: a term pair with the right shape but wrong types is kept and marked.
 test('TestCatalogStoreReadForRepair_WrongTypedTerm_Read_Marked', async () => {
   const area = memoryArea({
-    'catalog:101': { ...catalog, terms: [[42, null]] },
+    'catalog:kakuyomu:101': { ...catalog, terms: [[42, null]] },
   });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.terms).toEqual([['42', '']]);
   expect(repair?.issues).toEqual(['terms.0.0: invalid_type', 'terms.0.1: invalid_type']);
 });
@@ -106,7 +138,7 @@ test('TestCatalogStoreReadForRepair_WrongTypedTerm_Read_Marked', async () => {
 // TR-46: every pair stays in order, and only the invalid one is marked.
 test('TestCatalogStoreReadForRepair_MixedTerms_Read_OrderKeptOnlyInvalidMarked', async () => {
   const area = memoryArea({
-    'catalog:101': {
+    'catalog:kakuyomu:101': {
       ...catalog,
       terms: [
         ['s1', 't1'],
@@ -115,7 +147,7 @@ test('TestCatalogStoreReadForRepair_MixedTerms_Read_OrderKeptOnlyInvalidMarked',
       ],
     },
   });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.terms).toEqual([
     ['s1', 't1'],
     ['s2', '1'],
@@ -126,8 +158,8 @@ test('TestCatalogStoreReadForRepair_MixedTerms_Read_OrderKeptOnlyInvalidMarked',
 
 // TR-46: an unknown key is stripped, not a failure.
 test('TestCatalogStoreReadForRepair_ExtraKey_Read_Stripped', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, extra: true } });
-  await expect(createCatalogStore(area).readForRepair('101')).resolves.toEqual({
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, extra: true } });
+  await expect(createCatalogStore(area).readForRepair('kakuyomu', '101')).resolves.toEqual({
     catalog,
     issues: [],
   });
@@ -135,32 +167,33 @@ test('TestCatalogStoreReadForRepair_ExtraKey_Read_Stripped', async () => {
 
 // TR-46: an empty name is kept and marked, not refused.
 test('TestCatalogStoreReadForRepair_EmptyName_Read_Marked', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, name: '' } });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, name: '' } });
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.name).toBe('');
   expect(repair?.issues).toEqual(['name: too_small']);
 });
 
 // TR-46: an empty note is kept and marked, not refused.
 test('TestCatalogStoreReadForRepair_EmptyNote_Read_Marked', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, notes: '' } });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: '' } });
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.notes).toBe('');
   expect(repair?.issues).toEqual(['notes: too_small']);
 });
 
 // TR-46: a null note stays null while another field is repaired.
 test('TestCatalogStoreReadForRepair_NullNote_Read_Kept', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, terms: [['a', 1]] } });
-  const repair = await createCatalogStore(area).readForRepair('101');
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, terms: [['a', 1]] } });
+  const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.notes).toBeNull();
   expect(repair?.issues).toEqual(['terms.0.1: invalid_type']);
 });
 
 const unreadable: Array<[string, string, unknown]> = [
   ['NotAnObject', '101', 'oops'],
-  ['WrongVersion', '101', { ...catalog, version: 1 }],
+  ['WrongVersion', '101', { ...catalog, version: 2 }],
   ['MismatchedWorkID', '101', { ...catalog, workId: '102' }],
+  ['MismatchedSite', '101', { ...catalog, site: 'narou' }],
   ['MalformedWorkID', 'a:b', { ...catalog, workId: 'a:b' }],
   ['TermsNotAList', '101', { ...catalog, terms: 'x' }],
   ['NotesIsAList', '101', { ...catalog, notes: ['x'] }],
@@ -176,31 +209,34 @@ const unreadable: Array<[string, string, unknown]> = [
 test.each(unreadable)(
   'TestCatalogStoreReadForRepair_%s_Read_Null',
   async (_case, workId, value) => {
-    const area = memoryArea({ [catalogRecordKey(workId)]: value });
-    await expect(createCatalogStore(area).readForRepair(workId)).resolves.toBeNull();
+    const area = memoryArea({ [catalogRecordKey('kakuyomu', workId)]: value });
+    await expect(createCatalogStore(area).readForRepair('kakuyomu', workId)).resolves.toBeNull();
   },
 );
 
 // TR-23, TR-35: a corrupt catalog is a corrupt error with a fixed message.
 test('TestCatalogStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
-  const area = memoryArea({ 'catalog:101': { version: 2, name: '作品' } });
+  const area = memoryArea({
+    'catalog:kakuyomu:101': { version: 3, site: 'kakuyomu', name: '作品' },
+  });
   const failure: unknown = await createCatalogStore(area)
-    .read('101')
+    .read('kakuyomu', '101')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
-  expect((failure as StorageError).recordKey).toBe(catalogRecordKey('101'));
+  expect((failure as StorageError).recordKey).toBe(catalogRecordKey('kakuyomu', '101'));
   expect((failure as StorageError).detail).toContain('workId: invalid_type');
   expect((failure as StorageError).message).toBe('corrupt stored value');
 });
 
-// TR-23: a version 1 catalog was never released and has no migration.
-test('TestCatalogStoreRead_Version1_Read_ThrowsCorrupt', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, version: 1 } });
+// TR-23: a version 2 catalog was never released and has no migration.
+test('TestCatalogStoreRead_Version2_Read_ThrowsCorrupt', async () => {
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, version: 2 } });
   const failure: unknown = await createCatalogStore(area)
-    .read('101')
+    .read('kakuyomu', '101')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).detail).toContain('version: invalid_value');
+  expect(area.values.has('catalog:kakuyomu:101')).toBe(true);
 });

@@ -271,7 +271,7 @@
         {/each}
       </select>
     </label>
-    <button onclick={() => openOptions(catalogAnchor(run.workId))}>
+    <button onclick={() => openOptions(catalogAnchor(run.site, run.workId))}>
       {run.catalogName ?? copy.createCatalog}
     </button>
     <button onclick={() => openOptions()}>{copy.settings}</button>

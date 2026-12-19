@@ -1,4 +1,4 @@
-import type { ProviderId } from '@/domain/types';
+import type { ProviderId, SiteId } from '@/domain/types';
 
 /** The storage key of the settings record. */
 export const SETTINGS_KEY = 'settings';
@@ -19,6 +19,6 @@ export function catalogRecordPrefix(): string {
 }
 
 /** Derives the storage key of one novel's catalog. */
-export function catalogRecordKey(workId: string): string {
-  return `${catalogRecordPrefix()}${workId}`;
+export function catalogRecordKey(site: SiteId, workId: string): string {
+  return `${catalogRecordPrefix()}${site}:${workId}`;
 }

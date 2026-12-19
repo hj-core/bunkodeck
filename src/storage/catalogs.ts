@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { StorageError } from '@/domain/errors';
 import type { CatalogRepair, CatalogStore } from '@/domain/ports';
-import type { TermPair } from '@/domain/types';
+import type { SiteId, TermPair } from '@/domain/types';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
@@ -68,12 +68,18 @@ function storedTime(value: unknown): number {
  * draft holds every scalar leaf as text and the issue paths name what failed.
  * A record that is not a trustworthy catalog returns null.
  */
-export function repairCatalog(workId: string, value: unknown): CatalogRepair | null {
+export function repairCatalog(site: SiteId, workId: string, value: unknown): CatalogRepair | null {
   if (!isContainer(value) || Array.isArray(value)) {
     return null;
   }
   const raw = value as Record<string, unknown>;
-  if (raw.version !== 2 || raw.workId !== workId || workId === '' || workId.includes(':')) {
+  if (
+    raw.version !== 3 ||
+    raw.site !== site ||
+    raw.workId !== workId ||
+    workId === '' ||
+    workId.includes(':')
+  ) {
     return null;
   }
   const parsed = CatalogSchema.safeParse(value);
@@ -101,7 +107,8 @@ export function repairCatalog(workId: string, value: unknown): CatalogRepair | n
   }
   return {
     catalog: {
-      version: 2,
+      version: 3,
+      site,
       workId,
       name,
       style,
@@ -116,20 +123,20 @@ export function repairCatalog(workId: string, value: unknown): CatalogRepair | n
 /** Creates the CatalogStore over a StorageArea (TR-25). */
 export function createCatalogStore(area: StorageArea): CatalogStore {
   return {
-    async read(workId) {
-      const catalog = await readRecord(area, catalogRecordKey(workId), CatalogSchema);
-      if (catalog !== null && catalog.workId !== workId) {
-        throw new StorageError('corrupt', catalogRecordKey(workId), 'corrupt stored value', {
-          detail: 'workId: invalid_literal',
-        });
+    async read(site, workId) {
+      const key = catalogRecordKey(site, workId);
+      const catalog = await readRecord(area, key, CatalogSchema);
+      if (catalog !== null && (catalog.site !== site || catalog.workId !== workId)) {
+        const detail = catalog.site !== site ? 'site: invalid_literal' : 'workId: invalid_literal';
+        throw new StorageError('corrupt', key, 'corrupt stored value', { detail });
       }
       return catalog;
     },
-    async readForRepair(workId) {
-      const key = catalogRecordKey(workId);
+    async readForRepair(site, workId) {
+      const key = catalogRecordKey(site, workId);
       const values = await area.get([key]);
       const value = values[key];
-      return value === undefined ? null : repairCatalog(workId, value);
+      return value === undefined ? null : repairCatalog(site, workId, value);
     },
     async list() {
       const prefix = catalogRecordPrefix();
@@ -141,10 +148,12 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
           return [];
         }
         const parsed = CatalogSchema.safeParse(value);
-        return parsed.success && catalogRecordKey(parsed.data.workId) === key ? [parsed.data] : [];
+        return parsed.success && catalogRecordKey(parsed.data.site, parsed.data.workId) === key
+          ? [parsed.data]
+          : [];
       });
     },
-    write: (catalog) => area.set({ [catalogRecordKey(catalog.workId)]: catalog }),
-    delete: (workId) => area.remove([catalogRecordKey(workId)]),
+    write: (catalog) => area.set({ [catalogRecordKey(catalog.site, catalog.workId)]: catalog }),
+    delete: (site, workId) => area.remove([catalogRecordKey(site, workId)]),
   };
 }

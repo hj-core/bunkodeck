@@ -18,7 +18,8 @@ const settings: Settings = {
 };
 
 const catalog: Catalog = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   name: 'テスト作品',
   style: null,
@@ -250,8 +251,10 @@ test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
 
 // TR-06, TR-25: a catalog read routes to the store.
 test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
-  const area = memoryArea({ 'catalog:101': catalog });
-  await expect(handleMessage({ type: 'readCatalog', workId: '101' }, deps(area))).resolves.toEqual({
+  const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
+  await expect(
+    handleMessage({ type: 'readCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
+  ).resolves.toEqual({
     type: 'catalog',
     catalog,
   });
@@ -260,9 +263,9 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
 // TR-06, TR-46: a catalog repair routes to the store.
 test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   const damaged = { ...catalog, name: '', terms: [['魔導', '魔法']], notes: '備註' };
-  const area = memoryArea({ 'catalog:101': damaged });
+  const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
   await expect(
-    handleMessage({ type: 'salvageCatalog', workId: '101' }, deps(area)),
+    handleMessage({ type: 'salvageCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
   ).resolves.toEqual({
     type: 'salvagedCatalog',
     repair: { catalog: damaged, issues: ['name: too_small'] },
@@ -271,7 +274,7 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
 
 // TR-06, TR-25: a catalog list routes to the store.
 test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
-  const area = memoryArea({ 'catalog:101': catalog });
+  const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(handleMessage({ type: 'listCatalogs' }, deps(area))).resolves.toEqual({
     type: 'catalogs',
     catalogs: [catalog],
@@ -284,16 +287,16 @@ test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
   await expect(handleMessage({ type: 'saveCatalog', catalog }, deps(area))).resolves.toEqual({
     type: 'ack',
   });
-  expect(area.values.get('catalog:101')).toEqual(catalog);
+  expect(area.values.get('catalog:kakuyomu:101')).toEqual(catalog);
 });
 
 // TR-06, TR-25: a catalog delete routes to the store.
 test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
-  const area = memoryArea({ 'catalog:101': catalog });
+  const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(
-    handleMessage({ type: 'deleteCatalog', workId: '101' }, deps(area)),
+    handleMessage({ type: 'deleteCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
   ).resolves.toEqual({ type: 'ack' });
-  expect(area.values.has('catalog:101')).toBe(false);
+  expect(area.values.has('catalog:kakuyomu:101')).toBe(false);
 });
 
 // TR-06: a translations clear routes to the store.

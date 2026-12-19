@@ -118,7 +118,7 @@ export function createSession({
     if (watch === undefined) {
       return;
     }
-    const keys = [SETTINGS_KEY, catalogRecordKey(episode.workId)];
+    const keys = [SETTINGS_KEY, catalogRecordKey(episode.site, episode.workId)];
     if (provider !== null) {
       keys.push(keyHintRecordKey(provider));
     }
@@ -155,7 +155,7 @@ export function createSession({
           const active = await activeModel();
           const hint = active === null ? null : await readHint(active.provider);
           keyPresent = hint?.present ?? false;
-          catalogName = (await stores.catalogs.read(episode.workId))?.name ?? null;
+          catalogName = (await stores.catalogs.read(episode.site, episode.workId))?.name ?? null;
           syncWatch(active?.provider ?? null);
         } catch (error) {
           if (error instanceof StorageError) {

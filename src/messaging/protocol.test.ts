@@ -7,7 +7,8 @@ import {
 } from './protocol';
 
 const catalog = {
-  version: 2,
+  version: 3,
+  site: 'kakuyomu',
   workId: '101',
   name: 'テスト作品',
   style: null,
@@ -35,11 +36,11 @@ const requests: Array<[string, unknown]> = [
   ['SaveKey', { type: 'saveKey', provider: 'openai', key: 'sk-test' }],
   ['DeleteKey', { type: 'deleteKey', provider: 'openai' }],
   ['ReadKeyHint', { type: 'readKeyHint', provider: 'openai' }],
-  ['ReadCatalog', { type: 'readCatalog', workId: '101' }],
-  ['SalvageCatalog', { type: 'salvageCatalog', workId: '101' }],
+  ['ReadCatalog', { type: 'readCatalog', site: 'kakuyomu', workId: '101' }],
+  ['SalvageCatalog', { type: 'salvageCatalog', site: 'narou', workId: 'n1234ab' }],
   ['ListCatalogs', { type: 'listCatalogs' }],
   ['SaveCatalog', { type: 'saveCatalog', catalog }],
-  ['DeleteCatalog', { type: 'deleteCatalog', workId: '101' }],
+  ['DeleteCatalog', { type: 'deleteCatalog', site: 'kakuyomu', workId: '101' }],
   ['ClearTranslations', { type: 'clearTranslations' }],
   ['ClearTranslationsCutoff', { type: 'clearTranslations', cutoff: 1000 }],
   ['ReadStorageUsage', { type: 'readStorageUsage' }],
@@ -56,7 +57,8 @@ test.each(requests)('TestWorkerRequestSchema_%s_Parsed_Accepted', (_case, reques
 
 const invalidRequests: Array<[string, unknown]> = [
   ['UnknownType', { type: 'unknown' }],
-  ['MissingWorkID', { type: 'readCatalog' }],
+  ['MissingWorkID', { type: 'readCatalog', site: 'kakuyomu' }],
+  ['UnknownSite', { type: 'readCatalog', site: 'unknown', workId: '101' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
   ['ShortKey', { type: 'saveKey', provider: 'openai', key: 'abc' }],
   [

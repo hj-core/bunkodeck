@@ -7,12 +7,13 @@ import {
 } from '@/domain/errors';
 import type { CatalogRepair, ProviderMessage } from '@/domain/ports';
 import type { ModelChoice } from '@/domain/types';
-import { PROVIDER_IDS, SITE_IDS } from '@/domain/types';
+import { PROVIDER_IDS } from '@/domain/types';
 import {
   CatalogSchema,
   CatalogShape,
   KeyHintSchema,
   SettingsSchema,
+  SiteSchema,
   TimestampSchema,
   TranslatedParagraphSchema,
 } from '@/storage/schemas';
@@ -115,6 +116,7 @@ export const ReadKeyHintReplySchema = z.object({
 
 export const ReadCatalogRequestSchema = z.object({
   type: z.literal('readCatalog'),
+  site: SiteSchema,
   workId: z.string().min(1),
 });
 
@@ -125,6 +127,7 @@ export const ReadCatalogReplySchema = z.object({
 
 export const SalvageCatalogRequestSchema = z.object({
   type: z.literal('salvageCatalog'),
+  site: SiteSchema,
   workId: z.string().min(1),
 });
 
@@ -158,6 +161,7 @@ export const SaveCatalogRequestSchema = z.object({
 
 export const DeleteCatalogRequestSchema = z.object({
   type: z.literal('deleteCatalog'),
+  site: SiteSchema,
   workId: z.string().min(1),
 });
 
@@ -255,7 +259,7 @@ export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
 /** The state of the run in one tab. */
 export const RunStateSchema = z.object({
-  site: z.enum(SITE_IDS),
+  site: SiteSchema,
   workId: z.string().min(1),
   running: z.boolean(),
   done: z.number().int().nonnegative(),

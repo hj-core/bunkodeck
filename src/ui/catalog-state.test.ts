@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/types';
 import {
   addedTerm,
-  anchorWorkId,
+  anchorCatalog,
   catalogAnchor,
   editedNote,
   editedStyle,
@@ -18,7 +18,8 @@ import {
 /** A catalog with two terms and one note. */
 function catalog(): Catalog {
   return {
-    version: 2,
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     name: '作品',
     style: null,
@@ -33,8 +34,9 @@ function catalog(): Catalog {
 
 // FR-CAT-01: a new catalog is named for one work and holds nothing yet.
 test('TestNewCatalog_Work_Read_EmptyCatalog', () => {
-  expect(newCatalog('101', '作品', 5)).toEqual({
-    version: 2,
+  expect(newCatalog('kakuyomu', '101', '作品', 5)).toEqual({
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     name: '作品',
     style: null,
@@ -125,19 +127,29 @@ test('TestIsCatalogValid_Catalog_Checked_Valid', () => {
   expect(isCatalogValid({ ...catalog(), terms: [['勇者', '']] })).toBe(false);
 });
 
-// TR-49: the catalog anchor yields a numeric work ID, and nothing for an absent or malformed one.
-test('TestAnchorWorkID_Hash_Read_WorkID', () => {
-  expect(anchorWorkId('#catalog/101')).toBe('101');
-  expect(anchorWorkId('#catalog/')).toBeNull();
-  expect(anchorWorkId('#catalog/abc')).toBeNull();
-  expect(anchorWorkId('#catalog/101/extra')).toBeNull();
-  expect(anchorWorkId('#catalog/%')).toBeNull();
-  expect(anchorWorkId('#catalog')).toBeNull();
-  expect(anchorWorkId('')).toBeNull();
+// TR-49: the catalog anchor yields a known site and work ID, and nothing for a malformed one.
+test('TestAnchorCatalog_Hash_Read_SiteAndWorkID', () => {
+  expect(anchorCatalog('#catalog/kakuyomu/101')).toEqual({ site: 'kakuyomu', workId: '101' });
+  expect(anchorCatalog('#catalog/narou/n1234ab')).toEqual({ site: 'narou', workId: 'n1234ab' });
+  expect(anchorCatalog('#catalog/101')).toBeNull();
+  expect(anchorCatalog('#catalog/unknown/101')).toBeNull();
+  expect(anchorCatalog('#catalog/kakuyomu/')).toBeNull();
+  expect(anchorCatalog('#catalog/kakuyomu/101/extra')).toBeNull();
+  expect(anchorCatalog('#catalog/kakuyomu/%')).toBeNull();
+  expect(anchorCatalog('#catalog/kakuyomu/n%3A1')).toBeNull();
+  expect(anchorCatalog('#catalog')).toBeNull();
+  expect(anchorCatalog('')).toBeNull();
 });
 
 // TR-31: the anchor the popup opens round-trips through the parser.
-test('TestCatalogAnchor_WorkID_Built_Hash', () => {
-  expect(catalogAnchor('101')).toBe('#catalog/101');
-  expect(anchorWorkId(catalogAnchor('101'))).toBe('101');
+test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
+  expect(catalogAnchor('kakuyomu', '101')).toBe('#catalog/kakuyomu/101');
+  expect(anchorCatalog(catalogAnchor('kakuyomu', '101'))).toEqual({
+    site: 'kakuyomu',
+    workId: '101',
+  });
+  expect(anchorCatalog(catalogAnchor('narou', 'n1234ab'))).toEqual({
+    site: 'narou',
+    workId: 'n1234ab',
+  });
 });

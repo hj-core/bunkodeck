@@ -6,7 +6,8 @@ import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './p
 /** Builds a catalog with the defaults of an empty one. */
 function catalog(overrides: Partial<Catalog> = {}): Catalog {
   return {
-    version: 2,
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     name: 'テスト作品',
     style: null,

@@ -5,6 +5,7 @@ import type {
   KeyHint,
   ProviderId,
   Settings,
+  SiteId,
   StoredTranslation,
   TranslatedParagraph,
 } from './types';
@@ -71,12 +72,12 @@ export interface CatalogRepair {
  * @throws {StorageError} when the storage operation fails.
  */
 export interface CatalogStore {
-  read(workId: string): Promise<Catalog | null>;
+  read(site: SiteId, workId: string): Promise<Catalog | null>;
   /** Reads a catalog that failed its schema for repair, or null when it is not trustworthy. */
-  readForRepair(workId: string): Promise<CatalogRepair | null>;
+  readForRepair(site: SiteId, workId: string): Promise<CatalogRepair | null>;
   list(): Promise<Catalog[]>;
   write(catalog: Catalog): Promise<void>;
-  delete(workId: string): Promise<void>;
+  delete(site: SiteId, workId: string): Promise<void>;
 }
 
 /**

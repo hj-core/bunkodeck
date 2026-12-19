@@ -5,6 +5,7 @@ import type {
   Episode,
   ModelChoice,
   Paragraph,
+  SiteId,
   StoredTranslation,
   TranslatedParagraph,
 } from '@/domain/types';
@@ -59,8 +60,17 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 }
 
 /** The catalog used when a work has none or the session disabled it. */
-function emptyCatalog(workId: string): Catalog {
-  return { version: 2, workId, name: '', style: null, terms: [], notes: null, updatedAtMs: 0 };
+function emptyCatalog(site: SiteId, workId: string): Catalog {
+  return {
+    version: 3,
+    site,
+    workId,
+    name: '',
+    style: null,
+    terms: [],
+    notes: null,
+    updatedAtMs: 0,
+  };
 }
 
 /** One episode record, complete or partial, with the fields the run knows. */
@@ -334,8 +344,8 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
 
   const activeModel = deps.activeModel;
 
-  const catalogRecord = await deps.catalogs.read(episode.workId);
-  const catalog = catalogRecord ?? emptyCatalog(episode.workId);
+  const catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
+  const catalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
   const translated =
     deps.refresh === true
       ? new Map<string, TranslatedParagraph>()

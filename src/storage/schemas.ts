@@ -5,6 +5,7 @@ import {
   type ModelChoice,
   PROVIDER_IDS,
   type Settings,
+  SITE_IDS,
   type StoredTranslation,
   type TermPair,
   type TranslatedParagraph,
@@ -17,7 +18,7 @@ export const TimestampSchema = z.number().int().nonnegative();
 const SettingsVersionSchema = z.literal(1);
 
 /** The schema version of the catalog record. */
-const CatalogVersionSchema = z.literal(2);
+const CatalogVersionSchema = z.literal(3);
 
 /** The schema version of the episode records: the translation and the checkpoint. */
 const EpisodeVersionSchema = z.literal(2);
@@ -27,6 +28,9 @@ const KeyHintVersionSchema = z.literal(1);
 
 /** A supported provider. */
 const ProviderSchema = z.enum(PROVIDER_IDS);
+
+/** A supported novel site. */
+export const SiteSchema = z.enum(SITE_IDS);
 
 /** A key component: non-empty and free of the `:` separator. */
 const IdentifierSchema = z
@@ -53,6 +57,7 @@ export const SettingsSchema: z.ZodType<Settings> = z.object({
 /** The catalog structure, before its type annotation. */
 export const CatalogShape = z.object({
   version: CatalogVersionSchema,
+  site: SiteSchema,
   workId: IdentifierSchema,
   name: z.string().min(1),
   style: z.string().min(1).nullable(),

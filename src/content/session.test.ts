@@ -345,13 +345,14 @@ test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
   expect(h.watches.at(-2)?.active).toBe(false);
 });
 
-// TR-24: the watched keys never include the key value itself.
+// TR-24: the session watches the key hint, never the full key record: a
+// change to `key:<provider>` must not make the content script read it.
 test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
-  const keys = ['settings', 'catalog:101', 'keyHint:opencode-go'];
+  const keys = ['settings', 'catalog:kakuyomu:101', 'keyHint:opencode-go'];
   const cases: Array<[string, boolean]> = [
     ['keyHint:opencode-go', true],
     ['settings', true],
-    ['catalog:101', true],
+    ['catalog:kakuyomu:101', true],
     ['key:opencode-go', false],
     ['translation:101:202', false],
   ];
@@ -375,7 +376,8 @@ test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
 // TR-31: a catalog saved while the tab is open is reported by the next read.
 test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
   const catalog: Catalog = {
-    version: 2,
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     name: '作品名',
     style: null,

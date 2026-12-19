@@ -3,7 +3,7 @@
   import { browser } from 'wxt/browser';
   import type { KeyHint, ProviderId, Settings } from '@/domain/types';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
-  import { anchorWorkId } from '@/ui/catalog-state';
+  import { anchorCatalog } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
   import { copy } from '@/ui/copy';
   import {
@@ -230,7 +230,7 @@
       </div>
     </section>
 
-    <CatalogSection send={requestWorker} anchor={anchorWorkId(location.hash)} />
+    <CatalogSection send={requestWorker} anchor={anchorCatalog(location.hash)} />
 
     <StorageSection send={requestWorker} />
   {/if}

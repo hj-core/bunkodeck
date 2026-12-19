@@ -1,10 +1,10 @@
-import type { Catalog, TermPair } from '@/domain/types';
+import { type Catalog, SITE_IDS, type SiteId, type TermPair } from '@/domain/types';
 
 // The catalog record
 
 /** A new catalog for one work, with no terms, notes or style. */
-export function newCatalog(workId: string, name: string, now: number): Catalog {
-  return { version: 2, workId, name, style: null, terms: [], notes: null, updatedAtMs: now };
+export function newCatalog(site: SiteId, workId: string, name: string, now: number): Catalog {
+  return { version: 3, site, workId, name, style: null, terms: [], notes: null, updatedAtMs: now };
 }
 
 /** The catalog with a new name (FR-CAT-01). */
@@ -83,20 +83,40 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 // The catalog anchor
 
-/** The options anchor that opens one work's catalog (TR-31). */
-export function catalogAnchor(workId: string): string {
-  return `#catalog/${encodeURIComponent(workId)}`;
+/** One work's catalog identity: its site and work ID. */
+export interface CatalogAnchor {
+  site: SiteId;
+  workId: string;
 }
 
-/** The work ID of a `#catalog/<workId>` anchor, or null when it is absent or malformed (TR-49). */
-export function anchorWorkId(hash: string): string | null {
+/** The options anchor that opens one work's catalog (TR-31). */
+export function catalogAnchor(site: SiteId, workId: string): string {
+  return `#catalog/${encodeURIComponent(site)}/${encodeURIComponent(workId)}`;
+}
+
+/**
+ * The site and work ID of a `#catalog/<site>/<workId>` anchor, or null when it
+ * is absent or malformed (TR-49).
+ */
+export function anchorCatalog(hash: string): CatalogAnchor | null {
   const prefix = '#catalog/';
   if (!hash.startsWith(prefix)) {
     return null;
   }
+  const segments = hash.slice(prefix.length).split('/');
+  if (segments.length !== 2) {
+    return null;
+  }
+  const [site, work] = segments;
+  if (site === undefined || work === undefined || !(SITE_IDS as readonly string[]).includes(site)) {
+    return null;
+  }
   try {
-    const workId = decodeURIComponent(hash.slice(prefix.length));
-    return /^\d+$/.test(workId) ? workId : null;
+    const workId = decodeURIComponent(work);
+    if (workId === '' || workId.includes(':') || workId.includes('/')) {
+      return null;
+    }
+    return { site: site as SiteId, workId };
   } catch {
     return null;
   }

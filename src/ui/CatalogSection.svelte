@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Catalog, TermPair } from '@/domain/types';
+  import type { Catalog, SiteId, TermPair } from '@/domain/types';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
     addedTerm,
+    type CatalogAnchor,
     editedNote,
     editedStyle,
     editedTerm,
@@ -21,14 +22,14 @@
   interface Props {
     /** Sends one request to the service worker. */
     send: (request: WorkerRequest) => Promise<WorkerReply>;
-    /** The work ID from the page anchor, or null. */
-    anchor: string | null;
+    /** The work from the page anchor, or null. */
+    anchor: CatalogAnchor | null;
   }
 
   let { send, anchor }: Props = $props();
 
   let catalogs: Catalog[] = $state([]);
-  let work = $state<string | null>(null);
+  let work = $state<CatalogAnchor | null>(null);
   let draft: Catalog | null = $state(null);
   let issues: string[] = $state([]);
   let message: string | null = $state(null);
@@ -36,8 +37,13 @@
   let editorOpen = $state(false);
   let dialog: HTMLDialogElement | undefined = $state();
   let confirmDelete = $state(false);
-  let confirmWork: string | null = $state(null);
+  let confirmWork: CatalogAnchor | null = $state(null);
   let term: TermPair = $state(['', '']);
+
+  /** Whether two catalog identities name the same work. */
+  function sameWork(left: CatalogAnchor | null, right: CatalogAnchor): boolean {
+    return left?.site === right.site && left.workId === right.workId;
+  }
 
   $effect(() => {
     if (dialog === undefined) {
@@ -68,22 +74,22 @@
   }
 
   /** Opens one work's catalog: the strict read first, then the repair read. */
-  async function edit(workId: string): Promise<void> {
-    work = workId;
+  async function edit(site: SiteId, workId: string): Promise<void> {
+    work = { site, workId };
     draft = null;
     issues = [];
     message = null;
     discardOnly = false;
     confirmDelete = false;
     term = ['', ''];
-    const reply = await send({ type: 'readCatalog', workId });
+    const reply = await send({ type: 'readCatalog', site, workId });
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
         message = failureMessage(reply.failure);
         editorOpen = true;
         return;
       }
-      const repaired = await send({ type: 'salvageCatalog', workId });
+      const repaired = await send({ type: 'salvageCatalog', site, workId });
       if (repaired.type === 'storageError') {
         message = failureMessage(repaired.failure);
         editorOpen = true;
@@ -107,14 +113,15 @@
     if (reply.type !== 'catalog') {
       return;
     }
-    draft = reply.catalog === null ? newCatalog(workId, workId, Date.now()) : { ...reply.catalog };
+    draft =
+      reply.catalog === null ? newCatalog(site, workId, workId, Date.now()) : { ...reply.catalog };
     editorOpen = true;
   }
 
   /** Deletes one listed catalog. */
-  async function removeWork(workId: string): Promise<void> {
+  async function removeWork(site: SiteId, workId: string): Promise<void> {
     confirmWork = null;
-    const reply = await send({ type: 'deleteCatalog', workId });
+    const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;
@@ -139,7 +146,10 @@
 
   /** Whether the draft is a stored catalog. */
   function isStored(): boolean {
-    return draft !== null && catalogs.some((catalog) => catalog.workId === draft?.workId);
+    return (
+      draft !== null &&
+      catalogs.some((catalog) => catalog.site === draft?.site && catalog.workId === draft?.workId)
+    );
   }
 
   /** Saves the draft and re-reads the list. */
@@ -162,8 +172,9 @@
     if (work === null) {
       return;
     }
+    const { site, workId } = work;
     confirmDelete = false;
-    const reply = await send({ type: 'deleteCatalog', workId: work });
+    const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;
@@ -234,7 +245,7 @@
     void (async () => {
       await readCatalogs();
       if (anchor !== null) {
-        await edit(anchor);
+        await edit(anchor.site, anchor.workId);
       }
     })().catch(() => undefined);
   });
@@ -243,19 +254,22 @@
 <section>
   <h2>{copy.catalog}</h2>
   <div class="list">
-    {#each catalogs as catalog (catalog.workId)}
+    {#each catalogs as catalog (`${catalog.site}:${catalog.workId}`)}
       <div class="row">
         <span class="name">{catalog.name}</span>
-        <button aria-label={copy.edit} onclick={() => void attempted(() => edit(catalog.workId))}>
+        <button
+          aria-label={copy.edit}
+          onclick={() => void attempted(() => edit(catalog.site, catalog.workId))}
+        >
           {copy.edit}
         </button>
-        {#if confirmWork === catalog.workId}
-          <button onclick={() => void attempted(() => removeWork(catalog.workId))}>
+        {#if sameWork(confirmWork, catalog)}
+          <button onclick={() => void attempted(() => removeWork(catalog.site, catalog.workId))}>
             {copy.delete}
           </button>
           <button onclick={() => (confirmWork = null)}>{copy.cancel}</button>
         {:else}
-          <button aria-label={copy.delete} onclick={() => (confirmWork = catalog.workId)}>
+          <button aria-label={copy.delete} onclick={() => (confirmWork = catalog)}>
             {copy.delete}
           </button>
         {/if}

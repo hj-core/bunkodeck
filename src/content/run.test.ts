@@ -365,7 +365,8 @@ test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
 // TR-14: the stored catalog is in the prompt.
 test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
   const catalog: Catalog = {
-    version: 2,
+    version: 3,
+    site: 'kakuyomu',
     workId: '101',
     name: '作品',
     style: '冷靜',
@@ -373,7 +374,7 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
     notes: '備註',
     updatedAtMs: 1,
   };
-  const h = harness({ 'catalog:101': catalog });
+  const h = harness({ 'catalog:kakuyomu:101': catalog });
   h.replies.push(batchReply('202:0', ['202:0', '202:1']));
   await runEpisode(episode, h.runDeps);
   expect(promptOf(h.requests[0])).toContain('魔導 → 魔法');
