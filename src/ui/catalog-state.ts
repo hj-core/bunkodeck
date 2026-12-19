@@ -4,12 +4,21 @@ import type { Catalog, TermPair } from '@/domain/types';
 
 /** A new catalog for one work, with no terms, notes or style. */
 export function newCatalog(workId: string, name: string, now: number): Catalog {
-  return { version: 1, workId, name, style: null, terms: [], notes: [], updatedAtMs: now };
+  return { version: 2, workId, name, style: null, terms: [], notes: null, updatedAtMs: now };
 }
 
 /** The catalog with a new name (FR-CAT-01). */
 export function renamedCatalog(catalog: Catalog, name: string, now: number): Catalog {
   return { ...catalog, name, updatedAtMs: now };
+}
+
+/** The catalog with its style set or replaced, or cleared when it is blank (FR-CAT-03). */
+export function editedStyle(catalog: Catalog, style: string | null, now: number): Catalog {
+  return {
+    ...catalog,
+    style: style === null || style.trim() === '' ? null : style,
+    updatedAtMs: now,
+  };
 }
 
 /** The catalog with one more term (FR-CAT-02). */
@@ -28,29 +37,9 @@ export function removedTerm(catalog: Catalog, index: number, now: number): Catal
   return { ...catalog, terms: catalog.terms.filter((_, at) => at !== index), updatedAtMs: now };
 }
 
-/** The catalog with one more note (FR-CAT-03). */
-export function addedNote(catalog: Catalog, note: string, now: number): Catalog {
-  return { ...catalog, notes: [...catalog.notes, note], updatedAtMs: now };
-}
-
-/** The catalog with one note rewritten (FR-CAT-03). */
-export function editedNote(catalog: Catalog, index: number, note: string, now: number): Catalog {
-  const notes = catalog.notes.map((value, at) => (at === index ? note : value));
-  return { ...catalog, notes, updatedAtMs: now };
-}
-
-/** The catalog without the note at an index (FR-CAT-03). */
-export function removedNote(catalog: Catalog, index: number, now: number): Catalog {
-  return { ...catalog, notes: catalog.notes.filter((_, at) => at !== index), updatedAtMs: now };
-}
-
-/** The catalog with its single style set or replaced (FR-CAT-03). */
-export function styledCatalog(catalog: Catalog, style: string | null, now: number): Catalog {
-  return {
-    ...catalog,
-    style: style === null || style.trim() === '' ? null : style,
-    updatedAtMs: now,
-  };
+/** The catalog with its notes text set, or cleared when it is blank (FR-CAT-03). */
+export function editedNote(catalog: Catalog, note: string, now: number): Catalog {
+  return { ...catalog, notes: note.trim() === '' ? null : note, updatedAtMs: now };
 }
 
 // Reordering
@@ -80,18 +69,15 @@ export function movedTerm(catalog: Catalog, index: number, move: Move, now: numb
   return { ...catalog, terms: moved(catalog.terms, index, move), updatedAtMs: now };
 }
 
-/** The catalog with one note moved (FR-CAT-05). */
-export function movedNote(catalog: Catalog, index: number, move: Move, now: number): Catalog {
-  return { ...catalog, notes: moved(catalog.notes, index, move), updatedAtMs: now };
-}
-
 // Validation
 
-/** Whether a catalog can be saved: it has a name and every term has both sides (FR-CAT-01, FR-CAT-02). */
+/** Whether a catalog can be saved: a name, a non-empty style and note when set, and both sides of every term (FR-CAT-01 to FR-CAT-03). */
 export function isCatalogValid(catalog: Catalog): boolean {
   return (
     catalog.name.trim() !== '' &&
-    catalog.terms.every((term) => term.source.trim() !== '' && term.target.trim() !== '')
+    (catalog.style === null || catalog.style.trim() !== '') &&
+    (catalog.notes === null || catalog.notes.trim() !== '') &&
+    catalog.terms.every((term) => term[0].trim() !== '' && term[1].trim() !== '')
   );
 }
 

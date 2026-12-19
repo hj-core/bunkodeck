@@ -18,12 +18,12 @@ const settings: Settings = {
 };
 
 const catalog: Catalog = {
-  version: 1,
+  version: 2,
   workId: '101',
   name: 'テスト作品',
   style: null,
   terms: [],
-  notes: [],
+  notes: null,
   updatedAtMs: 1,
 };
 
@@ -259,12 +259,13 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
 
 // TR-06, TR-46: a catalog repair routes to the store.
 test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
-  const area = memoryArea({ 'catalog:101': { ...catalog, name: '' } });
+  const damaged = { ...catalog, name: '', terms: [['魔導', '魔法']], notes: '備註' };
+  const area = memoryArea({ 'catalog:101': damaged });
   await expect(
     handleMessage({ type: 'salvageCatalog', workId: '101' }, deps(area)),
   ).resolves.toEqual({
     type: 'salvagedCatalog',
-    repair: { catalog: { ...catalog, name: '' }, issues: ['name: too_small'] },
+    repair: { catalog: damaged, issues: ['name: too_small'] },
   });
 });
 

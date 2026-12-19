@@ -364,12 +364,12 @@ test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
 // TR-14: the stored catalog is in the prompt.
 test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
   const catalog: Catalog = {
-    version: 1,
+    version: 2,
     workId: '101',
     name: '作品',
     style: '冷靜',
-    terms: [{ source: '魔導', target: '魔法' }],
-    notes: ['備註'],
+    terms: [['魔導', '魔法']],
+    notes: '備註',
     updatedAtMs: 1,
   };
   const h = harness({ 'catalog:101': catalog });

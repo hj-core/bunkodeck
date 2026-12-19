@@ -17,14 +17,14 @@ const settings = {
   view: 'bilingual',
 } as const;
 
-const term = { source: '魔導', target: '魔法' };
+const term = ['魔導', '魔法'];
 const catalog = {
-  version: 1,
+  version: 2,
   workId: 'w1',
   name: 'テスト作品',
   style: null,
   terms: [term],
-  notes: ['語調冷靜'],
+  notes: '語調冷靜',
   updatedAtMs: 1,
 } as const;
 
@@ -40,12 +40,17 @@ const stored = {
 
 // TR-03: a term pair parses with its fields.
 test('TestTermPairSchema_ValidRecord_Parsed_KeepsSource', () => {
-  expect(TermPairSchema.parse(term).source).toBe('魔導');
+  expect(TermPairSchema.parse(term)[0]).toBe('魔導');
 });
 
 // TR-03: a term pair without a target is rejected.
 test('TestTermPairSchema_MissingTarget_Parsed_Rejected', () => {
-  expect(TermPairSchema.safeParse({ ...term, target: '' }).success).toBe(false);
+  expect(TermPairSchema.safeParse([term[0], '']).success).toBe(false);
+});
+
+// TR-03: a term pair with a third element is rejected.
+test('TestTermPairSchema_ExtraElement_Parsed_Rejected', () => {
+  expect(TermPairSchema.safeParse([...term, 'x']).success).toBe(false);
 });
 
 // TR-03: a translated paragraph parses with its ID.
@@ -84,22 +89,21 @@ test('TestCatalogSchema_ValidRecord_Parsed_KeepsTerms', () => {
   expect(CatalogSchema.parse(catalog).terms).toHaveLength(1);
 });
 
-// TR-25: a stored term with the retired enabled field parses, and the field is dropped.
-test('TestCatalogSchema_RetiredEnabledField_Parsed_Dropped', () => {
-  const parsed = CatalogSchema.parse({
-    ...catalog,
-    terms: [{ source: '勇者', target: '勇者', enabled: true }],
-  });
-  expect(parsed.terms).toEqual([{ source: '勇者', target: '勇者' }]);
+// TR-25: a term is a 2-element list, so the old object shape is rejected.
+test('TestCatalogSchema_ObjectTerm_Parsed_Rejected', () => {
+  const value = { ...catalog, terms: [{ source: '勇者', target: '勇者' }] };
+  expect(CatalogSchema.safeParse(value).success).toBe(false);
 });
 
 const invalidCatalogs: Array<[string, unknown]> = [
-  ['EmptySource', { ...catalog, terms: [{ ...term, source: '' }] }],
+  ['EmptySource', { ...catalog, terms: [['', '魔法']] }],
   ['EmptyName', { ...catalog, name: '' }],
   ['EmptyStyle', { ...catalog, style: '' }],
+  ['EmptyNote', { ...catalog, notes: '' }],
+  ['NoteIsAList', { ...catalog, notes: ['語調冷靜'] }],
   ['SeparatorInWorkId', { ...catalog, workId: 'w:1' }],
   ['MissingUpdatedAtMs', { ...catalog, updatedAtMs: undefined }],
-  ['WrongVersion', { ...catalog, version: 2 }],
+  ['WrongVersion', { ...catalog, version: 1 }],
 ];
 
 // TR-22, TR-23, TR-25: each invalid catalog case is rejected.

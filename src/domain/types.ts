@@ -49,7 +49,7 @@ export interface Episode {
 export type SettingsRecordVersion = 1;
 
 /** The schema version of the catalog record. */
-export type CatalogRecordVersion = 1;
+export type CatalogRecordVersion = 2;
 
 /** The schema version of the episode records: the translation and the checkpoint. */
 export type EpisodeRecordVersion = 2;
@@ -70,11 +70,8 @@ export interface Settings {
   view: 'bilingual' | 'translation' | 'original';
 }
 
-/** A Japanese source term with its Traditional Chinese target. */
-export interface TermPair {
-  source: string;
-  target: string;
-}
+/** A Japanese source term with its Traditional Chinese target, as `[source, target]`. */
+export type TermPair = [string, string];
 
 /** The catalog of one novel. */
 export interface Catalog {
@@ -84,8 +81,8 @@ export interface Catalog {
   /** The overall style instruction for the translation, or null. */
   style: string | null;
   terms: TermPair[];
-  /** General translation guidance: character voice, style, terminology or context. */
-  notes: string[];
+  /** Specific translation guidance in one text, which may hold several notes, or null. */
+  notes: string | null;
   /** Epoch milliseconds. */
   updatedAtMs: number;
 }

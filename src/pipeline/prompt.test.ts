@@ -1,17 +1,17 @@
 import { expect, test } from 'vitest';
 import type { ProviderReply, ProviderRequest } from '@/domain/ports';
-import type { Catalog, Paragraph, ParagraphPart } from '@/domain/types';
+import type { Catalog, Paragraph, ParagraphPart, TermPair } from '@/domain/types';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
 function catalog(overrides: Partial<Catalog> = {}): Catalog {
   return {
-    version: 1,
+    version: 2,
     workId: '101',
     name: 'テスト作品',
     style: null,
     terms: [],
-    notes: [],
+    notes: null,
     updatedAtMs: 0,
     ...overrides,
   };
@@ -24,20 +24,20 @@ function textParagraph(id: string, text: string): Paragraph {
 
 const catalogFixture = catalog({
   style: '丁寧な文体',
-  terms: [{ source: '魔法', target: '魔術' }],
-  notes: ['主人公は一人称'],
+  terms: [['魔法', '魔術']],
+  notes: '主人公は一人称',
 });
 
 // TR-14: every term pair is included. The function takes no episode, so no pair
 // can be filtered by occurrence.
 test('TestSerializeCatalog_Terms_Serialized_IncludesEveryPair', () => {
-  const terms = [
-    { source: '魔法', target: '魔術' },
-    { source: '剣', target: '劍' },
+  const terms: TermPair[] = [
+    ['魔法', '魔術'],
+    ['剣', '劍'],
   ];
   const serialized = serializeCatalog(catalog({ terms }));
   for (const term of terms) {
-    expect(serialized).toContain(term.source);
+    expect(serialized).toContain(term[0]);
   }
 });
 
@@ -47,11 +47,11 @@ const catalogCases: Array<[string, Partial<Catalog>, string]> = [
     {
       style: '丁寧な文体',
       terms: [
-        { source: '魔法', target: '魔術' },
-        { source: '剣', target: '劍' },
-        { source: '勇者', target: '勇者' },
+        ['魔法', '魔術'],
+        ['剣', '劍'],
+        ['勇者', '勇者'],
       ],
-      notes: ['主人公は一人称', '関西弁'],
+      notes: '主人公は一人称\n関西弁',
     },
     [
       '## Translation rules',
@@ -62,13 +62,13 @@ const catalogCases: Array<[string, Partial<Catalog>, string]> = [
   ],
   [
     'TermsOnly',
-    { terms: [{ source: '魔法', target: '魔術' }] },
+    { terms: [['魔法', '魔術']] },
     ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
   ],
   ['EmptyCatalog', {}, ''],
 ];
 
-// TR-15: the style, the pairs and the notes are serialized in their stored order.
+// TR-15: the style, the pairs and the notes text are serialized in order.
 test.each(catalogCases)(
   'TestSerializeCatalog_%s_Serialized_MatchesExpected',
   (_case, overrides, expected) => {

@@ -7,12 +7,12 @@ import {
 } from './protocol';
 
 const catalog = {
-  version: 1,
+  version: 2,
   workId: '101',
   name: 'テスト作品',
   style: null,
   terms: [],
-  notes: [],
+  notes: null,
   updatedAtMs: 1,
 };
 
@@ -92,7 +92,15 @@ const replies: Array<[string, unknown]> = [
     'SalvagedCatalogRepair',
     {
       type: 'salvagedCatalog',
-      repair: { catalog: { ...catalog, name: '' }, issues: ['name: too_small'] },
+      repair: {
+        catalog: {
+          ...catalog,
+          name: '',
+          terms: [['魔導', '魔法']],
+          notes: '備註',
+        },
+        issues: ['name: too_small'],
+      },
     },
   ],
   ['Catalogs', { type: 'catalogs', catalogs: [catalog] }],

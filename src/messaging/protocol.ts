@@ -133,8 +133,8 @@ export const CatalogRepairSchema: z.ZodType<CatalogRepair> = z.object({
   catalog: CatalogShape.extend({
     name: z.string(),
     style: z.string().nullable(),
-    terms: z.array(z.object({ source: z.string(), target: z.string() })),
-    notes: z.array(z.string()),
+    terms: z.array(z.tuple([z.string(), z.string()])),
+    notes: z.string().nullable(),
   }),
   issues: z.array(z.string()),
 });

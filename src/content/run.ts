@@ -60,7 +60,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 
 /** The catalog used when a work has none or the session disabled it. */
 function emptyCatalog(workId: string): Catalog {
-  return { version: 1, workId, name: '', style: null, terms: [], notes: [], updatedAtMs: 0 };
+  return { version: 2, workId, name: '', style: null, terms: [], notes: null, updatedAtMs: 0 };
 }
 
 /** One episode record, complete or partial, with the fields the run knows. */

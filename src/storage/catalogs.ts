@@ -35,44 +35,24 @@ function repairText(value: unknown, path: string, issues: string[]): string | nu
   return value === undefined || value === null ? '' : String(value);
 }
 
-/** Coerces the term list, or returns null when an entry is not a source/target pair. */
+/** Coerces the term list, or returns null when an entry is not a 2-element list. */
 function repairTerms(value: unknown, issues: string[]): TermPair[] | null {
   if (!Array.isArray(value)) {
     return null;
   }
   const pairs: TermPair[] = [];
   for (const [index, entry] of value.entries()) {
-    if (!isContainer(entry) || Array.isArray(entry)) {
+    if (!Array.isArray(entry) || entry.length !== 2) {
       return null;
     }
-    const raw = entry as Record<string, unknown>;
-    if (!('source' in raw) || !('target' in raw)) {
-      return null;
-    }
-    const source = repairText(raw.source, `terms.${index}.source`, issues);
-    const target = repairText(raw.target, `terms.${index}.target`, issues);
+    const source = repairText(entry[0], `terms.${index}.0`, issues);
+    const target = repairText(entry[1], `terms.${index}.1`, issues);
     if (source === null || target === null) {
       return null;
     }
-    pairs.push({ source, target });
+    pairs.push([source, target]);
   }
   return pairs;
-}
-
-/** Coerces the note list, or returns null when an entry is a container. */
-function repairNotes(value: unknown, issues: string[]): string[] | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const notes: string[] = [];
-  for (const [index, entry] of value.entries()) {
-    const note = repairText(entry, `notes.${index}`, issues);
-    if (note === null) {
-      return null;
-    }
-    notes.push(note);
-  }
-  return notes;
 }
 
 /**
@@ -93,7 +73,7 @@ export function repairCatalog(workId: string, value: unknown): CatalogRepair | n
     return null;
   }
   const raw = value as Record<string, unknown>;
-  if (raw.version !== 1 || raw.workId !== workId || workId === '' || workId.includes(':')) {
+  if (raw.version !== 2 || raw.workId !== workId || workId === '' || workId.includes(':')) {
     return null;
   }
   const parsed = CatalogSchema.safeParse(value);
@@ -107,13 +87,21 @@ export function repairCatalog(workId: string, value: unknown): CatalogRepair | n
     style = repairText(raw.style, 'style', issues);
   }
   const terms = repairTerms(raw.terms, issues);
-  const notes = repairNotes(raw.notes, issues);
-  if (name === null || (style === null && raw.style !== null) || terms === null || notes === null) {
+  let notes: string | null = null;
+  if (raw.notes !== null) {
+    notes = repairText(raw.notes, 'notes', issues);
+  }
+  if (
+    name === null ||
+    (style === null && raw.style !== null) ||
+    (notes === null && raw.notes !== null) ||
+    terms === null
+  ) {
     return null;
   }
   return {
     catalog: {
-      version: 1,
+      version: 2,
       workId,
       name,
       style,

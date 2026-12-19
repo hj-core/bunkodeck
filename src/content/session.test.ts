@@ -356,12 +356,12 @@ test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
 // TR-31: a catalog saved while the tab is open is reported by the next read.
 test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
   const catalog: Catalog = {
-    version: 1,
+    version: 2,
     workId: '101',
     name: '作品名',
     style: null,
     terms: [],
-    notes: [],
+    notes: null,
     updatedAtMs: 1,
   };
   const h = harness();

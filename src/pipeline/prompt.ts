@@ -3,9 +3,9 @@ import type { Catalog, Paragraph } from '@/domain/types';
 
 /**
  * Serializes the catalog for the prompt as the translation-rules section: the
- * style text, then every term pair in stored order, then the notes in stored
- * order, each under its own heading. An empty part is omitted, and no term pair
- * is filtered by whether it occurs in the episode.
+ * style text, then every term pair in stored order, then the notes text, each
+ * under its own heading. An empty part is omitted, and no term pair is filtered
+ * by whether it occurs in the episode.
  */
 export function serializeCatalog(catalog: Catalog): string {
   const sections: string[] = [];
@@ -14,11 +14,11 @@ export function serializeCatalog(catalog: Catalog): string {
   }
   if (catalog.terms.length > 0) {
     sections.push(
-      ['### Terms', ...catalog.terms.map((term) => `${term.source} → ${term.target}`)].join('\n'),
+      ['### Terms', ...catalog.terms.map((term) => `${term[0]} → ${term[1]}`)].join('\n'),
     );
   }
-  if (catalog.notes.length > 0) {
-    sections.push(['### Notes', ...catalog.notes].join('\n'));
+  if (catalog.notes !== null) {
+    sections.push(['### Notes', catalog.notes].join('\n'));
   }
   if (sections.length === 0) {
     return '';

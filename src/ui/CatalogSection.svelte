@@ -3,19 +3,16 @@
   import type { Catalog, TermPair } from '@/domain/types';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
-    addedNote,
     addedTerm,
-    isCatalogValid,
     editedNote,
+    editedStyle,
     editedTerm,
+    isCatalogValid,
     type Move,
-    movedNote,
     movedTerm,
     newCatalog,
     renamedCatalog,
-    removedNote,
     removedTerm,
-    styledCatalog,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
   import { attempted } from '@/ui/options-state';
@@ -40,8 +37,7 @@
   let dialog: HTMLDialogElement | undefined = $state();
   let confirmDelete = $state(false);
   let confirmWork: string | null = $state(null);
-  let term: TermPair = $state({ source: '', target: '' });
-  let note = $state('');
+  let term: TermPair = $state(['', '']);
 
   $effect(() => {
     if (dialog === undefined) {
@@ -79,8 +75,7 @@
     message = null;
     discardOnly = false;
     confirmDelete = false;
-    term = { source: '', target: '' };
-    note = '';
+    term = ['', ''];
     const reply = await send({ type: 'readCatalog', workId });
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
@@ -187,18 +182,18 @@
   function editStyle(value: string): void {
     if (draft !== null) {
       unmark('style');
-      draft = styledCatalog(draft, value, Date.now());
+      draft = editedStyle(draft, value, Date.now());
     }
   }
 
   function addTerm(): void {
     if (draft !== null) {
       draft = addedTerm(draft, term, Date.now());
-      term = { source: '', target: '' };
+      term = ['', ''];
     }
   }
 
-  function editTerm(index: number, side: 'source' | 'target', text: string): void {
+  function editTerm(index: number, at: 0 | 1, text: string): void {
     if (draft === null) {
       return;
     }
@@ -206,8 +201,10 @@
     if (pair === undefined) {
       return;
     }
-    unmark(`terms.${index}.${side}`);
-    draft = editedTerm(draft, index, { ...pair, [side]: text }, Date.now());
+    unmark(`terms.${index}.${at}`);
+    const next: TermPair = [pair[0], pair[1]];
+    next[at] = text;
+    draft = editedTerm(draft, index, next, Date.now());
   }
 
   function removeTerm(index: number): void {
@@ -226,33 +223,10 @@
     }
   }
 
-  function addNote(): void {
-    if (draft !== null && note.trim() !== '') {
-      draft = addedNote(draft, note, Date.now());
-      note = '';
-    }
-  }
-
-  function editNote(index: number, text: string): void {
+  function editNote(text: string): void {
     if (draft !== null) {
-      unmark(`notes.${index}`);
-      draft = editedNote(draft, index, text, Date.now());
-    }
-  }
-
-  function removeNote(index: number): void {
-    if (draft !== null) {
-      issues = [];
-      message = null;
-      draft = removedNote(draft, index, Date.now());
-    }
-  }
-
-  function moveNote(index: number, move: Move): void {
-    if (draft !== null) {
-      issues = [];
-      message = null;
-      draft = movedNote(draft, index, move, Date.now());
+      unmark('notes');
+      draft = editedNote(draft, text, Date.now());
     }
   }
 
@@ -332,21 +306,19 @@
         <div class="row">
           <input
             aria-label={copy.catalog}
-            aria-invalid={marked(`terms.${index}.source`)}
-            class:invalid={marked(`terms.${index}.source`)}
+            aria-invalid={marked(`terms.${index}.0`)}
+            class:invalid={marked(`terms.${index}.0`)}
             required
-            value={pair.source}
-            oninput={(event) =>
-              editTerm(index, 'source', (event.currentTarget as HTMLInputElement).value)}
+            value={pair[0]}
+            oninput={(event) => editTerm(index, 0, (event.currentTarget as HTMLInputElement).value)}
           />
           <input
             aria-label={copy.catalog}
-            aria-invalid={marked(`terms.${index}.target`)}
-            class:invalid={marked(`terms.${index}.target`)}
+            aria-invalid={marked(`terms.${index}.1`)}
+            class:invalid={marked(`terms.${index}.1`)}
             required
-            value={pair.target}
-            oninput={(event) =>
-              editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
+            value={pair[1]}
+            oninput={(event) => editTerm(index, 1, (event.currentTarget as HTMLInputElement).value)}
           />
           <button aria-label={copy.moveUp} onclick={() => moveTerm(index, -1)}>↑</button>
           <button aria-label={copy.moveDown} onclick={() => moveTerm(index, 1)}>↓</button>
@@ -355,33 +327,29 @@
       {/each}
     </div>
     <div class="row">
-      <input aria-label={copy.catalog} required bind:value={term.source} />
-      <input aria-label={copy.catalog} required bind:value={term.target} />
-      <button onclick={addTerm} disabled={term.source.trim() === '' || term.target.trim() === ''}>
+      <input
+        aria-label={copy.catalog}
+        required
+        value={term[0]}
+        oninput={(event) => (term[0] = (event.currentTarget as HTMLInputElement).value)}
+      />
+      <input
+        aria-label={copy.catalog}
+        required
+        value={term[1]}
+        oninput={(event) => (term[1] = (event.currentTarget as HTMLInputElement).value)}
+      />
+      <button onclick={addTerm} disabled={term[0].trim() === '' || term[1].trim() === ''}>
         {copy.addTerm}
       </button>
     </div>
 
-    <div class="scroll">
-      {#each draft.notes as value, index}
-        <div class="row">
-          <input
-            aria-label={copy.notes}
-            aria-invalid={marked(`notes.${index}`)}
-            class:invalid={marked(`notes.${index}`)}
-            {value}
-            oninput={(event) => editNote(index, (event.currentTarget as HTMLInputElement).value)}
-          />
-          <button aria-label={copy.moveUp} onclick={() => moveNote(index, -1)}>↑</button>
-          <button aria-label={copy.moveDown} onclick={() => moveNote(index, 1)}>↓</button>
-          <button aria-label={copy.delete} onclick={() => removeNote(index)}>✕</button>
-        </div>
-      {/each}
-    </div>
-    <div class="row">
-      <input aria-label={copy.notes} bind:value={note} />
-      <button aria-label={copy.notes} onclick={addNote}>+</button>
-    </div>
+    <textarea
+      aria-label={copy.notes}
+      aria-invalid={marked('notes')}
+      class:invalid={marked('notes')}
+      value={draft.notes ?? ''}
+      oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
   {/if}
 
   <footer>

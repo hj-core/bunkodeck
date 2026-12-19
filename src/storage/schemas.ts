@@ -17,7 +17,7 @@ export const TimestampSchema = z.number().int().nonnegative();
 const SettingsVersionSchema = z.literal(1);
 
 /** The schema version of the catalog record. */
-const CatalogVersionSchema = z.literal(1);
+const CatalogVersionSchema = z.literal(2);
 
 /** The schema version of the episode records: the translation and the checkpoint. */
 const EpisodeVersionSchema = z.literal(2);
@@ -40,11 +40,8 @@ const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
   model: z.string().min(1),
 });
 
-/** Validates a term pair. */
-export const TermPairSchema: z.ZodType<TermPair> = z.object({
-  source: z.string().min(1),
-  target: z.string().min(1),
-});
+/** Validates a term pair as its source and target. */
+export const TermPairSchema: z.ZodType<TermPair> = z.tuple([z.string().min(1), z.string().min(1)]);
 
 /** Validates the record stored under the `settings` key. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
@@ -60,7 +57,7 @@ export const CatalogShape = z.object({
   name: z.string().min(1),
   style: z.string().min(1).nullable(),
   terms: z.array(TermPairSchema),
-  notes: z.array(z.string().min(1)),
+  notes: z.string().min(1).nullable(),
   updatedAtMs: TimestampSchema,
 });
 
