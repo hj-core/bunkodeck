@@ -85,13 +85,17 @@ interface Watch {
 }
 
 /** One session over a memory area, with a recording in-page translation. */
-function harness(initial: Record<string, unknown> = {}, watchStorage = true) {
+function harness(
+  initial: Record<string, unknown> = {},
+  watchStorage = true,
+  sessionEpisode: Episode = episode,
+) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
   const sent: Sent = { requests: [], replies: [], badges: [] };
   const watches: Watch[] = [];
   const session = createSession({
-    episode,
+    episode: sessionEpisode,
     stores: sessionStores,
     initialView: 'bilingual',
     now: () => 1000,
@@ -232,6 +236,20 @@ test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
     type: 'runState',
     state: { done: 1, total: 1, running: false, workId: '101' },
   });
+});
+
+// TR-32: the run state carries the site of the open episode, not a constant.
+test('TestSessionHandle_NarouEpisode_ReadRunState_ReportsSite', async () => {
+  const narou: Episode = {
+    site: 'narou',
+    workId: 'n1234ab',
+    episodeId: '1',
+    title: '第一話',
+    paragraphs: [{ id: '1:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
+  };
+  const h = harness({}, true, narou);
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { site: 'narou', workId: 'n1234ab' } });
 });
 
 // TR-28: a stale stored translation is injected on load and badged.

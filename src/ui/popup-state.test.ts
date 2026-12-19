@@ -3,6 +3,7 @@ import type { RunState } from '@/messaging/protocol';
 import { hintOf, popupState, progressText, startLabel, storageHint } from './popup-state';
 
 const idle: RunState = {
+  site: 'kakuyomu',
   workId: '101',
   running: false,
   done: 1,

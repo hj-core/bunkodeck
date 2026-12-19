@@ -7,7 +7,7 @@ import {
 } from '@/domain/errors';
 import type { CatalogRepair, ProviderMessage } from '@/domain/ports';
 import type { ModelChoice } from '@/domain/types';
-import { PROVIDER_IDS } from '@/domain/types';
+import { PROVIDER_IDS, SITE_IDS } from '@/domain/types';
 import {
   CatalogSchema,
   CatalogShape,
@@ -255,6 +255,7 @@ export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
 /** The state of the run in one tab. */
 export const RunStateSchema = z.object({
+  site: z.enum(SITE_IDS),
   workId: z.string().min(1),
   running: z.boolean(),
   done: z.number().int().nonnegative(),

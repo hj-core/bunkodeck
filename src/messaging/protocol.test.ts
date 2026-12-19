@@ -135,6 +135,7 @@ test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
 });
 
 const runState = {
+  site: 'kakuyomu',
   workId: '101',
   running: false,
   done: 0,
@@ -152,6 +153,12 @@ const runState = {
 // TR-06: the run-state reply parses.
 test('TestSessionReplySchema_RunState_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'runState', state: runState }).success).toBe(true);
+});
+
+// TR-32: the run state names a known site only.
+test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
+  const state = { ...runState, site: 'unknown' };
+  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(false);
 });
 
 // TR-06, TR-44: the run-state reply carries a storage failure.
