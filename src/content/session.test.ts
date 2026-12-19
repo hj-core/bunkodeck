@@ -143,7 +143,7 @@ function harness(
 /** The stored values of a saved model and key. */
 function keyed(): Record<string, unknown> {
   return {
-    settings: { version: 1, activeModel: model, view: 'bilingual' },
+    settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: '預設風格' },
     'key:opencode-go': 'sk-secret-1234',
     'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
   };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import {
   type Catalog,
   type KeyHint,
@@ -15,7 +16,7 @@ import {
 export const TimestampSchema = z.number().int().nonnegative();
 
 /** The schema version of the settings record. */
-const SettingsVersionSchema = z.literal(1);
+const SettingsVersionSchema = z.literal(2);
 
 /** The schema version of the catalog record. */
 const CatalogVersionSchema = z.literal(3);
@@ -50,8 +51,9 @@ export const TermPairSchema: z.ZodType<TermPair> = z.tuple([z.string().min(1), z
 /** Validates the record stored under the `settings` key. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
   version: SettingsVersionSchema,
-  activeModel: ModelChoiceSchema.nullable(),
   view: z.enum(['bilingual', 'translation', 'original']),
+  activeModel: ModelChoiceSchema.nullable(),
+  defaultStyle: z.string().min(1).nullable(),
 });
 
 /** The catalog structure, before its type annotation. */

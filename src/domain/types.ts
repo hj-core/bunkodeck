@@ -48,7 +48,7 @@ export interface Episode {
 }
 
 /** The schema version of the settings record. */
-export type SettingsRecordVersion = 1;
+export type SettingsRecordVersion = 2;
 
 /** The schema version of the catalog record. */
 export type CatalogRecordVersion = 3;
@@ -65,11 +65,16 @@ export interface ModelChoice {
   model: string;
 }
 
-/** The extension-wide settings: the active provider and model, or null, and the view mode. */
+/**
+ * The extension-wide settings: the active provider and model, or null, the
+ * default translation style, and the view mode.
+ */
 export interface Settings {
   version: SettingsRecordVersion;
-  activeModel: ModelChoice | null;
   view: 'bilingual' | 'translation' | 'original';
+  activeModel: ModelChoice | null;
+  /** The style a catalog with none inherits, or null (FR-CAT-06). */
+  defaultStyle: string | null;
 }
 
 /** A Japanese source term with its Traditional Chinese target, as `[source, target]`. */

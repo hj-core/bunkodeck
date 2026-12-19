@@ -6,14 +6,23 @@ import { memoryArea } from './memory-area.fixture';
 import { createSettingsStore, readApiKey } from './settings';
 
 const settings: Settings = {
-  version: 1,
-  activeModel: { provider: 'opencode-zen', model: 'm1' },
+  version: 2,
   view: 'bilingual',
+  activeModel: { provider: 'opencode-zen', model: 'm1' },
+  defaultStyle: '預設風格',
 };
 
 // TR-23: an absent settings record reads as null.
 test('TestSettingsStoreRead_Absent_Read_Null', async () => {
   await expect(createSettingsStore(memoryArea()).read()).resolves.toBeNull();
+});
+
+// TR-23, TR-50: a version 1 settings record has no migration and reads as corrupt.
+test('TestSettingsStoreRead_VersionOne_Read_ThrowsCorrupt', async () => {
+  const area = memoryArea({
+    settings: { version: 1, view: 'bilingual', activeModel: null, defaultStyle: 'x' },
+  });
+  await expect(createSettingsStore(area).read()).rejects.toMatchObject({ code: 'corrupt' });
 });
 
 // TR-23: settings round-trip under their fixed key.
@@ -64,7 +73,7 @@ test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
 
 // TR-23, TR-35: a corrupt value is a corrupt error with a fixed message.
 test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
-  const area = memoryArea({ settings: { version: 1, view: 'bilingual' } });
+  const area = memoryArea({ settings: { version: 2, view: 'bilingual', defaultStyle: 'x' } });
   const failure: unknown = await createSettingsStore(area)
     .read()
     .catch((reason: unknown) => reason);

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import type { KeyHint, ModelChoice, Settings } from '@/domain/types';
 import {
   attempted,
@@ -11,6 +12,7 @@ import {
   modelOptions,
   parseModelKey,
   withDefaultModel,
+  withDefaultStyle,
   withInitialView,
   withoutModelOfDeletedKey,
   withoutUnbackedModel,
@@ -48,9 +50,10 @@ test('TestMaskedKey_HintCarryingKey_Masked_KeyNotShown', () => {
 // FR-KEY-03: an active model whose provider has no saved key is cleared.
 test('TestWithoutUnbackedModel_KeylessActive_Read_Cleared', () => {
   const current: Settings = {
-    version: 1,
-    activeModel: { provider: 'opencode-go', model: 'm1' },
+    version: 2,
     view: 'bilingual',
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+    defaultStyle: DEFAULT_TRANSLATION_STYLE,
   };
   expect(withoutUnbackedModel(current, { 'opencode-go': hint(false) })).toEqual({
     ...current,
@@ -112,14 +115,16 @@ test('TestAttempted_FailedAction_Read_Settled', async () => {
 // TR-21: a settings change keeps the record shape and the current values.
 test('TestMergeSettings_Patch_Read_Merged', () => {
   expect(mergeSettings(null, { view: 'original' })).toEqual({
-    version: 1,
-    activeModel: null,
+    version: 2,
     view: 'original',
+    activeModel: null,
+    defaultStyle: DEFAULT_TRANSLATION_STYLE,
   });
   const current: Settings = {
-    version: 1,
-    activeModel: { provider: 'opencode-go', model: 'm1' },
+    version: 2,
     view: 'bilingual',
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+    defaultStyle: DEFAULT_TRANSLATION_STYLE,
   };
   expect(mergeSettings(current, { view: 'translation' })).toEqual({
     ...current,
@@ -135,20 +140,37 @@ test('TestKeyToWrite_Draft_Read_Trimmed', () => {
 // FR-KEY-01, FR-KEY-05: saving a model writes the default provider and model pair.
 test('TestWithDefaultModel_Model_Read_Default', () => {
   expect(withDefaultModel(null, 'opencode-go', 'm1')).toEqual({
-    version: 1,
-    activeModel: { provider: 'opencode-go', model: 'm1' },
+    version: 2,
     view: 'bilingual',
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+    defaultStyle: DEFAULT_TRANSLATION_STYLE,
   });
   const current: Settings = {
-    version: 1,
-    activeModel: { provider: 'opencode-go', model: 'm1' },
+    version: 2,
     view: 'translation',
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+    defaultStyle: DEFAULT_TRANSLATION_STYLE,
   };
   expect(withDefaultModel(current, 'opencode-zen', 'g1')).toEqual({
     ...current,
     activeModel: { provider: 'opencode-zen', model: 'g1' },
   });
 });
+
+const defaultStyleCases: Array<[string, string | null, string | null]> = [
+  ['Empty', '', null],
+  ['Whitespace', '   ', null],
+  ['Null', null, null],
+  ['Text', '冷靜', '冷靜'],
+];
+
+// FR-CAT-06: a blank default style is stored as null, and text is kept.
+test.each(defaultStyleCases)(
+  'TestWithDefaultStyle_%s_Read_Normalised',
+  (_case, value, expected) => {
+    expect(withDefaultStyle(null, value).defaultStyle).toBe(expected);
+  },
+);
 
 // FR-VIEW-03: the initial view is written and read back.
 test('TestWithInitialView_View_Read_Initial', () => {

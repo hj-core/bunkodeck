@@ -12,9 +12,10 @@ import {
 const paragraph = { id: 'e1:0', text: 'こんにちは' };
 
 const settings = {
-  version: 1,
-  activeModel: { provider: 'opencode-go', model: 'm1' },
+  version: 2,
   view: 'bilingual',
+  activeModel: { provider: 'opencode-go', model: 'm1' },
+  defaultStyle: '預設風格',
 } as const;
 
 const term = ['魔導', '魔法'];
@@ -75,6 +76,16 @@ test('TestSettingsSchema_NoActiveModel_Parsed_Kept', () => {
   expect(SettingsSchema.parse({ ...settings, activeModel: null }).activeModel).toBeNull();
 });
 
+// TR-50: an absent default style is rejected at version 2.
+test('TestSettingsSchema_NoDefaultStyle_Parsed_Rejected', () => {
+  expect(SettingsSchema.safeParse({ ...settings, defaultStyle: undefined }).success).toBe(false);
+});
+
+// TR-50: a null default style parses and inherits nothing.
+test('TestSettingsSchema_NullDefaultStyle_Parsed_Kept', () => {
+  expect(SettingsSchema.parse({ ...settings, defaultStyle: null }).defaultStyle).toBeNull();
+});
+
 const invalidSettings: Array<[string, unknown]> = [
   ['UnknownProvider', { ...settings, activeModel: { provider: 'unknown', model: 'm1' } }],
   ['RemovedProviderOpenAI', { ...settings, activeModel: { provider: 'openai', model: 'm1' } }],
@@ -83,10 +94,11 @@ const invalidSettings: Array<[string, unknown]> = [
     { ...settings, activeModel: { provider: 'anthropic', model: 'm1' } },
   ],
   ['EmptyModel', { ...settings, activeModel: { provider: 'opencode-go', model: '' } }],
-  ['WrongVersion', { ...settings, version: 2 }],
+  ['EmptyDefaultStyle', { ...settings, defaultStyle: '' }],
+  ['WrongVersion', { ...settings, version: 1 }],
 ];
 
-// TR-03, TR-21, TR-23: each invalid settings case is rejected.
+// TR-03, TR-21, TR-23, TR-50: each invalid settings case is rejected.
 test.each(invalidSettings)('TestSettingsSchema_%s_Parsed_Rejected', (_case, value) => {
   expect(SettingsSchema.safeParse(value).success).toBe(false);
 });

@@ -42,7 +42,7 @@ test('TestCatalogStoreList_MixedKeys_Listed_OnlyCatalogs', async () => {
     'catalog:narou:101': { ...catalog, site: 'narou' },
     'catalog:kakuyomu:102': { ...catalog, workId: '102' },
     'translation:101:202': { version: 2 },
-    settings: { version: 1 },
+    settings: { version: 2 },
   });
   const catalogs = await createCatalogStore(area).list();
   expect(catalogs.map((entry) => `${entry.site}:${entry.workId}`)).toEqual([

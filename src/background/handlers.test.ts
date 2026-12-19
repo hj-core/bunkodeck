@@ -12,9 +12,10 @@ import type { MessageDeps } from './handlers';
 import { handleMessage } from './handlers';
 
 const settings: Settings = {
-  version: 1,
-  activeModel: { provider: 'opencode-zen', model: 'm1' },
+  version: 2,
   view: 'bilingual',
+  activeModel: { provider: 'opencode-zen', model: 'm1' },
+  defaultStyle: '預設風格',
 };
 
 const catalog: Catalog = {

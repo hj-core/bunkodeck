@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import {
   type KeyHint,
   type ModelChoice,
@@ -16,13 +17,24 @@ export async function attempted(run: () => Promise<void>): Promise<void> {
 }
 
 /** The settings a missing record falls back to. */
-const DEFAULT_SETTINGS: Settings = { version: 1, activeModel: null, view: 'bilingual' };
+const DEFAULT_SETTINGS: Settings = {
+  version: 2,
+  view: 'bilingual',
+  activeModel: null,
+  defaultStyle: DEFAULT_TRANSLATION_STYLE,
+};
 
 // The settings record
 
 /** Merges a change into the current settings, creating the record if it is absent. */
 export function mergeSettings(current: Settings | null, patch: Partial<Settings>): Settings {
-  return { ...DEFAULT_SETTINGS, ...current, ...patch, version: 1 };
+  return { ...DEFAULT_SETTINGS, ...current, ...patch, version: 2 };
+}
+
+/** The settings with the default style set, or cleared when the value is blank (FR-CAT-06). */
+export function withDefaultStyle(current: Settings | null, style: string | null): Settings {
+  const blank = style === null || style.trim() === '';
+  return mergeSettings(current, { defaultStyle: blank ? null : style });
 }
 
 /** The settings with this default model (FR-KEY-01, FR-KEY-05). */

@@ -31,7 +31,10 @@ const requests: Array<[string, unknown]> = [
   ['ReadSettings', { type: 'readSettings' }],
   [
     'SaveSettings',
-    { type: 'saveSettings', settings: { version: 1, activeModel: null, view: 'bilingual' } },
+    {
+      type: 'saveSettings',
+      settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: '預設風格' },
+    },
   ],
   ['SaveKey', { type: 'saveKey', provider: 'opencode-zen', key: 'sk-test' }],
   ['DeleteKey', { type: 'deleteKey', provider: 'opencode-zen' }],

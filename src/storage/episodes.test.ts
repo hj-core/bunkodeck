@@ -147,7 +147,7 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
     'translation:kakuyomu:101:202': stored,
     'checkpoint:kakuyomu:101:202': stored,
     'catalog:kakuyomu:101': { version: 1 },
-    settings: { version: 1 },
+    settings: { version: 2 },
   });
   await createEpisodeStore(area).clear();
   expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
