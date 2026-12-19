@@ -22,12 +22,16 @@ const episode: Episode = {
   ],
 };
 
+// 61 characters each, so 21 paragraphs span 2 batches under the 1200 budget.
 const longEpisode: Episode = {
   ...episode,
-  paragraphs: Array.from({ length: 21 }, (_, index) => ({
-    id: `202:${index}`,
-    parts: [{ kind: 'text' as const, text: `段落${index}。` }],
-  })),
+  paragraphs: Array.from({ length: 21 }, (_, index) => {
+    const lead = `段落${index}。`;
+    return {
+      id: `202:${index}`,
+      parts: [{ kind: 'text' as const, text: lead + 'あ'.repeat(61 - lead.length) }],
+    };
+  }),
 };
 
 /** A record of one episode, as the stores hold it. */
@@ -254,6 +258,25 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   expect(prompt).not.toContain('[202:0]');
 });
 
+// TR-13: the first unit has no context.
+test('TestRunEpisode_FirstUnit_Context_Empty', async () => {
+  const h = harness();
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  expect(promptOf(h.requests[0])).not.toContain('## Context');
+});
+
+// TR-13: the first unit after a resume keeps the translated prefix as context.
+test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
+  const h = harness();
+  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], sourceFingerprint(episode)));
+  h.replies.push(batchReply('202:0', ['202:1']));
+  await runEpisode(episode, h.runDeps);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('一段落目。');
+  expect(prompt).not.toContain('[202:0]');
+});
+
 // TR-26: a checkpoint of another site is not resumed, because its key misses.
 test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async () => {
   const h = harness();
@@ -404,8 +427,8 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
   expect(promptOf(h.requests[0])).toContain('冷靜');
 });
 
-// TR-13: the 3 paragraphs before a batch are sent as context.
-test('TestRunEpisode_SecondBatch_Context_HasPreviousThree', async () => {
+// TR-13: the paragraphs before a batch within the 400 budget are sent as context.
+test('TestRunEpisode_SecondBatch_Context_BoundedByBudget', async () => {
   const h = harness();
   h.replies.push(
     batchReply(
@@ -416,9 +439,9 @@ test('TestRunEpisode_SecondBatch_Context_HasPreviousThree', async () => {
   );
   await runEpisode(longEpisode, h.runDeps);
   const prompt = promptOf(h.requests[1]);
-  expect(prompt).toContain('段落17。');
+  expect(prompt).toContain('段落14。');
   expect(prompt).toContain('段落19。');
-  expect(prompt).not.toContain('段落16。');
+  expect(prompt).not.toContain('段落13。');
 });
 
 // TR-17: the follow-up appends the reply and requests only the missing ID.

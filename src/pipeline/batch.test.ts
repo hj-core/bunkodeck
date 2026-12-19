@@ -1,75 +1,139 @@
 import { expect, test } from 'vitest';
 import type { Paragraph } from '@/domain/types';
-import { batchParagraphs, contextBefore } from './batch';
+import { batchUnits, paragraphLength, precedingWithin } from './batch';
+import { renderParagraph } from './prompt';
 
-/** Builds `count` synthetic paragraphs with stable IDs. */
-function paragraphs(count: number): Paragraph[] {
-  return Array.from({ length: count }, (_value, index) => ({
-    id: `202:${index}`,
-    parts: [{ kind: 'text', text: `段落${index}` }],
-  }));
+/** Builds one text paragraph. */
+function text(id: string, content: string): Paragraph {
+  return { id, parts: [{ kind: 'text', text: content }] };
 }
 
-const batchCases: Array<[string, number, number | undefined, number[]]> = [
-  ['NoParagraphs', 0, 20, []],
-  ['ExactBatch', 20, 20, [20]],
-  ['Remainder', 21, 20, [20, 1]],
-  ['TwoBatchesAndRemainder', 41, 20, [20, 20, 1]],
-  ['SizeOne', 3, 1, [1, 1, 1]],
-  ['DefaultSize', 21, undefined, [20, 1]],
+/** Builds `count` paragraphs of `length` characters each, with stable IDs. */
+function paragraphs(count: number, length = 10): Paragraph[] {
+  return Array.from({ length: count }, (_value, index) =>
+    text(`202:${index}`, 'あ'.repeat(length)),
+  );
+}
+
+const batchCases: Array<[string, Paragraph[], number | undefined, number[]]> = [
+  ['NoParagraphs', [], 10, []],
+  ['ExactBudget', paragraphs(3), 30, [3]],
+  ['CrossingParagraph', paragraphs(5), 25, [3, 2]],
+  ['OverBudgetParagraphFirst', paragraphs(1, 50), 20, [1]],
+  [
+    'OverBudgetParagraphAfterShort',
+    [text('202:0', 'あ'.repeat(5)), text('202:1', 'あ'.repeat(50))],
+    20,
+    [2],
+  ],
+  ['EmptyParagraphs', [text('202:0', ''), text('202:1', ''), text('202:2', '')], 10, [3]],
+  ['DefaultBudget', paragraphs(121), undefined, [120, 1]],
 ];
 
-// TR-13: a batch holds at most the given size, 20 by default, in order.
+// TR-13: a unit takes whole paragraphs while its total is below the budget, the
+// crossing paragraph included, so it is at most one paragraph over.
 test.each(batchCases)(
-  'TestBatchParagraphs_%s_Batched_SplitsInOrder',
-  (_case, count, size, expected) => {
-    const episode = paragraphs(count);
-    const batches = size === undefined ? batchParagraphs(episode) : batchParagraphs(episode, size);
-    expect(batches.map((batch) => batch.length)).toEqual(expected);
-    expect(batches.flat()).toEqual(episode);
+  'TestBatchUnits_%s_Batched_SplitsInOrder',
+  (_case, episode, budget, expected) => {
+    const units = budget === undefined ? batchUnits(episode) : batchUnits(episode, budget);
+    expect(units.map((unit) => unit.paragraphs.length)).toEqual(expected);
+    expect(units.flatMap((unit) => unit.paragraphs)).toEqual(episode);
   },
 );
 
-const invalidSizes: Array<[string, number]> = [
+const invalidBudgets: Array<[string, number]> = [
   ['Zero', 0],
   ['Negative', -1],
   ['Fractional', 1.5],
   ['NotANumber', Number.NaN],
+  ['Infinite', Number.POSITIVE_INFINITY],
 ];
 
-// TR-13: a size that is not a positive integer is a programming error.
-test.each(invalidSizes)('TestBatchParagraphs_%sSize_Batched_Throws', (_case, size) => {
-  expect(() => batchParagraphs(paragraphs(1), size)).toThrow(RangeError);
+// TR-13: a budget that is not a positive integer is a programming error.
+test.each(invalidBudgets)('TestBatchUnits_%sBatchBudget_Batched_Throws', (_case, budget) => {
+  expect(() => batchUnits(paragraphs(1), budget)).toThrow(RangeError);
 });
 
-const episode: Paragraph[] = [
-  { id: '202:0', parts: [{ kind: 'text', text: '前' }] },
-  { id: '202:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
-  { id: '202:2', parts: [{ kind: 'text', text: '後' }] },
+// TR-13: the context budget is validated the same way.
+test('TestBatchUnits_InvalidContextBudget_Batched_Throws', () => {
+  expect(() => batchUnits(paragraphs(1), 10, 0)).toThrow(RangeError);
+});
+
+// TR-11, TR-13: a divider is an ordinary paragraph and stays in its unit.
+test('TestBatchUnits_Divider_Present_BatchedWithItsNeighbours', () => {
+  const episode = [text('202:0', '前'), text('202:1', '＊＊＊'), text('202:2', '後')];
+  expect(batchUnits(episode, 4).map((unit) => unit.paragraphs)).toEqual([
+    [episode[0], episode[1]],
+    [episode[2]],
+  ]);
+});
+
+// TR-13: a unit's context is the paragraphs before its first paragraph within
+// the budget, and the first unit has none.
+test('TestBatchUnits_SecondUnit_Context_HasPrecedingIDs', () => {
+  const source = paragraphs(7, 100);
+  const units = batchUnits(source, 250, 250);
+  expect(units.map((unit) => unit.paragraphs.length)).toEqual([3, 3, 1]);
+  expect(units[0]?.context).toEqual([]);
+  expect(units[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
+});
+
+const contextCases: Array<[string, number, number | undefined, string[]]> = [
+  ['FirstParagraph', 0, undefined, []],
+  ['ExactBudget', 5, 400, ['202:1', '202:2', '202:3', '202:4']],
+  ['UnderBudget', 5, 399, ['202:2', '202:3', '202:4']],
+  ['DefaultBudget', 5, undefined, ['202:1', '202:2', '202:3', '202:4']],
+  ['EndOfList', 10, undefined, ['202:6', '202:7', '202:8', '202:9']],
 ];
 
-// TR-11, TR-13: a divider is an ordinary paragraph and stays in its batch.
-test('TestBatchParagraphs_Divider_Present_BatchedWithItsNeighbours', () => {
-  expect(batchParagraphs(episode, 2)).toEqual([[episode[0], episode[1]], [episode[2]]]);
+// TR-13: the preceding whole paragraphs within the budget, in document order.
+test.each(contextCases)(
+  'TestPrecedingWithin_%s_Selected_PrecedingIDs',
+  (_case, end, budget, expected) => {
+    const source = paragraphs(10, 100);
+    const selected =
+      budget === undefined ? precedingWithin(source, end) : precedingWithin(source, end, budget);
+    expect(selected.map((paragraph) => paragraph.id)).toEqual(expected);
+  },
+);
+
+// TR-13: a paragraph that does not fit ends the selection; an older one is not taken instead.
+test('TestPrecedingWithin_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
+  const source = [
+    text('202:0', 'あ'.repeat(10)),
+    text('202:1', 'あ'.repeat(500)),
+    text('202:2', 'あ'.repeat(10)),
+    text('202:3', 'あ'.repeat(10)),
+  ];
+  expect(precedingWithin(source, source.length).map((paragraph) => paragraph.id)).toEqual([
+    '202:2',
+    '202:3',
+  ]);
 });
 
-const contextCases: Array<[string, number, string[]]> = [
-  ['FirstBatch', 0, []],
-  ['SecondBatch', 1, ['202:0', '202:1']],
-  ['ThirdBatch', 2, ['202:1', '202:2', '202:3']],
-  ['LastBatch', 4, ['202:5', '202:6', '202:7']],
+const measureCases: Array<[string, Paragraph]> = [
+  ['Empty', { id: '900:0', parts: [] }],
+  ['Text', text('900:1', 'こんにちは')],
+  ['Ruby', { id: '900:2', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] }],
+  [
+    'Mixed',
+    {
+      id: '900:3',
+      parts: [
+        { kind: 'text', text: '前' },
+        { kind: 'ruby', base: '強敵', reading: 'とも' },
+        { kind: 'text', text: '後' },
+      ],
+    },
+  ],
+  // A surrogate pair: 2 UTF-16 code units, 1 code point.
+  ['Astral', text('900:4', '𠮷')],
 ];
 
-// TR-13: a batch carries at most the 3 paragraphs before it, none for the first.
-test.each(contextCases)('TestContextBefore_%s_Selected_PrecedingIDs', (_case, index, expected) => {
-  const source = paragraphs(10);
-  const batch = batchParagraphs(source, 2)[index] ?? [];
-  expect(contextBefore(source, batch).map((paragraph) => paragraph.id)).toEqual(expected);
-});
-
-// TR-13: an empty or unknown batch has no context.
-test('TestContextBefore_EmptyOrUnknownBatch_Selected_Empty', () => {
-  const source = paragraphs(3);
-  expect(contextBefore(source, [])).toEqual([]);
-  expect(contextBefore(source, [{ id: '999:0', parts: [] }])).toEqual([]);
-});
+// TR-13: the measure is the length of the text the prompt sends.
+test.each(measureCases)(
+  'TestParagraphLength_%s_Measured_MatchesPromptRendering',
+  (_case, paragraph) => {
+    expect(paragraphLength(paragraph)).toBe(renderParagraph(paragraph).length);
+  },
+);

@@ -88,7 +88,7 @@ export interface BuildPromptInput {
 }
 
 /** Renders one paragraph, with a ruby part as `base（reading）`. */
-function renderParagraph(paragraph: Paragraph): string {
+export function renderParagraph(paragraph: Paragraph): string {
   return paragraph.parts
     .map((part) => (part.kind === 'ruby' ? `${part.base}（${part.reading}）` : part.text))
     .join('');

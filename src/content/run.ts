@@ -10,7 +10,7 @@ import type {
   TranslatedParagraph,
 } from '@/domain/types';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { batchParagraphs, contextBefore } from '@/pipeline/batch';
+import { batchUnits, precedingWithin, type TranslationUnit } from '@/pipeline/batch';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import {
   decideCheckpointResume,
@@ -286,19 +286,19 @@ function reportFailure(
 async function runBatch(
   deps: RunDeps,
   state: RunState,
-  batch: Paragraph[],
+  unit: TranslationUnit,
   requestId: string,
 ): Promise<BatchControl> {
   const prompt = buildPrompt({
     catalog: state.catalog,
-    context: contextBefore(state.episode.paragraphs, batch),
-    paragraphs: batch,
+    context: unit.context,
+    paragraphs: unit.paragraphs,
   });
-  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch, [
+  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, unit.paragraphs, [
     { role: 'user', content: prompt },
   ]);
   if (outcome.kind !== 'ok') {
-    return reportFailure(outcome, batch, deps.view);
+    return reportFailure(outcome, unit.paragraphs, deps.view);
   }
   for (const translation of outcome.translations) {
     state.translated.set(translation.id, translation);
@@ -359,11 +359,20 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.size, total);
   const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
-  for (const [index, batch] of batchParagraphs(remaining).entries()) {
+  const units = batchUnits(remaining);
+  const firstRemaining = episode.paragraphs.findIndex((paragraph) => !translated.has(paragraph.id));
+  const firstUnit = units[0];
+  if (firstUnit !== undefined && firstRemaining >= 0) {
+    units[0] = {
+      ...firstUnit,
+      context: precedingWithin(episode.paragraphs, firstRemaining),
+    };
+  }
+  for (const [index, unit] of units.entries()) {
     if (isAborted(deps.signal)) {
       return;
     }
-    if ((await runBatch(deps, state, batch, `${episode.episodeId}:${index}`)) === 'stop') {
+    if ((await runBatch(deps, state, unit, `${episode.episodeId}:${index}`)) === 'stop') {
       return;
     }
   }
