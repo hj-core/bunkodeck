@@ -60,7 +60,7 @@ test('TestProviderGatewayListModels_GoWithKey_Fetched_Models', async () => {
     return Promise.resolve(response());
   };
   await expect(gateway(fetch).listModels('opencode-go')).resolves.toEqual(['m1', 'm2']);
-  expect(urls).toEqual(['https://opencode.ai/zen/go/v1/models']);
+  expect(urls).toEqual(['https://opencode.ai/inference/go/v1/models']);
 });
 
 // TR-19, TR-21: a provider without an adapter or a key lists nothing, with no request.

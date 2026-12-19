@@ -7,7 +7,7 @@ import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 /** The OpenCode Go provider entry. */
 export const OPENCODE_GO_PROFILE: ProviderProfile = {
   id: 'opencode-go',
-  baseUrl: 'https://opencode.ai/zen/go/v1',
+  baseUrl: 'https://opencode.ai/inference/go',
 };
 
 /** One translated paragraph in the model's reply. */
@@ -181,7 +181,7 @@ async function readTranslations(response: Response): Promise<ProviderReply> {
  * and is not a stored setting (TR-21).
  */
 async function listModels({ profile, apiKey, fetch }: OpenCodeProviderOptions): Promise<string[]> {
-  const response = await sendRequest(fetch, `${profile.baseUrl}/models`, {
+  const response = await sendRequest(fetch, `${profile.baseUrl}/v1/models`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${apiKey}` },
   });
@@ -200,7 +200,7 @@ async function translateBatch(
   { profile, apiKey, fetch }: OpenCodeProviderOptions,
   request: ProviderRequest,
 ): Promise<ProviderReply> {
-  const url = `${profile.baseUrl}/chat/completions`;
+  const url = `${profile.baseUrl}/openai/v1/chat/completions`;
   const response = await sendRequest(fetch, url, requestInit(apiKey, request), request.signal);
   if (!response.ok) {
     throwForStatus(response.status, readRetryAfterMs(response));

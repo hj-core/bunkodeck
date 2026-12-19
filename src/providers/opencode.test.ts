@@ -48,7 +48,7 @@ function goProvider(fetch: Fetch): Provider {
 test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(OPENCODE_GO_PROFILE).toEqual({
     id: 'opencode-go',
-    baseUrl: 'https://opencode.ai/zen/go/v1',
+    baseUrl: 'https://opencode.ai/inference/go',
   });
 });
 
@@ -61,7 +61,7 @@ test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', asy
   if (call === undefined) {
     throw new Error('no request was sent');
   }
-  expect(call.url).toBe('https://opencode.ai/zen/go/v1/chat/completions');
+  expect(call.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
   expect(call.init?.method).toBe('POST');
   const headers = new Headers(call.init?.headers);
   expect(headers.get('authorization')).toBe(`Bearer ${apiKey}`);
@@ -100,9 +100,9 @@ test('TestCreateOpenCodeProvider_Signal_Sent_ReachesFetch', async () => {
 // TR-19: the adapter uses the profile it is given, not a fixed URL.
 test('TestCreateOpenCodeProvider_AnotherProfile_Built_UsesThatBaseURL', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
-  const profile: ProviderProfile = { id: 'opencode-zen', baseUrl: 'https://opencode.ai/zen/v1' };
+  const profile: ProviderProfile = { id: 'opencode-zen', baseUrl: 'https://opencode.ai/inference' };
   await createOpenCodeProvider({ profile, apiKey, fetch }).translate(request);
-  expect(calls[0]?.url).toBe('https://opencode.ai/zen/v1/chat/completions');
+  expect(calls[0]?.url).toBe('https://opencode.ai/inference/openai/v1/chat/completions');
 });
 
 // TR-19: the model's JSON content becomes the provider reply.
@@ -278,7 +278,7 @@ test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async 
   }
   expect(calls).toHaveLength(1);
   expect(call.init?.method).toBe('GET');
-  expect(call.url).toBe('https://opencode.ai/zen/go/v1/models');
+  expect(call.url).toBe('https://opencode.ai/inference/go/v1/models');
   expect(new Headers(call.init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
 });
 
