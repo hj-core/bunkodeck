@@ -125,6 +125,7 @@ function harness(initial: Record<string, unknown> = {}): Harness {
     },
     view,
     activeModel: model,
+    defaultStyle: null,
     now: () => 1000,
   };
   return { area, runDeps, view, requests, replies };
@@ -442,6 +443,50 @@ test('TestRunEpisode_SecondBatch_Context_BoundedByBudget', async () => {
   expect(prompt).toContain('段落14。');
   expect(prompt).toContain('段落19。');
   expect(prompt).not.toContain('段落13。');
+});
+
+/** A catalog of the open work with the given style. */
+function catalogWithStyle(style: string | null): Catalog {
+  return {
+    version: 3,
+    site: 'kakuyomu',
+    workId: '101',
+    name: '作品',
+    style,
+    terms: [],
+    notes: null,
+    updatedAtMs: 1,
+  };
+}
+
+// FR-CAT-06: a catalog with no style uses the default.
+test('TestRunEpisode_CatalogWithoutStyle_Sent_UsesDefault', async () => {
+  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
+  h.runDeps.defaultStyle = '預設風格';
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('### Style');
+  expect(prompt).toContain('預設風格');
+});
+
+// FR-CAT-06: a catalog's own style replaces the default.
+test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
+  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle('作品風格') });
+  h.runDeps.defaultStyle = '預設風格';
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  const prompt = promptOf(h.requests[0]);
+  expect(prompt).toContain('作品風格');
+  expect(prompt).not.toContain('預設風格');
+});
+
+// FR-CAT-06: a null default gives no style section.
+test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
+  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
+  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, h.runDeps);
+  expect(promptOf(h.requests[0])).not.toContain('### Style');
 });
 
 // TR-17: the follow-up appends the reply and requests only the missing ID.

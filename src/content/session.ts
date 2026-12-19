@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import { StorageError, type StorageFailure } from '@/domain/errors';
 import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
 import type { Episode, KeyHint, ModelChoice, ProviderId } from '@/domain/types';
@@ -12,7 +13,7 @@ import type {
 import { SessionRequestSchema } from '@/messaging/protocol';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { decideStoredTranslation } from '@/pipeline/lookup';
-import { catalogRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
+import { catalogRecordKey, keyHintRecordKey } from '@/pipeline/record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import type { InPageTranslation, ViewMode } from './in-page';
 import { injectStored, type RunView, runEpisode } from './run';
@@ -105,8 +106,19 @@ export function createSession({
   }
 
   /**
-   * Keeps the storage subscription on the records the session caches: settings,
-   * the work's catalog and, when a provider is known, its key hint.
+   * The default style, read at each run so a change reaches the next
+   * translation: the shipped text for no record, and null for a null field
+   * (FR-CAT-06).
+   */
+  function defaultStyle(): Promise<string | null> {
+    return stores.settings
+      .read()
+      .then((settings) => (settings === null ? DEFAULT_TRANSLATION_STYLE : settings.defaultStyle));
+  }
+
+  /**
+   * Keeps the storage subscription on the records the session caches: the
+   * work's catalog and, when a provider is known, its key hint.
    */
   function syncWatch(provider: ProviderId | null): void {
     if (watchedProvider === provider) {
@@ -118,7 +130,7 @@ export function createSession({
     if (watch === undefined) {
       return;
     }
-    const keys = [SETTINGS_KEY, catalogRecordKey(episode.site, episode.workId)];
+    const keys = [catalogRecordKey(episode.site, episode.workId)];
     if (provider !== null) {
       keys.push(keyHintRecordKey(provider));
     }
@@ -239,6 +251,7 @@ export function createSession({
         episodes: stores.episodes,
         send,
         activeModel: active,
+        defaultStyle: await defaultStyle(),
         view: runView,
         now,
         signal: controller.signal,
@@ -270,7 +283,8 @@ export function createSession({
   /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<RunState> {
     await refreshQueue;
-    const active = await activeModel();
+    // A corrupt settings record falls back to no model; refreshContext keeps its failure.
+    const active = await activeModel().catch(() => null);
     return {
       site: episode.site,
       workId: episode.workId,

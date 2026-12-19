@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -149,6 +150,15 @@ function keyed(): Record<string, unknown> {
   };
 }
 
+/** The prompt of the first batch request. */
+function batchPrompt(requests: WorkerRequest[]): string {
+  const batch = requests.find((request) => request.type === 'translateBatch');
+  if (batch?.type !== 'translateBatch') {
+    throw new Error('expected a batch request');
+  }
+  return batch.messages[0]?.content ?? '';
+}
+
 // TR-38: with no key, Start sends the options open and no batch.
 test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
   const h = harness();
@@ -171,6 +181,81 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   await flush();
   expect(h.inPage.shown).toEqual(['202:0']);
   expect(h.sent.badges).toEqual(['running', 'idle']);
+});
+
+// FR-CAT-06: a null default style sends no style section.
+test('TestSessionHandle_NullDefaultStyle_Sent_OmitsStyle', async () => {
+  const h = harness({
+    ...keyed(),
+    settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: null },
+  });
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  expect(batchPrompt(h.sent.requests)).not.toContain('### Style');
+});
+
+// FR-CAT-06: an absent settings record resolves the default to the shipped text.
+test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async () => {
+  const h = harness({
+    'key:opencode-go': 'sk-secret-1234',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+  });
+  await h.session.handle({ type: 'setModel', model });
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  expect(batchPrompt(h.sent.requests)).toContain(DEFAULT_TRANSLATION_STYLE);
+});
+
+// FR-CAT-06: a changed default reaches the next run of the same tab.
+test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
+  const h = harness(keyed());
+  h.sent.replies.push(
+    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
+    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
+  );
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  await h.stores.settings.write({
+    version: 2,
+    view: 'bilingual',
+    activeModel: model,
+    defaultStyle: '新風格',
+  });
+  await h.session.handle({ type: 'refreshRun' });
+  await flush();
+  const prompts: string[] = [];
+  for (const request of h.sent.requests) {
+    if (request.type === 'translateBatch') {
+      prompts.push(request.messages[0]?.content ?? '');
+    }
+  }
+  expect(prompts.at(-1)).toContain('新風格');
+});
+
+// TR-44: a corrupt settings record keeps the storage-error path.
+test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
+  const h = harness({
+    settings: { version: 1 },
+    'key:opencode-go': 'sk-secret-1234',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({
+    type: 'runState',
+    state: { storageError: { code: 'corrupt', recordKey: 'settings' } },
+  });
 });
 
 // TR-44: a batch storage failure reaches the run state, not the provider error.

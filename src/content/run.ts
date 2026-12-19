@@ -46,6 +46,8 @@ export interface RunDeps {
   view: RunView;
   /** The model of this tab, which the session owns (TR-21). */
   activeModel: ModelChoice;
+  /** The default translation style of the settings, or null (FR-CAT-06). */
+  defaultStyle: string | null;
   /** Re-runs the episode with the current catalog and model (FR-CACHE-04). */
   refresh?: boolean;
   /** Stops the run between batches. */
@@ -349,7 +351,9 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   const activeModel = deps.activeModel;
 
   const catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
-  const catalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
+  const storedCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
+  // A catalog with no style inherits the default, which may be null (FR-CAT-06).
+  const catalog: Catalog = { ...storedCatalog, style: storedCatalog.style ?? deps.defaultStyle };
   const translated =
     deps.refresh === true
       ? new Map<string, TranslatedParagraph>()
