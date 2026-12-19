@@ -2,11 +2,11 @@
 
 ## 1. Project overview
 
-A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen, Gemini, OpenAI or Anthropic. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
+A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen or Gemini. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
 
-Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style, activated by work ID from the URL. Episodes are stored locally and can be exported for offline reading.
+Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style, activated by the site and work ID from the URL. Episodes are stored locally and can be exported for offline reading.
 
-The project is a personal reading utility. It uses site-specific adapters for official Japanese web-novel platforms rather than generic crawling; Kakuyomu is the first baseline. It does not scrape episodes in bulk, link to pirated copies, or share stored translations between users. An export is for personal use.
+The project is a personal reading utility. It uses site-specific adapters for official Japanese web-novel platforms rather than generic crawling; Kakuyomu and 小説家になろう are the first supported sites. It does not scrape episodes in bulk, link to pirated copies, or share stored translations between users. An export is for personal use.
 
 The extension is BunkoDeck. The stack is recorded in TDD-001; code conventions are in CONV-001.
 
