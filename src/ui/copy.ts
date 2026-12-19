@@ -44,6 +44,9 @@ export const copy = {
   rangeWeek: '7 天', // C-48
   rangeAll: '全部', // C-49
   storage: '儲存空間', // C-50
+  defaultStyle: '預設翻譯風格', // C-51
+  resetDefaultStyle: '重設為預設', // C-52
+  inheritDefaultStyle: '未設定時，將沿用預設翻譯風格。', // C-53
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

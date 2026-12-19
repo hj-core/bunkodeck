@@ -21,6 +21,11 @@ export function editedStyle(catalog: Catalog, style: string | null, now: number)
   };
 }
 
+/** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-06). */
+export function inheritsDefaultStyle(style: string | null): boolean {
+  return style === null || style.trim() === '';
+}
+
 /** The catalog with one more term (FR-CAT-02). */
 export function addedTerm(catalog: Catalog, term: TermPair, now: number): Catalog {
   return { ...catalog, terms: [...catalog.terms, term], updatedAtMs: now };

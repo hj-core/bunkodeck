@@ -43,6 +43,9 @@ const cases: Array<[string, string, string]> = [
   ['RangeWeek', copy.rangeWeek, '7 天'],
   ['RangeAll', copy.rangeAll, '全部'],
   ['Storage', copy.storage, '儲存空間'],
+  ['DefaultStyle', copy.defaultStyle, '預設翻譯風格'],
+  ['ResetDefaultStyle', copy.resetDefaultStyle, '重設為預設'],
+  ['InheritDefaultStyle', copy.inheritDefaultStyle, '未設定時，將沿用預設翻譯風格。'],
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

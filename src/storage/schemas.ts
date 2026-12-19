@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
 import {
   type Catalog,
   type KeyHint,

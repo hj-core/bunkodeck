@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
+  import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
   import type { KeyHint, ProviderId, Settings } from '@/domain/types';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { anchorCatalog } from '@/ui/catalog-state';
@@ -19,6 +20,7 @@
     withoutModelOfDeletedKey,
     withoutUnbackedModel,
     withDefaultModel,
+    withDefaultStyle,
     withInitialView,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
@@ -29,6 +31,7 @@
   let modelLists: Partial<Record<ProviderId, string[]>> = $state({});
   let settings: Settings = $state(mergeSettings(null, {}));
   let provider: ProviderId | '' = $state('');
+  let styleDraft = $state('');
   let keyDraft = $state('');
   let keyMessage = $state<string | null>(null);
   let loaded = $state(false);
@@ -119,6 +122,18 @@
     void attempted(async () => writeSettings(withInitialView(settings, view)));
   }
 
+  /** Saves the default style draft, storing a blank value as null (FR-CAT-06). */
+  async function saveDefaultStyle(): Promise<void> {
+    await writeSettings(withDefaultStyle(settings, styleDraft));
+    styleDraft = settings.defaultStyle ?? '';
+  }
+
+  /** Restores the shipped default style and saves it (FR-CAT-06). */
+  async function resetDefaultStyle(): Promise<void> {
+    await writeSettings(withDefaultStyle(settings, DEFAULT_TRANSLATION_STYLE));
+    styleDraft = settings.defaultStyle ?? '';
+  }
+
   async function saveKey(): Promise<void> {
     if (provider === '' || !isKeyValid(keyDraft)) {
       return;
@@ -151,6 +166,7 @@
       } else {
         settings = mergeSettings(stored.type === 'settings' ? stored.settings : null, {});
       }
+      styleDraft = settings.defaultStyle ?? '';
       await readHints();
       const reconciled = withoutUnbackedModel(settings, hints);
       if (reconciled !== null) {
@@ -227,6 +243,15 @@
         >
           +
         </button>
+      </div>
+    </section>
+
+    <section>
+      <h2>{copy.defaultStyle}</h2>
+      <textarea aria-label={copy.defaultStyle} bind:value={styleDraft}></textarea>
+      <div class="row">
+        <button onclick={() => void attempted(saveDefaultStyle)}>{copy.save}</button>
+        <button onclick={() => void attempted(resetDefaultStyle)}>{copy.resetDefaultStyle}</button>
       </div>
     </section>
 

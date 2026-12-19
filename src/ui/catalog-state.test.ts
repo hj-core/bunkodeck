@@ -7,6 +7,7 @@ import {
   editedNote,
   editedStyle,
   editedTerm,
+  inheritsDefaultStyle,
   isCatalogValid,
   moved,
   movedTerm,
@@ -64,6 +65,21 @@ test.each(styleCases)('TestEditedStyle_%s_Read_KeepsOneStyle', (_case, before, t
   expect(next.style).toBe(expected);
   expect(next.updatedAtMs).toBe(9);
 });
+
+const inheritCases: Array<[string, string | null, boolean]> = [
+  ['Null', null, true],
+  ['Empty', '', true],
+  ['Whitespace', '  ', true],
+  ['Text', '冷靜', false],
+];
+
+// FR-CAT-06: an empty catalog style inherits the default.
+test.each(inheritCases)(
+  'TestInheritsDefaultStyle_%s_Checked_InheritsOnlyWhenBlank',
+  (_case, style, expected) => {
+    expect(inheritsDefaultStyle(style)).toBe(expected);
+  },
+);
 
 // FR-CAT-02: a term is appended.
 test('TestAddedTerm_Term_Read_Appended', () => {

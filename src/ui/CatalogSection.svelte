@@ -8,6 +8,7 @@
     editedNote,
     editedStyle,
     editedTerm,
+    inheritsDefaultStyle,
     isCatalogValid,
     type Move,
     movedTerm,
@@ -314,6 +315,9 @@
       class:invalid={marked('style')}
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
+    {#if inheritsDefaultStyle(draft.style)}
+      <p class="hint">{copy.inheritDefaultStyle}</p>
+    {/if}
 
     <div class="scroll">
       {#each draft.terms as pair, index}
@@ -432,6 +436,11 @@
   .invalid {
     border-color: #b00020;
     outline-color: #b00020;
+  }
+
+  .hint {
+    color: #6b6b6b;
+    font-size: 0.875rem;
   }
 
   .error {
