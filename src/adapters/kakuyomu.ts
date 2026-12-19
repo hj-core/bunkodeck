@@ -160,6 +160,7 @@ export const kakuyomuAdapter: SiteAdapter = {
       throw new Error('not an episode URL');
     }
     const episode: Episode = {
+      site: 'kakuyomu',
       ...ids,
       title: readTitle(document),
       paragraphs: readParagraphs(document, ids.episodeId),

@@ -10,6 +10,12 @@ export const PROVIDER_IDS = [
 /** The providers the extension supports, in support order. */
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
+/** The novel sites the extension supports, in support order. */
+export const SITE_IDS = ['kakuyomu', 'narou'] as const;
+
+/** The novel sites the extension supports, in support order. */
+export type SiteId = (typeof SITE_IDS)[number];
+
 /** A run of plain text in a paragraph. */
 export interface TextPart {
   kind: 'text';
@@ -39,6 +45,8 @@ export interface Paragraph {
 
 /** An episode read from a supported page. */
 export interface Episode {
+  /** The site the episode was read from. */
+  site: SiteId;
   workId: string;
   episodeId: string;
   title: string;

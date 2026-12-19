@@ -12,6 +12,7 @@ import { injectStored, runEpisode } from './run';
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
 const episode: Episode = {
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   title: '第一話',

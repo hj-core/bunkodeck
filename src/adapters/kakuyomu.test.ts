@@ -61,7 +61,11 @@ test.each(matchCases)('TestKakuyomuAdapterMatch_%s_Checked_Matched', (_case, url
 
 // TR-09: parse reads the IDs from the document URL.
 test('TestKakuyomuAdapterParse_EpisodeUrl_Loaded_ReturnsIds', () => {
-  expect(kakuyomuAdapter.parse(pageAt(''))).toMatchObject({ workId: '101', episodeId: '202' });
+  expect(kakuyomuAdapter.parse(pageAt(''))).toMatchObject({
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
 });
 
 // TR-09: parse throws when the document URL is not an episode.

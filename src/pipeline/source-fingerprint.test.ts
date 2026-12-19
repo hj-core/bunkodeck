@@ -13,6 +13,7 @@ const rubyParagraph: Paragraph = {
 };
 
 const episode: Episode = {
+  site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   title: '第一話',
@@ -21,6 +22,8 @@ const episode: Episode = {
 
 const variants: Array<[string, Episode, boolean]> = [
   ['SameSource', { ...episode, paragraphs: [{ ...textParagraph }, { ...rubyParagraph }] }, true],
+  ['Title', { ...episode, title: '別の題' }, true],
+  ['AnotherSite', { ...episode, site: 'narou' }, true],
   [
     'ChangedText',
     {
@@ -60,7 +63,6 @@ const variants: Array<[string, Episode, boolean]> = [
     { ...episode, paragraphs: [{ id: '202:9', parts: textParagraph.parts }, rubyParagraph] },
     false,
   ],
-  ['Title', { ...episode, title: '別の題' }, true],
 ];
 
 // TR-28: the fingerprint is stable for one source and changes with the body.
