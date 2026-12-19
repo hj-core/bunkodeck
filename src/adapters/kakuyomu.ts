@@ -1,5 +1,6 @@
 import type { SiteAdapter } from '@/domain/ports';
-import type { Episode, Paragraph, ParagraphPart } from '@/domain/types';
+import type { Episode, Paragraph } from '@/domain/types';
+import { readParagraphParts } from './paragraphs';
 
 /** The work and episode IDs of a Kakuyomu episode URL. */
 export interface EpisodeUrl {
@@ -56,94 +57,13 @@ function readTitle(document: Document): string {
   return '';
 }
 
-/** Reads the base text of a ruby element, outside rt and rp. */
-function baseText(node: Node): string {
-  let text = '';
-  for (const child of node.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      text += child.textContent ?? '';
-    } else if (child instanceof Element && child.tagName !== 'RT' && child.tagName !== 'RP') {
-      text += baseText(child);
-    }
-  }
-  return text;
-}
-
-/** Reads a ruby element as a ruby part, or its base as text when there is no reading. */
-function readRuby(element: Element): ParagraphPart {
-  const reading = [...element.querySelectorAll('rt')]
-    .map((rt) => rt.textContent ?? '')
-    .join('')
-    .trim();
-  const base = baseText(element).trim();
-  return reading === '' ? { kind: 'text', text: base } : { kind: 'ruby', base, reading };
-}
-
-/** Yields the parts of one element. */
-function* collectElement(element: Element): Generator<ParagraphPart> {
-  switch (element.tagName) {
-    case 'RT':
-    case 'RP':
-    case 'SCRIPT':
-    case 'STYLE':
-      return;
-    case 'BR':
-      yield { kind: 'text', text: '\n' };
-      return;
-    case 'RUBY':
-      yield readRuby(element);
-      return;
-    default:
-      yield* collectParts(element);
-  }
-}
-
-/** Yields the raw parts of a node, in document order. */
-function* collectParts(node: Node): Generator<ParagraphPart> {
-  for (const child of node.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      const text = child.textContent ?? '';
-      if (text.trim() !== '') {
-        yield { kind: 'text', text };
-      }
-    } else if (child instanceof Element) {
-      yield* collectElement(child);
-    }
-  }
-}
-
-/** Merges adjacent text, trims each run and drops empty runs. */
-function mergeText(parts: Iterable<ParagraphPart>): ParagraphPart[] {
-  const merged: ParagraphPart[] = [];
-  const run: string[] = [];
-
-  const flush = () => {
-    const text = run.join('').trim();
-    if (text !== '') {
-      merged.push({ kind: 'text', text });
-    }
-    run.length = 0;
-  };
-
-  for (const part of parts) {
-    if (part.kind === 'text') {
-      run.push(part.text);
-    } else {
-      flush();
-      merged.push(part);
-    }
-  }
-  flush();
-  return merged;
-}
-
 /** Reads the body paragraphs, keeping the document index. */
 function readParagraphs(document: Document, episodeId: string): Paragraph[] {
   const paragraphs: Paragraph[] = [];
   document.querySelectorAll(SELECTORS.bodyParagraph).forEach((node, index) => {
     paragraphs.push({
       id: `${episodeId}:${index}`,
-      parts: mergeText(collectParts(node)),
+      parts: readParagraphParts(node),
     });
   });
   return paragraphs;
