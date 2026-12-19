@@ -1,11 +1,5 @@
 /** The providers the extension supports, in support order. */
-export const PROVIDER_IDS = [
-  'opencode-go',
-  'opencode-zen',
-  'gemini',
-  'openai',
-  'anthropic',
-] as const;
+export const PROVIDER_IDS = ['opencode-go', 'opencode-zen', 'gemini'] as const;
 
 /** The providers the extension supports, in support order. */
 export type ProviderId = (typeof PROVIDER_IDS)[number];

@@ -36,7 +36,7 @@ const stored = {
   episodeId: 'e1',
   sourceFingerprint: 'a1b2c3d4e5f60718',
   paragraphs: [paragraph],
-  translatedBy: { provider: 'openai', model: 'm1' },
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
   updatedAtMs: 1,
 } as const;
 
@@ -77,7 +77,12 @@ test('TestSettingsSchema_NoActiveModel_Parsed_Kept', () => {
 
 const invalidSettings: Array<[string, unknown]> = [
   ['UnknownProvider', { ...settings, activeModel: { provider: 'unknown', model: 'm1' } }],
-  ['EmptyModel', { ...settings, activeModel: { provider: 'openai', model: '' } }],
+  ['RemovedProviderOpenAI', { ...settings, activeModel: { provider: 'openai', model: 'm1' } }],
+  [
+    'RemovedProviderAnthropic',
+    { ...settings, activeModel: { provider: 'anthropic', model: 'm1' } },
+  ],
+  ['EmptyModel', { ...settings, activeModel: { provider: 'opencode-go', model: '' } }],
   ['WrongVersion', { ...settings, version: 2 }],
 ];
 
@@ -146,7 +151,7 @@ test.each(invalidTranslations)('TestStoredTranslationSchema_%s_Parsed_Rejected',
 // TR-26: a checkpoint keeps its provider and model.
 test('TestCheckpointSchema_ValidRecord_Parsed_KeepsProviderAndModel', () => {
   const parsed = CheckpointSchema.parse(stored);
-  expect(parsed.translatedBy.provider).toBe('openai');
+  expect(parsed.translatedBy.provider).toBe('opencode-go');
   expect(parsed.translatedBy.model).toBe('m1');
 });
 

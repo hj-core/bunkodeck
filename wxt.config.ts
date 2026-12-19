@@ -18,8 +18,6 @@ export default defineConfig({
       'https://novel18.syosetu.com/*',
       'https://opencode.ai/*',
       'https://generativelanguage.googleapis.com/*',
-      'https://api.openai.com/*',
-      'https://api.anthropic.com/*',
     ],
   },
 });

@@ -72,11 +72,11 @@ test('TestModelKey_Choice_Written_Parsed', () => {
 
 // D-4: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
-  const hints = { 'opencode-go': hint(true), openai: hint(false), anthropic: hint(true) };
-  const lists = { 'opencode-go': ['m1'], anthropic: ['c1', 'c2'], openai: ['g1'] };
-  expect(mergedModels(['opencode-go', 'openai', 'anthropic'], hints, lists)).toEqual([
+  const hints = { 'opencode-go': hint(true), 'opencode-zen': hint(false), gemini: hint(true) };
+  const lists = { 'opencode-go': ['m1'], gemini: ['c1', 'c2'], 'opencode-zen': ['g1'] };
+  expect(mergedModels(['opencode-go', 'opencode-zen', 'gemini'], hints, lists)).toEqual([
     { provider: 'opencode-go', models: ['m1'] },
-    { provider: 'anthropic', models: ['c1', 'c2'] },
+    { provider: 'gemini', models: ['c1', 'c2'] },
   ]);
   expect(mergedModels(['opencode-go'], hints, {})).toEqual([]);
 });
@@ -89,9 +89,9 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
   expect(modelOptions(groups, { provider: 'opencode-go', model: 'm2' })).toEqual([
     { provider: 'opencode-go', models: ['m2', 'm1'] },
   ]);
-  expect(modelOptions(groups, { provider: 'openai', model: 'g1' })).toEqual([
+  expect(modelOptions(groups, { provider: 'opencode-zen', model: 'g1' })).toEqual([
     ...groups,
-    { provider: 'openai', models: ['g1'] },
+    { provider: 'opencode-zen', models: ['g1'] },
   ]);
 });
 
@@ -144,9 +144,9 @@ test('TestWithDefaultModel_Model_Read_Default', () => {
     activeModel: { provider: 'opencode-go', model: 'm1' },
     view: 'translation',
   };
-  expect(withDefaultModel(current, 'openai', 'g1')).toEqual({
+  expect(withDefaultModel(current, 'opencode-zen', 'g1')).toEqual({
     ...current,
-    activeModel: { provider: 'openai', model: 'g1' },
+    activeModel: { provider: 'opencode-zen', model: 'g1' },
   });
 });
 
@@ -161,6 +161,6 @@ test('TestWithInitialView_View_Read_Initial', () => {
 test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
   const active: ModelChoice = { provider: 'opencode-go', model: 'm1' };
   expect(withoutModelOfDeletedKey(active, 'opencode-go')).toEqual({ activeModel: null });
-  expect(withoutModelOfDeletedKey(active, 'openai')).toBeNull();
+  expect(withoutModelOfDeletedKey(active, 'opencode-zen')).toBeNull();
   expect(withoutModelOfDeletedKey(null, 'opencode-go')).toBeNull();
 });

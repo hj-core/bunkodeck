@@ -19,7 +19,7 @@ test('TestAPIKeyRecordKey_Provider_Computed_Prefixed', () => {
 
 // TR-22: a key hint is stored under its provider.
 test('TestKeyHintRecordKey_Provider_Computed_Prefixed', () => {
-  expect(keyHintRecordKey('openai')).toBe('keyHint:openai');
+  expect(keyHintRecordKey('opencode-zen')).toBe('keyHint:opencode-zen');
 });
 
 // TR-22: the catalog prefix is the literal the key is built from.

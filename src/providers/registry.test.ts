@@ -71,7 +71,7 @@ test('TestProviderGatewayListModels_MissingKeyOrAdapter_Fetched_Empty', async ()
     return Promise.resolve(response());
   };
   await expect(gateway(fetch, [], null).listModels('opencode-go')).resolves.toEqual([]);
-  await expect(gateway(fetch).listModels('openai')).resolves.toEqual([]);
+  await expect(gateway(fetch).listModels('gemini')).resolves.toEqual([]);
   expect(calls).toBe(0);
 });
 
@@ -100,7 +100,7 @@ test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   };
   const providers = gateway(fetch);
   await providers.listModels('opencode-go');
-  providers.clearModels('openai');
+  providers.clearModels('gemini');
   await providers.listModels('opencode-go');
   expect(calls).toBe(1);
 });
@@ -285,7 +285,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   await expect(
     gateway(fetch).translate({
       requestId: 'r1',
-      model: { provider: 'openai', model: 'm1' },
+      model: { provider: 'gemini', model: 'm1' },
       messages,
     }),
   ).rejects.toMatchObject({ code: 'provider' });

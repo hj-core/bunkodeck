@@ -13,7 +13,7 @@ import { handleMessage } from './handlers';
 
 const settings: Settings = {
   version: 1,
-  activeModel: { provider: 'openai', model: 'm1' },
+  activeModel: { provider: 'opencode-zen', model: 'm1' },
   view: 'bilingual',
 };
 
@@ -35,7 +35,7 @@ const translation: StoredTranslation = {
   episodeId: '202',
   sourceFingerprint: 'a1b2c3d4e5f60718',
   paragraphs: [{ id: '202:0', text: '訳文' }],
-  translatedBy: { provider: 'openai', model: 'm1' },
+  translatedBy: { provider: 'opencode-zen', model: 'm1' },
   updatedAtMs: 1,
 };
 
@@ -165,8 +165,11 @@ test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
 // TR-06, TR-24: a key save routes, and the hint reply never carries the key.
 test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
   const messageDeps = deps();
-  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
-  const reply = await handleMessage({ type: 'readKeyHint', provider: 'openai' }, messageDeps);
+  await handleMessage(
+    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
+    messageDeps,
+  );
+  const reply = await handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, messageDeps);
   expect(reply).toEqual({
     type: 'keyHint',
     hint: { version: 1, present: true, last4: '1234' },
@@ -176,24 +179,31 @@ test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
 
 // TR-24: a corrupt hint is healed from the key record in the worker.
 test('TestHandleMessage_ReadKeyHint_CorruptHint_Healed', async () => {
-  const area = memoryArea({ 'key:openai': 'sk-secret-1234', 'keyHint:openai': { version: 1 } });
+  const area = memoryArea({
+    'key:opencode-zen': 'sk-secret-1234',
+    'keyHint:opencode-zen': { version: 1 },
+  });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'openai' }, deps(area)),
+    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, deps(area)),
   ).resolves.toEqual({
     type: 'keyHint',
     hint: { version: 1, present: true, last4: '1234' },
   });
-  expect(area.values.get('keyHint:openai')).toEqual({ version: 1, present: true, last4: '1234' });
+  expect(area.values.get('keyHint:opencode-zen')).toEqual({
+    version: 1,
+    present: true,
+    last4: '1234',
+  });
 });
 
 // TR-44: a corrupt key record returns the storage failure with its record.
 test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
-  const area = memoryArea({ 'key:openai': 42, 'keyHint:openai': { version: 1 } });
+  const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'openai' }, deps(area)),
+    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, deps(area)),
   ).resolves.toEqual({
     type: 'storageError',
-    failure: { code: 'corrupt', recordKey: 'key:openai', detail: 'value: invalid_type' },
+    failure: { code: 'corrupt', recordKey: 'key:opencode-zen', detail: 'value: invalid_type' },
   });
 });
 
@@ -213,7 +223,7 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
   messageDeps.providers = {
     ...messageDeps.providers,
     translate: () =>
-      Promise.reject(new StorageError('corrupt', 'key:openai', 'corrupt stored value')),
+      Promise.reject(new StorageError('corrupt', 'key:opencode-zen', 'corrupt stored value')),
   };
   await expect(
     handleMessage(
@@ -227,7 +237,7 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
     ),
   ).resolves.toEqual({
     type: 'storageError',
-    failure: { code: 'corrupt', recordKey: 'key:openai', detail: null },
+    failure: { code: 'corrupt', recordKey: 'key:opencode-zen', detail: null },
   });
 });
 
@@ -235,9 +245,12 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
 test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   const area = memoryArea();
   const messageDeps = deps(area);
-  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
+  await handleMessage(
+    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
+    messageDeps,
+  );
   await expect(
-    handleMessage({ type: 'deleteKey', provider: 'openai' }, messageDeps),
+    handleMessage({ type: 'deleteKey', provider: 'opencode-zen' }, messageDeps),
   ).resolves.toEqual({ type: 'ack' });
   expect([...area.values.keys()]).toEqual([]);
 });
@@ -245,9 +258,12 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
 // TR-21: a key save or delete drops the cached model list.
 test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   const messageDeps = deps();
-  await handleMessage({ type: 'saveKey', provider: 'openai', key: 'sk-secret-1234' }, messageDeps);
-  await handleMessage({ type: 'deleteKey', provider: 'openai' }, messageDeps);
-  expect(messageDeps.modelClears).toEqual(['openai', 'openai']);
+  await handleMessage(
+    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
+    messageDeps,
+  );
+  await handleMessage({ type: 'deleteKey', provider: 'opencode-zen' }, messageDeps);
+  expect(messageDeps.modelClears).toEqual(['opencode-zen', 'opencode-zen']);
 });
 
 // TR-06, TR-25: a catalog read routes to the store.
@@ -345,9 +361,9 @@ test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
 test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   const messageDeps = deps();
   await expect(
-    handleMessage({ type: 'listModels', provider: 'openai' }, messageDeps),
+    handleMessage({ type: 'listModels', provider: 'opencode-zen' }, messageDeps),
   ).resolves.toEqual({ type: 'models', models: ['m1', 'm2'] });
-  expect(messageDeps.modelCalls).toEqual(['openai']);
+  expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
 // TR-38: opening the options page routes to the worker.

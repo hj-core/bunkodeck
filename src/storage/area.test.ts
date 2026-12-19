@@ -129,9 +129,9 @@ test('TestChromeStorageArea_SetOneItem_Rejected_RecordIsKey', async () => {
 // TR-44: a failed many-item write names every key it targeted.
 test('TestChromeStorageArea_SetTwoItems_Rejected_RecordIsKeys', async () => {
   const failure: unknown = await chromeStorageArea(failingLocal('set', new Error('boom')))
-    .set({ 'key:openai': 'sk', 'keyHint:openai': {} })
+    .set({ 'key:opencode-zen': 'sk', 'keyHint:opencode-zen': {} })
     .catch((reason: unknown) => reason);
-  expect((failure as StorageError).recordKey).toBe('key:openai, keyHint:openai');
+  expect((failure as StorageError).recordKey).toBe('key:opencode-zen, keyHint:opencode-zen');
 });
 
 // TR-44: a failed remove names every key it targeted.

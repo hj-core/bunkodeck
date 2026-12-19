@@ -16,7 +16,7 @@ const record: StoredTranslation = {
   episodeId: '202',
   sourceFingerprint: fingerprint,
   paragraphs: [{ id: '202:0', text: '訳文' }],
-  translatedBy: { provider: 'openai', model: 'm1' },
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
   updatedAtMs: 1000,
 };
 
@@ -26,7 +26,7 @@ const checkpoint: Checkpoint = record;
 
 const unknownCheckpoint: Checkpoint = unknownRecord;
 
-const activeModel: ModelChoice = { provider: 'openai', model: 'm1' };
+const activeModel: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
 const lookupCases: Array<[string, StoredTranslationDecisionInput, StoredTranslationDecision]> = [
   ['NullRecord', { record: null, sourceFingerprint: fingerprint }, { kind: 'miss' }],
@@ -60,7 +60,7 @@ const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | nu
     'ProviderMismatch',
     {
       checkpoint,
-      activeModel: { provider: 'anthropic', model: 'm1' },
+      activeModel: { provider: 'opencode-zen', model: 'm1' },
       sourceFingerprint: fingerprint,
     },
     null,
@@ -69,7 +69,7 @@ const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | nu
     'ModelMismatch',
     {
       checkpoint,
-      activeModel: { provider: 'openai', model: 'm2' },
+      activeModel: { provider: 'opencode-go', model: 'm2' },
       sourceFingerprint: fingerprint,
     },
     null,

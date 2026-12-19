@@ -33,9 +33,9 @@ const requests: Array<[string, unknown]> = [
     'SaveSettings',
     { type: 'saveSettings', settings: { version: 1, activeModel: null, view: 'bilingual' } },
   ],
-  ['SaveKey', { type: 'saveKey', provider: 'openai', key: 'sk-test' }],
-  ['DeleteKey', { type: 'deleteKey', provider: 'openai' }],
-  ['ReadKeyHint', { type: 'readKeyHint', provider: 'openai' }],
+  ['SaveKey', { type: 'saveKey', provider: 'opencode-zen', key: 'sk-test' }],
+  ['DeleteKey', { type: 'deleteKey', provider: 'opencode-zen' }],
+  ['ReadKeyHint', { type: 'readKeyHint', provider: 'opencode-zen' }],
   ['ReadCatalog', { type: 'readCatalog', site: 'kakuyomu', workId: '101' }],
   ['SalvageCatalog', { type: 'salvageCatalog', site: 'narou', workId: 'n1234ab' }],
   ['ListCatalogs', { type: 'listCatalogs' }],
@@ -45,7 +45,7 @@ const requests: Array<[string, unknown]> = [
   ['ClearTranslationsCutoff', { type: 'clearTranslations', cutoff: 1000 }],
   ['ReadStorageUsage', { type: 'readStorageUsage' }],
   ['ListProviders', { type: 'listProviders' }],
-  ['ListModels', { type: 'listModels', provider: 'openai' }],
+  ['ListModels', { type: 'listModels', provider: 'opencode-zen' }],
   ['OpenOptions', { type: 'openOptions' }],
   ['SetBadge', { type: 'setBadge', state: 'stale' }],
 ];
@@ -60,7 +60,7 @@ const invalidRequests: Array<[string, unknown]> = [
   ['MissingWorkID', { type: 'readCatalog', site: 'kakuyomu' }],
   ['UnknownSite', { type: 'readCatalog', site: 'unknown', workId: '101' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
-  ['ShortKey', { type: 'saveKey', provider: 'openai', key: 'abc' }],
+  ['ShortKey', { type: 'saveKey', provider: 'opencode-zen', key: 'abc' }],
   [
     'EmptyMessages',
     {
@@ -107,7 +107,7 @@ const replies: Array<[string, unknown]> = [
   ],
   ['Catalogs', { type: 'catalogs', catalogs: [catalog] }],
   ['StorageUsage', { type: 'storageUsage', usedBytes: 0, allowedBytes: 10485760 }],
-  ['Providers', { type: 'providers', providers: ['openai'] }],
+  ['Providers', { type: 'providers', providers: ['opencode-zen'] }],
   ['Models', { type: 'models', models: ['m1'] }],
   ['Ack', { type: 'ack' }],
 ];
