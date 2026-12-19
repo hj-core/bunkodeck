@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { episodeBody, episodeParagraphs, kakuyomuAdapter } from '@/adapters/kakuyomu';
+import { findSiteAdapter } from '@/adapters/registry';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession, matchesWatch } from '@/content/session';
 import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
@@ -10,12 +10,21 @@ import { createEpisodeStore } from '@/storage/episodes';
 import { createSettingsStore } from '@/storage/settings';
 
 export default defineContentScript({
-  matches: ['https://kakuyomu.jp/works/*/episodes/*'],
+  matches: [
+    'https://kakuyomu.jp/works/*/episodes/*',
+    'https://ncode.syosetu.com/*',
+    'https://novel18.syosetu.com/*',
+  ],
   async main() {
-    if (!kakuyomuAdapter.match(location.href)) {
+    const entry = findSiteAdapter(location.href);
+    if (entry === null) {
       return;
     }
-    const episode = kakuyomuAdapter.parse(document);
+    const body = entry.body(document);
+    if (body === null) {
+      return;
+    }
+    const episode = entry.adapter.parse(document);
     const area = chromeStorageArea(browser.storage.local);
     const stores = {
       settings: createSettingsStore(area),
@@ -41,10 +50,10 @@ export default defineContentScript({
         return WorkerReplySchema.parse(reply);
       },
     });
-    const paragraphs = episodeParagraphs(document);
+    const paragraphs = entry.paragraphs(document);
     const inPage = createInPageTranslation({
       host: (id) => paragraphs[Number(id.slice(id.lastIndexOf(':') + 1))] ?? null,
-      body: episodeBody(document),
+      body,
       initialView: session.initialView,
     });
     session.attach(inPage);

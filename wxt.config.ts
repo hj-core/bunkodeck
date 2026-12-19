@@ -14,6 +14,8 @@ export default defineConfig({
     permissions: ['storage'],
     host_permissions: [
       'https://kakuyomu.jp/*',
+      'https://ncode.syosetu.com/*',
+      'https://novel18.syosetu.com/*',
       'https://opencode.ai/*',
       'https://generativelanguage.googleapis.com/*',
       'https://api.openai.com/*',

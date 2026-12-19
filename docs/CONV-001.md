@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.6 |
+| Version | 1.7 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
-| Last Updated | 2026-12-17 |
+| Last Updated | 2026-12-19 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -65,7 +65,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 - The gate is `pnpm biome check .`, `pnpm check:svelte`, `pnpm exec tsc --noEmit`, `pnpm exec svelte-check --tsconfig ./tsconfig.json`, `pnpm test` and `pnpm test:e2e`. The `check` package script runs the same commands.
 - `pnpm test` runs the Vitest unit suite. `pnpm test:e2e` runs the Playwright extension suite.
 - A unit test is next to its source as `<module>.test.ts`. An end-to-end test lives in `e2e/`.
-- The Playwright suite builds the extension, loads it into a persistent Chromium profile (the Playwright browser; the extension targets Chrome) and routes Kakuyomu to a local fixture. A mock provider is added when a provider call exists. No test calls a real provider.
+- The Playwright suite builds the extension, loads it into a persistent Chromium profile (the Playwright browser; the extension targets Chrome) and routes Kakuyomu and 小説家になろう to local fixtures. A mock provider is added when a provider call exists. No test calls a real provider.
 - Test data is synthetic. A real novel episode is never committed (AGENTS.md §4.3).
 - In Vitest and Playwright, the string passed to `test` or `it` carries the `Test<Subject>_<Given>_<When>_<Then>` form of AGENTS.md §4.1.
 
