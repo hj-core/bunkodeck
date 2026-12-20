@@ -88,6 +88,29 @@ export interface KeyHint {
   last4: string;
 }
 
+/** The number of trailing key characters a hint keeps. */
+export const KEY_HINT_LAST4_LENGTH = 4;
+
+/**
+ * The hint of a key: the absent hint for null, otherwise present with its last
+ * 4 characters, which is empty when the key is shorter.
+ */
+export function keyHintOf(key: string | null): KeyHint {
+  if (key === null) {
+    return { version: KEY_HINT_RECORD_VERSION, present: false, last4: '' };
+  }
+  return {
+    version: KEY_HINT_RECORD_VERSION,
+    present: true,
+    last4: key.length >= KEY_HINT_LAST4_LENGTH ? key.slice(-KEY_HINT_LAST4_LENGTH) : '',
+  };
+}
+
+/** Whether a hint has the record shape: exactly 4 characters when present, none when absent. */
+export function isValidKeyHint(hint: KeyHint): boolean {
+  return hint.present ? hint.last4.length === KEY_HINT_LAST4_LENGTH : hint.last4 === '';
+}
+
 // The port
 
 /**

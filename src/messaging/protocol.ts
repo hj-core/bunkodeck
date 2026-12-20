@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import { PROVIDER_IDS } from '@/domain/provider';
-import { VIEW_MODES } from '@/domain/settings';
+import { KEY_HINT_LAST4_LENGTH, VIEW_MODES } from '@/domain/settings';
 import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
 import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/translation';
 import {
@@ -93,7 +93,7 @@ export const SaveSettingsRequestSchema = z.object({
 export const SaveKeyRequestSchema = z.object({
   type: z.literal('saveKey'),
   provider: ProviderSchema,
-  key: z.string().min(4),
+  key: z.string().min(KEY_HINT_LAST4_LENGTH),
 });
 
 export const DeleteKeyRequestSchema = z.object({

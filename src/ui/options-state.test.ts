@@ -16,7 +16,7 @@ function hint(present: boolean): KeyHint {
   return { version: 1, present, last4: present ? '1234' : '' };
 }
 
-// TR-06: a key draft needs at least 4 characters after trimming.
+// TR-24: a key draft needs at least 4 characters after trimming.
 test('TestIsKeyValid_Drafts_Checked_Valid', () => {
   expect(isKeyValid('')).toBe(false);
   expect(isKeyValid('abc')).toBe(false);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
 import {
+  isValidKeyHint,
   KEY_HINT_RECORD_VERSION,
   type KeyHint,
   SETTINGS_RECORD_VERSION,
@@ -100,6 +101,6 @@ export const KeyHintSchema: z.ZodType<KeyHint> = z
     present: z.boolean(),
     last4: z.string(),
   })
-  .refine((hint) => (hint.present ? hint.last4.length === 4 : hint.last4 === ''), {
+  .refine(isValidKeyHint, {
     message: 'last4 holds exactly 4 characters when a key is present, and is empty otherwise',
   });

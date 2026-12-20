@@ -1,5 +1,5 @@
 import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
-import type { KeyHint } from '@/domain/settings';
+import { isValidKeyHint, type KeyHint, keyHintOf } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function attempted(run: () => Promise<void>): Promise<void> {
@@ -17,9 +17,9 @@ export function keyToWrite(draft: string): string {
   return draft.trim();
 }
 
-/** Whether a key draft can be written: at least 4 characters after trimming (TR-06). */
+/** Whether a key draft can be written: long enough for the hint of TR-24. */
 export function isKeyValid(draft: string): boolean {
-  return keyToWrite(draft).length >= 4;
+  return isValidKeyHint(keyHintOf(keyToWrite(draft)));
 }
 
 /** The masked value shown for a saved key: dots and its last 4 characters (FR-KEY-02). */

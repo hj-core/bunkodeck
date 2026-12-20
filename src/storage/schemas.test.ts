@@ -212,6 +212,7 @@ test('TestKeyHintSchema_LongLast4_Parsed_Rejected', () => {
 const invalidHints: Array<[string, unknown]> = [
   ['AbsentWithLast4', { version: 1, present: false, last4: 'abcd' }],
   ['WrongVersion', { version: 2, present: true, last4: 'abcd' }],
+  ['ShortPresent', { version: 1, present: true, last4: 'abc' }],
 ];
 
 // TR-23, TR-24: each invalid hint case is rejected.

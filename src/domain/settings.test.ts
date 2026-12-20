@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_TRANSLATION_STYLE,
+  isValidKeyHint,
   type KeyHint,
+  keyHintOf,
   mergeSettings,
   type Settings,
   withDefaultModel,
@@ -126,3 +128,31 @@ test('TestWithoutUnbackedModel_KeylessActive_Read_Cleared', () => {
 test('TestDefaultSettings_NoRecord_Read_ShippedText', () => {
   expect(DEFAULT_SETTINGS.defaultStyle).toBe(DEFAULT_TRANSLATION_STYLE);
 });
+
+const hintCases: Array<[string, string | null, KeyHint]> = [
+  ['Absent', null, { version: 1, present: false, last4: '' }],
+  ['Key', 'sk-secret-1234', { version: 1, present: true, last4: '1234' }],
+  ['ShortKey', 'abc', { version: 1, present: true, last4: '' }],
+  ['EmptyKey', '', { version: 1, present: true, last4: '' }],
+];
+
+// TR-24: no key gives the absent hint, and a key keeps its last 4 characters.
+test.each(hintCases)('TestKeyHintOf_%s_Read_Hint', (_case, key, expected) => {
+  expect(keyHintOf(key)).toEqual(expected);
+});
+
+const hintShapeCases: Array<[string, KeyHint, boolean]> = [
+  ['Absent', { version: 1, present: false, last4: '' }, true],
+  ['Present', { version: 1, present: true, last4: '1234' }, true],
+  ['ShortLast4', { version: 1, present: true, last4: 'abc' }, false],
+  ['LongLast4', { version: 1, present: true, last4: 'abcde' }, false],
+  ['AbsentWithLast4', { version: 1, present: false, last4: '1234' }, false],
+];
+
+// TR-24: a hint is present with exactly 4 characters, or absent with none.
+test.each(hintShapeCases)(
+  'TestIsValidKeyHint_%s_Checked_MatchesShape',
+  (_case, value, expected) => {
+    expect(isValidKeyHint(value)).toBe(expected);
+  },
+);
