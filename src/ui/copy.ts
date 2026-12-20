@@ -8,6 +8,8 @@ export const copy = {
   bilingual: '雙語', // C-03
   translationOnly: '僅譯文', // C-04
   originalOnly: '僅原文', // C-05
+  exportHtml: '匯出 HTML', // C-06
+  exportMarkdown: '匯出 Markdown', // C-07
   settings: '設定', // C-08
   apiKey: 'API 金鑰', // C-09
   clearTranslations: '清除翻譯', // C-11
@@ -15,6 +17,7 @@ export const copy = {
   invalidKey: 'API 金鑰無效。', // C-13
   requestLimit: '已達請求上限，請稍後再試。', // C-14
   unsupportedPage: '不支援此頁面。', // C-15
+  personalUse: '匯出內容僅供個人閱讀使用。', // C-16
   progress: '翻譯進度 {done}/{total}', // C-17
   save: '儲存', // C-18
   cancel: '取消', // C-19
