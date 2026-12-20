@@ -1,5 +1,5 @@
-import type { SiteAdapter } from '@/domain/ports';
-import type { Episode, Paragraph } from '@/domain/types';
+import type { SiteAdapter } from '@/domain/site';
+import type { Episode, Paragraph } from '@/domain/translation';
 import { readParagraphParts } from './paragraphs';
 
 /** The work and episode IDs of a Narou URL. */

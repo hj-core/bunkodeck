@@ -1,4 +1,4 @@
-import type { Paragraph } from '@/domain/types';
+import type { Paragraph } from '@/domain/translation';
 
 /** The character budget of one batch (TR-13). */
 export const BATCH_BUDGET = 1200;

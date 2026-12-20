@@ -1,36 +1,3 @@
-/** The failure kinds the extension reports to the user, in reporting order. */
-export const TRANSLATION_ERROR_CODES = [
-  'invalid-key',
-  'rate-limit',
-  'timeout',
-  'refused',
-  'bad-request',
-  'provider',
-] as const;
-
-/** The failure kinds the extension reports to the user. */
-export type TranslationErrorCode = (typeof TRANSLATION_ERROR_CODES)[number];
-
-/** The options of a TranslationError: the cause and the provider's retry delay. */
-export interface TranslationErrorOptions extends ErrorOptions {
-  /** The delay the provider asked for, in milliseconds. */
-  retryAfterMs?: number;
-}
-
-/** A translation failure with a stable code. */
-export class TranslationError extends Error {
-  readonly code: TranslationErrorCode;
-  /** The delay the provider asked for, in milliseconds, or undefined. */
-  readonly retryAfterMs: number | undefined;
-
-  constructor(code: TranslationErrorCode, message: string, options?: TranslationErrorOptions) {
-    super(message, options);
-    this.name = 'TranslationError';
-    this.code = code;
-    this.retryAfterMs = options?.retryAfterMs;
-  }
-}
-
 /** The failure kinds of a storage operation, in reporting order. */
 export const STORAGE_ERROR_CODES = ['unavailable', 'quota', 'corrupt', 'unknown'] as const;
 
@@ -79,4 +46,15 @@ export class StorageError extends Error {
   get detail(): string | null {
     return this.failure.detail;
   }
+}
+
+/** The local storage usage in bytes. */
+export interface StorageUsage {
+  usedBytes: number;
+  allowedBytes: number;
+}
+
+/** Reads the local storage usage for the storage section (TR-49). */
+export interface StorageUsageStore {
+  read(): Promise<StorageUsage>;
 }

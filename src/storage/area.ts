@@ -1,4 +1,4 @@
-import { StorageError } from '@/domain/errors';
+import { StorageError } from '@/domain/storage';
 
 /**
  * The `chrome.storage.local` methods the area wraps. It mirrors the platform

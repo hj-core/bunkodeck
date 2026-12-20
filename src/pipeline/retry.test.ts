@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { TranslationError } from '@/domain/errors';
+import { TranslationError } from '@/domain/translation';
 import { withRetry } from './retry';
 
 /** A sleep that records each delay. */

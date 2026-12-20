@@ -1,5 +1,4 @@
-import type { Provider } from '@/domain/ports';
-import type { ProviderId } from '@/domain/types';
+import type { Provider, ProviderId } from '@/domain/provider';
 
 /** The fetch function a provider uses; a test injects a fake. */
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

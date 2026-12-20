@@ -1,11 +1,6 @@
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
-import {
-  type KeyHint,
-  type ModelChoice,
-  PROVIDER_IDS,
-  type ProviderId,
-  type Settings,
-} from '@/domain/types';
+import { type ModelChoice, PROVIDER_IDS, type ProviderId } from '@/domain/provider';
+import type { KeyHint, Settings } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function attempted(run: () => Promise<void>): Promise<void> {

@@ -1,4 +1,4 @@
-import type { TranslationErrorCode } from '@/domain/errors';
+import type { TranslationErrorCode } from '@/domain/translation';
 import type { RunState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
 import { failureMessage } from './storage-section';

@@ -1,4 +1,4 @@
-import { TranslationError } from '@/domain/errors';
+import { TranslationError } from '@/domain/translation';
 
 /** The options of one retried operation. */
 export interface RetryOptions {

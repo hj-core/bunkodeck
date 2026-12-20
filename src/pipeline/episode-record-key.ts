@@ -1,4 +1,5 @@
-import type { ProviderId, SiteId } from '@/domain/types';
+import type { ProviderId } from '@/domain/provider';
+import type { SiteId } from '@/domain/site';
 
 /**
  * The two records kept per translated episode: the completed translation, and

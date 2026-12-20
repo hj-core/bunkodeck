@@ -1,3 +1,46 @@
+import type { ModelChoice, ProviderId } from './provider';
+
+/** The schema version of the settings record. */
+export type SettingsRecordVersion = 2;
+
+/** The schema version of the key-hint record. */
+export type KeyHintRecordVersion = 1;
+
+/**
+ * The extension-wide settings: the active provider and model, or null, the
+ * default translation style, and the view mode.
+ */
+export interface Settings {
+  version: SettingsRecordVersion;
+  view: 'bilingual' | 'translation' | 'original';
+  activeModel: ModelChoice | null;
+  /** The style a catalog with none inherits, or null (FR-CAT-06). */
+  defaultStyle: string | null;
+}
+
+/** The non-secret summary of a saved API key. */
+export interface KeyHint {
+  version: KeyHintRecordVersion;
+  present: boolean;
+  last4: string;
+}
+
+/**
+ * Reads and writes settings, writes and deletes API keys, and reads the key hint.
+ * Only the service worker's storage implementation reads a full key; this port exposes the hint.
+ * @throws {StorageError} when the storage operation fails.
+ */
+export interface SettingsStore {
+  /** Returns the stored settings, or null when none are stored. */
+  read(): Promise<Settings | null>;
+  write(settings: Settings): Promise<void>;
+  writeKey(provider: ProviderId, key: string): Promise<void>;
+  deleteKey(provider: ProviderId): Promise<void>;
+  readKeyHint(provider: ProviderId): Promise<KeyHint>;
+  /** Derives the hint from the key record and writes it back, best effort; the worker only. */
+  healKeyHint(provider: ProviderId): Promise<KeyHint>;
+}
+
 /**
  * The translation style shipped as the default: a catalog with no style
  * inherits it, and the reset control restores it (FR-CAT-06).

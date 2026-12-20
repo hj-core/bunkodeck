@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { z } from 'zod';
-import { StorageError } from '@/domain/errors';
+import { StorageError } from '@/domain/storage';
 import { parseStored } from './record';
 
 // TR-44: a valid value is returned parsed.

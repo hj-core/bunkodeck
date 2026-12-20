@@ -1,4 +1,4 @@
-import type { ParagraphPart } from '@/domain/types';
+import type { ParagraphPart } from '@/domain/translation';
 
 /** Reads the base text of a ruby element, outside rt and rp. */
 function rubyBaseText(node: Node): string {

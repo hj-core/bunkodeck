@@ -1,4 +1,4 @@
-import type { SiteAdapter } from '@/domain/ports';
+import type { SiteAdapter } from '@/domain/site';
 import {
   kakuyomuAdapter,
   episodeBody as kakuyomuBody,

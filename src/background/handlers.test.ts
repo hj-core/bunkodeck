@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
-import { StorageError, TranslationError } from '@/domain/errors';
-import type { Catalog, Settings, StoredTranslation } from '@/domain/types';
+import type { Catalog } from '@/domain/catalog';
+import type { Settings } from '@/domain/settings';
+import { StorageError } from '@/domain/storage';
+import type { StoredTranslation } from '@/domain/translation';
+import { TranslationError } from '@/domain/translation';
 import { OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from '@/providers/opencode';
 import type { ProviderGateway } from '@/providers/registry';
 import { createCatalogStore } from '@/storage/catalogs';

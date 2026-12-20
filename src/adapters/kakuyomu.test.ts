@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
-import type { ParagraphPart } from '@/domain/types';
+import type { ParagraphPart } from '@/domain/translation';
 import { episodeBody, episodeParagraphs, kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';

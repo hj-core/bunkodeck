@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Catalog, SiteId, TermPair } from '@/domain/types';
+  import type { Catalog, TermPair } from '@/domain/catalog';
+  import type { SiteId } from '@/domain/site';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
     addedTerm,

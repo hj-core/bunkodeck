@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { StorageFailure } from '@/domain/errors';
+import type { StorageFailure } from '@/domain/storage';
 import { failureMessage, formatBytes, storageRanges, usageText } from './storage-section';
 
 const HOUR = 60 * 60 * 1000;

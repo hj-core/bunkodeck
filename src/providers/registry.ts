@@ -1,6 +1,5 @@
-import { TranslationError } from '@/domain/errors';
-import type { ProviderMessage, ProviderReply } from '@/domain/ports';
-import type { ModelChoice, ProviderId } from '@/domain/types';
+import type { ModelChoice, ProviderId, ProviderMessage, ProviderReply } from '@/domain/provider';
+import { TranslationError } from '@/domain/translation';
 import { withRetry } from '@/pipeline/retry';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';

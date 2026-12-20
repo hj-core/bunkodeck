@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Paragraph } from '@/domain/types';
+import type { Paragraph } from '@/domain/translation';
 import { batchUnits, paragraphLength, precedingWithin } from './batch';
 import { renderParagraph } from './prompt';
 

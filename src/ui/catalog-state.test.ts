@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Catalog, SiteId } from '@/domain/types';
+import type { Catalog } from '@/domain/catalog';
+import type { SiteId } from '@/domain/site';
 import {
   addedTerm,
   anchorCatalog,

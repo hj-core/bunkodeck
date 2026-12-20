@@ -1,4 +1,4 @@
-import type { StorageUsageStore } from '@/domain/ports';
+import type { StorageUsageStore } from '@/domain/storage';
 import type { StorageArea } from './area';
 
 /** Reads the area's usage for the storage section (TR-49). */

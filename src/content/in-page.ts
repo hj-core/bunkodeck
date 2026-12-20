@@ -1,4 +1,4 @@
-import type { TranslatedParagraph } from '@/domain/types';
+import type { TranslatedParagraph } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
 /** The three views of TR-40. */

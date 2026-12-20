@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
-import { TranslationError } from '@/domain/errors';
-import type { ProviderMessage } from '@/domain/ports';
-import type { ModelChoice } from '@/domain/types';
+import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import { TranslationError } from '@/domain/translation';
 import { createProviderGateway, type ProviderGateway } from './registry';
 import type { Fetch } from './types';
 

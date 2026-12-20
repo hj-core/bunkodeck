@@ -1,4 +1,5 @@
-import type { ProviderId, SiteId } from '@/domain/types';
+import type { ProviderId } from '@/domain/provider';
+import type { SiteId } from '@/domain/site';
 
 /** The storage key of the settings record. */
 export const SETTINGS_KEY = 'settings';

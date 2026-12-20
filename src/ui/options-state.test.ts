@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
-import type { KeyHint, ModelChoice, Settings } from '@/domain/types';
+import type { ModelChoice } from '@/domain/provider';
+import type { KeyHint, Settings } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
 import {
   attempted,
   isKeyValid,

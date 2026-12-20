@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
-import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { Catalog } from '@/domain/catalog';
+import type { ModelChoice } from '@/domain/provider';
+import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';

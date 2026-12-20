@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import type { ProviderReply, ProviderRequest } from '@/domain/ports';
-import type { Catalog, Paragraph, ParagraphPart, TermPair } from '@/domain/types';
+import type { Catalog, TermPair } from '@/domain/catalog';
+import type { ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { Paragraph, ParagraphPart } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */

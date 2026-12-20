@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import type { ProviderId } from '@/domain/types';
+  import type { ProviderId } from '@/domain/provider';
   import {
     type SessionReply,
     type SessionRequest,

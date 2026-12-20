@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type Catalog, SITE_IDS, type SiteId, type TermPair } from '@/domain/types';
+import type { Catalog, TermPair } from '@/domain/catalog';
+import { SITE_IDS, type SiteId } from '@/domain/site';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
 const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined);

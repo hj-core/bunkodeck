@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Episode, Paragraph } from '@/domain/types';
+import type { Episode, Paragraph } from '@/domain/translation';
 import { sourceFingerprint } from './source-fingerprint';
 
 const textParagraph: Paragraph = {

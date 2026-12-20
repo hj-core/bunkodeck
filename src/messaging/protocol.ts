@@ -1,13 +1,9 @@
 import { z } from 'zod';
-import {
-  STORAGE_ERROR_CODES,
-  type StorageFailure,
-  TRANSLATION_ERROR_CODES,
-  type TranslationErrorCode,
-} from '@/domain/errors';
-import type { CatalogRepair, ProviderMessage } from '@/domain/ports';
-import type { ModelChoice } from '@/domain/types';
-import { PROVIDER_IDS } from '@/domain/types';
+import type { CatalogRepair } from '@/domain/catalog';
+import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import { PROVIDER_IDS } from '@/domain/provider';
+import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
+import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/translation';
 import {
   CatalogSchema,
   CatalogShape,

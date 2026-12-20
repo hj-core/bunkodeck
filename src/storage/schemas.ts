@@ -1,15 +1,9 @@
 import { z } from 'zod';
-import {
-  type Catalog,
-  type KeyHint,
-  type ModelChoice,
-  PROVIDER_IDS,
-  type Settings,
-  SITE_IDS,
-  type StoredTranslation,
-  type TermPair,
-  type TranslatedParagraph,
-} from '@/domain/types';
+import type { Catalog, TermPair } from '@/domain/catalog';
+import { type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
+import type { KeyHint, Settings } from '@/domain/settings';
+import { SITE_IDS } from '@/domain/site';
+import type { StoredTranslation, TranslatedParagraph } from '@/domain/translation';
 
 /** An epoch-millisecond time. */
 export const TimestampSchema = z.number().int().nonnegative();

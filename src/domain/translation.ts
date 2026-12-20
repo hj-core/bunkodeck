@@ -1,0 +1,117 @@
+import type { ModelChoice } from './provider';
+import type { SiteId } from './site';
+
+/** A run of plain text in a paragraph. */
+export interface TextPart {
+  kind: 'text';
+  text: string;
+}
+
+/** A ruby base with its reading. */
+export interface RubyPart {
+  kind: 'ruby';
+  base: string;
+  reading: string;
+}
+
+/** One piece of a paragraph: plain text, or a base with its ruby reading. */
+export type ParagraphPart = TextPart | RubyPart;
+
+/** One body paragraph of an episode. */
+export interface Paragraph {
+  /**
+   * The episode ID, a separator and the 0-based document index. A divider is an
+   * ordinary paragraph and keeps its ID.
+   */
+  id: string;
+  /** The Japanese source, kept as parts so a ruby pair survives to prompt assembly. */
+  parts: ParagraphPart[];
+}
+
+/** An episode read from a supported page. */
+export interface Episode {
+  /** The site the episode was read from. */
+  site: SiteId;
+  workId: string;
+  episodeId: string;
+  title: string;
+  paragraphs: Paragraph[];
+}
+
+/** One translated paragraph. */
+export interface TranslatedParagraph {
+  id: string;
+  text: string;
+}
+
+/** The schema version of the episode records: the translation and the checkpoint. */
+export type EpisodeRecordVersion = 3;
+
+/** A completed translation of one episode. */
+export interface StoredTranslation {
+  version: EpisodeRecordVersion;
+  /** The site of the episode, which with its work and episode ID identifies the record. */
+  site: SiteId;
+  workId: string;
+  episodeId: string;
+  /** The fingerprint of the source this translation was made from, or null when unknown. */
+  sourceFingerprint: string | null;
+  paragraphs: TranslatedParagraph[];
+  /** The provider and model that produced the translation. */
+  translatedBy: ModelChoice;
+  /** Epoch milliseconds. */
+  updatedAtMs: number;
+}
+
+/**
+ * A partial translation of one episode, resumed when its key, provider and
+ * model match and the source is unchanged.
+ */
+export type Checkpoint = StoredTranslation;
+
+/**
+ * Reads, writes, deletes and clears stored translations and checkpoints.
+ * @throws {StorageError} when the storage operation fails.
+ */
+export interface EpisodeStore {
+  readTranslation(key: string): Promise<StoredTranslation | null>;
+  writeTranslation(record: StoredTranslation): Promise<void>;
+  readCheckpoint(key: string): Promise<Checkpoint | null>;
+  writeCheckpoint(record: Checkpoint): Promise<void>;
+  deleteCheckpoint(key: string): Promise<void>;
+  /** Removes every stored translation and checkpoint, or those older than the cutoff. */
+  clear(cutoff?: number): Promise<void>;
+}
+
+/** The failure kinds the extension reports to the user, in reporting order. */
+export const TRANSLATION_ERROR_CODES = [
+  'invalid-key',
+  'rate-limit',
+  'timeout',
+  'refused',
+  'bad-request',
+  'provider',
+] as const;
+
+/** The failure kinds the extension reports to the user. */
+export type TranslationErrorCode = (typeof TRANSLATION_ERROR_CODES)[number];
+
+/** The options of a TranslationError: the cause and the provider's retry delay. */
+export interface TranslationErrorOptions extends ErrorOptions {
+  /** The delay the provider asked for, in milliseconds. */
+  retryAfterMs?: number;
+}
+
+/** A translation failure with a stable code. */
+export class TranslationError extends Error {
+  readonly code: TranslationErrorCode;
+  /** The delay the provider asked for, in milliseconds, or undefined. */
+  readonly retryAfterMs: number | undefined;
+
+  constructor(code: TranslationErrorCode, message: string, options?: TranslationErrorOptions) {
+    super(message, options);
+    this.name = 'TranslationError';
+    this.code = code;
+    this.retryAfterMs = options?.retryAfterMs;
+  }
+}

@@ -1,6 +1,6 @@
-import { StorageError } from '@/domain/errors';
-import type { SettingsStore } from '@/domain/ports';
-import type { KeyHint, ProviderId } from '@/domain/types';
+import type { ProviderId } from '@/domain/provider';
+import type { KeyHint, SettingsStore } from '@/domain/settings';
+import { StorageError } from '@/domain/storage';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';

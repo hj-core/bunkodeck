@@ -1,4 +1,5 @@
-import type { Checkpoint, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { ModelChoice } from '@/domain/provider';
+import type { Checkpoint, StoredTranslation } from '@/domain/translation';
 import { matchesProviderModel } from './episode-record-key';
 
 /** The result of deciding on a stored translation for an episode. */

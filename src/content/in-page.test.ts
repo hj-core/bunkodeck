@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import type { TranslatedParagraph } from '@/domain/types';
+import type { TranslatedParagraph } from '@/domain/translation';
 import { createInPageTranslation, type InPageTranslation, type ViewMode } from './in-page';
 
 /** The in-page translation over two source paragraphs. */

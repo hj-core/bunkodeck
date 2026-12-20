@@ -1,14 +1,15 @@
-import type { StorageFailure, TranslationErrorCode } from '@/domain/errors';
-import type { CatalogStore, EpisodeStore, ProviderMessage } from '@/domain/ports';
+import type { Catalog, CatalogStore } from '@/domain/catalog';
+import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import type { SiteId } from '@/domain/site';
+import type { StorageFailure } from '@/domain/storage';
 import type {
-  Catalog,
   Episode,
-  ModelChoice,
+  EpisodeStore,
   Paragraph,
-  SiteId,
   StoredTranslation,
   TranslatedParagraph,
-} from '@/domain/types';
+  TranslationErrorCode,
+} from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { batchUnits, precedingWithin, type TranslationUnit } from '@/pipeline/batch';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';

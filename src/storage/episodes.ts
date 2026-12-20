@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import type { EpisodeStore } from '@/domain/ports';
-import type { StoredTranslation } from '@/domain/types';
+import type { EpisodeStore, StoredTranslation } from '@/domain/translation';
 import { episodeRecordKey, episodeRecordPrefix } from '@/pipeline/episode-record-key';
 import type { StorageArea } from './area';
 import { readRecord } from './record';

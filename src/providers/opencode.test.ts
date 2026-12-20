@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
-import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/ports';
+import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
+import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
 import { createOpenCodeProvider, OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from './opencode';
 import type { Fetch } from './types';
 

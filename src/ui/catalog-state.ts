@@ -1,4 +1,5 @@
-import { type Catalog, SITE_IDS, type SiteId, type TermPair } from '@/domain/types';
+import type { Catalog, TermPair } from '@/domain/catalog';
+import { SITE_IDS, type SiteId } from '@/domain/site';
 
 // The catalog record
 

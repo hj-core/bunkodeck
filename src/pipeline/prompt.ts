@@ -1,5 +1,6 @@
-import type { ProviderReply, ProviderRequest } from '@/domain/ports';
-import type { Catalog, Paragraph } from '@/domain/types';
+import type { Catalog } from '@/domain/catalog';
+import type { ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { Paragraph } from '@/domain/translation';
 
 /**
  * Serializes the catalog for the prompt as the translation-rules section: the

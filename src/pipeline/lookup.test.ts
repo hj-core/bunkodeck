@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Checkpoint, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { ModelChoice } from '@/domain/provider';
+import type { Checkpoint, StoredTranslation } from '@/domain/translation';
 import type {
   CheckpointResumeDecisionInput,
   StoredTranslationDecision,

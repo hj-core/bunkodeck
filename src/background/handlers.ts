@@ -1,6 +1,10 @@
-import { StorageError, TranslationError } from '@/domain/errors';
-import type { CatalogStore, EpisodeStore, SettingsStore, StorageUsageStore } from '@/domain/ports';
-import type { KeyHint, ProviderId } from '@/domain/types';
+import type { CatalogStore } from '@/domain/catalog';
+import type { ProviderId } from '@/domain/provider';
+import type { KeyHint, SettingsStore } from '@/domain/settings';
+import type { StorageUsageStore } from '@/domain/storage';
+import { StorageError } from '@/domain/storage';
+import type { EpisodeStore } from '@/domain/translation';
+import { TranslationError } from '@/domain/translation';
 import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { WorkerRequestSchema } from '@/messaging/protocol';
 import type { ProviderGateway } from '@/providers/registry';

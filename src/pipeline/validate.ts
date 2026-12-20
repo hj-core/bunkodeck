@@ -1,5 +1,5 @@
-import type { ProviderReply } from '@/domain/ports';
-import type { Paragraph, TranslatedParagraph } from '@/domain/types';
+import type { ProviderReply } from '@/domain/provider';
+import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
 
 /** The result of checking a provider reply against the requested paragraphs. */
 export interface ValidatedReply {

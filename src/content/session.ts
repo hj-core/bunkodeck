@@ -1,7 +1,9 @@
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
-import { StorageError, type StorageFailure } from '@/domain/errors';
-import type { CatalogStore, EpisodeStore, SettingsStore } from '@/domain/ports';
-import type { Episode, KeyHint, ModelChoice, ProviderId } from '@/domain/types';
+import type { CatalogStore } from '@/domain/catalog';
+import type { ModelChoice, ProviderId } from '@/domain/provider';
+import type { KeyHint, SettingsStore } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+import { StorageError, type StorageFailure } from '@/domain/storage';
+import type { Episode, EpisodeStore } from '@/domain/translation';
 import type {
   BadgeState,
   RunState,

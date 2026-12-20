@@ -1,4 +1,4 @@
-import type { StorageFailure } from '@/domain/errors';
+import type { StorageFailure } from '@/domain/storage';
 import { copy, fill } from './copy';
 
 /** One choice of the storage range select. */

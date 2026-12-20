@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { StorageError } from '@/domain/errors';
-import type { CatalogRepair, CatalogStore } from '@/domain/ports';
-import type { SiteId, TermPair } from '@/domain/types';
+import type { CatalogRepair, CatalogStore, TermPair } from '@/domain/catalog';
+import type { SiteId } from '@/domain/site';
+import { StorageError } from '@/domain/storage';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { readRecord } from './record';

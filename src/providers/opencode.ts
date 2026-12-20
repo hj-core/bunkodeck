@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { TranslationError, type TranslationErrorCode } from '@/domain/errors';
-import type { Provider, ProviderReply, ProviderRequest } from '@/domain/ports';
-import type { TranslatedParagraph } from '@/domain/types';
+import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { TranslatedParagraph } from '@/domain/translation';
+import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The OpenCode Go provider profile. */

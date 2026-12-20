@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
-import type { Catalog, Episode, ModelChoice, StoredTranslation } from '@/domain/types';
+import type { Catalog } from '@/domain/catalog';
+import type { ModelChoice } from '@/domain/provider';
+import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';

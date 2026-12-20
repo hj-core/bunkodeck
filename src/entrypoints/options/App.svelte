@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
-  import type { KeyHint, ProviderId, Settings } from '@/domain/types';
+  import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+  import type { KeyHint, Settings } from '@/domain/settings';
+  import type { ProviderId } from '@/domain/provider';
   import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { anchorCatalog } from '@/ui/catalog-state';
