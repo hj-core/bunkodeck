@@ -9,6 +9,7 @@ import {
   VIEW_MODES,
 } from '@/domain/settings';
 import { SITE_IDS } from '@/domain/site';
+import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
 import {
   EPISODE_RECORD_VERSION,
   type StoredTranslation,
@@ -37,10 +38,7 @@ const ProviderSchema = z.enum(PROVIDER_IDS);
 export const SiteSchema = z.enum(SITE_IDS);
 
 /** A key component: non-empty and free of the `:` separator. */
-const IdentifierSchema = z
-  .string()
-  .min(1)
-  .regex(/^[^:]+$/);
+const IdentifierSchema = z.string().min(1).regex(RECORD_KEY_PART_PATTERN);
 
 /** Validates a provider and model pair. */
 const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({

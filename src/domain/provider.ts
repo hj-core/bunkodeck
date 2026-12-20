@@ -6,6 +6,11 @@ export const PROVIDER_IDS = ['opencode-go', 'opencode-zen', 'gemini'] as const;
 /** The providers the extension supports, in support order. */
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
+/** Whether a value is a supported provider ID. */
+export function isProviderId(value: string): value is ProviderId {
+  return (PROVIDER_IDS as readonly string[]).includes(value);
+}
+
 /** One provider's selected model. */
 export interface ModelChoice {
   provider: ProviderId;

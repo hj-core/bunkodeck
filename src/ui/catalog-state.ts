@@ -1,5 +1,6 @@
 import type { Catalog } from '@/domain/catalog';
-import { SITE_IDS, type SiteId } from '@/domain/site';
+import { isSiteId, type SiteId } from '@/domain/site';
+import { isRecordKeyPart } from '@/domain/storage';
 
 // Catalog files
 
@@ -47,15 +48,15 @@ export function parseCatalogAnchor(hash: string): CatalogAnchor | null {
     return null;
   }
   const [site, work] = segments;
-  if (site === undefined || work === undefined || !(SITE_IDS as readonly string[]).includes(site)) {
+  if (site === undefined || work === undefined || !isSiteId(site)) {
     return null;
   }
   try {
     const workId = decodeURIComponent(work);
-    if (workId === '' || workId.includes(':') || workId.includes('/')) {
+    if (!isRecordKeyPart(workId) || workId.includes('/')) {
       return null;
     }
-    return { site: site as SiteId, workId };
+    return { site, workId };
   } catch {
     return null;
   }

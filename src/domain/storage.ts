@@ -1,6 +1,14 @@
 /** The failure kinds of a storage operation, in reporting order. */
 export const STORAGE_ERROR_CODES = ['unavailable', 'quota', 'corrupt', 'unknown'] as const;
 
+/** The pattern of one storage-key part: non-empty and free of the `:` separator (TR-22). */
+export const RECORD_KEY_PART_PATTERN = /^[^:]+$/;
+
+/** Whether a value is one storage-key part (TR-22). */
+export function isRecordKeyPart(value: string): boolean {
+  return RECORD_KEY_PART_PATTERN.test(value);
+}
+
 /** The failure kinds of a storage operation. */
 export type StorageErrorCode = (typeof STORAGE_ERROR_CODES)[number];
 

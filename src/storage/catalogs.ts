@@ -6,7 +6,7 @@ import {
   type TermPair,
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
-import { StorageError } from '@/domain/storage';
+import { isRecordKeyPart, StorageError } from '@/domain/storage';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
@@ -82,8 +82,7 @@ export function repairCatalog(site: SiteId, workId: string, value: unknown): Cat
     raw.version !== CATALOG_RECORD_VERSION ||
     raw.site !== site ||
     raw.workId !== workId ||
-    workId === '' ||
-    workId.includes(':')
+    !isRecordKeyPart(workId)
   ) {
     return null;
   }

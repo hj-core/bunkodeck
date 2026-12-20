@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { SITE_IDS, type SiteId } from '@/domain/site';
+import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
 const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined);
@@ -12,10 +13,7 @@ const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined
 const CatalogFileSchema = z.object({
   version: z.literal(CATALOG_RECORD_VERSION),
   site: z.enum(SITE_IDS),
-  workId: z
-    .string()
-    .min(1)
-    .regex(/^[^:]+$/),
+  workId: z.string().min(1).regex(RECORD_KEY_PART_PATTERN),
   name: z.string().min(1),
   style: z.string().min(1).nullable(),
   terms: z.array(z.tuple([z.string().min(1), z.string().min(1)])),

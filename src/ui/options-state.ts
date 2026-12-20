@@ -1,4 +1,4 @@
-import { type ModelChoice, PROVIDER_IDS, type ProviderId } from '@/domain/provider';
+import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
 import type { KeyHint } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
@@ -47,10 +47,10 @@ export function parseModelKey(value: string): ModelChoice | null {
     return null;
   }
   const provider = value.slice(0, index);
-  if (!(PROVIDER_IDS as readonly string[]).includes(provider)) {
+  if (!isProviderId(provider)) {
     return null;
   }
-  return { provider: provider as ProviderId, model: value.slice(index + 1) };
+  return { provider, model: value.slice(index + 1) };
 }
 
 /** The model lists of the providers with a saved key and at least one model, in registry order (D-4). */
