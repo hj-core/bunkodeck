@@ -1,6 +1,5 @@
-import { isBlankText } from '@/domain/catalog';
 import { type ModelChoice, PROVIDER_IDS, type ProviderId } from '@/domain/provider';
-import { DEFAULT_TRANSLATION_STYLE, type KeyHint, type Settings } from '@/domain/settings';
+import type { KeyHint } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function attempted(run: () => Promise<void>): Promise<void> {
@@ -9,66 +8,6 @@ export async function attempted(run: () => Promise<void>): Promise<void> {
   } catch {
     // The caller keeps its state; there is no copy for a failed request.
   }
-}
-
-/** The settings a missing record falls back to. */
-const DEFAULT_SETTINGS: Settings = {
-  version: 2,
-  view: 'bilingual',
-  activeModel: null,
-  defaultStyle: DEFAULT_TRANSLATION_STYLE,
-};
-
-// The settings record
-
-/** Merges a change into the current settings, creating the record if it is absent. */
-export function mergeSettings(current: Settings | null, patch: Partial<Settings>): Settings {
-  return { ...DEFAULT_SETTINGS, ...current, ...patch, version: 2 };
-}
-
-/** The settings with the default style set, or cleared when the value is blank (FR-CAT-06). */
-export function withDefaultStyle(current: Settings | null, style: string | null): Settings {
-  return mergeSettings(current, { defaultStyle: isBlankText(style) ? null : style });
-}
-
-/** The settings with this default model (FR-KEY-01, FR-KEY-05). */
-export function withDefaultModel(
-  current: Settings | null,
-  provider: ProviderId,
-  model: string,
-): Settings {
-  return mergeSettings(current, { activeModel: { provider, model } });
-}
-
-/** The settings with this initial view (FR-VIEW-03). */
-export function withInitialView(current: Settings | null, view: Settings['view']): Settings {
-  return mergeSettings(current, { view });
-}
-
-/**
- * The settings patch that clears the default model of a deleted provider's
- * key, or null when the deleted key was not active (FR-KEY-03).
- */
-export function withoutModelOfDeletedKey(
-  active: ModelChoice | null,
-  deleted: ProviderId,
-): Partial<Settings> | null {
-  return active?.provider === deleted ? { activeModel: null } : null;
-}
-
-/**
- * The settings with an active model cleared when its provider has no saved
- * key, or null when nothing needs clearing (FR-KEY-03).
- */
-export function withoutUnbackedModel(
-  current: Settings | null,
-  hints: Partial<Record<ProviderId, KeyHint>>,
-): Settings | null {
-  const active = current?.activeModel;
-  if (active === undefined || active === null || hints[active.provider]?.present === true) {
-    return null;
-  }
-  return mergeSettings(current, { activeModel: null });
 }
 
 // API keys

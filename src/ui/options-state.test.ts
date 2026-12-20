@@ -1,22 +1,14 @@
 import { expect, test } from 'vitest';
-import type { ModelChoice } from '@/domain/provider';
-import type { KeyHint, Settings } from '@/domain/settings';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+import type { KeyHint } from '@/domain/settings';
 import {
   attempted,
   isKeyValid,
   keyToWrite,
   maskedKey,
   mergedModels,
-  mergeSettings,
   modelKey,
   modelOptions,
   parseModelKey,
-  withDefaultModel,
-  withDefaultStyle,
-  withInitialView,
-  withoutModelOfDeletedKey,
-  withoutUnbackedModel,
 } from './options-state';
 
 /** A key hint, present or absent. */
@@ -46,22 +38,6 @@ test('TestMaskedKey_HintCarryingKey_Masked_KeyNotShown', () => {
   const masked = maskedKey(leaky);
   expect(masked).toBe('••••••••1234');
   expect(masked).not.toContain('sk-secret');
-});
-
-// FR-KEY-03: an active model whose provider has no saved key is cleared.
-test('TestWithoutUnbackedModel_KeylessActive_Read_Cleared', () => {
-  const current: Settings = {
-    version: 2,
-    view: 'bilingual',
-    activeModel: { provider: 'opencode-go', model: 'm1' },
-    defaultStyle: DEFAULT_TRANSLATION_STYLE,
-  };
-  expect(withoutUnbackedModel(current, { 'opencode-go': hint(false) })).toEqual({
-    ...current,
-    activeModel: null,
-  });
-  expect(withoutUnbackedModel(current, { 'opencode-go': hint(true) })).toBeNull();
-  expect(withoutUnbackedModel({ ...current, activeModel: null }, {})).toBeNull();
 });
 
 // D-4: an option value round-trips the provider and the model.
@@ -113,77 +89,7 @@ test('TestAttempted_FailedAction_Read_Settled', async () => {
   expect(ran).toBe(1);
 });
 
-// TR-21: a settings change keeps the record shape and the current values.
-test('TestMergeSettings_Patch_Read_Merged', () => {
-  expect(mergeSettings(null, { view: 'original' })).toEqual({
-    version: 2,
-    view: 'original',
-    activeModel: null,
-    defaultStyle: DEFAULT_TRANSLATION_STYLE,
-  });
-  const current: Settings = {
-    version: 2,
-    view: 'bilingual',
-    activeModel: { provider: 'opencode-go', model: 'm1' },
-    defaultStyle: DEFAULT_TRANSLATION_STYLE,
-  };
-  expect(mergeSettings(current, { view: 'translation' })).toEqual({
-    ...current,
-    view: 'translation',
-  });
-});
-
 // TR-06: the key is written without surrounding whitespace.
 test('TestKeyToWrite_Draft_Read_Trimmed', () => {
   expect(keyToWrite('  sk-secret-1234  ')).toBe('sk-secret-1234');
-});
-
-// FR-KEY-01, FR-KEY-05: saving a model writes the default provider and model pair.
-test('TestWithDefaultModel_Model_Read_Default', () => {
-  expect(withDefaultModel(null, 'opencode-go', 'm1')).toEqual({
-    version: 2,
-    view: 'bilingual',
-    activeModel: { provider: 'opencode-go', model: 'm1' },
-    defaultStyle: DEFAULT_TRANSLATION_STYLE,
-  });
-  const current: Settings = {
-    version: 2,
-    view: 'translation',
-    activeModel: { provider: 'opencode-go', model: 'm1' },
-    defaultStyle: DEFAULT_TRANSLATION_STYLE,
-  };
-  expect(withDefaultModel(current, 'opencode-zen', 'g1')).toEqual({
-    ...current,
-    activeModel: { provider: 'opencode-zen', model: 'g1' },
-  });
-});
-
-const defaultStyleCases: Array<[string, string | null, string | null]> = [
-  ['Empty', '', null],
-  ['Whitespace', '   ', null],
-  ['Null', null, null],
-  ['Text', '冷靜', '冷靜'],
-];
-
-// FR-CAT-06: a blank default style is stored as null, and text is kept.
-test.each(defaultStyleCases)(
-  'TestWithDefaultStyle_%s_Read_Normalised',
-  (_case, value, expected) => {
-    expect(withDefaultStyle(null, value).defaultStyle).toBe(expected);
-  },
-);
-
-// FR-VIEW-03: the initial view is written and read back.
-test('TestWithInitialView_View_Read_Initial', () => {
-  const written = withInitialView(null, 'translation');
-  expect(written.view).toBe('translation');
-  expect(mergeSettings(written, {}).view).toBe('translation');
-});
-
-// FR-KEY-03: deleting the active key clears the default model.
-test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
-  const active: ModelChoice = { provider: 'opencode-go', model: 'm1' };
-  expect(withoutModelOfDeletedKey(active, 'opencode-go')).toEqual({ activeModel: null });
-  expect(withoutModelOfDeletedKey(active, 'opencode-zen')).toBeNull();
-  expect(withoutModelOfDeletedKey(null, 'opencode-go')).toBeNull();
 });

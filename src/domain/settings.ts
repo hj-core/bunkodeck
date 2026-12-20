@@ -1,10 +1,8 @@
+import { isBlankText } from './catalog';
 import type { ModelChoice, ProviderId } from './provider';
 
 /** The schema version of the settings record. */
 export type SettingsRecordVersion = 2;
-
-/** The schema version of the key-hint record. */
-export type KeyHintRecordVersion = 1;
 
 /**
  * The extension-wide settings: the active provider and model, or null, the
@@ -18,12 +16,67 @@ export interface Settings {
   defaultStyle: string | null;
 }
 
+// Settings record operations
+
+/** Merges a change into the settings. */
+export function mergeSettings(settings: Settings, patch: Partial<Settings>): Settings {
+  return { ...settings, ...patch, version: 2 };
+}
+
+/** The settings with this initial view (FR-VIEW-03). */
+export function withInitialView(settings: Settings, view: Settings['view']): Settings {
+  return mergeSettings(settings, { view });
+}
+
+/** The settings with this default model (FR-KEY-01, FR-KEY-05). */
+export function withDefaultModel(
+  settings: Settings,
+  provider: ProviderId,
+  model: string,
+): Settings {
+  return mergeSettings(settings, { activeModel: { provider, model } });
+}
+
+/**
+ * The settings without the default model of a deleted provider's key (FR-KEY-03).
+ * It returns a copy even when the key was not active.
+ */
+export function withoutModelOfDeletedKey(settings: Settings, deleted: ProviderId): Settings {
+  const activeModel = settings.activeModel?.provider === deleted ? null : settings.activeModel;
+  return { ...settings, activeModel };
+}
+
+/**
+ * The settings without an active model whose provider has no saved key (FR-KEY-03).
+ * It returns a copy even when the model is backed or absent.
+ */
+export function withoutUnbackedModel(
+  settings: Settings,
+  hints: Partial<Record<ProviderId, KeyHint>>,
+): Settings {
+  const active = settings.activeModel;
+  const unbacked = active !== null && hints[active.provider]?.present !== true;
+  return { ...settings, activeModel: unbacked ? null : active };
+}
+
+/** The settings with the default style set, or cleared when the value is blank (FR-CAT-06). */
+export function withDefaultStyle(settings: Settings, style: string | null): Settings {
+  return mergeSettings(settings, { defaultStyle: isBlankText(style) ? null : style });
+}
+
+// The key hint
+
+/** The schema version of the key-hint record. */
+export type KeyHintRecordVersion = 1;
+
 /** The non-secret summary of a saved API key. */
 export interface KeyHint {
   version: KeyHintRecordVersion;
   present: boolean;
   last4: string;
 }
+
+// The port
 
 /**
  * Reads and writes settings, writes and deletes API keys, and reads the key hint.
@@ -73,10 +126,10 @@ export const DEFAULT_TRANSLATION_STYLE = [
   '- Keep pure sound effects natural and sparing inside action beats.',
 ].join('\n');
 
-/**
- * The default style of the settings: the shipped text when no record is
- * stored, and the stored field otherwise (FR-CAT-06, TR-50).
- */
-export function resolveDefaultStyle(settings: Settings | null): string | null {
-  return settings === null ? DEFAULT_TRANSLATION_STYLE : settings.defaultStyle;
-}
+/** The settings a missing record falls back to. */
+export const DEFAULT_SETTINGS: Settings = {
+  version: 2,
+  view: 'bilingual',
+  activeModel: null,
+  defaultStyle: DEFAULT_TRANSLATION_STYLE,
+};

@@ -1,8 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
-  import type { KeyHint, Settings } from '@/domain/settings';
+  import {
+    DEFAULT_SETTINGS,
+    DEFAULT_TRANSLATION_STYLE,
+    type KeyHint,
+    type Settings,
+    withDefaultModel,
+    withDefaultStyle,
+    withInitialView,
+    withoutModelOfDeletedKey,
+    withoutUnbackedModel,
+  } from '@/domain/settings';
   import type { ProviderId } from '@/domain/provider';
   import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
@@ -11,19 +20,13 @@
   import { copy } from '@/ui/copy';
   import {
     attempted,
-    keyToWrite,
     isKeyValid,
+    keyToWrite,
     maskedKey,
-    mergeSettings,
     mergedModels,
     modelKey,
     modelOptions,
     parseModelKey,
-    withoutModelOfDeletedKey,
-    withoutUnbackedModel,
-    withDefaultModel,
-    withDefaultStyle,
-    withInitialView,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { failureMessage } from '@/ui/storage-section';
@@ -31,7 +34,7 @@
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
   let modelLists: Partial<Record<ProviderId, string[]>> = $state({});
-  let settings: Settings = $state(mergeSettings(null, {}));
+  let settings: Settings = $state(DEFAULT_SETTINGS);
   let provider: ProviderId | '' = $state('');
   let styleDraft = $state('');
   let keyDraft = $state('');
@@ -149,11 +152,9 @@
   async function deleteKey(id: ProviderId): Promise<void> {
     await requestWorker({ type: 'deleteKey', provider: id });
     await readHints();
-    if (settings.activeModel?.provider === id) {
-      const patch = withoutModelOfDeletedKey(settings.activeModel, id);
-      if (patch !== null) {
-        await writeSettings(mergeSettings(settings, patch));
-      }
+    const next = withoutModelOfDeletedKey(settings, id);
+    if (next.activeModel !== settings.activeModel) {
+      await writeSettings(next);
     }
     await readAllModels();
   }
@@ -164,14 +165,14 @@
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
       if (stored.type === 'storageError' && stored.failure.code === 'corrupt') {
-        await writeSettings(mergeSettings(null, {}));
+        await writeSettings(DEFAULT_SETTINGS);
       } else {
-        settings = mergeSettings(stored.type === 'settings' ? stored.settings : null, {});
+        settings = (stored.type === 'settings' ? stored.settings : null) ?? DEFAULT_SETTINGS;
       }
       styleDraft = settings.defaultStyle ?? '';
       await readHints();
       const reconciled = withoutUnbackedModel(settings, hints);
-      if (reconciled !== null) {
+      if (reconciled.activeModel !== settings.activeModel) {
         await writeSettings(reconciled);
       }
       await readAllModels();

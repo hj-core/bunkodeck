@@ -1,6 +1,6 @@
 import type { CatalogStore } from '@/domain/catalog';
 import type { ModelChoice, ProviderId } from '@/domain/provider';
-import { type KeyHint, resolveDefaultStyle, type SettingsStore } from '@/domain/settings';
+import { DEFAULT_SETTINGS, type KeyHint, type SettingsStore } from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode, EpisodeStore } from '@/domain/translation';
 import type {
@@ -112,7 +112,7 @@ export function createSession({
    * (FR-CAT-06).
    */
   function defaultStyle(): Promise<string | null> {
-    return stores.settings.read().then((settings) => resolveDefaultStyle(settings));
+    return stores.settings.read().then((settings) => (settings ?? DEFAULT_SETTINGS).defaultStyle);
   }
 
   /**
