@@ -1,0 +1,86 @@
+import type { Episode, StoredTranslation } from '@/domain/translation';
+import { renderParagraph } from '@/pipeline/paragraph';
+import { copy } from '@/ui/copy';
+
+/** The file formats of an episode export (FR-EXPORT-01). */
+export const EXPORT_FORMATS = ['html', 'markdown'] as const;
+
+/** One file format of an episode export. */
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+/** One paragraph of the export: its Japanese text and its translation, or null. */
+interface ExportParagraph {
+  source: string;
+  translation: string | null;
+}
+
+/** Escapes a text node for HTML (TR-30). */
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+/** Pairs each episode paragraph, in order, with its stored translation by ID. */
+function pairParagraphs(episode: Episode, translation: StoredTranslation): ExportParagraph[] {
+  const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
+  return episode.paragraphs.map((paragraph) => ({
+    source: renderParagraph(paragraph),
+    translation: byId.get(paragraph.id) ?? null,
+  }));
+}
+
+/** One standalone HTML document: the title, the URL, the paragraphs and the notice (TR-29, TR-30). */
+function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
+  const body = paragraphs.flatMap(({ source, translation }) => [
+    `<p class="source">${escapeHtml(source)}</p>`,
+    ...(translation === null ? [] : [`<p class="translation">${escapeHtml(translation)}</p>`]),
+  ]);
+  return [
+    '<!doctype html>',
+    '<html lang="ja">',
+    '<head>',
+    '<meta charset="utf-8">',
+    `<title>${escapeHtml(episode.title)}</title>`,
+    '</head>',
+    '<body>',
+    `<h1>${escapeHtml(episode.title)}</h1>`,
+    `<p class="source-url">${escapeHtml(url)}</p>`,
+    ...body,
+    `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+}
+
+/** One Markdown document: the title, the URL, the paragraphs and the notice (TR-29). */
+function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
+  const body = paragraphs.flatMap(({ source, translation }) => [
+    source,
+    ...(translation === null ? [] : ['', translation]),
+    '',
+  ]);
+  return [`# ${episode.title}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
+}
+
+/**
+ * Serializes the open episode and its stored translation as one standalone
+ * file (TR-29): the title, the source URL, each Japanese paragraph and its
+ * translation, the personal-use notice, and no extension control, cookie or
+ * token. The URL is text, never a link.
+ */
+export function exportEpisode(
+  episode: Episode,
+  translation: StoredTranslation,
+  format: ExportFormat,
+  url: string,
+): string {
+  const paragraphs = pairParagraphs(episode, translation);
+  return format === 'html'
+    ? htmlDocument(episode, paragraphs, url)
+    : markdownDocument(episode, paragraphs, url);
+}
