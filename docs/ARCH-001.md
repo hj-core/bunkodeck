@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.14 |
+| Version | 1.15 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-19 |
+| Last Updated | 2026-12-20 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -45,7 +45,7 @@ src/
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
-| `domain/` | Value types, the port interfaces and error types. It imports nothing from the rest of the project. |
+| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. It imports nothing from the rest of the project. |
 | `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry, episode record key derivation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. |
 | `providers/` | Implementations of `Provider` behind one interface. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
@@ -63,7 +63,7 @@ Dependencies point toward `domain/`, never away from it.
 1. `domain/` imports no browser API, no Svelte and no provider module.
 2. `pipeline/` imports `domain/` only.
 3. `adapters/`, `providers/`, `storage/`, `messaging/` and `export/` import `domain/` and may use browser APIs.
-4. `ui/` imports `domain/` types and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
+4. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
 5. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
 
 A module in an inner layer never imports an outer one.
