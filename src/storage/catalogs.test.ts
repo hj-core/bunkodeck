@@ -117,6 +117,15 @@ test('TestCatalogStoreReadForRepair_AbsentKey_Read_Null', async () => {
   ).resolves.toBeNull();
 });
 
+// TR-52: the raw read returns an unreadable record unchanged, and undefined when absent.
+test('TestCatalogStoreReadRaw_CorruptRecord_Read_RawValue', async () => {
+  const corrupt = { version: 2, name: '作品' };
+  const store = createCatalogStore(memoryArea({ 'catalog:kakuyomu:101': corrupt }));
+  await expect(store.readRaw('kakuyomu', '101')).resolves.toEqual(corrupt);
+  await expect(store.read('kakuyomu', '101')).rejects.toBeInstanceOf(StorageError);
+  await expect(store.readRaw('kakuyomu', '102')).resolves.toBeUndefined();
+});
+
 // TR-46: a wrong-typed scalar is kept as text and marked.
 test('TestCatalogStoreReadForRepair_NumberNote_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: 42 } });

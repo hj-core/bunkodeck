@@ -75,6 +75,8 @@ export interface CatalogStore {
   read(site: SiteId, workId: string): Promise<Catalog | null>;
   /** Reads a catalog that failed its schema for repair, or null when it is not trustworthy. */
   readForRepair(site: SiteId, workId: string): Promise<CatalogRepair | null>;
+  /** Reads one catalog's stored value unchanged, or undefined when the record is absent. */
+  readRaw(site: SiteId, workId: string): Promise<unknown>;
   list(): Promise<Catalog[]>;
   write(catalog: Catalog): Promise<void>;
   delete(site: SiteId, workId: string): Promise<void>;

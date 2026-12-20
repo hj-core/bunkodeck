@@ -99,6 +99,12 @@ export function saveAction(existing: boolean): 'save' | 'replace' {
   return existing ? 'replace' : 'save';
 }
 
+/** The download name of one catalog's file, with the raw suffix for a rescue copy (TR-52). */
+export function catalogFileName(site: SiteId, workId: string, raw = false): string {
+  const safeWorkId = workId.replace(/[^A-Za-z0-9._-]/g, '_');
+  return `catalog-${site}-${safeWorkId}${raw ? '-raw' : ''}.json`;
+}
+
 // The catalog anchor
 
 /** One work's catalog identity: its site and work ID. */

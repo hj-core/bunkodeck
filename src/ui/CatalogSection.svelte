@@ -5,6 +5,7 @@
   import {
     addedTerm,
     type CatalogAnchor,
+    catalogFileName,
     editedNote,
     editedStyle,
     editedTerm,
@@ -171,13 +172,24 @@
 
   /** Downloads one catalog as a JSON file (FR-CAT-07). */
   function exportCatalog(catalog: Catalog): void {
-    download(catalogFileName(catalog), serializeFile(catalog));
+    download(catalogFileName(catalog.site, catalog.workId), serializeFile(catalog));
   }
 
-  /** The download name of one catalog's file. */
-  function catalogFileName(catalog: Catalog): string {
-    const workId = catalog.workId.replace(/[^A-Za-z0-9._-]/g, '_');
-    return `catalog-${catalog.site}-${workId}.json`;
+  /** Downloads the stored value of the open catalog unchanged (FR-STOR-05). */
+  async function exportCatalogRaw(): Promise<void> {
+    if (editorTarget === null) {
+      return;
+    }
+    const { site, workId } = editorTarget;
+    const reply = await send({ type: 'readCatalogRaw', site, workId });
+    if (reply.type === 'storageError') {
+      message = failureMessage(reply.failure);
+      return;
+    }
+    if (reply.type !== 'rawCatalog' || reply.text === null) {
+      return;
+    }
+    download(catalogFileName(site, workId, true), reply.text);
   }
 
   /** Downloads text as a file. */
@@ -441,6 +453,9 @@
   <footer>
     <div>
       {#if discardOnly || isStoredCatalog}
+        {#if discardOnly}
+          <button onclick={() => void attempted(exportCatalogRaw)}>{copy.exportCatalog}</button>
+        {/if}
         {#if needConfirmDelete}
           <button onclick={() => void attempted(removeDraft)}>{copy.delete}</button>
           <button onclick={() => (needConfirmDelete = false)}>{copy.cancel}</button>

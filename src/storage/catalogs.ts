@@ -138,6 +138,11 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
       const value = values[key];
       return value === undefined ? null : repairCatalog(site, workId, value);
     },
+    async readRaw(site, workId) {
+      const key = catalogRecordKey(site, workId);
+      const values = await area.get([key]);
+      return values[key];
+    },
     async list() {
       const prefix = catalogRecordPrefix();
       const keys = (await area.keys()).filter((key) => key.startsWith(prefix));

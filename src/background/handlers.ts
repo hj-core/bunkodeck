@@ -112,6 +112,10 @@ async function route(
         type: 'salvagedCatalog',
         repair: await deps.catalogs.readForRepair(request.site, request.workId),
       };
+    case 'readCatalogRaw': {
+      const value = await deps.catalogs.readRaw(request.site, request.workId);
+      return { type: 'rawCatalog', text: value === undefined ? null : JSON.stringify(value) };
+    }
     case 'listCatalogs':
       return { type: 'catalogs', catalogs: await deps.catalogs.list() };
     case 'saveCatalog':

@@ -290,6 +290,18 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   });
 });
 
+// TR-06, TR-52: a raw catalog read routes to the store and returns its JSON text.
+test('TestHandleMessage_ReadCatalogRaw_Routed_JsonText', async () => {
+  const damaged = { version: 2, name: '作品' };
+  const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
+  await expect(
+    handleMessage({ type: 'readCatalogRaw', site: 'kakuyomu', workId: '101' }, deps(area)),
+  ).resolves.toEqual({ type: 'rawCatalog', text: JSON.stringify(damaged) });
+  await expect(
+    handleMessage({ type: 'readCatalogRaw', site: 'kakuyomu', workId: '102' }, deps(area)),
+  ).resolves.toEqual({ type: 'rawCatalog', text: null });
+});
+
 // TR-06, TR-25: a catalog list routes to the store.
 test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });

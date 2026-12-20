@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
-import type { Catalog } from '@/domain/types';
+import type { Catalog, SiteId } from '@/domain/types';
 import {
   addedTerm,
   anchorCatalog,
   catalogAnchor,
+  catalogFileName,
   editedNote,
   editedStyle,
   editedTerm,
@@ -153,6 +154,20 @@ const actionCases: Array<[string, boolean, string]> = [
 test.each(actionCases)('TestSaveAction_%s_Read_SaveOrReplace', (_case, existing, expected) => {
   expect(saveAction(existing)).toBe(expected);
 });
+
+const fileNameCases: Array<[string, SiteId, string, boolean, string]> = [
+  ['Plain', 'kakuyomu', '101', false, 'catalog-kakuyomu-101.json'],
+  ['Raw', 'narou', 'n1234ab', true, 'catalog-narou-n1234ab-raw.json'],
+  ['Unsafe', 'kakuyomu', 'a/b c', false, 'catalog-kakuyomu-a_b_c.json'],
+];
+
+// TR-52: the file name keeps the site and work ID, makes it safe, and marks the rescue copy.
+test.each(fileNameCases)(
+  'TestCatalogFileName_%s_Read_Named',
+  (_case, site, workId, raw, expected) => {
+    expect(catalogFileName(site, workId, raw)).toBe(expected);
+  },
+);
 
 // TR-49: the catalog anchor yields a known site and work ID, and nothing for a malformed one.
 test('TestAnchorCatalog_Hash_Read_SiteAndWorkID', () => {

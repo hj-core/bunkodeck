@@ -147,6 +147,17 @@ export const SalvageCatalogReplySchema = z.object({
   repair: CatalogRepairSchema.nullable(),
 });
 
+export const ReadCatalogRawRequestSchema = z.object({
+  type: z.literal('readCatalogRaw'),
+  site: SiteSchema,
+  workId: z.string().min(1),
+});
+
+export const ReadCatalogRawReplySchema = z.object({
+  type: z.literal('rawCatalog'),
+  text: z.string().nullable(),
+});
+
 export const ListCatalogsRequestSchema = z.object({ type: z.literal('listCatalogs') });
 
 export const ListCatalogsReplySchema = z.object({
@@ -223,6 +234,7 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   ReadKeyHintRequestSchema,
   ReadCatalogRequestSchema,
   SalvageCatalogRequestSchema,
+  ReadCatalogRawRequestSchema,
   ListCatalogsRequestSchema,
   SaveCatalogRequestSchema,
   DeleteCatalogRequestSchema,
@@ -244,6 +256,7 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   ReadKeyHintReplySchema,
   ReadCatalogReplySchema,
   SalvageCatalogReplySchema,
+  ReadCatalogRawReplySchema,
   ListCatalogsReplySchema,
   ReadStorageUsageReplySchema,
   ListProvidersReplySchema,
