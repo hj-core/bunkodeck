@@ -1,7 +1,10 @@
 import type { SiteId } from './site';
 
 /** The schema version of the catalog record. */
-export type CatalogRecordVersion = 3;
+export const CATALOG_RECORD_VERSION = 3 as const;
+
+/** The schema version of the catalog record. */
+export type CatalogRecordVersion = typeof CATALOG_RECORD_VERSION;
 
 /** A Japanese source term with its Traditional Chinese target, as `[source, target]`. */
 export type TermPair = [string, string];
@@ -26,7 +29,16 @@ export interface Catalog {
 
 /** A new catalog for one work, with no terms, notes or style. */
 export function newCatalog(site: SiteId, workId: string, name: string, now: number): Catalog {
-  return { version: 3, site, workId, name, style: null, terms: [], notes: null, updatedAtMs: now };
+  return {
+    version: CATALOG_RECORD_VERSION,
+    site,
+    workId,
+    name,
+    style: null,
+    terms: [],
+    notes: null,
+    updatedAtMs: now,
+  };
 }
 
 /** The catalog with a new name (FR-CAT-01). */

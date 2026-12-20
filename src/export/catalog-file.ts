@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Catalog, TermPair } from '@/domain/catalog';
+import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { SITE_IDS, type SiteId } from '@/domain/site';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
@@ -10,7 +10,7 @@ const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined
  * An unknown key is stripped, and a time that is missing or invalid is dropped.
  */
 const CatalogFileSchema = z.object({
-  version: z.literal(3),
+  version: z.literal(CATALOG_RECORD_VERSION),
   site: z.enum(SITE_IDS),
   workId: z
     .string()
@@ -96,7 +96,7 @@ function repairDraft(
     return [draftText(pair[0]), draftText(pair[1])] as TermPair;
   });
   return {
-    version: 3,
+    version: CATALOG_RECORD_VERSION,
     site,
     workId,
     name: draftText(raw.name),

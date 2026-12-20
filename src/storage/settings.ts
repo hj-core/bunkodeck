@@ -1,5 +1,5 @@
 import type { ProviderId } from '@/domain/provider';
-import type { KeyHint, SettingsStore } from '@/domain/settings';
+import { KEY_HINT_RECORD_VERSION, type KeyHint, type SettingsStore } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
@@ -13,7 +13,7 @@ function corruptStored(recordKey: string, detail: string): StorageError {
 
 /** The hint of no saved key. */
 function absentHint(): KeyHint {
-  return { version: 1, present: false, last4: '' };
+  return { version: KEY_HINT_RECORD_VERSION, present: false, last4: '' };
 }
 
 /**
@@ -25,7 +25,11 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
     read: () => readRecord(area, SETTINGS_KEY, SettingsSchema),
     write: (settings) => area.set({ [SETTINGS_KEY]: settings }),
     async writeKey(provider, key) {
-      const hint: KeyHint = { version: 1, present: true, last4: key.slice(-4) };
+      const hint: KeyHint = {
+        version: KEY_HINT_RECORD_VERSION,
+        present: true,
+        last4: key.slice(-4),
+      };
       await area.set({ [apiKeyRecordKey(provider)]: key, [keyHintRecordKey(provider)]: hint });
     },
     deleteKey: (provider) => area.remove([apiKeyRecordKey(provider), keyHintRecordKey(provider)]),
@@ -48,7 +52,11 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
       if (value.length < 4) {
         throw corruptStored(keyRecord, 'value: too_small');
       }
-      const hint: KeyHint = { version: 1, present: true, last4: value.slice(-4) };
+      const hint: KeyHint = {
+        version: KEY_HINT_RECORD_VERSION,
+        present: true,
+        last4: value.slice(-4),
+      };
       try {
         await area.set({ [keyHintRecordKey(provider)]: hint });
       } catch {

@@ -2,13 +2,14 @@ import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/d
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import type { StorageFailure } from '@/domain/storage';
-import type {
-  Episode,
-  EpisodeStore,
-  Paragraph,
-  StoredTranslation,
-  TranslatedParagraph,
-  TranslationErrorCode,
+import {
+  EPISODE_RECORD_VERSION,
+  type Episode,
+  type EpisodeStore,
+  type Paragraph,
+  type StoredTranslation,
+  type TranslatedParagraph,
+  type TranslationErrorCode,
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { batchUnits, precedingWithin, type TranslationUnit } from '@/pipeline/batch';
@@ -76,7 +77,7 @@ function episodeRecord(
   now: number,
 ): StoredTranslation {
   return {
-    version: 3,
+    version: EPISODE_RECORD_VERSION,
     site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,

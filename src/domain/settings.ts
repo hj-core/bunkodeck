@@ -2,7 +2,10 @@ import { isBlankText } from './catalog';
 import type { ModelChoice, ProviderId } from './provider';
 
 /** The schema version of the settings record. */
-export type SettingsRecordVersion = 2;
+export const SETTINGS_RECORD_VERSION = 2 as const;
+
+/** The schema version of the settings record. */
+export type SettingsRecordVersion = typeof SETTINGS_RECORD_VERSION;
 
 /**
  * The extension-wide settings: the active provider and model, or null, the
@@ -20,7 +23,7 @@ export interface Settings {
 
 /** Merges a change into the settings. */
 export function mergeSettings(settings: Settings, patch: Partial<Settings>): Settings {
-  return { ...settings, ...patch, version: 2 };
+  return { ...settings, ...patch, version: SETTINGS_RECORD_VERSION };
 }
 
 /** The settings with this initial view (FR-VIEW-03). */
@@ -67,7 +70,10 @@ export function withDefaultStyle(settings: Settings, style: string | null): Sett
 // The key hint
 
 /** The schema version of the key-hint record. */
-export type KeyHintRecordVersion = 1;
+export const KEY_HINT_RECORD_VERSION = 1 as const;
+
+/** The schema version of the key-hint record. */
+export type KeyHintRecordVersion = typeof KEY_HINT_RECORD_VERSION;
 
 /** The non-secret summary of a saved API key. */
 export interface KeyHint {
@@ -128,7 +134,7 @@ export const DEFAULT_TRANSLATION_STYLE = [
 
 /** The settings a missing record falls back to. */
 export const DEFAULT_SETTINGS: Settings = {
-  version: 2,
+  version: SETTINGS_RECORD_VERSION,
   view: 'bilingual',
   activeModel: null,
   defaultStyle: DEFAULT_TRANSLATION_STYLE,

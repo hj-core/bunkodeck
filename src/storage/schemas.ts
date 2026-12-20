@@ -1,24 +1,33 @@
 import { z } from 'zod';
-import type { Catalog, TermPair } from '@/domain/catalog';
+import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
-import type { KeyHint, Settings } from '@/domain/settings';
+import {
+  KEY_HINT_RECORD_VERSION,
+  type KeyHint,
+  SETTINGS_RECORD_VERSION,
+  type Settings,
+} from '@/domain/settings';
 import { SITE_IDS } from '@/domain/site';
-import type { StoredTranslation, TranslatedParagraph } from '@/domain/translation';
+import {
+  EPISODE_RECORD_VERSION,
+  type StoredTranslation,
+  type TranslatedParagraph,
+} from '@/domain/translation';
 
 /** An epoch-millisecond time. */
 export const TimestampSchema = z.number().int().nonnegative();
 
 /** The schema version of the settings record. */
-const SettingsVersionSchema = z.literal(2);
+const SettingsVersionSchema = z.literal(SETTINGS_RECORD_VERSION);
 
 /** The schema version of the catalog record. */
-const CatalogVersionSchema = z.literal(3);
+const CatalogVersionSchema = z.literal(CATALOG_RECORD_VERSION);
 
 /** The schema version of the episode records: the translation and the checkpoint. */
-const EpisodeVersionSchema = z.literal(3);
+const EpisodeVersionSchema = z.literal(EPISODE_RECORD_VERSION);
 
 /** The schema version of the key-hint record. */
-const KeyHintVersionSchema = z.literal(1);
+const KeyHintVersionSchema = z.literal(KEY_HINT_RECORD_VERSION);
 
 /** A supported provider. */
 const ProviderSchema = z.enum(PROVIDER_IDS);

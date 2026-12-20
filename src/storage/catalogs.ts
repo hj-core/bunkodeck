@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import type { CatalogRepair, CatalogStore, TermPair } from '@/domain/catalog';
+import {
+  CATALOG_RECORD_VERSION,
+  type CatalogRepair,
+  type CatalogStore,
+  type TermPair,
+} from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
 import { StorageError } from '@/domain/storage';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
@@ -74,7 +79,7 @@ export function repairCatalog(site: SiteId, workId: string, value: unknown): Cat
   }
   const raw = value as Record<string, unknown>;
   if (
-    raw.version !== 3 ||
+    raw.version !== CATALOG_RECORD_VERSION ||
     raw.site !== site ||
     raw.workId !== workId ||
     workId === '' ||
@@ -107,7 +112,7 @@ export function repairCatalog(site: SiteId, workId: string, value: unknown): Cat
   }
   return {
     catalog: {
-      version: 3,
+      version: CATALOG_RECORD_VERSION,
       site,
       workId,
       name,
