@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import { PROVIDER_IDS } from '@/domain/provider';
+import { VIEW_MODES } from '@/domain/settings';
 import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
 import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/translation';
 import {
@@ -275,7 +276,7 @@ export const RunStateSchema = z.object({
   total: z.number().int().nonnegative(),
   error: TranslationErrorCodeSchema.nullable(),
   stale: z.boolean(),
-  view: z.enum(['bilingual', 'translation', 'original']),
+  view: z.enum(VIEW_MODES),
   model: ModelChoiceSchema.nullable(),
   refused: z.array(z.string().min(1)),
   keyPresent: z.boolean(),
@@ -291,7 +292,7 @@ export const StopRunRequestSchema = z.object({ type: z.literal('stopRun') });
 export const RefreshRunRequestSchema = z.object({ type: z.literal('refreshRun') });
 export const SetViewRequestSchema = z.object({
   type: z.literal('setView'),
-  view: z.enum(['bilingual', 'translation', 'original']),
+  view: z.enum(VIEW_MODES),
 });
 export const SetModelRequestSchema = z.object({
   type: z.literal('setModel'),

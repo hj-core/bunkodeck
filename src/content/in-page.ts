@@ -1,8 +1,6 @@
+import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
 import { copy } from '@/ui/copy';
-
-/** The three views of TR-40. */
-export type ViewMode = 'bilingual' | 'translation' | 'original';
 
 /** What the in-page surface shows. */
 export interface InPageView {

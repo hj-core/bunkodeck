@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
+import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
-import { createInPageTranslation, type InPageTranslation, type ViewMode } from './in-page';
+import { createInPageTranslation, type InPageTranslation } from './in-page';
 
 /** The in-page translation over two source paragraphs. */
 function setup(initialView: ViewMode = 'bilingual'): {

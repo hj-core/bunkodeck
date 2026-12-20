@@ -6,6 +6,7 @@ import {
   type KeyHint,
   SETTINGS_RECORD_VERSION,
   type Settings,
+  VIEW_MODES,
 } from '@/domain/settings';
 import { SITE_IDS } from '@/domain/site';
 import {
@@ -53,7 +54,7 @@ export const TermPairSchema: z.ZodType<TermPair> = z.tuple([z.string().min(1), z
 /** Validates the record stored under the `settings` key. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
   version: SettingsVersionSchema,
-  view: z.enum(['bilingual', 'translation', 'original']),
+  view: z.enum(VIEW_MODES),
   activeModel: ModelChoiceSchema.nullable(),
   defaultStyle: z.string().min(1).nullable(),
 });

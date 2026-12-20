@@ -1,6 +1,11 @@
 import type { CatalogStore } from '@/domain/catalog';
 import type { ModelChoice, ProviderId } from '@/domain/provider';
-import { DEFAULT_SETTINGS, type KeyHint, type SettingsStore } from '@/domain/settings';
+import {
+  DEFAULT_SETTINGS,
+  type KeyHint,
+  type SettingsStore,
+  type ViewMode,
+} from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode, EpisodeStore } from '@/domain/translation';
 import type {
@@ -16,7 +21,7 @@ import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { decideStoredTranslation } from '@/pipeline/lookup';
 import { catalogRecordKey, keyHintRecordKey } from '@/pipeline/record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
-import type { InPageTranslation, ViewMode } from './in-page';
+import type { InPageTranslation } from './in-page';
 import { injectStored, type RunView, runEpisode } from './run';
 
 /** The stores a session reads and writes. */

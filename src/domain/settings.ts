@@ -7,13 +7,19 @@ export const SETTINGS_RECORD_VERSION = 2 as const;
 /** The schema version of the settings record. */
 export type SettingsRecordVersion = typeof SETTINGS_RECORD_VERSION;
 
+/** The views the user can switch between, in display order (FR-VIEW-01). */
+export const VIEW_MODES = ['bilingual', 'translation', 'original'] as const;
+
+/** One of the views (FR-VIEW-01). */
+export type ViewMode = (typeof VIEW_MODES)[number];
+
 /**
  * The extension-wide settings: the active provider and model, or null, the
  * default translation style, and the view mode.
  */
 export interface Settings {
   version: SettingsRecordVersion;
-  view: 'bilingual' | 'translation' | 'original';
+  view: ViewMode;
   activeModel: ModelChoice | null;
   /** The style a catalog with none inherits, or null (FR-CAT-06). */
   defaultStyle: string | null;
