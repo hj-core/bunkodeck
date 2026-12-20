@@ -1,0 +1,157 @@
+import { expect, test } from 'vitest';
+import type { Catalog } from '@/domain/types';
+import { type CatalogFileRead, parseCatalogFile, serializeCatalogFile } from './catalog-file';
+
+const catalog: Catalog = {
+  version: 3,
+  site: 'kakuyomu',
+  workId: '123',
+  name: '作品',
+  style: '風格',
+  terms: [['勇者', '勇者']],
+  notes: '備註',
+  updatedAtMs: 1,
+};
+
+/** The current time the fallback uses. */
+const now = 1000;
+
+const file = JSON.parse(serializeCatalogFile(catalog)) as Record<string, unknown>;
+
+/** A catalog with some fields replaced. */
+function withCatalog(fields: Partial<Catalog>): Catalog {
+  return { ...catalog, ...fields };
+}
+
+/** One file variant and the exact read it must yield. */
+interface FileCase {
+  name: string;
+  text: string;
+  expected: CatalogFileRead;
+}
+
+const cases: FileCase[] = [
+  {
+    name: 'Valid',
+    text: serializeCatalogFile(catalog),
+    expected: { kind: 'valid', catalog },
+  },
+  {
+    name: 'UnknownKey',
+    text: JSON.stringify({ ...file, extra: 1 }),
+    expected: { kind: 'valid', catalog },
+  },
+  {
+    name: 'StorageTimeKept',
+    text: JSON.stringify({ ...file, updatedAtMs: 5 }),
+    expected: { kind: 'valid', catalog: withCatalog({ updatedAtMs: 5 }) },
+  },
+  {
+    name: 'MissingTime',
+    text: JSON.stringify({ ...file, updatedAtMs: undefined }),
+    expected: { kind: 'valid', catalog: withCatalog({ updatedAtMs: now }) },
+  },
+  {
+    name: 'InvalidTime',
+    text: JSON.stringify({ ...file, updatedAtMs: -1 }),
+    expected: { kind: 'valid', catalog: withCatalog({ updatedAtMs: now }) },
+  },
+  {
+    name: 'EmptyName',
+    text: JSON.stringify({ ...file, name: '' }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ name: '' }),
+      issues: ['name: too_small'],
+    },
+  },
+  {
+    name: 'RepairWithInvalidTime',
+    text: JSON.stringify({ ...file, name: '', updatedAtMs: -1 }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ name: '', updatedAtMs: now }),
+      issues: ['name: too_small'],
+    },
+  },
+  {
+    name: 'EmptyTermValue',
+    text: JSON.stringify({ ...file, terms: [['a', '']] }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ terms: [['a', '']] }),
+      issues: ['terms.0.1: too_small'],
+    },
+  },
+  {
+    name: 'WrongTypedName',
+    text: JSON.stringify({ ...file, name: 42 }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ name: '42' }),
+      issues: ['name: invalid_type'],
+    },
+  },
+  {
+    name: 'WrongTypedTermValue',
+    text: JSON.stringify({ ...file, terms: [['a', 42]] }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ terms: [['a', '42']] }),
+      issues: ['terms.0.1: invalid_type'],
+    },
+  },
+  {
+    name: 'OldVersion',
+    text: JSON.stringify({ ...file, version: 2 }),
+    expected: { kind: 'unreadable', detail: 'version: invalid_value' },
+  },
+  {
+    name: 'UnknownSite',
+    text: JSON.stringify({ ...file, site: 'other' }),
+    expected: { kind: 'unreadable', detail: 'site: invalid_value' },
+  },
+  {
+    name: 'WorkIdSeparator',
+    text: JSON.stringify({ ...file, workId: 'a:b' }),
+    expected: { kind: 'unreadable', detail: 'workId: invalid_format' },
+  },
+  {
+    name: 'EmptyWorkId',
+    text: JSON.stringify({ ...file, workId: '' }),
+    expected: { kind: 'unreadable', detail: 'workId: too_small; workId: invalid_format' },
+  },
+  {
+    name: 'MissingTerms',
+    text: JSON.stringify({ ...file, terms: undefined }),
+    expected: { kind: 'unreadable', detail: 'terms: invalid_type' },
+  },
+  {
+    name: 'TermNotPair',
+    text: JSON.stringify({ ...file, terms: [['a', 'b', 'c']] }),
+    expected: { kind: 'unreadable', detail: 'terms.0: too_big' },
+  },
+  {
+    name: 'ContainerAsText',
+    text: JSON.stringify({ ...file, name: {} }),
+    expected: { kind: 'unreadable', detail: 'name: invalid_type' },
+  },
+  {
+    name: 'ContainerInTerm',
+    text: JSON.stringify({ ...file, terms: [['a', {}]] }),
+    expected: { kind: 'unreadable', detail: 'terms.0.1: invalid_type' },
+  },
+  { name: 'NotJson', text: '{', expected: { kind: 'unreadable', detail: 'file: invalid_json' } },
+];
+
+// FR-CAT-07, TR-51: each file variant is read as its exact outcome.
+test.each(cases)('TestParseCatalogFile_$name_Parsed_Classified', (item) => {
+  expect(parseCatalogFile(item.text, now)).toEqual(item.expected);
+});
+
+// FR-CAT-07, TR-51: a stored catalog is written with its time and reads back unchanged.
+test('TestSerializeCatalogFile_StoredCatalog_Written_RoundTrips', () => {
+  const text = serializeCatalogFile(catalog);
+  expect(text).toContain('updatedAtMs');
+  expect(parseCatalogFile(text, now)).toEqual({ kind: 'valid', catalog });
+});
