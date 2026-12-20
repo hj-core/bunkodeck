@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { SITE_IDS, type SiteId } from '@/domain/site';
 import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
+import { issueText } from '@/storage/record';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
 const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined);
@@ -48,11 +49,6 @@ function valueAt(root: unknown, path: PropertyKey[]): unknown {
     current = (current as Record<PropertyKey, unknown>)[key];
   }
   return current;
-}
-
-/** One issue as its path and code, never a value (TR-44). */
-function issueText(path: PropertyKey[], code: string): string {
-  return `${path.length === 0 ? 'file' : path.map(String).join('.')}: ${code}`;
 }
 
 /**
@@ -147,7 +143,7 @@ export function parseCatalogFile(text: string, now: number): CatalogFileRead {
       catalog: { ...parsed.data, updatedAtMs: parsed.data.updatedAtMs ?? now },
     };
   }
-  const issues = parsed.error.issues.map((issue) => issueText(issue.path, issue.code));
+  const issues = parsed.error.issues.map((issue) => issueText(issue, 'file'));
   if (parsed.error.issues.some((issue) => isFatal(raw, issue))) {
     return { kind: 'unreadable', detail: issues.join('; ') };
   }

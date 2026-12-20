@@ -9,7 +9,7 @@ import type { SiteId } from '@/domain/site';
 import { isRecordKeyPart, StorageError } from '@/domain/storage';
 import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
-import { readRecord } from './record';
+import { issueText, readRecord } from './record';
 import { CatalogSchema } from './schemas';
 
 /** A non-empty text value, for the per-leaf repair checks. */
@@ -32,7 +32,8 @@ function repairText(value: unknown, path: string, issues: string[]): string | nu
   if (parsed.success) {
     return parsed.data;
   }
-  issues.push(`${path}: ${parsed.error.issues[0]?.code ?? 'invalid_type'}`);
+  const code = parsed.error.issues[0]?.code ?? 'invalid_type';
+  issues.push(issueText({ path: path.split('.'), code }));
   if (typeof value === 'string') {
     return value;
   }
