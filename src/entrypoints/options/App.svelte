@@ -3,6 +3,7 @@
   import { browser } from 'wxt/browser';
   import { DEFAULT_TRANSLATION_STYLE } from '@/domain/default-style';
   import type { KeyHint, ProviderId, Settings } from '@/domain/types';
+  import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { anchorCatalog } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
@@ -255,7 +256,12 @@
       </div>
     </section>
 
-    <CatalogSection send={requestWorker} anchor={anchorCatalog(location.hash)} />
+    <CatalogSection
+      send={requestWorker}
+      anchor={anchorCatalog(location.hash)}
+      parseFile={(text) => parseCatalogFile(text, Date.now())}
+      serializeFile={serializeCatalogFile}
+    />
 
     <StorageSection send={requestWorker} />
   {/if}

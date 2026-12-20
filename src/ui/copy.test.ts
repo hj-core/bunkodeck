@@ -1,56 +1,88 @@
 import { expect, test } from 'vitest';
 import { copy, fill } from './copy';
 
-const cases: Array<[string, string, string]> = [
-  ['Translate', copy.translate, '翻譯此章節'],
-  ['Stop', copy.stop, '停止翻譯'],
-  ['Bilingual', copy.bilingual, '雙語'],
-  ['TranslationOnly', copy.translationOnly, '僅譯文'],
-  ['OriginalOnly', copy.originalOnly, '僅原文'],
-  ['Settings', copy.settings, '設定'],
-  ['APIKey', copy.apiKey, 'API 金鑰'],
-  ['ClearTranslations', copy.clearTranslations, '清除翻譯'],
-  ['TranslationFailed', copy.translationFailed, '翻譯失敗，請稍後再試。'],
-  ['InvalidKey', copy.invalidKey, 'API 金鑰無效。'],
-  ['RequestLimit', copy.requestLimit, '已達請求上限，請稍後再試。'],
-  ['UnsupportedPage', copy.unsupportedPage, '不支援此頁面。'],
-  ['Progress', copy.progress, '翻譯進度 {done}/{total}'],
-  ['Save', copy.save, '儲存'],
-  ['Cancel', copy.cancel, '取消'],
-  ['Delete', copy.delete, '刪除'],
-  ['Rename', copy.rename, '重新命名'],
-  ['AddTerm', copy.addTerm, '新增詞彙'],
-  ['Style', copy.style, '翻譯風格'],
-  ['KeyPrompt', copy.keyPrompt, '請先設定 API 金鑰。'],
-  ['Refused', copy.refused, '此段無法翻譯。'],
-  ['Provider', copy.provider, '服務提供者'],
-  ['Model', copy.model, '模型'],
-  ['Refresh', copy.refresh, '重新翻譯'],
-  ['Notes', copy.notes, '備註'],
-  ['Catalog', copy.catalog, '譯文規則'],
-  ['SourceChanged', copy.sourceChanged, '原文已更新'],
-  ['MoveUp', copy.moveUp, '上移'],
-  ['MoveDown', copy.moveDown, '下移'],
-  ['CreateCatalog', copy.createCatalog, '建立譯文規則'],
-  ['Edit', copy.edit, '編輯'],
-  ['DefaultView', copy.defaultView, '預設顯示模式'],
-  ['DefaultModel', copy.defaultModel, '預設模型'],
-  ['StorageUnreadable', copy.storageUnreadable, '{record}無法讀取（{detail}），已略過。'],
-  ['StorageFull', copy.storageFull, '儲存空間已滿，無法儲存{record}。'],
-  ['CatalogDamaged', copy.catalogDamaged, '{record}已損毀（{detail}），請修正標示的內容後儲存。'],
-  ['RangeHour', copy.rangeHour, '1 小時'],
-  ['RangeDay', copy.rangeDay, '24 小時'],
-  ['RangeWeek', copy.rangeWeek, '7 天'],
-  ['RangeAll', copy.rangeAll, '全部'],
-  ['Storage', copy.storage, '儲存空間'],
-  ['DefaultStyle', copy.defaultStyle, '預設翻譯風格'],
-  ['ResetDefaultStyle', copy.resetDefaultStyle, '重設為預設'],
-  ['InheritDefaultStyle', copy.inheritDefaultStyle, '未設定時，將沿用預設翻譯風格。'],
+/** One shipped string and the PRD text it must be. */
+interface CopyCase {
+  name: string;
+  actual: string;
+  expected: string;
+}
+
+const cases: CopyCase[] = [
+  { name: 'Translate', actual: copy.translate, expected: '翻譯此章節' },
+  { name: 'Stop', actual: copy.stop, expected: '停止翻譯' },
+  { name: 'Bilingual', actual: copy.bilingual, expected: '雙語' },
+  { name: 'TranslationOnly', actual: copy.translationOnly, expected: '僅譯文' },
+  { name: 'OriginalOnly', actual: copy.originalOnly, expected: '僅原文' },
+  { name: 'Settings', actual: copy.settings, expected: '設定' },
+  { name: 'APIKey', actual: copy.apiKey, expected: 'API 金鑰' },
+  { name: 'ClearTranslations', actual: copy.clearTranslations, expected: '清除翻譯' },
+  { name: 'TranslationFailed', actual: copy.translationFailed, expected: '翻譯失敗，請稍後再試。' },
+  { name: 'InvalidKey', actual: copy.invalidKey, expected: 'API 金鑰無效。' },
+  { name: 'RequestLimit', actual: copy.requestLimit, expected: '已達請求上限，請稍後再試。' },
+  { name: 'UnsupportedPage', actual: copy.unsupportedPage, expected: '不支援此頁面。' },
+  { name: 'Progress', actual: copy.progress, expected: '翻譯進度 {done}/{total}' },
+  { name: 'Save', actual: copy.save, expected: '儲存' },
+  { name: 'Cancel', actual: copy.cancel, expected: '取消' },
+  { name: 'Delete', actual: copy.delete, expected: '刪除' },
+  { name: 'Rename', actual: copy.rename, expected: '重新命名' },
+  { name: 'AddTerm', actual: copy.addTerm, expected: '新增詞彙' },
+  { name: 'Style', actual: copy.style, expected: '翻譯風格' },
+  { name: 'KeyPrompt', actual: copy.keyPrompt, expected: '請先設定 API 金鑰。' },
+  { name: 'Refused', actual: copy.refused, expected: '此段無法翻譯。' },
+  { name: 'Provider', actual: copy.provider, expected: '服務提供者' },
+  { name: 'Model', actual: copy.model, expected: '模型' },
+  { name: 'Refresh', actual: copy.refresh, expected: '重新翻譯' },
+  { name: 'Notes', actual: copy.notes, expected: '備註' },
+  { name: 'Catalog', actual: copy.catalog, expected: '譯文規則' },
+  { name: 'SourceChanged', actual: copy.sourceChanged, expected: '原文已更新' },
+  { name: 'MoveUp', actual: copy.moveUp, expected: '上移' },
+  { name: 'MoveDown', actual: copy.moveDown, expected: '下移' },
+  { name: 'CreateCatalog', actual: copy.createCatalog, expected: '建立譯文規則' },
+  { name: 'Edit', actual: copy.edit, expected: '編輯' },
+  { name: 'DefaultView', actual: copy.defaultView, expected: '預設顯示模式' },
+  { name: 'DefaultModel', actual: copy.defaultModel, expected: '預設模型' },
+  {
+    name: 'StorageUnreadable',
+    actual: copy.storageUnreadable,
+    expected: '{record}無法讀取（{detail}），已略過。',
+  },
+  { name: 'StorageFull', actual: copy.storageFull, expected: '儲存空間已滿，無法儲存{record}。' },
+  {
+    name: 'CatalogDamaged',
+    actual: copy.catalogDamaged,
+    expected: '{record}已損毀（{detail}），請修正標示的內容後儲存。',
+  },
+  { name: 'RangeHour', actual: copy.rangeHour, expected: '1 小時' },
+  { name: 'RangeDay', actual: copy.rangeDay, expected: '24 小時' },
+  { name: 'RangeWeek', actual: copy.rangeWeek, expected: '7 天' },
+  { name: 'RangeAll', actual: copy.rangeAll, expected: '全部' },
+  { name: 'Storage', actual: copy.storage, expected: '儲存空間' },
+  { name: 'DefaultStyle', actual: copy.defaultStyle, expected: '預設翻譯風格' },
+  { name: 'ResetDefaultStyle', actual: copy.resetDefaultStyle, expected: '重設為預設' },
+  {
+    name: 'InheritDefaultStyle',
+    actual: copy.inheritDefaultStyle,
+    expected: '未設定時，將沿用預設翻譯風格。',
+  },
+  { name: 'ExportCatalog', actual: copy.exportCatalog, expected: '匯出譯文規則' },
+  { name: 'ImportCatalog', actual: copy.importCatalog, expected: '匯入譯文規則' },
+  {
+    name: 'CatalogFileUnreadable',
+    actual: copy.catalogFileUnreadable,
+    expected: '譯文規則檔案無法讀取（{detail}）。',
+  },
+  {
+    name: 'CatalogFileDamaged',
+    actual: copy.catalogFileDamaged,
+    expected: '譯文規則檔案已損毀（{detail}），請修正標示的內容後儲存。',
+  },
+  { name: 'Replace', actual: copy.replace, expected: '取代' },
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).
-test.each(cases)('TestCopy_%s_Read_IsPRDText', (_case, actual, expected) => {
-  expect(actual).toBe(expected);
+test.each(cases)('TestCopy_$name_Read_IsPRDText', (item) => {
+  expect(item.actual).toBe(item.expected);
 });
 
 // C-17: a placeholder is filled with its value, and an unknown one is kept.

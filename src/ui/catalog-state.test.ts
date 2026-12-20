@@ -14,6 +14,7 @@ import {
   newCatalog,
   removedTerm,
   renamedCatalog,
+  saveAction,
 } from './catalog-state';
 
 /** A catalog with two terms and one note. */
@@ -141,6 +142,16 @@ test('TestIsCatalogValid_Catalog_Checked_Valid', () => {
   expect(isCatalogValid({ ...catalog(), style: '' })).toBe(false);
   expect(isCatalogValid({ ...catalog(), notes: '' })).toBe(false);
   expect(isCatalogValid({ ...catalog(), terms: [['勇者', '']] })).toBe(false);
+});
+
+const actionCases: Array<[string, boolean, string]> = [
+  ['New', false, 'save'],
+  ['Stored', true, 'replace'],
+];
+
+// FR-CAT-08: the save control replaces a stored catalog and saves a new one.
+test.each(actionCases)('TestSaveAction_%s_Read_SaveOrReplace', (_case, existing, expected) => {
+  expect(saveAction(existing)).toBe(expected);
 });
 
 // TR-49: the catalog anchor yields a known site and work ID, and nothing for a malformed one.

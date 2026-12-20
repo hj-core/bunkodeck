@@ -8,6 +8,7 @@
     editedNote,
     editedStyle,
     editedTerm,
+    type ImportedCatalog,
     inheritsDefaultStyle,
     isCatalogValid,
     type Move,
@@ -15,6 +16,7 @@
     newCatalog,
     renamedCatalog,
     removedTerm,
+    saveAction,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
   import { attempted } from '@/ui/options-state';
@@ -25,24 +27,29 @@
     send: (request: WorkerRequest) => Promise<WorkerReply>;
     /** The work from the page anchor, or null. */
     anchor: CatalogAnchor | null;
+    /** Parses a catalog file (TR-51). */
+    parseFile: (text: string) => ImportedCatalog;
+    /** Serializes a catalog to its file (TR-51). */
+    serializeFile: (catalog: Catalog) => string;
   }
 
-  let { send, anchor }: Props = $props();
+  let { send, anchor, parseFile, serializeFile }: Props = $props();
 
   let catalogs: Catalog[] = $state([]);
-  let work = $state<CatalogAnchor | null>(null);
-  let draft: Catalog | null = $state(null);
-  let issues: string[] = $state([]);
   let message: string | null = $state(null);
-  let discardOnly = $state(false);
-  let editorOpen = $state(false);
+  let draft: Catalog | null = $state(null);
+  let newTerm: TermPair = $state(['', '']);
+  let deletionTarget: CatalogAnchor | null = $state(null);
+  let needConfirmDelete = $state(false);
   let dialog: HTMLDialogElement | undefined = $state();
-  let confirmDelete = $state(false);
-  let confirmWork: CatalogAnchor | null = $state(null);
-  let term: TermPair = $state(['', '']);
+  let editorOpen = $state(false);
+  let editorTarget = $state<CatalogAnchor | null>(null);
+  let issues: string[] = $state([]);
+  let discardOnly = $state(false);
+  let isStoredCatalog = $state(false);
 
   /** Whether two catalog identities name the same work. */
-  function sameWork(left: CatalogAnchor | null, right: CatalogAnchor): boolean {
+  function isSameWork(left: CatalogAnchor | null, right: CatalogAnchor): boolean {
     return left?.site === right.site && left.workId === right.workId;
   }
 
@@ -59,31 +66,32 @@
   });
 
   /** Whether the issue list names this path. */
-  function marked(path: string): boolean {
+  function hasIssue(path: string): boolean {
     return issues.some((issue) => issue === path || issue.startsWith(`${path}:`));
   }
 
   /** Drops the marks of a path once it is edited. */
-  function unmark(path: string): void {
+  function unmarkIssue(path: string): void {
     issues = issues.filter((issue) => issue !== path && !issue.startsWith(`${path}:`));
   }
 
   /** Reads the catalog list. */
-  async function readCatalogs(): Promise<void> {
+  async function refreshList(): Promise<void> {
     const reply = await send({ type: 'listCatalogs' });
     catalogs = reply.type === 'catalogs' ? reply.catalogs : [];
   }
 
   /** Opens one work's catalog: the strict read first, then the repair read. */
-  async function edit(site: SiteId, workId: string): Promise<void> {
-    work = { site, workId };
+  async function editWork(site: SiteId, workId: string): Promise<void> {
+    editorTarget = { site, workId };
     draft = null;
     issues = [];
     message = null;
     discardOnly = false;
-    confirmDelete = false;
-    term = ['', ''];
+    needConfirmDelete = false;
+    newTerm = ['', ''];
     const reply = await send({ type: 'readCatalog', site, workId });
+    isStoredCatalog = reply.type !== 'catalog' || reply.catalog !== null;
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
         message = failureMessage(reply.failure);
@@ -121,87 +129,135 @@
 
   /** Deletes one listed catalog. */
   async function removeWork(site: SiteId, workId: string): Promise<void> {
-    confirmWork = null;
+    deletionTarget = null;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;
     }
-    await readCatalogs();
+    await refreshList();
   }
 
   /** Closes the editor and drops its state. */
-  function close(): void {
+  function closeEditor(): void {
     editorOpen = false;
     draft = null;
     issues = [];
     message = null;
     discardOnly = false;
-    confirmDelete = false;
+    needConfirmDelete = false;
+    isStoredCatalog = false;
   }
 
-  /** Whether the draft can be saved. */
-  function isValid(): boolean {
+  /** Whether the catalog draft can be saved. */
+  function isDraftValid(): boolean {
     return draft !== null && isCatalogValid(draft);
   }
 
-  /** Whether the draft is a stored catalog. */
-  function isStored(): boolean {
-    return (
-      draft !== null &&
-      catalogs.some((catalog) => catalog.site === draft?.site && catalog.workId === draft?.workId)
-    );
-  }
-
-  /** Saves the draft and re-reads the list. */
-  async function save(): Promise<void> {
+  /** Saves the catalog draft and re-reads the list. */
+  async function saveDraft(): Promise<void> {
     if (draft === null || !isCatalogValid(draft)) {
       return;
     }
-    const record = { ...draft, updatedAtMs: Date.now() };
+    const record = { ...draft, updatedAtMs: draft.updatedAtMs || Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;
     }
-    await readCatalogs();
-    close();
+    await refreshList();
+    closeEditor();
+  }
+
+  /** Downloads one catalog as a JSON file (FR-CAT-07). */
+  function exportCatalog(catalog: Catalog): void {
+    download(catalogFileName(catalog), serializeFile(catalog));
+  }
+
+  /** The download name of one catalog's file. */
+  function catalogFileName(catalog: Catalog): string {
+    const workId = catalog.workId.replace(/[^A-Za-z0-9._-]/g, '_');
+    return `catalog-${catalog.site}-${workId}.json`;
+  }
+
+  /** Downloads text as a file. */
+  function download(name: string, text: string): void {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  /** Reads the chosen file and opens it in the editor, or reports why it cannot open (FR-CAT-07). */
+  async function openSelected(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file === undefined) {
+      return;
+    }
+    const read = parseFile(await file.text());
+    if (read.kind === 'unreadable') {
+      message = fill(copy.catalogFileUnreadable, { detail: read.detail });
+      return;
+    }
+    const { site, workId } = read.catalog;
+    const reply = await send({ type: 'readCatalog', site, workId });
+    if (reply.type === 'storageError' && reply.failure.code !== 'corrupt') {
+      message = failureMessage(reply.failure);
+      return;
+    }
+    isStoredCatalog = reply.type !== 'catalog' || reply.catalog !== null;
+    editorTarget = { site, workId };
+    draft = read.catalog;
+    issues = read.kind === 'repair' ? read.issues : [];
+    message =
+      read.kind === 'repair'
+        ? fill(copy.catalogFileDamaged, { detail: read.issues.join('; ') })
+        : null;
+    discardOnly = false;
+    needConfirmDelete = false;
+    newTerm = ['', ''];
+    editorOpen = true;
   }
 
   /** Deletes the open catalog after the confirmation. */
   async function removeDraft(): Promise<void> {
-    if (work === null) {
+    if (editorTarget === null) {
       return;
     }
-    const { site, workId } = work;
-    confirmDelete = false;
+    const { site, workId } = editorTarget;
+    needConfirmDelete = false;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;
     }
-    await readCatalogs();
-    close();
+    await refreshList();
+    closeEditor();
   }
 
   function editName(name: string): void {
     if (draft !== null) {
-      unmark('name');
+      unmarkIssue('name');
       draft = renamedCatalog(draft, name, Date.now());
     }
   }
 
   function editStyle(value: string): void {
     if (draft !== null) {
-      unmark('style');
+      unmarkIssue('style');
       draft = editedStyle(draft, value, Date.now());
     }
   }
 
   function addTerm(): void {
     if (draft !== null) {
-      draft = addedTerm(draft, term, Date.now());
-      term = ['', ''];
+      draft = addedTerm(draft, newTerm, Date.now());
+      newTerm = ['', ''];
     }
   }
 
@@ -213,7 +269,7 @@
     if (pair === undefined) {
       return;
     }
-    unmark(`terms.${index}.${at}`);
+    unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
     next[at] = text;
     draft = editedTerm(draft, index, next, Date.now());
@@ -237,16 +293,16 @@
 
   function editNote(text: string): void {
     if (draft !== null) {
-      unmark('notes');
+      unmarkIssue('notes');
       draft = editedNote(draft, text, Date.now());
     }
   }
 
   onMount(() => {
     void (async () => {
-      await readCatalogs();
+      await refreshList();
       if (anchor !== null) {
-        await edit(anchor.site, anchor.workId);
+        await editWork(anchor.site, anchor.workId);
       }
     })().catch(() => undefined);
   });
@@ -260,17 +316,18 @@
         <span class="name">{catalog.name}</span>
         <button
           aria-label={copy.edit}
-          onclick={() => void attempted(() => edit(catalog.site, catalog.workId))}
+          onclick={() => void attempted(() => editWork(catalog.site, catalog.workId))}
         >
           {copy.edit}
         </button>
-        {#if sameWork(confirmWork, catalog)}
+        <button onclick={() => exportCatalog(catalog)}>{copy.exportCatalog}</button>
+        {#if isSameWork(deletionTarget, catalog)}
           <button onclick={() => void attempted(() => removeWork(catalog.site, catalog.workId))}>
             {copy.delete}
           </button>
-          <button onclick={() => (confirmWork = null)}>{copy.cancel}</button>
+          <button onclick={() => (deletionTarget = null)}>{copy.cancel}</button>
         {:else}
-          <button aria-label={copy.delete} onclick={() => (confirmWork = catalog)}>
+          <button aria-label={copy.delete} onclick={() => (deletionTarget = catalog)}>
             {copy.delete}
           </button>
         {/if}
@@ -282,6 +339,17 @@
   {#if message !== null && !editorOpen}
     <p class="error">{message}</p>
   {/if}
+  <div class="row">
+    <label class="import">
+      {copy.importCatalog}
+      <input
+        type="file"
+        accept="application/json,.json"
+        onchange={(event) =>
+          void attempted(() => openSelected(event.currentTarget as HTMLInputElement))}
+      />
+    </label>
+  </div>
 </section>
 
 <dialog
@@ -289,7 +357,7 @@
   aria-labelledby="catalog-editor"
   oncancel={(event) => {
     event.preventDefault();
-    close();
+    closeEditor();
   }}
 >
   <h2 id="catalog-editor">{copy.catalog}</h2>
@@ -302,8 +370,8 @@
   {:else if draft !== null}
     <input
       aria-label={copy.catalog}
-      aria-invalid={marked('name')}
-      class:invalid={marked('name')}
+      aria-invalid={hasIssue('name')}
+      class:invalid={hasIssue('name')}
       required
       value={draft.name}
       oninput={(event) => editName((event.currentTarget as HTMLInputElement).value)}
@@ -311,8 +379,8 @@
 
     <textarea
       aria-label={copy.style}
-      aria-invalid={marked('style')}
-      class:invalid={marked('style')}
+      aria-invalid={hasIssue('style')}
+      class:invalid={hasIssue('style')}
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
     {#if inheritsDefaultStyle(draft.style)}
@@ -324,16 +392,16 @@
         <div class="row">
           <input
             aria-label={copy.catalog}
-            aria-invalid={marked(`terms.${index}.0`)}
-            class:invalid={marked(`terms.${index}.0`)}
+            aria-invalid={hasIssue(`terms.${index}.0`)}
+            class:invalid={hasIssue(`terms.${index}.0`)}
             required
             value={pair[0]}
             oninput={(event) => editTerm(index, 0, (event.currentTarget as HTMLInputElement).value)}
           />
           <input
             aria-label={copy.catalog}
-            aria-invalid={marked(`terms.${index}.1`)}
-            class:invalid={marked(`terms.${index}.1`)}
+            aria-invalid={hasIssue(`terms.${index}.1`)}
+            class:invalid={hasIssue(`terms.${index}.1`)}
             required
             value={pair[1]}
             oninput={(event) => editTerm(index, 1, (event.currentTarget as HTMLInputElement).value)}
@@ -348,43 +416,45 @@
       <input
         aria-label={copy.catalog}
         required
-        value={term[0]}
-        oninput={(event) => (term[0] = (event.currentTarget as HTMLInputElement).value)}
+        value={newTerm[0]}
+        oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
       />
       <input
         aria-label={copy.catalog}
         required
-        value={term[1]}
-        oninput={(event) => (term[1] = (event.currentTarget as HTMLInputElement).value)}
+        value={newTerm[1]}
+        oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
       />
-      <button onclick={addTerm} disabled={term[0].trim() === '' || term[1].trim() === ''}>
+      <button onclick={addTerm} disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}>
         {copy.addTerm}
       </button>
     </div>
 
     <textarea
       aria-label={copy.notes}
-      aria-invalid={marked('notes')}
-      class:invalid={marked('notes')}
+      aria-invalid={hasIssue('notes')}
+      class:invalid={hasIssue('notes')}
       value={draft.notes ?? ''}
       oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
   {/if}
 
   <footer>
     <div>
-      {#if discardOnly || isStored()}
-        {#if confirmDelete}
+      {#if discardOnly || isStoredCatalog}
+        {#if needConfirmDelete}
           <button onclick={() => void attempted(removeDraft)}>{copy.delete}</button>
-          <button onclick={() => (confirmDelete = false)}>{copy.cancel}</button>
+          <button onclick={() => (needConfirmDelete = false)}>{copy.cancel}</button>
         {:else}
-          <button onclick={() => (confirmDelete = true)}>{copy.delete}</button>
+          <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
         {/if}
       {/if}
     </div>
     <div>
-      <button onclick={close}>{copy.cancel}</button>
+      <button onclick={closeEditor}>{copy.cancel}</button>
       {#if !discardOnly}
-        <button onclick={() => void attempted(save)} disabled={!isValid()}>{copy.save}</button>
+        <button onclick={() => void attempted(saveDraft)} disabled={!isDraftValid()}>
+          {saveAction(isStoredCatalog) === 'replace' ? copy.replace : copy.save}
+        </button>
       {/if}
     </div>
   </footer>

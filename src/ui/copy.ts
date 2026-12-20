@@ -47,6 +47,11 @@ export const copy = {
   defaultStyle: '預設翻譯風格', // C-51
   resetDefaultStyle: '重設為預設', // C-52
   inheritDefaultStyle: '未設定時，將沿用預設翻譯風格。', // C-53
+  exportCatalog: '匯出譯文規則', // C-54
+  importCatalog: '匯入譯文規則', // C-55
+  catalogFileUnreadable: '譯文規則檔案無法讀取（{detail}）。', // C-56
+  catalogFileDamaged: '譯文規則檔案已損毀（{detail}），請修正標示的內容後儲存。', // C-57
+  replace: '取代', // C-58
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

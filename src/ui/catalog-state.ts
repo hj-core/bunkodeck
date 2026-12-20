@@ -86,6 +86,19 @@ export function isCatalogValid(catalog: Catalog): boolean {
   );
 }
 
+// Catalog files
+
+/** A catalog file as the editor reads it (TR-51): a catalog, a marked draft, or an unreadable detail. */
+export type ImportedCatalog =
+  | { readonly kind: 'valid'; readonly catalog: Catalog }
+  | { readonly kind: 'repair'; readonly catalog: Catalog; readonly issues: string[] }
+  | { readonly kind: 'unreadable'; readonly detail: string };
+
+/** The copy key of the editor's save control: C-18 for a new catalog, C-58 for a stored one (FR-CAT-08). */
+export function saveAction(existing: boolean): 'save' | 'replace' {
+  return existing ? 'replace' : 'save';
+}
+
 // The catalog anchor
 
 /** One work's catalog identity: its site and work ID. */
