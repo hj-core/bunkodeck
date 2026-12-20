@@ -1,6 +1,7 @@
 import type { Catalog } from '@/domain/catalog';
 import type { ProviderReply, ProviderRequest } from '@/domain/provider';
 import type { Paragraph } from '@/domain/translation';
+import { renderParagraph } from './paragraph';
 
 /**
  * Serializes the catalog for the prompt as the translation-rules section: the
@@ -86,13 +87,6 @@ export interface BuildPromptInput {
   catalog: Catalog;
   context: Paragraph[];
   paragraphs: Paragraph[];
-}
-
-/** Renders one paragraph, with a ruby part as `base（reading）`. */
-export function renderParagraph(paragraph: Paragraph): string {
-  return paragraph.parts
-    .map((part) => (part.kind === 'ruby' ? `${part.base}（${part.reading}）` : part.text))
-    .join('');
 }
 
 /** Formats one batch paragraph as its ID followed by its text. */

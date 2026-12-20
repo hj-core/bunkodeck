@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Paragraph } from '@/domain/translation';
-import { batchUnits, paragraphLength, precedingWithin } from './batch';
-import { renderParagraph } from './prompt';
+import { batchUnits, precedingWithin } from './batch';
 
 /** Builds one text paragraph. */
 function text(id: string, content: string): Paragraph {
@@ -110,30 +109,3 @@ test('TestPrecedingWithin_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
     '202:3',
   ]);
 });
-
-const measureCases: Array<[string, Paragraph]> = [
-  ['Empty', { id: '900:0', parts: [] }],
-  ['Text', text('900:1', 'こんにちは')],
-  ['Ruby', { id: '900:2', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] }],
-  [
-    'Mixed',
-    {
-      id: '900:3',
-      parts: [
-        { kind: 'text', text: '前' },
-        { kind: 'ruby', base: '強敵', reading: 'とも' },
-        { kind: 'text', text: '後' },
-      ],
-    },
-  ],
-  // A surrogate pair: 2 UTF-16 code units, 1 code point.
-  ['Astral', text('900:4', '𠮷')],
-];
-
-// TR-13: the measure is the length of the text the prompt sends.
-test.each(measureCases)(
-  'TestParagraphLength_%s_Measured_MatchesPromptRendering',
-  (_case, paragraph) => {
-    expect(paragraphLength(paragraph)).toBe(renderParagraph(paragraph).length);
-  },
-);

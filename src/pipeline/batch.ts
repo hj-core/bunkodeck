@@ -1,4 +1,5 @@
 import type { Paragraph } from '@/domain/translation';
+import { paragraphLength } from './paragraph';
 
 /** The character budget of one batch (TR-13). */
 export const BATCH_BUDGET = 1200;
@@ -12,18 +13,6 @@ export interface TranslationUnit {
   paragraphs: Paragraph[];
   /** The preceding paragraphs within the context budget, in document order. */
   context: Paragraph[];
-}
-
-/**
- * The length of one paragraph as the prompt sends it: the text of each part,
- * with a ruby part as `base（reading）` (TR-13).
- */
-export function paragraphLength(paragraph: Paragraph): number {
-  let length = 0;
-  for (const part of paragraph.parts) {
-    length += part.kind === 'ruby' ? part.base.length + part.reading.length + 2 : part.text.length;
-  }
-  return length;
 }
 
 /**
