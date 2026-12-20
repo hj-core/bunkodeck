@@ -72,3 +72,11 @@ export const DEFAULT_TRANSLATION_STYLE = [
   '- Translate mimetic/state words (`ドキドキ`, `ニヤリ`, `ギラリ`, `スッと`, `ボロボロ`) by their visual/emotional effect (`心跳加速`, `勾起嘴角`, `目光一凜`, `輕巧地`, `破破爛爛`) rather than awkward phonetic transcriptions.',
   '- Keep pure sound effects natural and sparing inside action beats.',
 ].join('\n');
+
+/**
+ * The default style of the settings: the shipped text when no record is
+ * stored, and the stored field otherwise (FR-CAT-06, TR-50).
+ */
+export function resolveDefaultStyle(settings: Settings | null): string | null {
+  return settings === null ? DEFAULT_TRANSLATION_STYLE : settings.defaultStyle;
+}

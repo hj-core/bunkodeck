@@ -6,7 +6,7 @@
   import type { ProviderId } from '@/domain/provider';
   import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
-  import { anchorCatalog } from '@/ui/catalog-state';
+  import { parseCatalogAnchor } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
   import { copy } from '@/ui/copy';
   import {
@@ -259,7 +259,7 @@
 
     <CatalogSection
       send={requestWorker}
-      anchor={anchorCatalog(location.hash)}
+      anchor={parseCatalogAnchor(location.hash)}
       parseFile={(text) => parseCatalogFile(text, Date.now())}
       serializeFile={serializeCatalogFile}
     />

@@ -1,6 +1,6 @@
+import { isBlankText } from '@/domain/catalog';
 import { type ModelChoice, PROVIDER_IDS, type ProviderId } from '@/domain/provider';
-import type { KeyHint, Settings } from '@/domain/settings';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE, type KeyHint, type Settings } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function attempted(run: () => Promise<void>): Promise<void> {
@@ -28,8 +28,7 @@ export function mergeSettings(current: Settings | null, patch: Partial<Settings>
 
 /** The settings with the default style set, or cleared when the value is blank (FR-CAT-06). */
 export function withDefaultStyle(current: Settings | null, style: string | null): Settings {
-  const blank = style === null || style.trim() === '';
-  return mergeSettings(current, { defaultStyle: blank ? null : style });
+  return mergeSettings(current, { defaultStyle: isBlankText(style) ? null : style });
 }
 
 /** The settings with this default model (FR-KEY-01, FR-KEY-05). */

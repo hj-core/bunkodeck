@@ -1,4 +1,4 @@
-import type { Catalog, CatalogStore } from '@/domain/catalog';
+import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import type { StorageFailure } from '@/domain/storage';
@@ -64,16 +64,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 
 /** The catalog used when a work has none or the session disabled it. */
 function emptyCatalog(site: SiteId, workId: string): Catalog {
-  return {
-    version: 3,
-    site,
-    workId,
-    name: '',
-    style: null,
-    terms: [],
-    notes: null,
-    updatedAtMs: 0,
-  };
+  return newCatalog(site, workId, '', 0);
 }
 
 /** One episode record, complete or partial, with the fields the run knows. */
@@ -354,7 +345,10 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   const catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
   const storedCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
   // A catalog with no style inherits the default, which may be null (FR-CAT-06).
-  const catalog: Catalog = { ...storedCatalog, style: storedCatalog.style ?? deps.defaultStyle };
+  const catalog: Catalog = {
+    ...storedCatalog,
+    style: effectiveStyle(storedCatalog.style, deps.defaultStyle),
+  };
   const translated =
     deps.refresh === true
       ? new Map<string, TranslatedParagraph>()

@@ -4,20 +4,22 @@
   import type { SiteId } from '@/domain/site';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
-    addedTerm,
+    withTermAdded,
+    withNotes,
+    withStyle,
+    withTermAt,
+    isDefaultStyleUsed,
+    isCatalogValid,
+    type MoveDirection,
+    withTermMoved,
+    newCatalog,
+    withName,
+    withTermRemoved,
+  } from '@/domain/catalog';
+  import {
     type CatalogAnchor,
     catalogFileName,
-    editedNote,
-    editedStyle,
-    editedTerm,
     type ImportedCatalog,
-    inheritsDefaultStyle,
-    isCatalogValid,
-    type Move,
-    movedTerm,
-    newCatalog,
-    renamedCatalog,
-    removedTerm,
     saveAction,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
@@ -256,20 +258,20 @@
   function editName(name: string): void {
     if (draft !== null) {
       unmarkIssue('name');
-      draft = renamedCatalog(draft, name, Date.now());
+      draft = withName(draft, name, Date.now());
     }
   }
 
   function editStyle(value: string): void {
     if (draft !== null) {
       unmarkIssue('style');
-      draft = editedStyle(draft, value, Date.now());
+      draft = withStyle(draft, value, Date.now());
     }
   }
 
   function addTerm(): void {
     if (draft !== null) {
-      draft = addedTerm(draft, newTerm, Date.now());
+      draft = withTermAdded(draft, newTerm, Date.now());
       newTerm = ['', ''];
     }
   }
@@ -285,29 +287,29 @@
     unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
     next[at] = text;
-    draft = editedTerm(draft, index, next, Date.now());
+    draft = withTermAt(draft, index, next, Date.now());
   }
 
   function removeTerm(index: number): void {
     if (draft !== null) {
       issues = [];
       message = null;
-      draft = removedTerm(draft, index, Date.now());
+      draft = withTermRemoved(draft, index, Date.now());
     }
   }
 
-  function moveTerm(index: number, move: Move): void {
+  function moveTerm(index: number, move: MoveDirection): void {
     if (draft !== null) {
       issues = [];
       message = null;
-      draft = movedTerm(draft, index, move, Date.now());
+      draft = withTermMoved(draft, index, move, Date.now());
     }
   }
 
   function editNote(text: string): void {
     if (draft !== null) {
       unmarkIssue('notes');
-      draft = editedNote(draft, text, Date.now());
+      draft = withNotes(draft, text, Date.now());
     }
   }
 
@@ -396,7 +398,7 @@
       class:invalid={hasIssue('style')}
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
-    {#if inheritsDefaultStyle(draft.style)}
+    {#if isDefaultStyleUsed(draft.style)}
       <p class="hint">{copy.inheritDefaultStyle}</p>
     {/if}
 
