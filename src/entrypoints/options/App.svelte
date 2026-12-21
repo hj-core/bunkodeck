@@ -21,7 +21,7 @@
   import {
     isKeyDraftValid,
     maskedKeyHint,
-    runIgnoringFailure,
+    runReporting,
     trimmedKey,
     mergedModels,
     modelKey,
@@ -40,6 +40,8 @@
   let styleDraft = $state('');
   let keyDraft = $state('');
   let keyMessage = $state<string | null>(null);
+  let pageMessage = $state<string | null>(null);
+  let modelMessage = $state<string | null>(null);
   let loaded = $state(false);
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
@@ -49,9 +51,17 @@
   /** Writes the next settings record, applying it only when it is saved. */
   async function writeSettings(next: Settings): Promise<void> {
     const reply = await requestWorker({ type: 'saveSettings', settings: next });
-    if (reply.type !== 'storageError') {
-      settings = next;
+    if (reply.type === 'storageError') {
+      pageMessage = failureMessage(reply.failure);
+      return;
     }
+    settings = next;
+  }
+
+  /** Runs an action and shows its failure message (D-5). */
+  async function report(action: () => Promise<void>): Promise<void> {
+    pageMessage = null;
+    await runReporting(action, (message) => (pageMessage = message));
   }
 
   /** Reads every provider's key hint. */
@@ -68,10 +78,20 @@
     hints = next;
   }
 
-  /** Reads one provider's models, or none. */
+  /** Reads one provider's models, or reports why it cannot. */
   async function readModels(id: ProviderId): Promise<string[]> {
-    const reply = await requestWorker({ type: 'listModels', provider: id });
-    return reply.type === 'models' ? reply.models : [];
+    try {
+      const reply = await requestWorker({ type: 'listModels', provider: id });
+      if (reply.type === 'models') {
+        return reply.models;
+      }
+      if (reply.type === 'storageError') {
+        modelMessage = failureMessage(reply.failure);
+      }
+    } catch {
+      modelMessage = copy.translationFailed;
+    }
+    return [];
   }
 
   /** Reads the models of every provider that has a saved key. */
@@ -89,9 +109,6 @@
   let modelGroups = $derived(
     modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel),
   );
-
-  /** The selected provider's key hint, or undefined. */
-  let providerHint = $derived(provider === null ? undefined : hints[provider]);
 
   /** The dropdown value of the active model. */
   let activeModelValue = $derived(
@@ -114,13 +131,13 @@
     if (choice === null) {
       return;
     }
-    void runIgnoringFailure(async () =>
+    void report(async () =>
       writeSettings(withDefaultModel(settings, choice.provider, choice.model)),
     );
   }
 
   function selectView(view: Settings['view']): void {
-    void runIgnoringFailure(async () => writeSettings(withInitialView(settings, view)));
+    void report(async () => writeSettings(withInitialView(settings, view)));
   }
 
   /** Saves the default style draft, storing a blank value as null (FR-CAT-06). */
@@ -139,14 +156,22 @@
     if (provider === null || !isKeyDraftValid(keyDraft)) {
       return;
     }
-    await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
+    const reply = await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
+    if (reply.type === 'storageError') {
+      keyMessage = failureMessage(reply.failure);
+      return;
+    }
     keyDraft = '';
     await readHints();
     await readAllModels();
   }
 
   async function deleteKey(id: ProviderId): Promise<void> {
-    await requestWorker({ type: 'deleteKey', provider: id });
+    const reply = await requestWorker({ type: 'deleteKey', provider: id });
+    if (reply.type === 'storageError') {
+      pageMessage = failureMessage(reply.failure);
+      return;
+    }
     await readHints();
     const next = withoutModelOfDeletedKey(settings, id);
     if (next.activeModel !== settings.activeModel) {
@@ -156,7 +181,7 @@
   }
 
   onMount(() => {
-    void runIgnoringFailure(async () => {
+    void report(async () => {
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
@@ -182,9 +207,12 @@
 <main aria-busy={!loaded}>
   <h1>BunkoDeck</h1>
   {#if loaded}
+    {#if pageMessage !== null}
+      <p class="error" role="alert">{pageMessage}</p>
+    {/if}
     <section>
       <h2>{copy.defaultView}</h2>
-      <div class="row">
+      <div class="row" role="group" aria-label={copy.viewMode}>
         {#each VIEW_OPTIONS as [view, label]}
           <button aria-pressed={settings.view === view} onclick={() => selectView(view)}>
             {label}
@@ -196,7 +224,7 @@
     <section>
       <h2>{copy.defaultModel}</h2>
       <select aria-label={copy.defaultModel} value={activeModelValue} onchange={selectModel}>
-        <option value=""></option>
+        <option value="">{copy.unset}</option>
         {#each modelGroups as group}
           <optgroup label={group.provider}>
             {#each group.models as name}
@@ -205,6 +233,9 @@
           </optgroup>
         {/each}
       </select>
+      {#if modelMessage !== null}
+        <p class="error" role="alert">{modelMessage}</p>
+      {/if}
     </section>
 
     <section>
@@ -218,41 +249,40 @@
             <span>{id}</span>
             <code>{maskedKeyHint(hints[id])}</code>
             <button onclick={() => editKey(id)}>{copy.edit}</button>
-            <button onclick={() => void runIgnoringFailure(() => deleteKey(id))}>
+            <button onclick={() => void report(() => deleteKey(id))}>
               {copy.delete}
             </button>
           </div>
         {/if}
       {/each}
       <div class="row">
-        <select aria-label={copy.provider} value={provider ?? ''} onchange={selectProvider}>
-          <option value=""></option>
-          {#each providers as id}
-            <option value={id}>{id}</option>
-          {/each}
-        </select>
-        <input
-          type="password"
-          aria-label={copy.apiKey}
-          placeholder={maskedKeyHint(providerHint)}
-          bind:value={keyDraft}
-        />
+        <label>
+          {copy.provider}
+          <select value={provider ?? ''} onchange={selectProvider}>
+            {#each providers as id}
+              <option value={id}>{id}</option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          {copy.apiKey}
+          <input type="password" bind:value={keyDraft} />
+        </label>
         <button
-          aria-label={copy.save}
-          onclick={() => void runIgnoringFailure(saveKey)}
+          onclick={() => void report(saveKey)}
           disabled={provider === null || !isKeyDraftValid(keyDraft)}
         >
-          +
+          {copy.save}
         </button>
       </div>
     </section>
 
     <section>
       <h2>{copy.defaultStyle}</h2>
-      <textarea aria-label={copy.defaultStyle} bind:value={styleDraft}></textarea>
+      <textarea aria-label={copy.defaultStyle} rows={6} bind:value={styleDraft}></textarea>
       <div class="row">
-        <button onclick={() => void runIgnoringFailure(saveDefaultStyle)}>{copy.save}</button>
-        <button onclick={() => void runIgnoringFailure(resetDefaultStyle)}>
+        <button onclick={() => void report(saveDefaultStyle)}>{copy.save}</button>
+        <button onclick={() => void report(resetDefaultStyle)}>
           {copy.resetDefaultStyle}
         </button>
       </div>

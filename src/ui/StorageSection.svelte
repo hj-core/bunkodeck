@@ -11,25 +11,30 @@
 
   let { send }: Props = $props();
 
+  const ranges = storageRanges(Date.now());
+
   let usedBytes = $state(0);
   let allowedBytes = $state(0);
-  let range = $state(0);
+  let range = $state(ranges.length - 1);
   let message = $state<string | null>(null);
+  let usageUnreadable = $state(false);
+  let clearArmed = $state(false);
   let loaded = $state(false);
-
-  const ranges = storageRanges(Date.now());
 
   async function readUsage(): Promise<void> {
     const reply = await send({ type: 'readStorageUsage' });
     if (reply.type === 'storageUsage') {
       usedBytes = reply.usedBytes;
       allowedBytes = reply.allowedBytes;
+      usageUnreadable = false;
     } else if (reply.type === 'storageError') {
+      usageUnreadable = true;
       message = failureMessage(reply.failure);
     }
   }
 
   async function clear(): Promise<void> {
+    clearArmed = false;
     message = null;
     const cutoffMs = storageRanges(Date.now())[range]?.cutoffMs;
     const reply = await send({ type: 'clearTranslations', cutoffMs });
@@ -40,9 +45,21 @@
     await readUsage();
   }
 
+  /** Clears the chosen range, reporting a rejected request (D-5). */
+  async function clearSafely(): Promise<void> {
+    try {
+      await clear();
+    } catch {
+      message = copy.translationFailed;
+    }
+  }
+
   onMount(() => {
     void readUsage()
-      .catch(() => undefined)
+      .catch(() => {
+        usageUnreadable = true;
+        message = copy.translationFailed;
+      })
       .finally(() => {
         loaded = true;
       });
@@ -52,17 +69,24 @@
 <section aria-busy={!loaded}>
   <h2>{copy.storage}</h2>
   {#if loaded}
-    <p role="status">{usageText(usedBytes, allowedBytes)}</p>
+    {#if !usageUnreadable}
+      <p role="status">{usageText(usedBytes, allowedBytes)}</p>
+    {/if}
     {#if message !== null}
       <p class="error" role="alert">{message}</p>
     {/if}
     <div class="row">
-      <select aria-label={copy.storage} bind:value={range}>
+      <select aria-label={copy.clearRange} bind:value={range}>
         {#each ranges as option, index}
           <option value={index}>{option.label}</option>
         {/each}
       </select>
-      <button onclick={() => void clear().catch(() => undefined)}>{copy.clearTranslations}</button>
+      {#if clearArmed}
+        <button onclick={() => void clearSafely()}>{copy.clearTranslations}</button>
+        <button onclick={() => (clearArmed = false)}>{copy.cancel}</button>
+      {:else}
+        <button onclick={() => (clearArmed = true)}>{copy.clearTranslations}</button>
+      {/if}
     </div>
   {:else}
     <p class="muted" aria-hidden="true">…</p>

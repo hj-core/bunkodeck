@@ -301,6 +301,7 @@
       aria-label={copy.style}
       aria-invalid={hasIssue('style')}
       class:invalid={hasIssue('style')}
+      rows={6}
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
     {#if isCatalogStyleBlank(draft.style)}
@@ -356,6 +357,7 @@
       aria-label={copy.notes}
       aria-invalid={hasIssue('notes')}
       class:invalid={hasIssue('notes')}
+      rows={4}
       value={draft.notes ?? ''}
       oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
   {/if}

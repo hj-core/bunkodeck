@@ -1,5 +1,8 @@
 import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
 import { API_KEY_MIN_LENGTH, type KeyHint } from '@/domain/settings';
+import { StorageError } from '@/domain/storage';
+import { copy } from './copy';
+import { failureMessage } from './storage-section';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function runIgnoringFailure(run: () => Promise<void>): Promise<void> {
@@ -7,6 +10,18 @@ export async function runIgnoringFailure(run: () => Promise<void>): Promise<void
     await run();
   } catch {
     // The caller keeps its state; there is no copy for a failed request.
+  }
+}
+
+/** Runs an action and reports its failure message: its storage message, or C-12 (D-5). */
+export async function runReporting(
+  run: () => Promise<void>,
+  report: (message: string) => void,
+): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    report(error instanceof StorageError ? failureMessage(error.failure) : copy.translationFailed);
   }
 }
 
