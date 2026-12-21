@@ -8,18 +8,14 @@ import {
   type TermPair,
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
-import { isRecordKeyPart, StorageError } from '@/domain/storage';
+import { isRecordKeyPart, issueText, StorageError } from '@/domain/storage';
+import { isContainer, textOf } from '@/domain/text';
 import { CatalogSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
-import { issueText, readRecord } from './record';
+import { readRecord } from './record';
 
 /** A non-empty text value, for the per-leaf repair checks. */
 const TextSchema = z.string().min(1);
-
-/** Whether a value is an object or array, which no text field can hold. */
-function isContainer(value: unknown): boolean {
-  return typeof value === 'object' && value !== null;
-}
 
 /**
  * Repairs one text slot: coerces its value to text and records its issue. A
@@ -35,11 +31,7 @@ function repairText(value: unknown, path: string, issues: string[]): string | nu
   }
   const code = parsed.error.issues[0]?.code ?? 'invalid_type';
   issues.push(issueText({ path: path.split('.'), code }));
-  if (typeof value === 'string') {
-    return value;
-  }
-  // null and undefined have no text; the issue recorded above is what the user sees.
-  return value === undefined || value === null ? '' : String(value);
+  return textOf(value);
 }
 
 /** Coerces the term list, or returns null when an entry is not a 2-element list. */

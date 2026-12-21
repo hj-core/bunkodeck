@@ -1,8 +1,13 @@
 import { z } from 'zod';
-import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
+import {
+  CATALOG_RECORD_VERSION,
+  type Catalog,
+  type CatalogFileRead,
+  type TermPair,
+} from '@/domain/catalog';
 import { SITE_IDS, type SiteId } from '@/domain/site';
-import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
-import { issueText } from '@/storage/record';
+import { issueText, RECORD_KEY_PART_PATTERN } from '@/domain/storage';
+import { isContainer, textOf } from '@/domain/text';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
 const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined);
@@ -24,20 +29,6 @@ const CatalogFileSchema = z.object({
 
 /** The parsed catalog file. */
 type CatalogFile = z.infer<typeof CatalogFileSchema>;
-
-/**
- * The outcome of reading a catalog file: a valid catalog, a readable file
- * with invalid leaves to edit, or the detail of a file that cannot be shown.
- */
-export type CatalogFileRead =
-  | { readonly kind: 'valid'; readonly catalog: Catalog }
-  | { readonly kind: 'repair'; readonly catalog: Catalog; readonly issues: string[] }
-  | { readonly kind: 'unreadable'; readonly detail: string };
-
-/** Whether a value is an object or array, which no text field can hold. */
-function isContainer(value: unknown): boolean {
-  return typeof value === 'object' && value !== null;
-}
 
 /** Reads the value at one path of a parsed file. */
 function valueAt(root: unknown, path: PropertyKey[]): unknown {
@@ -69,14 +60,6 @@ function isFatal(root: unknown, issue: z.core.$ZodIssue): boolean {
   return isContainer(valueAt(root, issue.path));
 }
 
-/** A scalar leaf as draft text, or '' when it has none. */
-function draftText(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  return value === undefined || value === null ? '' : String(value);
-}
-
 /** Builds the marked draft of a readable file that fails its schema (TR-51). */
 function repairDraft(
   raw: Record<string, unknown>,
@@ -87,16 +70,16 @@ function repairDraft(
   // A fatal issue would have returned already, so the terms are pairs of scalars.
   const terms = (raw.terms as unknown[]).map((entry) => {
     const pair = entry as unknown[];
-    return [draftText(pair[0]), draftText(pair[1])] as TermPair;
+    return [textOf(pair[0]), textOf(pair[1])] as TermPair;
   });
   return {
     version: CATALOG_RECORD_VERSION,
     site,
     workId,
-    name: draftText(raw.name),
-    style: raw.style === null ? null : draftText(raw.style),
+    name: textOf(raw.name),
+    style: raw.style === null ? null : textOf(raw.style),
     terms,
-    notes: raw.notes === null ? null : draftText(raw.notes),
+    notes: raw.notes === null ? null : textOf(raw.notes),
     updatedAtMs: FileTimeSchema.parse(raw.updatedAtMs) ?? now,
   };
 }

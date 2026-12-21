@@ -1,17 +1,6 @@
 import type { ZodError, ZodType } from 'zod';
-import { StorageError } from '@/domain/storage';
+import { issueText, StorageError } from '@/domain/storage';
 import type { StorageArea } from './area';
-
-/** One issue as its path and code, never a message or a value (TR-44). */
-export interface IssueDetail {
-  path: readonly PropertyKey[];
-  code: string;
-}
-
-/** Formats one issue as its path and code, with `root` for an empty path (TR-44). */
-export function issueText({ path, code }: IssueDetail, root = ''): string {
-  return `${path.length === 0 ? root : path.map(String).join('.')}: ${code}`;
-}
 
 /** The issue paths and codes of a failed parse, joined; it drops every received value. */
 export function issueDetail(error: ZodError, root = ''): string {

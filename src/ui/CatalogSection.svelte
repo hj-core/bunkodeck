@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Catalog, TermPair } from '@/domain/catalog';
+  import type { Catalog, CatalogFileRead, TermPair } from '@/domain/catalog';
   import type { SiteId } from '@/domain/site';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
@@ -19,7 +19,6 @@
   import {
     type CatalogAnchor,
     catalogFileName,
-    type ImportedCatalog,
     isReplacementReply,
     saveControlCopy,
   } from '@/ui/catalog-state';
@@ -34,7 +33,7 @@
     /** The work from the page anchor, or null. */
     anchor: CatalogAnchor | null;
     /** Parses a catalog file (TR-51). */
-    parseFile: (text: string) => ImportedCatalog;
+    parseFile: (text: string) => CatalogFileRead;
     /** Serializes a catalog to its file (TR-51). */
     serializeFile: (catalog: Catalog) => string;
   }

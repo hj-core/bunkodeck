@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isRecordKeyPart, StorageError } from './storage';
+import { isRecordKeyPart, issueText, StorageError } from './storage';
 
 // TR-44: a storage error keeps its code, record, detail and cause.
 test('TestStorageError_QuotaCode_Constructed_Kept', () => {
@@ -13,6 +13,12 @@ test('TestStorageError_QuotaCode_Constructed_Kept', () => {
   expect(error.detail).toBe('paragraphs.0.id: too_small');
   expect(error.cause).toBe(cause);
   expect(error.name).toBe('StorageError');
+});
+
+// TR-44: an issue renders as its path and code, and an empty path uses the root label.
+test('TestIssueText_Issue_Rendered_PathAndCode', () => {
+  expect(issueText({ path: ['terms', 0, 1], code: 'too_small' })).toBe('terms.0.1: too_small');
+  expect(issueText({ path: [], code: 'invalid_type' }, 'file')).toBe('file: invalid_type');
 });
 
 const partCases: Array<[string, string, boolean]> = [

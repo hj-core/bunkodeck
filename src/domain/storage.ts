@@ -12,6 +12,17 @@ export function isRecordKeyPart(value: string): boolean {
   return RECORD_KEY_PART_PATTERN.test(value);
 }
 
+/** One issue as its path and code, never a message or a value (TR-44). */
+export interface IssueDetail {
+  path: readonly PropertyKey[];
+  code: string;
+}
+
+/** Formats one issue as its path and code, with `root` for an empty path (TR-44). */
+export function issueText({ path, code }: IssueDetail, root = ''): string {
+  return `${path.length === 0 ? root : path.map(String).join('.')}: ${code}`;
+}
+
 /** The serializable fields of a storage failure, for a message reply. */
 export interface StorageFailure {
   code: StorageErrorCode;

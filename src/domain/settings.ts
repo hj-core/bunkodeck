@@ -1,5 +1,5 @@
-import { isBlankText } from './catalog';
 import type { ModelChoice, ProviderId } from './provider';
+import { isBlankText } from './text';
 
 /** The schema version of the settings record. */
 export const SETTINGS_RECORD_VERSION = 2 as const;

@@ -1,19 +1,13 @@
 import { expect, test } from 'vitest';
 import { z } from 'zod';
 import { StorageError } from '@/domain/storage';
-import { issueText, parseStored } from './record';
+import { parseStored } from './record';
 
 // TR-44: a valid value is returned parsed.
 test('TestParseStored_ValidValue_Parsed_Returned', () => {
   expect(parseStored(z.object({ name: z.string() }), { name: 'x', extra: 1 }, 'settings')).toEqual({
     name: 'x',
   });
-});
-
-// TR-44: an issue renders as its path and code, and an empty path uses the root label.
-test('TestIssueText_Issue_Rendered_PathAndCode', () => {
-  expect(issueText({ path: ['terms', 0, 1], code: 'too_small' })).toBe('terms.0.1: too_small');
-  expect(issueText({ path: [], code: 'invalid_type' }, 'file')).toBe('file: invalid_type');
 });
 
 // TR-44: several issues are joined in schema order, each with its path and code.

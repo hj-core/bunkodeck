@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Catalog } from '@/domain/catalog';
-import { type CatalogFileRead, parseCatalogFile, serializeCatalogFile } from './catalog-file';
+import type { Catalog, CatalogFileRead } from '@/domain/catalog';
+import { parseCatalogFile, serializeCatalogFile } from './catalog-file';
 
 const catalog: Catalog = {
   version: 3,

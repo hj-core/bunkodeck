@@ -1,15 +1,8 @@
-import type { Catalog } from '@/domain/catalog';
 import { isSiteId, type SiteId } from '@/domain/site';
 import { isRecordKeyPart } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
 
 // Catalog files
-
-/** A catalog file as the editor reads it (TR-51): a catalog, a marked draft, or an unreadable detail. */
-export type ImportedCatalog =
-  | { readonly kind: 'valid'; readonly catalog: Catalog }
-  | { readonly kind: 'repair'; readonly catalog: Catalog; readonly issues: string[] }
-  | { readonly kind: 'unreadable'; readonly detail: string };
 
 /** The copy key of the editor's save control: C-18 for a new catalog, C-58 for a stored one (FR-CAT-08). */
 export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'replace' {

@@ -1,4 +1,5 @@
 import type { SiteId } from './site';
+import { isBlankText } from './text';
 
 /** The schema version of the catalog record. */
 export const CATALOG_RECORD_VERSION = 3 as const;
@@ -126,11 +127,6 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 // Style resolution
 
-/** Whether a text is blank: null, empty, or whitespace only. */
-export function isBlankText(text: string | null): boolean {
-  return text === null || text.trim() === '';
-}
-
 /** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-06). */
 export function isCatalogStyleBlank(style: string | null): boolean {
   return isBlankText(style);
@@ -153,6 +149,15 @@ export interface CatalogRepair {
   /** The sanitized issue paths, never a stored value. */
   issues: string[];
 }
+
+/**
+ * The outcome of reading a catalog file (TR-51): a valid catalog, a readable
+ * file with invalid leaves to edit, or the detail of a file that cannot be shown.
+ */
+export type CatalogFileRead =
+  | { readonly kind: 'valid'; readonly catalog: Catalog }
+  | ({ readonly kind: 'repair' } & CatalogRepair)
+  | { readonly kind: 'unreadable'; readonly detail: string };
 
 // Storage identity
 
