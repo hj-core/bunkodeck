@@ -2,10 +2,10 @@ import { TranslationError } from '@/domain/translation';
 
 /** The options of one retried operation. */
 export interface RetryOptions {
-  /** The total number of attempts, 3 by default. */
-  attempts?: number;
   /** Waits for the given milliseconds; injected so a test never sleeps. */
   sleep: (ms: number) => Promise<void>;
+  /** The total number of attempts, 3 by default. */
+  attempts?: number;
   /** The timeout of one attempt, 60 s by default. */
   timeoutMs?: number;
   /** Stops the retries when it aborts. */
