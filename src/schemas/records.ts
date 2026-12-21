@@ -34,7 +34,7 @@ const EpisodeVersionSchema = z.literal(EPISODE_RECORD_VERSION);
 const KeyHintVersionSchema = z.literal(KEY_HINT_RECORD_VERSION);
 
 /** A supported provider. */
-const ProviderSchema = z.enum(PROVIDER_IDS);
+export const ProviderSchema = z.enum(PROVIDER_IDS);
 
 /** A supported novel site. */
 export const SiteSchema = z.enum(SITE_IDS);
@@ -43,7 +43,7 @@ export const SiteSchema = z.enum(SITE_IDS);
 const IdentifierSchema = z.string().min(1).regex(RECORD_KEY_PART_PATTERN);
 
 /** Validates a provider and model pair. */
-const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
+export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
   provider: ProviderSchema,
   model: z.string().min(1),
 });
@@ -59,8 +59,8 @@ export const SettingsSchema: z.ZodType<Settings> = z.object({
   defaultStyle: z.string().min(1).nullable(),
 });
 
-/** The catalog structure, before its type annotation. */
-export const CatalogShape = z.object({
+/** The catalog record structure, before its type annotation. */
+export const CatalogRecordSchema = z.object({
   version: CatalogVersionSchema,
   site: SiteSchema,
   workId: IdentifierSchema,
@@ -72,7 +72,7 @@ export const CatalogShape = z.object({
 });
 
 /** Validates the catalog of one novel. */
-export const CatalogSchema: z.ZodType<Catalog> = CatalogShape;
+export const CatalogSchema: z.ZodType<Catalog> = CatalogRecordSchema;
 
 /** Validates one translated paragraph. */
 export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({

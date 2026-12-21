@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import type { Episode, StoredTranslation } from '@/domain/translation';
+import type { Episode, ExportFormat, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
-import { type ExportFormat, exportEpisode } from './episode-file';
+import { exportEpisode } from './episode-file';
 
 const url = 'https://kakuyomu.jp/works/101/episodes/202?ref=a&b=c';
 

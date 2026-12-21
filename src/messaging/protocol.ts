@@ -1,34 +1,29 @@
 import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
-import type { ModelChoice, ProviderMessage } from '@/domain/provider';
-import { PROVIDER_IDS } from '@/domain/provider';
+import type { ProviderMessage } from '@/domain/provider';
 import { KEY_HINT_LAST4_LENGTH, VIEW_MODES } from '@/domain/settings';
 import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
-import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/translation';
-import { EXPORT_FORMATS } from '@/export/episode-file';
 import {
+  EXPORT_FORMATS,
+  TRANSLATION_ERROR_CODES,
+  type TranslationErrorCode,
+} from '@/domain/translation';
+import {
+  CatalogRecordSchema,
   CatalogSchema,
-  CatalogShape,
   KeyHintSchema,
+  ModelChoiceSchema,
+  ProviderSchema,
   SettingsSchema,
   SiteSchema,
   TimestampSchema,
   TranslatedParagraphSchema,
-} from '@/storage/schemas';
-
-/** A supported provider. */
-const ProviderSchema = z.enum(PROVIDER_IDS);
+} from '@/schemas/records';
 
 /** One message of a provider conversation. */
 export const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
-});
-
-/** The provider and model a request uses. */
-export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
-  provider: ProviderSchema,
-  model: z.string().min(1),
 });
 
 /** The failure codes a batch reply can carry. */
@@ -131,7 +126,7 @@ export const SalvageCatalogRequestSchema = z.object({
 
 /** A catalog repair: the draft, with invalid text allowed, and its issue paths. */
 export const CatalogRepairSchema: z.ZodType<CatalogRepair> = z.object({
-  catalog: CatalogShape.extend({
+  catalog: CatalogRecordSchema.extend({
     name: z.string(),
     style: z.string().nullable(),
     terms: z.array(z.tuple([z.string(), z.string()])),

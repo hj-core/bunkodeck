@@ -1,12 +1,6 @@
-import type { Episode, StoredTranslation } from '@/domain/translation';
+import type { Episode, ExportFormat, StoredTranslation } from '@/domain/translation';
 import { renderParagraph } from '@/pipeline/paragraph';
 import { copy } from '@/ui/copy';
-
-/** The file formats of an episode export (FR-EXPORT-01). */
-export const EXPORT_FORMATS = ['html', 'markdown'] as const;
-
-/** One file format of an episode export. */
-export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** One paragraph of the export: its Japanese text and its translation, or null. */
 interface ExportParagraph {

@@ -6,9 +6,9 @@ import {
   episodeRecordPrefix,
   type StoredTranslation,
 } from '@/domain/translation';
+import { CheckpointSchema, StoredTranslationSchema, TimestampSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
-import { CheckpointSchema, StoredTranslationSchema, TimestampSchema } from './schemas';
 
 /** The one field a clear needs from a record; the rest is stripped. */
 const DatedRecordSchema = z.object({ updatedAtMs: TimestampSchema });

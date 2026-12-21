@@ -8,9 +8,9 @@ import {
   type SettingsStore,
 } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
+import { KeyHintSchema, SettingsSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';
-import { KeyHintSchema, SettingsSchema } from './schemas';
 
 /** A corrupt stored record, with its sanitized detail. */
 function corruptStored(recordKey: string, detail: string): StorageError {

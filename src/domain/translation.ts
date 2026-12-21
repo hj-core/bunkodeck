@@ -100,6 +100,14 @@ export function episodeRecordPrefix(kind: EpisodeRecordKind): string {
   return `${kind}:`;
 }
 
+// Export formats
+
+/** The file formats of an episode export (FR-EXPORT-01). */
+export const EXPORT_FORMATS = ['html', 'markdown'] as const;
+
+/** One file format of an episode export. */
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
 /**
  * Reads, writes, deletes and clears stored translations and checkpoints.
  * @throws {StorageError} when the storage operation fails.

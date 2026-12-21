@@ -9,9 +9,9 @@ import {
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
 import { isRecordKeyPart, StorageError } from '@/domain/storage';
+import { CatalogSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { issueText, readRecord } from './record';
-import { CatalogSchema } from './schemas';
 
 /** A non-empty text value, for the per-leaf repair checks. */
 const TextSchema = z.string().min(1);

@@ -7,7 +7,7 @@ import {
   StoredTranslationSchema,
   TermPairSchema,
   TranslatedParagraphSchema,
-} from './schemas';
+} from './records';
 
 const paragraph = { id: 'e1:0', text: 'こんにちは' };
 
