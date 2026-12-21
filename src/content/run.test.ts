@@ -59,7 +59,7 @@ interface RecordingView extends RunView {
   shown: string[];
   progressLog: string[];
   refusedIds: string[];
-  staleHints: string[];
+  staleCount: number;
   errors: string[];
   storageErrors: string[];
 }
@@ -68,14 +68,16 @@ function recordingView(): RecordingView {
   const shown: string[] = [];
   const progressLog: string[] = [];
   const refusedIds: string[] = [];
-  const staleHints: string[] = [];
+  let staleCount = 0;
   const errors: string[] = [];
   const storageErrors: string[] = [];
   return {
     shown,
     progressLog,
     refusedIds,
-    staleHints,
+    get staleCount() {
+      return staleCount;
+    },
     errors,
     storageErrors,
     showParagraph(value) {
@@ -87,8 +89,8 @@ function recordingView(): RecordingView {
     showRefused(id) {
       refusedIds.push(id);
     },
-    showStale(record) {
-      staleHints.push(record.episodeId);
+    showStale() {
+      staleCount += 1;
     },
     showError(code) {
       errors.push(code);
@@ -171,7 +173,7 @@ test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
   await h.runDeps.episodes.writeTranslation(translation(['202:0'], 'ffffffffffffffff'));
   await runEpisode(episode, h.runDeps);
   expect(h.view.shown).toEqual(['202:0']);
-  expect(h.view.staleHints).toEqual(['202']);
+  expect(h.view.staleCount).toBe(1);
   expect(h.requests).toEqual([]);
 });
 

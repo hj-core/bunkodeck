@@ -257,7 +257,7 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { storageError: { code: 'corrupt', recordKey: 'settings' } },
+    state: { running: false, storageError: { code: 'corrupt', recordKey: 'settings' } },
   });
 });
 
@@ -274,7 +274,10 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { storageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' } },
+    state: {
+      running: false,
+      storageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' },
+    },
   });
 });
 

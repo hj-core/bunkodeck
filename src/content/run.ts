@@ -35,7 +35,7 @@ export interface RunView {
   /** Marks one paragraph the provider refused. */
   showRefused(id: string): void;
   /** Shows the hint that the stored translation came from an earlier source. */
-  showStale(record: StoredTranslation): void;
+  showStale(): void;
   /** Shows the error of a failed run. */
   showError(code: TranslationErrorCode): void;
   /** Shows a storage failure of the run. */
@@ -211,7 +211,7 @@ function showStored(view: RunView, decision: StoredTranslationDecision): void {
     view.showParagraph(translation);
   }
   if (decision.stale) {
-    view.showStale(decision.storedTranslation);
+    view.showStale();
   }
 }
 

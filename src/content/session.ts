@@ -260,6 +260,21 @@ export function createSession({
     },
   };
 
+  /** Finishes a run: the stored decision, the context, the badge, and the cleared running state. */
+  async function finishRun(): Promise<void> {
+    try {
+      await syncStale().catch((error: unknown) => {
+        if (error instanceof StorageError) {
+          progress.storageError = error.failure;
+        }
+      });
+      await refreshContext().catch(() => undefined);
+      setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
+    } finally {
+      running = null;
+    }
+  }
+
   /** Runs the episode, or asks for a key first (TR-38). */
   async function startRun(mode: RunMode): Promise<void> {
     if (running !== null) {
@@ -296,19 +311,7 @@ export function createSession({
         progress.error = 'provider';
       }
     } finally {
-      try {
-        try {
-          await syncStale();
-        } catch (error) {
-          if (error instanceof StorageError) {
-            progress.storageError = error.failure;
-          }
-        }
-        await refreshContext().catch(() => undefined);
-        setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
-      } finally {
-        running = null;
-      }
+      await finishRun();
     }
   }
 
