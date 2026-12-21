@@ -1,6 +1,7 @@
 import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
 import { copy } from '@/ui/copy';
+import { lightScheme, space } from '@/ui/theme';
 
 /** What the in-page surface shows. */
 export interface InPageView {
@@ -48,11 +49,26 @@ function setHidden(element: HTMLElement, hidden: boolean, displays: Displays): v
   }
 }
 
-/** Builds one injected block with its class and paragraph ID. */
+/** The in-page style: a quiet rule, a small margin and the source's size (TR-48, NFR-UI-01). */
+const STYLE = `
+.bunkodeck-translation, .bunkodeck-refused {
+  border-inline-start: 2px solid ${lightScheme.border};
+  margin-block: ${space.xs};
+  padding-inline-start: ${space.sm};
+}
+
+.bunkodeck-refused {
+  border-inline-start-color: ${lightScheme.muted};
+  color: ${lightScheme.muted};
+}
+`;
+
+/** Builds one injected block with its class, paragraph ID and language. */
 function injectedBlock(id: string, text: string, className: string): HTMLElement {
   const block = document.createElement('p');
   block.className = className;
   block.dataset.id = id;
+  block.lang = 'zh-Hant';
   block.textContent = text;
   return block;
 }
@@ -68,6 +84,9 @@ export function createInPageTranslation({
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  element.append(style);
   const blocks = new Map<string, HTMLElement>();
   const markers: HTMLElement[] = [];
   const sources = new Set<HTMLElement>();

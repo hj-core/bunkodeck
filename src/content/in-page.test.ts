@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
+import { lightScheme } from '@/ui/theme';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
 /** The in-page translation over two source paragraphs. */
@@ -138,4 +139,32 @@ test('TestCreateInPageTranslation_SharedSource_PriorDisplay_Restored', () => {
   expect(first.style.display).toBe('none');
   inPage.setView('bilingual');
   expect(first.style.display).toBe('inline');
+});
+
+// NFR-UI-01, TR-48: a translation declares the language of its text.
+test('TestCreateInPageTranslation_ShowParagraph_Injected_WithChineseLanguage', () => {
+  const { inPage, first } = setup();
+  inPage.showParagraph(translated);
+  expect((first.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
+});
+
+// NFR-UI-01, TR-48: a refusal marker declares the language of its text.
+test('TestCreateInPageTranslation_ShowRefused_Appended_WithChineseLanguage', () => {
+  const { inPage, second } = setup();
+  inPage.showRefused('202:1');
+  expect((second.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
+});
+
+// NFR-UI-01, TR-48: one style element carries the block rules.
+test('TestCreateInPageTranslation_Blocks_Styled_Once', () => {
+  const { inPage } = setup();
+  inPage.showParagraph(translated);
+  inPage.showParagraph({ id: '202:1', text: '別' });
+  const styles = inPage.element.querySelectorAll('style');
+  expect(styles).toHaveLength(1);
+  const css = styles[0]?.textContent ?? '';
+  expect(css).toContain('.bunkodeck-translation');
+  expect(css).toContain('.bunkodeck-refused');
+  expect(css).toContain(`color: ${lightScheme.muted}`);
+  expect(css).not.toMatch(/box-shadow|text-shadow|gradient|background-image/);
 });
