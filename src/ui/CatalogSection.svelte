@@ -1,21 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Catalog, CatalogFileRead, TermPair } from '@/domain/catalog';
-  import type { SiteId } from '@/domain/site';
-  import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
-    withTermAdded,
-    withNotes,
-    withStyle,
-    withTermReplaced,
+    type Catalog,
+    type CatalogFileRead,
     isCatalogStyleBlank,
     isCatalogValid,
     type MoveDirection,
-    withTermMoved,
     newCatalog,
+    type TermPair,
     withName,
+    withNotes,
+    withStyle,
+    withTermAdded,
+    withTermMoved,
     withTermRemoved,
+    withTermReplaced,
   } from '@/domain/catalog';
+  import type { SiteId } from '@/domain/site';
+  import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import {
     type CatalogAnchor,
     catalogFileName,
@@ -345,8 +347,6 @@
           </button>
         {/if}
       </div>
-    {:else}
-      <p></p>
     {/each}
   </div>
   {#if message !== null && !editorOpen}
@@ -379,7 +379,7 @@
   {/if}
 
   {#if discardOnly}
-    <p></p>
+    <!-- The discard-only editor holds no draft fields. -->
   {:else if draft !== null}
     <input
       aria-label={copy.catalog}

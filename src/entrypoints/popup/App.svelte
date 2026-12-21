@@ -227,7 +227,7 @@
 
 <main>
   {#if !loaded}
-    <p></p>
+    <!-- The popup is empty until the first state read finishes. -->
   {:else if popup.kind === 'unsupported'}
     <p>{copy.unsupportedPage}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
