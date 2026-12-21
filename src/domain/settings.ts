@@ -13,8 +13,8 @@ export const VIEW_MODES = ['bilingual', 'translation', 'original'] as const;
 export type ViewMode = (typeof VIEW_MODES)[number];
 
 /**
- * The extension-wide settings: the active provider and model, or null, the
- * default translation style, and the view mode.
+ * The extension-wide settings: the view mode, the active provider and model,
+ * or null, and the default translation style.
  */
 export interface Settings {
   version: SettingsRecordVersion;

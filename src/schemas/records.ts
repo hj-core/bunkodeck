@@ -86,9 +86,9 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   site: SiteSchema,
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
-  sourceFingerprint: z.string().min(1).nullable(),
-  paragraphs: z.array(TranslatedParagraphSchema),
   translatedBy: ModelChoiceSchema,
+  paragraphs: z.array(TranslatedParagraphSchema),
+  sourceFingerprint: z.string().min(1).nullable(),
   updatedAtMs: TimestampSchema,
 });
 

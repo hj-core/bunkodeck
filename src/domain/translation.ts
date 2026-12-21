@@ -56,20 +56,21 @@ export interface StoredTranslation {
   site: SiteId;
   workId: string;
   episodeId: string;
-  /** The fingerprint of the source this translation was made from, or null when unknown. */
-  sourceFingerprint: string | null;
-  paragraphs: TranslatedParagraph[];
   /** The provider and model that produced the translation. */
   translatedBy: ModelChoice;
+  paragraphs: TranslatedParagraph[];
+  /** The fingerprint of the source this translation was made from, or null when unknown. */
+  sourceFingerprint: string | null;
   /** Epoch milliseconds. */
   updatedAtMs: number;
 }
 
 /**
  * A partial translation of one episode, resumed when its key, provider and
- * model match and the source is unchanged.
+ * model match and the source is unchanged. It has the stored-translation shape
+ * under the checkpoint key kind.
  */
-export type Checkpoint = StoredTranslation;
+export interface Checkpoint extends StoredTranslation {}
 
 // Storage identity
 
