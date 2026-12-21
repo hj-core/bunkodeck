@@ -102,8 +102,10 @@ export function createSession({
   let lastBadgeState: BadgeState | null = null;
   let keyPresent = false;
   let catalogName: string | null = null;
-  /** The provider whose key hint is watched; null when none is, undefined before the first sync. */
-  let watchedProvider: ProviderId | null | undefined;
+  /** The provider whose key hint is watched; null when none is. */
+  let watchedProvider: ProviderId | null = null;
+  /** Whether the storage subscription has been set up, which the first sync always does. */
+  let watchBound = false;
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
   let hasStoredTranslation = false;
@@ -136,10 +138,11 @@ export function createSession({
    * work's catalog and, when a provider is known, its key hint.
    */
   function syncWatch(provider: ProviderId | null): void {
-    if (watchedProvider === provider) {
+    if (watchBound && watchedProvider === provider) {
       return;
     }
     watchedProvider = provider;
+    watchBound = true;
     unwatch?.();
     unwatch = undefined;
     if (watch === undefined) {

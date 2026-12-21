@@ -23,25 +23,26 @@
     storageHint,
     type PopupState,
   } from '@/ui/popup-state';
-
-  const views = [
-    ['bilingual', copy.bilingual],
-    ['translation', copy.translationOnly],
-    ['original', copy.originalOnly],
-  ] as const;
+  import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let popup: PopupState = $state({ kind: 'unsupported' });
+
+  // The popup's lifecycle: the first state read finished, and the component was destroyed.
   let loaded = $state(false);
+  let destroyed = false;
+
+  // The active tab, its poll timer, and the one refresh that runs at a time.
   let tabId: number | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let busy = false;
+  let refreshQueued = false;
+
+  // The provider list, the selected provider and its models.
   let providers: ProviderId[] = $state([]);
   let providersLoaded = false;
-  let selectedProvider = $state('');
+  let selectedProvider = $state<ProviderId | null>(null);
   let models: string[] = $state([]);
-  let modelsProvider: string | null = null;
-  let busy = false;
-  let rerun = false;
-  let destroyed = false;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let modelsProvider: ProviderId | null = null;
 
   async function requestTab(request: SessionRequest): Promise<SessionReply> {
     if (tabId === undefined) {
@@ -63,22 +64,22 @@
   }
 
   /** Reads the models of one provider. */
-  async function readModels(provider: string): Promise<string[]> {
-    const reply = await requestWorker({ type: 'listModels', provider: provider as ProviderId });
+  async function readModels(provider: ProviderId): Promise<string[]> {
+    const reply = await requestWorker({ type: 'listModels', provider });
     return reply.type === 'models' ? reply.models : [];
   }
 
-  /** The provider of a popup state's tab model, or an empty string. */
-  function providerOf(value: PopupState): string {
-    return value.kind === 'episode' ? (value.session.activeModel?.provider ?? '') : '';
+  /** The provider of a popup state's tab model, or null. */
+  function providerOf(value: PopupState): ProviderId | null {
+    return value.kind === 'episode' ? (value.session.activeModel?.provider ?? null) : null;
   }
 
-  /** The provider of the tab's model, or an empty string. */
+  /** The provider of the tab's model, or null. */
   let currentProvider = $derived(providerOf(popup));
 
   /** Reads one provider's models and applies them only if it is still selected. */
-  async function syncModels(provider: string): Promise<void> {
-    if (provider === '' || provider === modelsProvider) {
+  async function syncModels(provider: ProviderId | null): Promise<void> {
+    if (provider === null || provider === modelsProvider) {
       return;
     }
     try {
@@ -97,11 +98,12 @@
 
   /** Selects a provider and, when it has models, its first model. */
   async function chooseProvider(event: Event): Promise<void> {
-    const provider = (event.currentTarget as HTMLSelectElement).value;
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    const provider = value === '' ? null : (value as ProviderId);
     selectedProvider = provider;
     modelsProvider = null;
     models = [];
-    if (provider === '') {
+    if (provider === null) {
       return;
     }
     await syncModels(provider);
@@ -112,7 +114,7 @@
     if (first === undefined) {
       const fallback = currentProvider;
       selectedProvider = fallback;
-      if (fallback !== '' && fallback !== modelsProvider) {
+      if (fallback !== null && fallback !== modelsProvider) {
         const list = await readModels(fallback).catch(() => []);
         if (selectedProvider === fallback && list.length > 0) {
           models = list;
@@ -121,19 +123,16 @@
       }
       return;
     }
-    await applyAction({
-      type: 'setModel',
-      model: { provider: provider as ProviderId, model: first },
-    });
+    await applyAction({ type: 'setModel', model: { provider, model: first } });
   }
 
   async function refreshState(): Promise<void> {
     if (busy) {
-      rerun = true;
+      refreshQueued = true;
       return;
     }
     busy = true;
-    rerun = false;
+    refreshQueued = false;
     try {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id;
@@ -160,7 +159,7 @@
         }
       }
       const session = popup.session;
-      if (selectedProvider === '' && session.activeModel !== null) {
+      if (selectedProvider === null && session.activeModel !== null) {
         selectedProvider = session.activeModel.provider;
       }
       await syncModels(selectedProvider);
@@ -170,8 +169,8 @@
       busy = false;
       loaded = true;
       syncTimer(popup.kind === 'episode' && popup.session.running);
-      if (rerun && !destroyed) {
-        rerun = false;
+      if (refreshQueued && !destroyed) {
+        refreshQueued = false;
         void refreshState();
       }
     }
@@ -248,7 +247,7 @@
       <button onclick={() => applyAction({ type: 'refreshRun' })}>{copy.refresh}</button>
     </div>
     <div class="row">
-      {#each views as [view, label]}
+      {#each VIEW_OPTIONS as [view, label]}
         <button
           aria-pressed={session.view === view}
           onclick={() => applyAction({ type: 'setView', view })}
@@ -271,7 +270,7 @@
     {/if}
     <label>
       {copy.provider}
-      <select value={selectedProvider} onchange={chooseProvider}>
+      <select value={selectedProvider ?? ''} onchange={chooseProvider}>
         <option value=""></option>
         {#each providers as provider}
           <option value={provider}>{provider}</option>
@@ -282,15 +281,19 @@
       {copy.model}
       <select
         value={session.activeModel === null ? '' : session.activeModel.model}
-        disabled={selectedProvider === '' || models.length === 0}
-        onchange={(event) =>
-          applyAction({
+        disabled={selectedProvider === null || models.length === 0}
+        onchange={(event) => {
+          if (selectedProvider === null) {
+            return;
+          }
+          void applyAction({
             type: 'setModel',
             model: {
-              provider: selectedProvider as ProviderId,
+              provider: selectedProvider,
               model: (event.currentTarget as HTMLSelectElement).value,
             },
-          })}
+          });
+        }}
       >
         {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
           <option value={session.activeModel.model}>{session.activeModel.model}</option>

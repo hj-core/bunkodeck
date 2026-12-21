@@ -30,12 +30,13 @@
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { failureMessage } from '@/ui/storage-section';
+  import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
   let modelLists: Partial<Record<ProviderId, string[]>> = $state({});
   let settings: Settings = $state(DEFAULT_SETTINGS);
-  let provider: ProviderId | '' = $state('');
+  let provider: ProviderId | null = $state(null);
   let styleDraft = $state('');
   let keyDraft = $state('');
   let keyMessage = $state<string | null>(null);
@@ -44,12 +45,6 @@
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
   }
-
-  const views = [
-    ['bilingual', copy.bilingual],
-    ['translation', copy.translationOnly],
-    ['original', copy.originalOnly],
-  ] as const;
 
   /** Writes the next settings record, applying it only when it is saved. */
   async function writeSettings(next: Settings): Promise<void> {
@@ -96,7 +91,7 @@
   );
 
   /** The selected provider's key hint, or undefined. */
-  let providerHint = $derived(provider === '' ? undefined : hints[provider]);
+  let providerHint = $derived(provider === null ? undefined : hints[provider]);
 
   /** The dropdown value of the active model. */
   let activeModelValue = $derived(
@@ -104,7 +99,8 @@
   );
 
   function selectProvider(event: Event): void {
-    provider = (event.currentTarget as HTMLSelectElement).value as ProviderId | '';
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    provider = value === '' ? null : (value as ProviderId);
     keyDraft = '';
   }
 
@@ -140,7 +136,7 @@
   }
 
   async function saveKey(): Promise<void> {
-    if (provider === '' || !isKeyDraftValid(keyDraft)) {
+    if (provider === null || !isKeyDraftValid(keyDraft)) {
       return;
     }
     await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
@@ -176,7 +172,7 @@
         await writeSettings(reconciled);
       }
       await readAllModels();
-      provider = settings.activeModel?.provider ?? providers[0] ?? '';
+      provider = settings.activeModel?.provider ?? providers[0] ?? null;
     }).finally(() => {
       loaded = true;
     });
@@ -189,7 +185,7 @@
     <section>
       <h2>{copy.defaultView}</h2>
       <div class="row">
-        {#each views as [view, label]}
+        {#each VIEW_OPTIONS as [view, label]}
           <button aria-pressed={settings.view === view} onclick={() => selectView(view)}>
             {label}
           </button>
@@ -229,7 +225,7 @@
         {/if}
       {/each}
       <div class="row">
-        <select aria-label={copy.provider} value={provider} onchange={selectProvider}>
+        <select aria-label={copy.provider} value={provider ?? ''} onchange={selectProvider}>
           <option value=""></option>
           {#each providers as id}
             <option value={id}>{id}</option>
@@ -244,7 +240,7 @@
         <button
           aria-label={copy.save}
           onclick={() => void runIgnoringFailure(saveKey)}
-          disabled={provider === '' || !isKeyDraftValid(keyDraft)}
+          disabled={provider === null || !isKeyDraftValid(keyDraft)}
         >
           +
         </button>
