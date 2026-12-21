@@ -73,8 +73,8 @@ export interface Session {
   handle(message: unknown): Promise<SessionReply | undefined>;
 }
 
-/** The part of the session state the session accumulates. */
-interface RunProgress {
+/** The part of the session state that a run updates. */
+interface SessionProgress {
   done: number;
   total: number;
   error: SessionState['error'];
@@ -108,7 +108,7 @@ export function createSession({
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
   let hasStoredTranslation = false;
-  const progress: RunProgress = {
+  const progress: SessionProgress = {
     done: 0,
     total: episode.paragraphs.length,
     error: null,

@@ -26,7 +26,7 @@ import { validateReply } from '@/pipeline/validate';
 /** Whether a run translates or refreshes the stored translation (FR-CACHE-04). */
 export type RunMode = 'run' | 'refresh';
 
-/** What a run shows the in-page view. */
+/** What one run reports to the in-page view; it is not the session state. */
 export interface RunView {
   /** Injects one translated paragraph; it may repeat for a resumed paragraph, so the view injects by ID. */
   showParagraph(translation: TranslatedParagraph): void;
