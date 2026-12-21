@@ -19,10 +19,10 @@
   import CatalogSection from '@/ui/CatalogSection.svelte';
   import { copy } from '@/ui/copy';
   import {
-    attempted,
-    isKeyValid,
-    keyToWrite,
-    maskedKey,
+    isKeyDraftValid,
+    maskedKeyHint,
+    runIgnoringFailure,
+    trimmedKey,
     mergedModels,
     modelKey,
     modelOptions,
@@ -118,13 +118,13 @@
     if (choice === null) {
       return;
     }
-    void attempted(async () =>
+    void runIgnoringFailure(async () =>
       writeSettings(withDefaultModel(settings, choice.provider, choice.model)),
     );
   }
 
   function selectView(view: Settings['view']): void {
-    void attempted(async () => writeSettings(withInitialView(settings, view)));
+    void runIgnoringFailure(async () => writeSettings(withInitialView(settings, view)));
   }
 
   /** Saves the default style draft, storing a blank value as null (FR-CAT-06). */
@@ -140,10 +140,10 @@
   }
 
   async function saveKey(): Promise<void> {
-    if (provider === '' || !isKeyValid(keyDraft)) {
+    if (provider === '' || !isKeyDraftValid(keyDraft)) {
       return;
     }
-    await requestWorker({ type: 'saveKey', provider, key: keyToWrite(keyDraft) });
+    await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
     keyDraft = '';
     await readHints();
     await readAllModels();
@@ -160,7 +160,7 @@
   }
 
   onMount(() => {
-    void attempted(async () => {
+    void runIgnoringFailure(async () => {
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
@@ -217,12 +217,14 @@
         <p class="error">{keyMessage}</p>
       {/if}
       {#each providers as id}
-        {#if maskedKey(hints[id]) !== ''}
+        {#if maskedKeyHint(hints[id]) !== ''}
           <div class="row">
             <span>{id}</span>
-            <code>{maskedKey(hints[id])}</code>
+            <code>{maskedKeyHint(hints[id])}</code>
             <button onclick={() => editKey(id)}>{copy.edit}</button>
-            <button onclick={() => void attempted(() => deleteKey(id))}>{copy.delete}</button>
+            <button onclick={() => void runIgnoringFailure(() => deleteKey(id))}>
+              {copy.delete}
+            </button>
           </div>
         {/if}
       {/each}
@@ -236,13 +238,13 @@
         <input
           type="password"
           aria-label={copy.apiKey}
-          placeholder={maskedKey(providerHint)}
+          placeholder={maskedKeyHint(providerHint)}
           bind:value={keyDraft}
         />
         <button
           aria-label={copy.save}
-          onclick={() => void attempted(saveKey)}
-          disabled={provider === '' || !isKeyValid(keyDraft)}
+          onclick={() => void runIgnoringFailure(saveKey)}
+          disabled={provider === '' || !isKeyDraftValid(keyDraft)}
         >
           +
         </button>
@@ -253,8 +255,10 @@
       <h2>{copy.defaultStyle}</h2>
       <textarea aria-label={copy.defaultStyle} bind:value={styleDraft}></textarea>
       <div class="row">
-        <button onclick={() => void attempted(saveDefaultStyle)}>{copy.save}</button>
-        <button onclick={() => void attempted(resetDefaultStyle)}>{copy.resetDefaultStyle}</button>
+        <button onclick={() => void runIgnoringFailure(saveDefaultStyle)}>{copy.save}</button>
+        <button onclick={() => void runIgnoringFailure(resetDefaultStyle)}>
+          {copy.resetDefaultStyle}
+        </button>
       </div>
     </section>
 

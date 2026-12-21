@@ -20,11 +20,12 @@
     type CatalogAnchor,
     catalogFileName,
     type ImportedCatalog,
-    saveAction,
+    isReplacementReply,
+    saveControlCopy,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { attempted } from '@/ui/options-state';
+  import { runIgnoringFailure } from '@/ui/options-state';
   import { failureMessage } from '@/ui/storage-section';
 
   interface Props {
@@ -44,14 +45,14 @@
   let message: string | null = $state(null);
   let draft: Catalog | null = $state(null);
   let newTerm: TermPair = $state(['', '']);
-  let deletionTarget: CatalogAnchor | null = $state(null);
+  let deletionTarget: Catalog | null = $state(null);
   let needConfirmDelete = $state(false);
   let dialog: HTMLDialogElement | undefined = $state();
   let editorOpen = $state(false);
   let editorTarget = $state<CatalogAnchor | null>(null);
   let issues: string[] = $state([]);
   let discardOnly = $state(false);
-  let isStoredCatalog = $state(false);
+  let replacesStoredCatalog = $state(false);
 
   /** Whether two catalog identities name the same work. */
   function isSameWork(left: CatalogAnchor | null, right: CatalogAnchor): boolean {
@@ -96,7 +97,7 @@
     needConfirmDelete = false;
     newTerm = ['', ''];
     const reply = await send({ type: 'readCatalog', site, workId });
-    isStoredCatalog = reply.type !== 'catalog' || reply.catalog !== null;
+    replacesStoredCatalog = isReplacementReply(reply);
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
         message = failureMessage(reply.failure);
@@ -151,7 +152,7 @@
     message = null;
     discardOnly = false;
     needConfirmDelete = false;
-    isStoredCatalog = false;
+    replacesStoredCatalog = false;
   }
 
   /** Whether the catalog draft can be saved. */
@@ -214,7 +215,7 @@
       message = failureMessage(reply.failure);
       return;
     }
-    isStoredCatalog = reply.type !== 'catalog' || reply.catalog !== null;
+    replacesStoredCatalog = isReplacementReply(reply);
     editorTarget = { site, workId };
     draft = read.catalog;
     issues = read.kind === 'repair' ? read.issues : [];
@@ -265,7 +266,10 @@
     }
   }
 
-  function editTerm(index: number, at: 0 | 1, text: string): void {
+  /** The side of a term pair: the Japanese source or the Traditional Chinese target. */
+  type TermSide = 'source' | 'target';
+
+  function editTerm(index: number, side: TermSide, text: string): void {
     if (draft === null) {
       return;
     }
@@ -273,6 +277,8 @@
     if (pair === undefined) {
       return;
     }
+    // An edit unmarks only its own path; the issue paths stay numeric (D-11).
+    const at = side === 'source' ? 0 : 1;
     unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
     next[at] = text;
@@ -281,6 +287,7 @@
 
   function removeTerm(index: number): void {
     if (draft !== null) {
+      // A structural change shifts the issue paths, so every mark is cleared (D-11).
       issues = [];
       message = null;
       draft = withTermRemoved(draft, index, Date.now());
@@ -289,6 +296,7 @@
 
   function moveTerm(index: number, move: MoveDirection): void {
     if (draft !== null) {
+      // A structural change shifts the issue paths, so every mark is cleared (D-11).
       issues = [];
       message = null;
       draft = withTermMoved(draft, index, move, Date.now());
@@ -320,13 +328,15 @@
         <span class="name">{catalog.name}</span>
         <button
           aria-label={copy.edit}
-          onclick={() => void attempted(() => editWork(catalog.site, catalog.workId))}
+          onclick={() => void runIgnoringFailure(() => editWork(catalog.site, catalog.workId))}
         >
           {copy.edit}
         </button>
         <button onclick={() => exportCatalog(catalog)}>{copy.exportCatalog}</button>
         {#if isSameWork(deletionTarget, catalog)}
-          <button onclick={() => void attempted(() => removeWork(catalog.site, catalog.workId))}>
+          <button
+            onclick={() => void runIgnoringFailure(() => removeWork(catalog.site, catalog.workId))}
+          >
             {copy.delete}
           </button>
           <button onclick={() => (deletionTarget = null)}>{copy.cancel}</button>
@@ -350,7 +360,7 @@
         type="file"
         accept="application/json,.json"
         onchange={(event) =>
-          void attempted(() => openSelected(event.currentTarget as HTMLInputElement))}
+          void runIgnoringFailure(() => openSelected(event.currentTarget as HTMLInputElement))}
       />
     </label>
   </div>
@@ -400,7 +410,8 @@
             class:invalid={hasIssue(`terms.${index}.0`)}
             required
             value={pair[0]}
-            oninput={(event) => editTerm(index, 0, (event.currentTarget as HTMLInputElement).value)}
+            oninput={(event) =>
+              editTerm(index, 'source', (event.currentTarget as HTMLInputElement).value)}
           />
           <input
             aria-label={copy.catalog}
@@ -408,7 +419,8 @@
             class:invalid={hasIssue(`terms.${index}.1`)}
             required
             value={pair[1]}
-            oninput={(event) => editTerm(index, 1, (event.currentTarget as HTMLInputElement).value)}
+            oninput={(event) =>
+              editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
           />
           <button aria-label={copy.moveUp} onclick={() => moveTerm(index, -1)}>↑</button>
           <button aria-label={copy.moveDown} onclick={() => moveTerm(index, 1)}>↓</button>
@@ -444,12 +456,14 @@
 
   <footer>
     <div>
-      {#if discardOnly || isStoredCatalog}
+      {#if discardOnly || replacesStoredCatalog}
         {#if discardOnly}
-          <button onclick={() => void attempted(exportCatalogRaw)}>{copy.exportCatalog}</button>
+          <button onclick={() => void runIgnoringFailure(exportCatalogRaw)}>
+            {copy.exportCatalog}
+          </button>
         {/if}
         {#if needConfirmDelete}
-          <button onclick={() => void attempted(removeDraft)}>{copy.delete}</button>
+          <button onclick={() => void runIgnoringFailure(removeDraft)}>{copy.delete}</button>
           <button onclick={() => (needConfirmDelete = false)}>{copy.cancel}</button>
         {:else}
           <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
@@ -459,8 +473,8 @@
     <div>
       <button onclick={closeEditor}>{copy.cancel}</button>
       {#if !discardOnly}
-        <button onclick={() => void attempted(saveDraft)} disabled={!isDraftValid()}>
-          {saveAction(isStoredCatalog) === 'replace' ? copy.replace : copy.save}
+        <button onclick={() => void runIgnoringFailure(saveDraft)} disabled={!isDraftValid()}>
+          {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
         </button>
       {/if}
     </div>

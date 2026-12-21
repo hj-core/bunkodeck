@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest';
+import type { Catalog } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
-import { catalogAnchor, catalogFileName, parseCatalogAnchor, saveAction } from './catalog-state';
+import type { WorkerReply } from '@/messaging/protocol';
+import {
+  catalogAnchor,
+  catalogFileName,
+  isReplacementReply,
+  parseCatalogAnchor,
+  saveControlCopy,
+} from './catalog-state';
 
 const actionCases: Array<[string, boolean, string]> = [
   ['New', false, 'save'],
@@ -8,21 +16,50 @@ const actionCases: Array<[string, boolean, string]> = [
 ];
 
 // FR-CAT-08: the save control replaces a stored catalog and saves a new one.
-test.each(actionCases)('TestSaveAction_%s_Read_SaveOrReplace', (_case, existing, expected) => {
-  expect(saveAction(existing)).toBe(expected);
+test.each(actionCases)(
+  'TestSaveControlCopy_%s_Read_SaveOrReplace',
+  (_case, replacesStoredCatalog, expected) => {
+    expect(saveControlCopy(replacesStoredCatalog)).toBe(expected);
+  },
+);
+
+const catalog: Catalog = {
+  version: 3,
+  site: 'kakuyomu',
+  workId: '101',
+  name: '作品',
+  style: null,
+  terms: [],
+  notes: null,
+  updatedAtMs: 1,
+};
+
+const replacementCases: Array<[string, WorkerReply, boolean]> = [
+  ['StoredCatalog', { type: 'catalog', catalog }, true],
+  ['NoStoredCatalog', { type: 'catalog', catalog: null }, false],
+  [
+    'StorageError',
+    { type: 'storageError', failure: { code: 'corrupt', recordKey: 'x', detail: null } },
+    true,
+  ],
+];
+
+// FR-CAT-08: a failure reply may concern a stored record, so it offers replace.
+test.each(replacementCases)('TestIsReplacementReply_%s_Read_Replaces', (_case, reply, expected) => {
+  expect(isReplacementReply(reply)).toBe(expected);
 });
 
 const fileNameCases: Array<[string, SiteId, string, boolean, string]> = [
   ['Plain', 'kakuyomu', '101', false, 'catalog-kakuyomu-101.json'],
-  ['Raw', 'narou', 'n1234ab', true, 'catalog-narou-n1234ab-raw.json'],
+  ['RescueCopy', 'narou', 'n1234ab', true, 'catalog-narou-n1234ab-raw.json'],
   ['Unsafe', 'kakuyomu', 'a/b c', false, 'catalog-kakuyomu-a_b_c.json'],
 ];
 
 // TR-52: the file name keeps the site and work ID, makes it safe, and marks the rescue copy.
 test.each(fileNameCases)(
   'TestCatalogFileName_%s_Read_Named',
-  (_case, site, workId, raw, expected) => {
-    expect(catalogFileName(site, workId, raw)).toBe(expected);
+  (_case, site, workId, isRescueCopy, expected) => {
+    expect(catalogFileName(site, workId, isRescueCopy)).toBe(expected);
   },
 );
 

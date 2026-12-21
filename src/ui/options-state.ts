@@ -2,7 +2,7 @@ import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provid
 import { isValidKeyHint, type KeyHint, keyHintOf } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
-export async function attempted(run: () => Promise<void>): Promise<void> {
+export async function runIgnoringFailure(run: () => Promise<void>): Promise<void> {
   try {
     await run();
   } catch {
@@ -13,17 +13,17 @@ export async function attempted(run: () => Promise<void>): Promise<void> {
 // API keys
 
 /** The key to write: the draft without surrounding whitespace. */
-export function keyToWrite(draft: string): string {
+export function trimmedKey(draft: string): string {
   return draft.trim();
 }
 
 /** Whether a key draft can be written: long enough for the hint of TR-24. */
-export function isKeyValid(draft: string): boolean {
-  return isValidKeyHint(keyHintOf(keyToWrite(draft)));
+export function isKeyDraftValid(draft: string): boolean {
+  return isValidKeyHint(keyHintOf(trimmedKey(draft)));
 }
 
 /** The masked value shown for a saved key: dots and its last 4 characters (FR-KEY-02). */
-export function maskedKey(hint: KeyHint | undefined): string {
+export function maskedKeyHint(hint: KeyHint | undefined): string {
   return hint?.present === true ? `${'•'.repeat(8)}${hint.last4}` : '';
 }
 

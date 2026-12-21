@@ -101,7 +101,7 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
     { type: 'export', file: { name: 'episode-kakuyomu-101-202.html', text: '<p>訳</p>' } },
     { kind: 'download', name: 'episode-kakuyomu-101-202.html', text: '<p>訳</p>' },
   ],
-  ['NullFile', { type: 'export', file: null }, { kind: 'refresh' }],
+  ['NullFile', { type: 'export', file: null }, { kind: 'reread' }],
   [
     'StorageError',
     {
@@ -110,7 +110,7 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
     },
     { kind: 'error', message: 'catalog:101無法讀取（name: too_small），已略過。' },
   ],
-  ['NoReply', undefined, { kind: 'refresh' }],
+  ['NoReply', undefined, { kind: 'reread' }],
 ];
 
 // FR-EXPORT-01, TR-31: an export reply maps to its popup action.

@@ -192,7 +192,7 @@
     exportError = outcome.kind === 'error' ? outcome.message : null;
     if (outcome.kind === 'download') {
       download(outcome.name, outcome.text);
-    } else if (outcome.kind === 'refresh') {
+    } else if (outcome.kind === 'reread') {
       await refreshState();
     }
   }

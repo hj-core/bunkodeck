@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
 import type { KeyHint } from '@/domain/settings';
 import {
-  attempted,
-  isKeyValid,
-  keyToWrite,
-  maskedKey,
+  isKeyDraftValid,
+  maskedKeyHint,
   mergedModels,
   modelKey,
   modelOptions,
   parseModelKey,
+  runIgnoringFailure,
+  trimmedKey,
 } from './options-state';
 
 /** A key hint, present or absent. */
@@ -17,25 +17,25 @@ function hint(present: boolean): KeyHint {
 }
 
 // TR-24: a key draft needs at least 4 characters after trimming.
-test('TestIsKeyValid_Drafts_Checked_Valid', () => {
-  expect(isKeyValid('')).toBe(false);
-  expect(isKeyValid('abc')).toBe(false);
-  expect(isKeyValid('abcd')).toBe(true);
-  expect(isKeyValid('  abcd  ')).toBe(true);
+test('TestIsKeyDraftValid_Drafts_Checked_Valid', () => {
+  expect(isKeyDraftValid('')).toBe(false);
+  expect(isKeyDraftValid('abc')).toBe(false);
+  expect(isKeyDraftValid('abcd')).toBe(true);
+  expect(isKeyDraftValid('  abcd  ')).toBe(true);
 });
 
 // FR-KEY-02: a saved or replaced key is shown masked with its last 4 characters.
-test('TestMaskedKey_Hint_Read_Masked', () => {
-  expect(maskedKey(undefined)).toBe('');
-  expect(maskedKey(hint(false))).toBe('');
-  expect(maskedKey(hint(true))).toBe('••••••••1234');
-  expect(maskedKey({ version: 1, present: true, last4: '5678' })).toBe('••••••••5678');
+test('TestMaskedKeyHint_Hint_Read_Masked', () => {
+  expect(maskedKeyHint(undefined)).toBe('');
+  expect(maskedKeyHint(hint(false))).toBe('');
+  expect(maskedKeyHint(hint(true))).toBe('••••••••1234');
+  expect(maskedKeyHint({ version: 1, present: true, last4: '5678' })).toBe('••••••••5678');
 });
 
 // NFR-PRIV-02: even a hint carrying a key renders only its last 4 characters.
-test('TestMaskedKey_HintCarryingKey_Masked_KeyNotShown', () => {
+test('TestMaskedKeyHint_HintCarryingKey_Masked_KeyNotShown', () => {
   const leaky = { version: 1, present: true, last4: '1234', key: 'sk-secret-1234' } as KeyHint;
-  const masked = maskedKey(leaky);
+  const masked = maskedKeyHint(leaky);
   expect(masked).toBe('••••••••1234');
   expect(masked).not.toContain('sk-secret');
 });
@@ -76,13 +76,13 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
 });
 
 // TR-32: a failed request settles without a rejection.
-test('TestAttempted_FailedAction_Read_Settled', async () => {
+test('TestRunIgnoringFailure_FailedAction_Read_Settled', async () => {
   let ran = 0;
-  await attempted(async () => {
+  await runIgnoringFailure(async () => {
     ran += 1;
   });
   await expect(
-    attempted(async () => {
+    runIgnoringFailure(async () => {
       throw new Error('failed');
     }),
   ).resolves.toBeUndefined();
@@ -90,6 +90,6 @@ test('TestAttempted_FailedAction_Read_Settled', async () => {
 });
 
 // TR-06: the key is written without surrounding whitespace.
-test('TestKeyToWrite_Draft_Read_Trimmed', () => {
-  expect(keyToWrite('  sk-secret-1234  ')).toBe('sk-secret-1234');
+test('TestTrimmedKey_Draft_Read_Trimmed', () => {
+  expect(trimmedKey('  sk-secret-1234  ')).toBe('sk-secret-1234');
 });

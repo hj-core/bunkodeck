@@ -1,6 +1,7 @@
 import type { Catalog } from '@/domain/catalog';
 import { isSiteId, type SiteId } from '@/domain/site';
 import { isRecordKeyPart } from '@/domain/storage';
+import type { WorkerReply } from '@/messaging/protocol';
 
 // Catalog files
 
@@ -11,14 +12,22 @@ export type ImportedCatalog =
   | { readonly kind: 'unreadable'; readonly detail: string };
 
 /** The copy key of the editor's save control: C-18 for a new catalog, C-58 for a stored one (FR-CAT-08). */
-export function saveAction(existing: boolean): 'save' | 'replace' {
-  return existing ? 'replace' : 'save';
+export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'replace' {
+  return replacesStoredCatalog ? 'replace' : 'save';
+}
+
+/**
+ * Whether a catalog read reply leaves a stored record that the editor's save
+ * replaces: a stored catalog, or a failure reply that may concern one.
+ */
+export function isReplacementReply(reply: WorkerReply): boolean {
+  return reply.type !== 'catalog' || reply.catalog !== null;
 }
 
 /** The download name of one catalog's file, with the raw suffix for a rescue copy (TR-52). */
-export function catalogFileName(site: SiteId, workId: string, raw = false): string {
+export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
   const safeWorkId = workId.replace(/[^A-Za-z0-9._-]/g, '_');
-  return `catalog-${site}-${safeWorkId}${raw ? '-raw' : ''}.json`;
+  return `catalog-${site}-${safeWorkId}${isRescueCopy ? '-raw' : ''}.json`;
 }
 
 // The catalog anchor

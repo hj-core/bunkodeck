@@ -63,7 +63,7 @@ export function canExport(run: RunState): boolean {
 /** What the popup does with an export reply. */
 export type ExportOutcome =
   | { kind: 'download'; name: string; text: string }
-  | { kind: 'refresh' }
+  | { kind: 'reread' }
   | { kind: 'error'; message: string };
 
 /** Maps an export reply to the popup's action: download, refresh, or show the failure. */
@@ -74,5 +74,5 @@ export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {
   if (reply?.type === 'storageError') {
     return { kind: 'error', message: failureMessage(reply.failure) };
   }
-  return { kind: 'refresh' };
+  return { kind: 'reread' };
 }
