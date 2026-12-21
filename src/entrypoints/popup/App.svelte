@@ -313,13 +313,13 @@
 <style>
   main {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
     min-width: 20rem;
-    padding: 1rem;
+    padding: var(--bd-space-lg);
   }
 
   .row {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 </style>

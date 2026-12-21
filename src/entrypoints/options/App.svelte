@@ -272,23 +272,23 @@
 <style>
   main {
     display: grid;
-    gap: 1rem;
+    gap: var(--bd-space-lg);
     max-width: 48rem;
-    padding: 1rem;
+    padding: var(--bd-space-lg);
   }
 
   section {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 
   .row {
     align-items: center;
     display: flex;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 
   .error {
-    color: #b00020;
+    color: var(--bd-danger);
   }
 </style>

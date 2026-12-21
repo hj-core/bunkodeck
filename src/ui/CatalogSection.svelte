@@ -153,13 +153,13 @@
 <style>
   section {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 
   .row {
     align-items: center;
     display: flex;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 
   .name {
@@ -172,6 +172,6 @@
   }
 
   .error {
-    color: #b00020;
+    color: var(--bd-danger);
   }
 </style>

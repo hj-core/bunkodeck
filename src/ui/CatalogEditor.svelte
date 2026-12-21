@@ -391,7 +391,7 @@
   .row {
     align-items: center;
     display: flex;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
   }
 
   .scroll {
@@ -401,9 +401,9 @@
 
   dialog {
     border: none;
-    border-radius: 0.5rem;
+    border-radius: var(--bd-radius);
     display: grid;
-    gap: 0.5rem;
+    gap: var(--bd-space-sm);
     width: min(40rem, 90vw);
   }
 
@@ -417,16 +417,15 @@
   }
 
   .invalid {
-    border-color: #b00020;
-    outline-color: #b00020;
+    border-color: var(--bd-danger);
+    outline-color: var(--bd-danger);
   }
 
   .hint {
-    color: #6b6b6b;
-    font-size: 0.875rem;
+    color: var(--bd-muted);
   }
 
   .error {
-    color: #b00020;
+    color: var(--bd-danger);
   }
 </style>
