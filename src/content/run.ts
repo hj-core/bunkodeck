@@ -1,27 +1,31 @@
 import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
-import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import type { ModelChoice } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import type { StorageFailure } from '@/domain/storage';
 import {
-  EPISODE_RECORD_VERSION,
   type Episode,
   type EpisodeStore,
   episodeRecordKey,
-  type Paragraph,
-  type StoredTranslation,
   type TranslatedParagraph,
   type TranslationErrorCode,
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
-import {
-  decideCheckpointResume,
-  decideStoredTranslation,
-  type StoredTranslationDecision,
-} from '@/pipeline/lookup';
-import { buildPrompt, followUpMissing } from '@/pipeline/prompt';
+import type { StoredTranslationDecision } from '@/pipeline/lookup';
+import { buildPrompt } from '@/pipeline/prompt';
 import { sourceFingerprint as computeSourceFingerprint } from '@/pipeline/source-fingerprint';
-import { validateReply } from '@/pipeline/validate';
+import {
+  type BatchControl,
+  isAborted,
+  reportFailure,
+  translateBatchWithFollowUp,
+} from './run-batch';
+import {
+  resumeFromCheckpoint,
+  showStored,
+  storedDecision,
+  storedEpisodeRecord,
+} from './run-records';
 
 /** Whether a run translates or refreshes the stored translation (FR-CACHE-04). */
 export type RunMode = 'run' | 'refresh';
@@ -61,158 +65,15 @@ export interface RunDeps {
   now: () => number;
 }
 
-/** Returns whether the run was cancelled; a call, so a narrowing does not stick. */
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
-
 /** The catalog used when a work has none. */
 function emptyCatalog(site: SiteId, workId: string): Catalog {
   return newCatalog(site, workId, '', 0);
-}
-
-/** One episode record, complete or partial, with the fields the run knows. */
-function storedEpisodeRecord(
-  episode: Episode,
-  sourceFingerprint: string,
-  paragraphs: TranslatedParagraph[],
-  model: ModelChoice,
-  now: number,
-): StoredTranslation {
-  return {
-    version: EPISODE_RECORD_VERSION,
-    site: episode.site,
-    workId: episode.workId,
-    episodeId: episode.episodeId,
-    sourceFingerprint,
-    paragraphs,
-    translatedBy: model,
-    updatedAtMs: now,
-  };
-}
-
-/**
- * Sends one request and returns its batch reply, a provider failure reply, or
- * null when the run was cancelled. An abort sends a cancel for the request.
- */
-async function sendBatch(
-  deps: RunDeps,
-  requestId: string,
-  model: ModelChoice,
-  messages: ProviderMessage[],
-): Promise<Extract<WorkerReply, { type: 'batch' | 'batchError' | 'storageError' }> | null> {
-  if (isAborted(deps.signal)) {
-    return null;
-  }
-  const cancel = (): void => {
-    deps.send({ type: 'cancel', requestId }).catch(() => undefined);
-  };
-  deps.signal?.addEventListener('abort', cancel, { once: true });
-  try {
-    const reply = await deps.send({ type: 'translateBatch', requestId, model, messages });
-    if (isAborted(deps.signal)) {
-      return null;
-    }
-    return reply.type === 'batch' || reply.type === 'batchError' || reply.type === 'storageError'
-      ? reply
-      : null;
-  } catch {
-    if (isAborted(deps.signal)) {
-      return null;
-    }
-    return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
-  } finally {
-    deps.signal?.removeEventListener('abort', cancel);
-  }
-}
-
-/** The outcome of one batch, follow-up included. */
-type BatchOutcome =
-  | { kind: 'ok'; translations: TranslatedParagraph[] }
-  | { kind: 'refused' }
-  | { kind: 'error'; code: TranslationErrorCode }
-  | { kind: 'storage'; failure: StorageFailure }
-  | { kind: 'cancelled' };
-
-/** The rounds of one batch: the first request and one follow-up (TR-17). */
-const BATCH_ROUNDS = 2;
-
-/** The request-ID suffix of the follow-up (TR-17). */
-const FOLLOW_UP_SUFFIX = ':f';
-
-/**
- * Translates one batch and, when IDs are missing, follows up once with only
- * them (TR-17).
- */
-async function translateBatchWithFollowUp(
-  deps: RunDeps,
-  requestId: string,
-  model: ModelChoice,
-  batch: Paragraph[],
-  messages: ProviderMessage[],
-): Promise<BatchOutcome> {
-  const translations: TranslatedParagraph[] = [];
-  let current = messages;
-  for (let round = 0; round < BATCH_ROUNDS; round += 1) {
-    const reply = await sendBatch(
-      deps,
-      round === 0 ? requestId : `${requestId}${FOLLOW_UP_SUFFIX}`,
-      model,
-      current,
-    );
-    if (reply === null) {
-      return { kind: 'cancelled' };
-    }
-    if (reply.type === 'storageError') {
-      return { kind: 'storage', failure: reply.failure };
-    }
-    if (reply.type === 'batchError') {
-      return reply.code === 'refused' ? { kind: 'refused' } : { kind: 'error', code: reply.code };
-    }
-    translations.push(...reply.translations);
-    const validated = validateReply(batch, { translations });
-    if (validated.missingIds.length === 0) {
-      return { kind: 'ok', translations };
-    }
-    current = followUpMissing(
-      { model: model.model, messages: current },
-      { translations: reply.translations },
-      validated.missingIds,
-    ).messages;
-  }
-  return { kind: 'ok', translations };
 }
 
 /** What a stored-translation injection needs. */
 export interface StoredDeps {
   episodes: EpisodeStore;
   view: RunView;
-}
-
-/** Reads and decides the stored translation of one key, without showing it. */
-async function storedDecision(
-  episodes: EpisodeStore,
-  key: string,
-  sourceFingerprint: string,
-): Promise<StoredTranslationDecision> {
-  const record = await episodes.readTranslation(key);
-  return decideStoredTranslation({
-    storedTranslation: record,
-    currentSourceFingerprint: sourceFingerprint,
-  });
-}
-
-/** Shows a stored translation and its stale hint, if there is one. */
-function showStored(view: RunView, decision: StoredTranslationDecision): void {
-  if (decision.kind === 'miss') {
-    return;
-  }
-  for (const translation of decision.storedTranslation.paragraphs) {
-    view.showParagraph(translation);
-  }
-  if (decision.stale) {
-    view.showStale();
-  }
 }
 
 /**
@@ -235,30 +96,6 @@ export async function injectStored(
   return decision;
 }
 
-/** The paragraphs a matching checkpoint already holds, injected again after a reload. */
-async function resumeFromCheckpoint(
-  deps: RunDeps,
-  key: string,
-  model: ModelChoice,
-  sourceFingerprint: string,
-): Promise<Map<string, TranslatedParagraph>> {
-  const checkpoint = await deps.episodes.readCheckpoint(key);
-  const resumedCheckpoint = decideCheckpointResume({
-    checkpoint,
-    activeModel: model,
-    currentSourceFingerprint: sourceFingerprint,
-  });
-  const translated = new Map<string, TranslatedParagraph>();
-  for (const translation of resumedCheckpoint?.paragraphs ?? []) {
-    translated.set(translation.id, translation);
-    deps.view.showParagraph(translation);
-  }
-  return translated;
-}
-
-/** What one batch reports back to the run. */
-type BatchControl = 'continue' | 'stop';
-
 /** The state one run carries between batches. */
 interface EpisodeRun {
   episode: Episode;
@@ -266,29 +103,6 @@ interface EpisodeRun {
   model: ModelChoice;
   sourceFingerprint: string;
   translated: Map<string, TranslatedParagraph>;
-}
-
-/** Reports a failed batch outcome and returns its control. */
-function reportFailure(
-  outcome: Exclude<BatchOutcome, { kind: 'ok' }>,
-  batch: Paragraph[],
-  view: RunView,
-): BatchControl {
-  switch (outcome.kind) {
-    case 'cancelled':
-      return 'stop';
-    case 'refused':
-      for (const paragraph of batch) {
-        view.showRefused(paragraph.id);
-      }
-      return 'continue';
-    case 'error':
-      view.showError(outcome.code);
-      return 'stop';
-    case 'storage':
-      view.showStorageError(outcome.failure);
-      return 'stop';
-  }
 }
 
 /**
