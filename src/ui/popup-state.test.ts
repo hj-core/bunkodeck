@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { RunState, SessionReply } from '@/messaging/protocol';
+import type { SessionReply, SessionState } from '@/messaging/protocol';
 import {
   canExport,
   exportOutcome,
@@ -10,7 +10,7 @@ import {
   storageHint,
 } from './popup-state';
 
-const idle: RunState = {
+const idle: SessionState = {
   site: 'kakuyomu',
   workId: '101',
   running: false,
@@ -28,13 +28,13 @@ const idle: RunState = {
 };
 
 // FR-SITE-01: no session answer means the unsupported state.
-test('TestPopupState_NoRun_Read_Unsupported', () => {
+test('TestPopupState_NoSession_Read_Unsupported', () => {
   expect(popupState(null)).toEqual({ kind: 'unsupported' });
 });
 
-// TR-31: a run answer means the episode state.
-test('TestPopupState_Run_Read_Episode', () => {
-  expect(popupState(idle)).toEqual({ kind: 'episode', run: idle });
+// TR-31: a session answer means the episode state.
+test('TestPopupState_Session_Read_Episode', () => {
+  expect(popupState(idle)).toEqual({ kind: 'episode', session: idle });
 });
 
 // TR-31: the start control reads Translate while idle and Stop while running.
@@ -54,7 +54,7 @@ test('TestHintOf_States_Read_OneHint', () => {
   );
 });
 
-const storageCases: Array<[string, RunState['storageError'], string | null]> = [
+const storageCases: Array<[string, SessionState['storageError'], string | null]> = [
   ['None', null, null],
   [
     'CorruptWithDetail',

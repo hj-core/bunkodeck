@@ -11,9 +11,9 @@ import type { Episode, EpisodeStore } from '@/domain/translation';
 import { type ExportFormat, exportEpisode } from '@/export/episode-file';
 import type {
   BadgeState,
-  RunState,
   SessionReply,
   SessionRequest,
+  SessionState,
   WorkerReply,
   WorkerRequest,
 } from '@/messaging/protocol';
@@ -73,11 +73,11 @@ export interface Session {
   handle(message: unknown): Promise<SessionReply | undefined>;
 }
 
-/** The part of the run state the session accumulates. */
+/** The part of the session state the session accumulates. */
 interface RunProgress {
   done: number;
   total: number;
-  error: RunState['error'];
+  error: SessionState['error'];
   refusedParagraphIds: string[];
   storedTranslationIsStale: boolean;
   storageError: StorageFailure | null;
@@ -311,7 +311,7 @@ export function createSession({
   }
 
   /** The state the popup reads, served from the cached records. */
-  async function snapshot(): Promise<RunState> {
+  async function snapshot(): Promise<SessionState> {
     await refreshQueue;
     // A corrupt settings record falls back to no model; refreshContext keeps its failure.
     const active = await activeModel().catch(() => null);
@@ -403,8 +403,8 @@ export function createSession({
             throw error;
           }
         }
-        case 'readRunState':
-          return { type: 'runState', state: await snapshot() };
+        case 'readSessionState':
+          return { type: 'sessionState', state: await snapshot() };
       }
     },
   };

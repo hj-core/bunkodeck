@@ -268,8 +268,8 @@ export type WorkerRequest = z.infer<typeof WorkerRequestSchema>;
 /** One reply. */
 export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
-/** The state of the run in one tab. */
-export const RunStateSchema = z.object({
+/** The state of the content-script session in one tab. */
+export const SessionStateSchema = z.object({
   // The open episode.
   site: SiteSchema,
   workId: z.string().min(1),
@@ -293,8 +293,8 @@ export const RunStateSchema = z.object({
   storageError: StorageFailureSchema.nullable(),
 });
 
-/** The state of the run in one tab. */
-export type RunState = z.infer<typeof RunStateSchema>;
+/** The state of the content-script session in one tab. */
+export type SessionState = z.infer<typeof SessionStateSchema>;
 
 export const StartRunRequestSchema = z.object({ type: z.literal('startRun') });
 export const StopRunRequestSchema = z.object({ type: z.literal('stopRun') });
@@ -311,8 +311,11 @@ export const ExportEpisodeRequestSchema = z.object({
   type: z.literal('exportEpisode'),
   format: z.enum(EXPORT_FORMATS),
 });
-export const ReadRunStateRequestSchema = z.object({ type: z.literal('readRunState') });
-export const RunStateReplySchema = z.object({ type: z.literal('runState'), state: RunStateSchema });
+export const ReadSessionStateRequestSchema = z.object({ type: z.literal('readSessionState') });
+export const SessionStateReplySchema = z.object({
+  type: z.literal('sessionState'),
+  state: SessionStateSchema,
+});
 
 /** An exported file: its download name and its text. */
 export const ExportFileSchema = z.object({ name: z.string().min(1), text: z.string() });
@@ -331,13 +334,13 @@ export const SessionRequestSchema = z.discriminatedUnion('type', [
   SetViewRequestSchema,
   SetModelRequestSchema,
   ExportEpisodeRequestSchema,
-  ReadRunStateRequestSchema,
+  ReadSessionStateRequestSchema,
 ]);
 
 /** The reply to a session request. */
 export const SessionReplySchema = z.discriminatedUnion('type', [
   AckReplySchema,
-  RunStateReplySchema,
+  SessionStateReplySchema,
   ExportEpisodeReplySchema,
   StorageErrorReplySchema,
 ]);

@@ -254,14 +254,14 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   });
   await h.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
+  const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
-    type: 'runState',
+    type: 'sessionState',
     state: { storageError: { code: 'corrupt', recordKey: 'settings' } },
   });
 });
 
-// TR-44: a batch storage failure reaches the run state, not the provider error.
+// TR-44: a batch storage failure reaches the session state, not the provider error.
 test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   const h = harness(keyed());
   h.sent.replies.push({
@@ -271,9 +271,9 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   await h.session.handle({ type: 'startRun' });
   await flush();
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
+  const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
-    type: 'runState',
+    type: 'sessionState',
     state: { storageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' } },
   });
 });
@@ -306,12 +306,12 @@ test('TestSessionHandle_SetView_Applied_Panel', async () => {
 test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
   const h = harness();
   await h.session.handle({ type: 'setModel', model });
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { activeModel: model } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { activeModel: model } });
 });
 
-// TR-31: the run state reports progress after a run.
-test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
+// TR-31: the session state reports progress after a run.
+test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   const h = harness(keyed());
   h.sent.replies.push({
     type: 'batch',
@@ -320,15 +320,15 @@ test('TestSessionHandle_ReadRunState_Reports_Progress', async () => {
   });
   await h.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
+  const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
-    type: 'runState',
+    type: 'sessionState',
     state: { done: 1, total: 1, running: false, workId: '101' },
   });
 });
 
-// TR-32: the run state carries the site of the open episode, not a constant.
-test('TestSessionHandle_NarouEpisode_ReadRunState_ReportsSite', async () => {
+// TR-32: the session state carries the site of the open episode, not a constant.
+test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => {
   const narou: Episode = {
     site: 'narou',
     workId: 'n1234ab',
@@ -337,8 +337,11 @@ test('TestSessionHandle_NarouEpisode_ReadRunState_ReportsSite', async () => {
     paragraphs: [{ id: '1:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
   };
   const h = harness({}, true, narou);
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { site: 'narou', workId: 'n1234ab' } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { site: 'narou', workId: 'n1234ab' },
+  });
 });
 
 // TR-28: a stale stored translation is injected on load and badged.
@@ -417,9 +420,9 @@ test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
   const h = harness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
   await expect(h.session.load()).resolves.toBeUndefined();
-  const reply = await h.session.handle({ type: 'readRunState' });
+  const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
-    type: 'runState',
+    type: 'sessionState',
     state: { storageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' } },
   });
 });
@@ -462,8 +465,8 @@ test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
   await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
   h.fireWatch();
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { keyPresent: true } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
 });
 
 // TR-31: a catalog saved while the tab is open is reported by the next read.
@@ -484,17 +487,17 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
   await h.stores.catalogs.write(catalog);
   h.fireWatch();
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { catalogName: '作品名' } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { catalogName: '作品名' } });
 });
 
 // TR-31: the popup's read is served from the cache, not from storage.
-test('TestSessionHandle_ReadRunStateAfterModelSet_Reads_NoStorage', async () => {
+test('TestSessionHandle_ReadSessionStateAfterModelSet_Reads_NoStorage', async () => {
   const h = harness();
   await h.session.handle({ type: 'setModel', model });
   await flush();
   h.area.reads.length = 0;
-  await h.session.handle({ type: 'readRunState' });
+  await h.session.handle({ type: 'readSessionState' });
   expect(h.area.reads).toEqual([]);
 });
 
@@ -504,8 +507,8 @@ test('TestSessionHandle_SetModelThenRead_Reports_NewKeyPresent', async () => {
   await flush();
   await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
   await h.session.handle({ type: 'setModel', model });
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { keyPresent: true } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
 });
 
 // TR-31: the session works without an injected subscription.
@@ -513,9 +516,9 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
   const h = harness({}, false);
   await flush();
   expect(h.watches).toEqual([]);
-  const reply = await h.session.handle({ type: 'readRunState' });
+  const reply = await h.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
-    type: 'runState',
+    type: 'sessionState',
     state: { keyPresent: false, catalogName: null },
   });
 });
@@ -557,7 +560,7 @@ test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
 });
 
 // FR-EXPORT-01, TR-31: a completed run stores the translation and the state reports it.
-test('TestReadRunState_RunStored_Reported_StoredTrue', async () => {
+test('TestReadSessionState_RunStored_Reported_StoredTrue', async () => {
   const h = harness(keyed());
   h.sent.replies.push({
     type: 'batch',
@@ -566,22 +569,22 @@ test('TestReadRunState_RunStored_Reported_StoredTrue', async () => {
   });
   await h.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { hasStoredTranslation: true } });
+  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
 });
 
-// FR-EXPORT-01, TR-31: the run state reports a stored translation, and a clear updates it.
-test('TestReadRunState_StoredThenCleared_Reported_UpdatesStored', async () => {
+// FR-EXPORT-01, TR-31: the session state reports a stored translation, and a clear updates it.
+test('TestReadSessionState_StoredThenCleared_Reported_UpdatesStored', async () => {
   const h = harness(keyed());
   await h.stores.episodes.writeTranslation(stale);
   await h.session.load();
   await flush();
-  const before = await h.session.handle({ type: 'readRunState' });
-  expect(before).toMatchObject({ type: 'runState', state: { hasStoredTranslation: true } });
+  const before = await h.session.handle({ type: 'readSessionState' });
+  expect(before).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
   expect(h.watches.at(-1)?.keys).toContain('translation:kakuyomu:101:202');
   h.area.values.delete('translation:kakuyomu:101:202');
   h.fireWatch();
   await flush();
-  const after = await h.session.handle({ type: 'readRunState' });
-  expect(after).toMatchObject({ type: 'runState', state: { hasStoredTranslation: false } });
+  const after = await h.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: false } });
 });

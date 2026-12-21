@@ -130,7 +130,7 @@ const sessionRequests: Array<[string, unknown]> = [
   ['SetView', { type: 'setView', view: 'original' }],
   ['SetModel', { type: 'setModel', model: { provider: 'opencode-go', model: 'm1' } }],
   ['ExportEpisode', { type: 'exportEpisode', format: 'html' }],
-  ['ReadRunState', { type: 'readRunState' }],
+  ['ReadSessionState', { type: 'readSessionState' }],
 ];
 
 // TR-06: every session request shape parses.
@@ -143,7 +143,7 @@ test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
   expect(SessionRequestSchema.safeParse({ type: 'readSettings' }).success).toBe(false);
 });
 
-const runState = {
+const sessionState = {
   site: 'kakuyomu',
   workId: '101',
   running: false,
@@ -160,15 +160,17 @@ const runState = {
   storageError: null,
 };
 
-// TR-06: the run-state reply parses.
-test('TestSessionReplySchema_RunState_Parsed_Accepted', () => {
-  expect(SessionReplySchema.safeParse({ type: 'runState', state: runState }).success).toBe(true);
+// TR-06: the session state reply parses.
+test('TestSessionReplySchema_SessionState_Parsed_Accepted', () => {
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state: sessionState }).success).toBe(
+    true,
+  );
 });
 
-// TR-32: the run state names a known site only.
+// TR-32: the session state names a known site only.
 test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
-  const state = { ...runState, site: 'unknown' };
-  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(false);
+  const state = { ...sessionState, site: 'unknown' };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
 // TR-06: an unknown export format is rejected.
@@ -185,17 +187,17 @@ test('TestSessionReplySchema_Export_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'export', file: null }).success).toBe(true);
 });
 
-// TR-06, TR-44: the run-state reply carries a storage failure.
-test('TestSessionReplySchema_RunStateStorageError_Parsed_Accepted', () => {
+// TR-06, TR-44: the session state reply carries a storage failure.
+test('TestSessionReplySchema_SessionStateStorageError_Parsed_Accepted', () => {
   const state = {
-    ...runState,
+    ...sessionState,
     storageError: { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
   };
-  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(true);
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(true);
 });
 
 // TR-06, TR-44: a malformed storage failure is rejected.
 test('TestSessionReplySchema_MalformedStorageError_Parsed_Rejected', () => {
-  const state = { ...runState, storageError: { code: 'corrupt' } };
-  expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(false);
+  const state = { ...sessionState, storageError: { code: 'corrupt' } };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });

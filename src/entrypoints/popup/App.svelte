@@ -50,10 +50,10 @@
     return SessionReplySchema.parse(await browser.tabs.sendMessage(tabId, request));
   }
 
-  /** Reads the run state into the popup state. */
-  async function readRunState(): Promise<void> {
-    const reply = await requestTab({ type: 'readRunState' });
-    if (reply.type === 'runState') {
+  /** Reads the session state into the popup state. */
+  async function readSessionState(): Promise<void> {
+    const reply = await requestTab({ type: 'readSessionState' });
+    if (reply.type === 'sessionState') {
       popup = popupState(reply.state);
     }
   }
@@ -70,7 +70,7 @@
 
   /** The provider of a popup state's tab model, or an empty string. */
   function providerOf(value: PopupState): string {
-    return value.kind === 'episode' ? (value.run.activeModel?.provider ?? '') : '';
+    return value.kind === 'episode' ? (value.session.activeModel?.provider ?? '') : '';
   }
 
   /** The provider of the tab's model, or an empty string. */
@@ -142,7 +142,7 @@
         return;
       }
       try {
-        await readRunState();
+        await readSessionState();
       } catch {
         popup = popupState(null);
         return;
@@ -159,9 +159,9 @@
           providers = [];
         }
       }
-      const run = popup.run;
-      if (selectedProvider === '' && run.activeModel !== null) {
-        selectedProvider = run.activeModel.provider;
+      const session = popup.session;
+      if (selectedProvider === '' && session.activeModel !== null) {
+        selectedProvider = session.activeModel.provider;
       }
       await syncModels(selectedProvider);
     } catch {
@@ -169,7 +169,7 @@
     } finally {
       busy = false;
       loaded = true;
-      syncTimer(popup.kind === 'episode' && popup.run.running);
+      syncTimer(popup.kind === 'episode' && popup.session.running);
       if (rerun && !destroyed) {
         rerun = false;
         void refreshState();
@@ -233,24 +233,24 @@
     <p>{copy.unsupportedPage}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else}
-    {@const run = popup.run}
-    <p>{progressText(run)}</p>
-    {#if storageHint(run) !== null}
-      <p>{storageHint(run)}</p>
+    {@const session = popup.session}
+    <p>{progressText(session)}</p>
+    {#if storageHint(session) !== null}
+      <p>{storageHint(session)}</p>
     {/if}
-    {#if hintOf(run) !== null}
-      <p>{hintOf(run)}</p>
+    {#if hintOf(session) !== null}
+      <p>{hintOf(session)}</p>
     {/if}
     <div class="row">
-      <button onclick={() => applyAction({ type: run.running ? 'stopRun' : 'startRun' })}>
-        {startLabel(run.running)}
+      <button onclick={() => applyAction({ type: session.running ? 'stopRun' : 'startRun' })}>
+        {startLabel(session.running)}
       </button>
       <button onclick={() => applyAction({ type: 'refreshRun' })}>{copy.refresh}</button>
     </div>
     <div class="row">
       {#each views as [view, label]}
         <button
-          aria-pressed={run.view === view}
+          aria-pressed={session.view === view}
           onclick={() => applyAction({ type: 'setView', view })}
         >
           {label}
@@ -258,10 +258,10 @@
       {/each}
     </div>
     <div class="row">
-      <button disabled={!canExport(run)} onclick={() => exportEpisode('html')}>
+      <button disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
         {copy.exportHtml}
       </button>
-      <button disabled={!canExport(run)} onclick={() => exportEpisode('markdown')}>
+      <button disabled={!canExport(session)} onclick={() => exportEpisode('markdown')}>
         {copy.exportMarkdown}
       </button>
     </div>
@@ -281,7 +281,7 @@
     <label>
       {copy.model}
       <select
-        value={run.activeModel === null ? '' : run.activeModel.model}
+        value={session.activeModel === null ? '' : session.activeModel.model}
         disabled={selectedProvider === '' || models.length === 0}
         onchange={(event) =>
           applyAction({
@@ -292,16 +292,16 @@
             },
           })}
       >
-        {#if run.activeModel !== null && !models.includes(run.activeModel.model)}
-          <option value={run.activeModel.model}>{run.activeModel.model}</option>
+        {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
+          <option value={session.activeModel.model}>{session.activeModel.model}</option>
         {/if}
         {#each models as name}
           <option value={name}>{name}</option>
         {/each}
       </select>
     </label>
-    <button onclick={() => openOptions(catalogAnchor(run.site, run.workId))}>
-      {run.catalogName ?? copy.createCatalog}
+    <button onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
+      {session.catalogName ?? copy.createCatalog}
     </button>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {/if}

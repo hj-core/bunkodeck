@@ -1,10 +1,10 @@
 import type { TranslationErrorCode } from '@/domain/translation';
-import type { RunState, SessionReply } from '@/messaging/protocol';
+import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
 import { failureMessage } from './storage-section';
 
 /** What the popup shows for the active tab. */
-export type PopupState = { kind: 'unsupported' } | { kind: 'episode'; run: RunState };
+export type PopupState = { kind: 'unsupported' } | { kind: 'episode'; session: SessionState };
 
 /** The copy of each failure code. */
 const ERROR_COPY: Record<TranslationErrorCode, string> = {
@@ -22,8 +22,8 @@ export function errorCopy(code: TranslationErrorCode): string {
 }
 
 /** Builds the popup state: unsupported when the tab has no session. */
-export function popupState(run: RunState | null): PopupState {
-  return run === null ? { kind: 'unsupported' } : { kind: 'episode', run };
+export function popupState(session: SessionState | null): PopupState {
+  return session === null ? { kind: 'unsupported' } : { kind: 'episode', session };
 }
 
 /** The start control's label: Translate while idle, Stop while running (TR-31). */
@@ -32,32 +32,32 @@ export function startLabel(running: boolean): string {
 }
 
 /** The one hint the popup shows, in priority order: error, stale, key prompt. */
-export function hintOf(run: RunState): string | null {
-  if (run.error !== null) {
-    return errorCopy(run.error);
+export function hintOf(session: SessionState): string | null {
+  if (session.error !== null) {
+    return errorCopy(session.error);
   }
-  if (run.storedTranslationIsStale && !run.running) {
+  if (session.storedTranslationIsStale && !session.running) {
     return copy.sourceChanged;
   }
-  return run.keyPresent ? null : copy.keyPrompt;
+  return session.keyPresent ? null : copy.keyPrompt;
 }
 
 /**
  * The storage message line, or null when there is none. C-43 needs a detail;
  * without one the generic failure shows (C-45 is options-only).
  */
-export function storageHint(run: RunState): string | null {
-  return run.storageError === null ? null : failureMessage(run.storageError);
+export function storageHint(session: SessionState): string | null {
+  return session.storageError === null ? null : failureMessage(session.storageError);
 }
 
 /** The progress line. */
-export function progressText(run: RunState): string {
-  return fill(copy.progress, { done: run.done, total: run.total });
+export function progressText(session: SessionState): string {
+  return fill(copy.progress, { done: session.done, total: session.total });
 }
 
 /** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-01). */
-export function canExport(run: RunState): boolean {
-  return run.hasStoredTranslation;
+export function canExport(session: SessionState): boolean {
+  return session.hasStoredTranslation;
 }
 
 /** What the popup does with an export reply. */
