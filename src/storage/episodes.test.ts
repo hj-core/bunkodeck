@@ -5,7 +5,7 @@ import type { StorageArea } from './area';
 import { createEpisodeStore } from './episodes';
 import { memoryArea } from './memory-area.fixture';
 
-const stored: StoredTranslation = {
+const storedTranslation: StoredTranslation = {
   version: 3,
   site: 'kakuyomu',
   workId: '101',
@@ -20,16 +20,16 @@ const stored: StoredTranslation = {
 test('TestEpisodeStoreWriteTranslation_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
-  await store.writeTranslation(stored);
+  await store.writeTranslation(storedTranslation);
   const key = episodeRecordKey({
     kind: 'translation',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  expect(area.values.get(key)).toEqual(stored);
-  await expect(store.readTranslation(key)).resolves.toEqual(stored);
-  const narou: StoredTranslation = { ...stored, site: 'narou' };
+  expect(area.values.get(key)).toEqual(storedTranslation);
+  await expect(store.readTranslation(key)).resolves.toEqual(storedTranslation);
+  const narou: StoredTranslation = { ...storedTranslation, site: 'narou' };
   await store.writeTranslation(narou);
   const narouKey = episodeRecordKey({
     kind: 'translation',
@@ -39,29 +39,29 @@ test('TestEpisodeStoreWriteTranslation_Record_Written_ReadBack', async () => {
   });
   expect(area.values.get(narouKey)).toEqual(narou);
   await expect(store.readTranslation(narouKey)).resolves.toEqual(narou);
-  await expect(store.readTranslation(key)).resolves.toEqual(stored);
+  await expect(store.readTranslation(key)).resolves.toEqual(storedTranslation);
 });
 
 // TR-26: a checkpoint is written under its episode key and read back.
 test('TestEpisodeStoreWriteCheckpoint_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
-  await store.writeCheckpoint(stored);
+  await store.writeCheckpoint(storedTranslation);
   const key = episodeRecordKey({
     kind: 'checkpoint',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  expect(area.values.get(key)).toEqual(stored);
-  await expect(store.readCheckpoint(key)).resolves.toEqual(stored);
+  expect(area.values.get(key)).toEqual(storedTranslation);
+  await expect(store.readCheckpoint(key)).resolves.toEqual(storedTranslation);
 });
 
 // TR-26: a record with an unknown source fingerprint is written and read back.
 test('TestEpisodeStoreWriteTranslation_NullFingerprint_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
-  const record = { ...stored, sourceFingerprint: null };
+  const record = { ...storedTranslation, sourceFingerprint: null };
   await store.writeTranslation(record);
   const key = episodeRecordKey({
     kind: 'translation',
@@ -110,8 +110,8 @@ test('TestEpisodeStoreRead_Version2_Read_ThrowsCorrupt', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const checkpointKey = 'checkpoint:kakuyomu:101:202';
   const area = memoryArea({
-    [translationKey]: { ...stored, version: 2 },
-    [checkpointKey]: { ...stored, version: 2 },
+    [translationKey]: { ...storedTranslation, version: 2 },
+    [checkpointKey]: { ...storedTranslation, version: 2 },
   });
   const store = createEpisodeStore(area);
   await expect(store.readTranslation(translationKey)).rejects.toBeInstanceOf(StorageError);
@@ -134,7 +134,7 @@ test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
     workId: '101',
     episodeId: '202',
   });
-  const area = memoryArea({ [checkpoint]: stored, [translation]: stored });
+  const area = memoryArea({ [checkpoint]: storedTranslation, [translation]: storedTranslation });
   await createEpisodeStore(area).deleteCheckpoint(checkpoint);
   expect(area.values.has(checkpoint)).toBe(false);
   expect(area.values.has(translation)).toBe(true);
@@ -143,8 +143,8 @@ test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
 // TR-26: clear removes every episode key and keeps the rest.
 test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   const area = memoryArea({
-    'translation:kakuyomu:101:202': stored,
-    'checkpoint:kakuyomu:101:202': stored,
+    'translation:kakuyomu:101:202': storedTranslation,
+    'checkpoint:kakuyomu:101:202': storedTranslation,
     'catalog:kakuyomu:101': { version: 1 },
     settings: { version: 2 },
   });
@@ -155,14 +155,14 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
 // TR-47: a range clear removes only the records older than the cutoff, both kinds.
 test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
   const area = memoryArea({
-    'translation:kakuyomu:101:202': { ...stored, updatedAtMs: 100 },
-    'checkpoint:kakuyomu:101:203': { ...stored, updatedAtMs: 100 },
-    'translation:kakuyomu:101:204': { ...stored, updatedAtMs: 300 },
-    'checkpoint:kakuyomu:101:205': { ...stored, updatedAtMs: 300 },
+    'translation:kakuyomu:101:202': { ...storedTranslation, updatedAtMs: 100 },
+    'checkpoint:kakuyomu:101:203': { ...storedTranslation, updatedAtMs: 100 },
+    'translation:kakuyomu:101:204': { ...storedTranslation, updatedAtMs: 300 },
+    'checkpoint:kakuyomu:101:205': { ...storedTranslation, updatedAtMs: 300 },
     'translation:kakuyomu:101:206': { version: 3 },
     'translation:kakuyomu:101:207': { version: 3, updatedAtMs: 100 },
     'translation:kakuyomu:101:208': { version: 3, updatedAtMs: 300 },
-    'translation:kakuyomu:101:209': { ...stored, updatedAtMs: -1 },
+    'translation:kakuyomu:101:209': { ...storedTranslation, updatedAtMs: -1 },
     'checkpoint:kakuyomu:101:210': { version: 3, updatedAtMs: 100 },
     'catalog:kakuyomu:101': { version: 1 },
   });
@@ -192,5 +192,5 @@ test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () =
     getBytesInUse: () => Promise.resolve(0),
     quotaBytes: () => 0,
   };
-  await expect(createEpisodeStore(area).writeTranslation(stored)).rejects.toBe(failure);
+  await expect(createEpisodeStore(area).writeTranslation(storedTranslation)).rejects.toBe(failure);
 });

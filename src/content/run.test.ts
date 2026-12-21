@@ -36,7 +36,7 @@ const longEpisode: Episode = {
 };
 
 /** A record of one episode, as the stores hold it. */
-function translation(ids: string[], fingerprint: string | null): StoredTranslation {
+function storedTranslation(ids: string[], fingerprint: string | null): StoredTranslation {
   return {
     version: 3,
     site: 'kakuyomu',
@@ -110,7 +110,7 @@ interface Harness {
   replies: WorkerReply[];
 }
 
-function harness(initial: Record<string, unknown> = {}): Harness {
+function createHarness(initial: Record<string, unknown> = {}): Harness {
   const area = memoryArea(initial);
   const view = recordingView();
   const requests: WorkerRequest[] = [];
@@ -145,82 +145,82 @@ function promptOf(request: WorkerRequest | undefined): string {
 
 // TR-44: a storage failure reply stops the run and is shown, not a provider error.
 test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
-  const h = harness();
-  h.replies.push({
+  const harness = createHarness();
+  harness.replies.push({
     type: 'storageError',
     failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
   });
-  await runEpisode(episode, h.runDeps);
-  expect(h.view.storageErrors).toEqual(['quota']);
-  expect(h.view.errors).toEqual([]);
-  expect([...h.area.values.keys()]).toEqual([]);
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.storageErrors).toEqual(['quota']);
+  expect(harness.view.errors).toEqual([]);
+  expect([...harness.area.values.keys()]).toEqual([]);
 });
 
 // TR-28: a stored hit is injected without a request.
 test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeTranslation(
-    translation(['202:0', '202:1'], sourceFingerprint(episode)),
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation(['202:0', '202:1'], sourceFingerprint(episode)),
   );
-  await runEpisode(episode, h.runDeps);
-  expect(h.view.shown).toEqual(['202:0', '202:1']);
-  expect(h.requests).toEqual([]);
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  expect(harness.requests).toEqual([]);
 });
 
 // TR-28: a stored hit from an earlier source is injected with the stale hint.
 test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeTranslation(translation(['202:0'], 'ffffffffffffffff'));
-  await runEpisode(episode, h.runDeps);
-  expect(h.view.shown).toEqual(['202:0']);
-  expect(h.view.staleCount).toBe(1);
-  expect(h.requests).toEqual([]);
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(storedTranslation(['202:0'], 'ffffffffffffffff'));
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0']);
+  expect(harness.view.staleCount).toBe(1);
+  expect(harness.requests).toEqual([]);
 });
 
 // TR-13: a long episode is sent in batches of 20, one at a time.
 test('TestRunEpisode_LongEpisode_Sent_OneBatchAtATime', async () => {
-  const h = harness();
-  h.replies.push(
+  const harness = createHarness();
+  harness.replies.push(
     batchReply(
       '202:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
     batchReply('202:1', ['202:20']),
   );
-  await runEpisode(longEpisode, h.runDeps);
-  expect(h.requests).toHaveLength(2);
-  expect(h.requests[0]).toMatchObject({ type: 'translateBatch', requestId: '202:0' });
-  expect(h.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:1' });
-  expect(h.view.shown).toHaveLength(21);
+  await runEpisode(longEpisode, harness.runDeps);
+  expect(harness.requests).toHaveLength(2);
+  expect(harness.requests[0]).toMatchObject({ type: 'translateBatch', requestId: '202:0' });
+  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:1' });
+  expect(harness.view.shown).toHaveLength(21);
 });
 
 // TR-17: a missing ID is followed up once, with only that ID.
 test('TestRunEpisode_MissingID_FollowedUp_Once', async () => {
-  const h = harness();
-  h.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
-  await runEpisode(episode, h.runDeps);
-  expect(h.requests).toHaveLength(2);
-  expect(h.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:0:f' });
-  expect(h.view.shown).toEqual(['202:0', '202:1']);
+  const harness = createHarness();
+  harness.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.requests).toHaveLength(2);
+  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:0:f' });
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
 });
 
 // FR-ERR-02: a refused batch is marked and the next batch still runs.
 test('TestRunEpisode_RefusedBatch_Marked_NextBatchRuns', async () => {
-  const h = harness();
-  h.replies.push(
+  const harness = createHarness();
+  harness.replies.push(
     { type: 'batchError', requestId: '202:0', code: 'refused', message: 'refused' },
     batchReply('202:1', ['202:20']),
   );
-  await runEpisode(longEpisode, h.runDeps);
-  expect(h.view.refusedIds).toEqual(
+  await runEpisode(longEpisode, harness.runDeps);
+  expect(harness.view.refusedIds).toEqual(
     longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
   );
-  expect(h.view.shown).toEqual(['202:20']);
+  expect(harness.view.shown).toEqual(['202:20']);
 });
 
 // TR-08: a checkpoint is written after each batch.
 test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
-  const h = harness();
+  const harness = createHarness();
   const key = episodeRecordKey({
     kind: 'checkpoint',
     site: 'kakuyomu',
@@ -228,10 +228,10 @@ test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
     episodeId: '202',
   });
   const captured: { checkpoint: StoredTranslation | null } = { checkpoint: null };
-  h.runDeps.send = (request) => {
-    h.requests.push(request);
-    if (h.requests.length === 2) {
-      return createEpisodeStore(h.area)
+  harness.runDeps.send = (request) => {
+    harness.requests.push(request);
+    if (harness.requests.length === 2) {
+      return createEpisodeStore(harness.area)
         .readCheckpoint(key)
         .then((value) => {
           captured.checkpoint = value;
@@ -245,110 +245,114 @@ test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
       ),
     );
   };
-  await runEpisode(longEpisode, h.runDeps);
+  await runEpisode(longEpisode, harness.runDeps);
   expect(captured.checkpoint?.paragraphs).toHaveLength(20);
   expect(captured.checkpoint?.paragraphs.at(0)).toEqual({ id: '202:0', text: '訳-202:0' });
 });
 
 // TR-26: a matching checkpoint resumes and skips its paragraphs.
 test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], sourceFingerprint(episode)));
-  h.replies.push(batchReply('202:0', ['202:1']));
-  await runEpisode(episode, h.runDeps);
-  expect(h.requests).toHaveLength(1);
-  expect(h.view.shown).toEqual(['202:0', '202:1']);
-  const prompt = promptOf(h.requests[0]);
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeCheckpoint(
+    storedTranslation(['202:0'], sourceFingerprint(episode)),
+  );
+  harness.replies.push(batchReply('202:0', ['202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.requests).toHaveLength(1);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:1]');
   expect(prompt).not.toContain('[202:0]');
 });
 
 // TR-13: the first unit has no context.
 test('TestRunEpisode_FirstUnit_Context_Empty', async () => {
-  const h = harness();
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  expect(promptOf(h.requests[0])).not.toContain('## Context');
+  const harness = createHarness();
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(promptOf(harness.requests[0])).not.toContain('## Context');
 });
 
 // TR-13: the first unit after a resume keeps the translated prefix as context.
 test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], sourceFingerprint(episode)));
-  h.replies.push(batchReply('202:0', ['202:1']));
-  await runEpisode(episode, h.runDeps);
-  const prompt = promptOf(h.requests[0]);
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeCheckpoint(
+    storedTranslation(['202:0'], sourceFingerprint(episode)),
+  );
+  harness.replies.push(batchReply('202:0', ['202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('一段落目。');
   expect(prompt).not.toContain('[202:0]');
 });
 
 // TR-26: a checkpoint of another site is not resumed, because its key misses.
 test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async () => {
-  const h = harness();
+  const harness = createHarness();
   const checkpoint: StoredTranslation = {
-    ...translation(['202:0'], sourceFingerprint(episode)),
+    ...storedTranslation(['202:0'], sourceFingerprint(episode)),
     site: 'narou',
   };
-  await h.runDeps.episodes.writeCheckpoint(checkpoint);
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  const prompt = promptOf(h.requests[0]);
+  await harness.runDeps.episodes.writeCheckpoint(checkpoint);
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:0]');
   expect(prompt).toContain('[202:1]');
 });
 
 // TR-26: a checkpoint from another source is discarded and everything is translated.
 test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeCheckpoint(translation(['202:0'], 'ffffffffffffffff'));
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  const prompt = promptOf(h.requests[0]);
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeCheckpoint(storedTranslation(['202:0'], 'ffffffffffffffff'));
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:0]');
   expect(prompt).toContain('[202:1]');
 });
 
 // TR-26: completion stores the translation, deletes the checkpoint and is a hit next time.
 test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
-  const h = harness();
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
+  const harness = createHarness();
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
   const checkpointKey = episodeRecordKey({
     kind: 'checkpoint',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  await expect(h.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
   const translationKey = episodeRecordKey({
     kind: 'translation',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  await expect(h.runDeps.episodes.readTranslation(translationKey)).resolves.toMatchObject({
+  await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toMatchObject({
     paragraphs: [{ id: '202:0' }, { id: '202:1' }],
   });
-  h.view.shown.length = 0;
-  await runEpisode(episode, h.runDeps);
-  expect(h.view.shown).toEqual(['202:0', '202:1']);
-  expect(h.requests).toHaveLength(1);
+  harness.view.shown.length = 0;
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  expect(harness.requests).toHaveLength(1);
 });
 
 // FR-CACHE-04: refresh re-runs a stored hit.
 test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeTranslation(
-    translation(['202:0', '202:1'], sourceFingerprint(episode)),
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation(['202:0', '202:1'], sourceFingerprint(episode)),
   );
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, { ...h.runDeps, mode: 'refresh' });
-  expect(h.requests).toHaveLength(1);
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, { ...harness.runDeps, mode: 'refresh' });
+  expect(harness.requests).toHaveLength(1);
 });
 
 // TR-07: a cancelled run ignores the late reply and shows no error.
 test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
-  const h = harness();
+  const harness = createHarness();
   const controller = new AbortController();
   let complete: (reply: WorkerReply) => void = () => {};
   const pending = new Promise<WorkerReply>((resolve) => {
@@ -358,16 +362,16 @@ test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
   const sentPromise = new Promise<void>((resolve) => {
     sent = resolve;
   });
-  h.runDeps.signal = controller.signal;
-  h.runDeps.send = (request) => {
-    h.requests.push(request);
+  harness.runDeps.signal = controller.signal;
+  harness.runDeps.send = (request) => {
+    harness.requests.push(request);
     if (request.type === 'cancel') {
       return Promise.resolve({ type: 'cancelled', requestId: request.requestId });
     }
     sent();
     return pending;
   };
-  const running = runEpisode(episode, h.runDeps);
+  const running = runEpisode(episode, harness.runDeps);
   await sentPromise;
   controller.abort();
   complete({
@@ -377,40 +381,45 @@ test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
     message: 'translation failed',
   });
   await running;
-  expect(h.requests).toContainEqual({ type: 'cancel', requestId: '202:0' });
-  expect(h.view.errors).toEqual([]);
+  expect(harness.requests).toContainEqual({ type: 'cancel', requestId: '202:0' });
+  expect(harness.view.errors).toEqual([]);
 });
 
 // FR-TRANS-04: progress counts the translated paragraphs.
 test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
-  const h = harness();
-  h.replies.push(
+  const harness = createHarness();
+  harness.replies.push(
     batchReply(
       '202:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
     batchReply('202:1', ['202:20']),
   );
-  await runEpisode(longEpisode, h.runDeps);
-  expect(h.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
+  await runEpisode(longEpisode, harness.runDeps);
+  expect(harness.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
 });
 
 // TR-28: the load path injects a stored translation and reports the decision.
 test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
-  const h = harness();
-  await h.runDeps.episodes.writeTranslation(translation(['202:0'], sourceFingerprint(episode)));
-  const decision = await injectStored(episode, { episodes: h.runDeps.episodes, view: h.view });
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation(['202:0'], sourceFingerprint(episode)),
+  );
+  const decision = await injectStored(episode, {
+    episodes: harness.runDeps.episodes,
+    view: harness.view,
+  });
   expect(decision).toMatchObject({ kind: 'hit', stale: false });
-  expect(h.view.shown).toEqual(['202:0']);
+  expect(harness.view.shown).toEqual(['202:0']);
 });
 
 // TR-28: the load path reports a miss and injects nothing.
 test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
-  const h = harness();
+  const harness = createHarness();
   await expect(
-    injectStored(episode, { episodes: h.runDeps.episodes, view: h.view }),
+    injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view }),
   ).resolves.toEqual({ kind: 'miss' });
-  expect(h.view.shown).toEqual([]);
+  expect(harness.view.shown).toEqual([]);
 });
 
 // TR-14: the stored catalog is in the prompt.
@@ -425,25 +434,25 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
     notes: '備註',
     updatedAtMs: 1,
   };
-  const h = harness({ 'catalog:kakuyomu:101': catalog });
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  expect(promptOf(h.requests[0])).toContain('魔導 → 魔法');
-  expect(promptOf(h.requests[0])).toContain('冷靜');
+  const harness = createHarness({ 'catalog:kakuyomu:101': catalog });
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(promptOf(harness.requests[0])).toContain('魔導 → 魔法');
+  expect(promptOf(harness.requests[0])).toContain('冷靜');
 });
 
 // TR-13: the paragraphs before a batch within the 400 budget are sent as context.
 test('TestRunEpisode_SecondBatch_Context_BoundedByBudget', async () => {
-  const h = harness();
-  h.replies.push(
+  const harness = createHarness();
+  harness.replies.push(
     batchReply(
       '202:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
     batchReply('202:1', ['202:20']),
   );
-  await runEpisode(longEpisode, h.runDeps);
-  const prompt = promptOf(h.requests[1]);
+  await runEpisode(longEpisode, harness.runDeps);
+  const prompt = promptOf(harness.requests[1]);
   expect(prompt).toContain('段落14。');
   expect(prompt).toContain('段落19。');
   expect(prompt).not.toContain('段落13。');
@@ -465,40 +474,40 @@ function catalogWithStyle(style: string | null): Catalog {
 
 // FR-CAT-06: a catalog with no style uses the default.
 test('TestRunEpisode_CatalogWithoutStyle_Sent_UsesDefault', async () => {
-  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
-  h.runDeps.defaultStyle = '預設風格';
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  const prompt = promptOf(h.requests[0]);
+  const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
+  harness.runDeps.defaultStyle = '預設風格';
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('### Style');
   expect(prompt).toContain('預設風格');
 });
 
 // FR-CAT-06: a catalog's own style replaces the default.
 test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
-  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle('作品風格') });
-  h.runDeps.defaultStyle = '預設風格';
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  const prompt = promptOf(h.requests[0]);
+  const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle('作品風格') });
+  harness.runDeps.defaultStyle = '預設風格';
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('作品風格');
   expect(prompt).not.toContain('預設風格');
 });
 
 // FR-CAT-06: a null default gives no style section.
 test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
-  const h = harness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
-  h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, h.runDeps);
-  expect(promptOf(h.requests[0])).not.toContain('### Style');
+  const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
+  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(promptOf(harness.requests[0])).not.toContain('### Style');
 });
 
 // TR-17: the follow-up appends the reply and requests only the missing ID.
 test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
-  const h = harness();
-  h.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
-  await runEpisode(episode, h.runDeps);
-  const followUp = h.requests[1];
+  const harness = createHarness();
+  harness.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const followUp = harness.requests[1];
   if (followUp?.type !== 'translateBatch') {
     throw new Error('expected a batch request');
   }
@@ -510,28 +519,28 @@ test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
 
 // FR-ERR-02: an incomplete run stores no translation and keeps its checkpoint.
 test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
-  const h = harness();
-  h.replies.push(
+  const harness = createHarness();
+  harness.replies.push(
     batchReply(
       '202:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
     { type: 'batchError', requestId: '202:1', code: 'refused', message: 'refused' },
   );
-  await runEpisode(longEpisode, h.runDeps);
+  await runEpisode(longEpisode, harness.runDeps);
   const translationKey = episodeRecordKey({
     kind: 'translation',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  await expect(h.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
+  await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
   const checkpointKey = episodeRecordKey({
     kind: 'checkpoint',
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
   });
-  const checkpoint = await h.runDeps.episodes.readCheckpoint(checkpointKey);
+  const checkpoint = await harness.runDeps.episodes.readCheckpoint(checkpointKey);
   expect(checkpoint?.paragraphs).toHaveLength(20);
 });

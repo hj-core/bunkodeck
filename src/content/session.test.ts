@@ -23,7 +23,7 @@ const episode: Episode = {
   paragraphs: [{ id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
 };
 
-const stale: StoredTranslation = {
+const staleTranslation: StoredTranslation = {
   version: 3,
   site: 'kakuyomu',
   workId: '101',
@@ -89,7 +89,7 @@ interface Watch {
 }
 
 /** One session over a memory area, with a recording in-page translation. */
-function harness(
+function createHarness(
   initial: Record<string, unknown> = {},
   watchStorage = true,
   sessionEpisode: Episode = episode,
@@ -164,80 +164,80 @@ function batchPrompt(requests: WorkerRequest[]): string {
 
 // TR-38: with no key, Start sends the options open and no batch.
 test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
-  const h = harness();
-  await h.session.handle({ type: 'startRun' });
+  const harness = createHarness();
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  const types = h.sent.requests.map((request) => request.type);
+  const types = harness.sent.requests.map((request) => request.type);
   expect(types).toContain('openOptions');
   expect(types).not.toContain('translateBatch');
 });
 
 // FR-TRANS-01: with a key, Start runs and injects.
 test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
-  const h = harness(keyed());
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '訳' }],
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(h.inPage.shown).toEqual(['202:0']);
-  expect(h.sent.badges).toEqual(['running', 'idle']);
+  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.sent.badges).toEqual(['running', 'idle']);
 });
 
 // FR-CAT-06: a null default style sends no style section.
 test('TestSessionHandle_NullDefaultStyle_Sent_OmitsStyle', async () => {
-  const h = harness({
+  const harness = createHarness({
     ...keyed(),
     settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: null },
   });
-  h.sent.replies.push({
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '訳' }],
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(batchPrompt(h.sent.requests)).not.toContain('### Style');
+  expect(batchPrompt(harness.sent.requests)).not.toContain('### Style');
 });
 
 // FR-CAT-06: an absent settings record resolves the default to the shipped text.
 test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async () => {
-  const h = harness({
+  const harness = createHarness({
     'key:opencode-go': 'sk-secret-1234',
     'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
   });
-  await h.session.handle({ type: 'setModel', model });
-  h.sent.replies.push({
+  await harness.session.handle({ type: 'setModel', model });
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '訳' }],
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(batchPrompt(h.sent.requests)).toContain(DEFAULT_TRANSLATION_STYLE);
+  expect(batchPrompt(harness.sent.requests)).toContain(DEFAULT_TRANSLATION_STYLE);
 });
 
 // FR-CAT-06: a changed default reaches the next run of the same tab.
 test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
-  const h = harness(keyed());
-  h.sent.replies.push(
+  const harness = createHarness(keyed());
+  harness.sent.replies.push(
     { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
     { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
   );
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  await h.stores.settings.write({
+  await harness.stores.settings.write({
     version: 2,
     view: 'bilingual',
     activeModel: model,
     defaultStyle: '新風格',
   });
-  await h.session.handle({ type: 'refreshRun' });
+  await harness.session.handle({ type: 'refreshRun' });
   await flush();
   const prompts: string[] = [];
-  for (const request of h.sent.requests) {
+  for (const request of harness.sent.requests) {
     if (request.type === 'translateBatch') {
       prompts.push(request.messages[0]?.content ?? '');
     }
@@ -247,14 +247,14 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
 
 // TR-44: a corrupt settings record keeps the storage-error path.
 test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
-  const h = harness({
+  const harness = createHarness({
     settings: { version: 1 },
     'key:opencode-go': 'sk-secret-1234',
     'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { running: false, storageError: { code: 'corrupt', recordKey: 'settings' } },
@@ -263,15 +263,15 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
 
 // TR-44: a batch storage failure reaches the session state, not the provider error.
 test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
-  const h = harness(keyed());
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
     type: 'storageError',
     failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
@@ -283,47 +283,49 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
 
 // TR-43: a second Start while one runs is ignored.
 test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
-  const h = harness(keyed());
+  const harness = createHarness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
-  h.sent.replies.push(
+  harness.sent.replies.push(
     new Promise<WorkerReply>((resolve) => {
       complete = resolve;
     }),
   );
-  await h.session.handle({ type: 'startRun' });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(h.sent.requests.filter((request) => request.type === 'translateBatch')).toHaveLength(1);
+  expect(harness.sent.requests.filter((request) => request.type === 'translateBatch')).toHaveLength(
+    1,
+  );
   complete({ type: 'batch', requestId: '202:0', translations: [] });
   await flush();
 });
 
 // FR-VIEW-01: a view request is applied to the in-page translation.
 test('TestSessionHandle_SetView_Applied_Panel', async () => {
-  const h = harness();
-  await h.session.handle({ type: 'setView', view: 'original' });
-  expect(h.inPage.views).toEqual(['bilingual', 'original']);
+  const harness = createHarness();
+  await harness.session.handle({ type: 'setView', view: 'original' });
+  expect(harness.inPage.views).toEqual(['bilingual', 'original']);
 });
 
 // FR-KEY-05: a model set for the tab is reported without a settings read.
 test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
-  const h = harness();
-  await h.session.handle({ type: 'setModel', model });
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const harness = createHarness();
+  await harness.session.handle({ type: 'setModel', model });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { activeModel: model } });
 });
 
 // TR-31: the session state reports progress after a run.
 test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
-  const h = harness(keyed());
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '訳' }],
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { done: 1, total: 1, running: false, workId: '101' },
@@ -339,8 +341,8 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     title: '第一話',
     paragraphs: [{ id: '1:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
   };
-  const h = harness({}, true, narou);
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const harness = createHarness({}, true, narou);
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { site: 'narou', workId: 'n1234ab' },
@@ -349,81 +351,81 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
 
 // TR-28: a stale stored translation is injected on load and badged.
 test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
-  const h = harness();
-  await h.stores.episodes.writeTranslation(stale);
-  await h.session.load();
-  expect(h.inPage.shown).toEqual(['202:0']);
-  expect(h.sent.badges).toEqual(['stale']);
+  const harness = createHarness();
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  await harness.session.load();
+  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.sent.badges).toEqual(['stale']);
 });
 
 // TR-06: a worker request is not a session message.
 test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
-  const h = harness();
-  await expect(h.session.handle({ type: 'readSettings' })).resolves.toBeUndefined();
+  const harness = createHarness();
+  await expect(harness.session.handle({ type: 'readSettings' })).resolves.toBeUndefined();
 });
 
 // TR-07: Stop aborts the in-flight request and cancels it in the worker.
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
-  const h = harness(keyed());
+  const harness = createHarness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
-  h.sent.replies.push(
+  harness.sent.replies.push(
     new Promise<WorkerReply>((resolve) => {
       complete = resolve;
     }),
   );
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  await h.session.handle({ type: 'stopRun' });
-  expect(h.sent.requests.map((request) => request.type)).toContain('cancel');
+  await harness.session.handle({ type: 'stopRun' });
+  expect(harness.sent.requests.map((request) => request.type)).toContain('cancel');
   complete({ type: 'batch', requestId: '202:0', translations: [] });
   await flush();
 });
 
 // FR-CACHE-04: Refresh re-runs a stored hit.
 test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
-  const h = harness(keyed());
-  await h.stores.episodes.writeTranslation(stale);
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '新訳' }],
   });
-  await h.session.handle({ type: 'refreshRun' });
+  await harness.session.handle({ type: 'refreshRun' });
   await flush();
-  expect(h.sent.requests.map((request) => request.type)).toContain('translateBatch');
-  expect(h.inPage.shown).toEqual(['202:0']);
+  expect(harness.sent.requests.map((request) => request.type)).toContain('translateBatch');
+  expect(harness.inPage.shown).toEqual(['202:0']);
 });
 
 // TR-45: a refresh of a stale record returns the badge to idle.
 test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
-  const h = harness(keyed());
-  await h.stores.episodes.writeTranslation(stale);
-  await h.session.load();
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  await harness.session.load();
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '新訳' }],
   });
-  await h.session.handle({ type: 'refreshRun' });
+  await harness.session.handle({ type: 'refreshRun' });
   await flush();
-  expect(h.sent.badges.at(-1)).toBe('idle');
+  expect(harness.sent.badges.at(-1)).toBe('idle');
 });
 
 // TR-24: the hint comes through the worker, never from the key record.
 test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
-  const h = harness(keyed());
+  const harness = createHarness(keyed());
   await flush();
-  expect(h.sent.requests.map((request) => request.type)).toContain('readKeyHint');
-  expect(h.area.reads).not.toContainEqual(['keyHint:opencode-go']);
-  expect(h.area.reads).not.toContainEqual(['key:opencode-go']);
+  expect(harness.sent.requests.map((request) => request.type)).toContain('readKeyHint');
+  expect(harness.area.reads).not.toContainEqual(['keyHint:opencode-go']);
+  expect(harness.area.reads).not.toContainEqual(['key:opencode-go']);
 });
 
 // TR-44: a corrupt stored translation is recorded, not a startup failure.
 test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
-  const h = harness({ 'translation:kakuyomu:101:202': { version: 2 } });
+  const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
-  await expect(h.session.load()).resolves.toBeUndefined();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  await expect(harness.session.load()).resolves.toBeUndefined();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { storageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' } },
@@ -432,12 +434,12 @@ test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
 
 // TR-31: the subscription follows the active provider's hint record.
 test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
-  const h = harness();
+  const harness = createHarness();
   await flush();
-  await h.session.handle({ type: 'setModel', model });
+  await harness.session.handle({ type: 'setModel', model });
   await flush();
-  expect(h.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
-  expect(h.watches.at(-2)?.active).toBe(false);
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
+  expect(harness.watches.at(-2)?.active).toBe(false);
 });
 
 // TR-24: the session watches the catalog, the key hint and the episode record, never the full key.
@@ -462,13 +464,13 @@ test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
 
 // TR-31: a key saved while the tab is open is reported by the next read.
 test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
-  const h = harness();
-  await h.session.handle({ type: 'setModel', model });
+  const harness = createHarness();
+  await harness.session.handle({ type: 'setModel', model });
   await flush();
-  await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
-  h.fireWatch();
+  await harness.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  harness.fireWatch();
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
 });
 
@@ -484,42 +486,42 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
     notes: null,
     updatedAtMs: 1,
   };
-  const h = harness();
-  await h.session.handle({ type: 'setModel', model });
+  const harness = createHarness();
+  await harness.session.handle({ type: 'setModel', model });
   await flush();
-  await h.stores.catalogs.write(catalog);
-  h.fireWatch();
+  await harness.stores.catalogs.write(catalog);
+  harness.fireWatch();
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { catalogName: '作品名' } });
 });
 
 // TR-31: the popup's read is served from the cache, not from storage.
 test('TestSessionHandle_ReadSessionStateAfterModelSet_Reads_NoStorage', async () => {
-  const h = harness();
-  await h.session.handle({ type: 'setModel', model });
+  const harness = createHarness();
+  await harness.session.handle({ type: 'setModel', model });
   await flush();
-  h.area.reads.length = 0;
-  await h.session.handle({ type: 'readSessionState' });
-  expect(h.area.reads).toEqual([]);
+  harness.area.reads.length = 0;
+  await harness.session.handle({ type: 'readSessionState' });
+  expect(harness.area.reads).toEqual([]);
 });
 
 // TR-31: a read right after setModel waits for the queued refresh.
 test('TestSessionHandle_SetModelThenRead_Reports_NewKeyPresent', async () => {
-  const h = harness();
+  const harness = createHarness();
   await flush();
-  await h.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
-  await h.session.handle({ type: 'setModel', model });
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  await harness.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  await harness.session.handle({ type: 'setModel', model });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
 });
 
 // TR-31: the session works without an injected subscription.
 test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
-  const h = harness({}, false);
+  const harness = createHarness({}, false);
   await flush();
-  expect(h.watches).toEqual([]);
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  expect(harness.watches).toEqual([]);
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { keyPresent: false, catalogName: null },
@@ -530,9 +532,9 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
 test.each(['html', 'markdown'] as const)(
   'TestSessionHandle_%sExport_Stored_ServedWithUrl',
   async (format) => {
-    const h = harness(keyed());
-    await h.stores.episodes.writeTranslation(stale);
-    const reply = await h.session.handle({ type: 'exportEpisode', format });
+    const harness = createHarness(keyed());
+    await harness.stores.episodes.writeTranslation(staleTranslation);
+    const reply = await harness.session.handle({ type: 'exportEpisode', format });
     expect(reply).toMatchObject({
       type: 'export',
       file: { name: `episode-kakuyomu-101-202.${format === 'html' ? 'html' : 'md'}` },
@@ -545,8 +547,8 @@ test.each(['html', 'markdown'] as const)(
 
 // FR-EXPORT-01: no stored translation exports nothing.
 test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
-  const h = harness();
-  await expect(h.session.handle({ type: 'exportEpisode', format: 'html' })).resolves.toEqual({
+  const harness = createHarness();
+  await expect(harness.session.handle({ type: 'exportEpisode', format: 'html' })).resolves.toEqual({
     type: 'export',
     file: null,
   });
@@ -554,8 +556,8 @@ test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
 
 // TR-44: a corrupt stored translation rejects the export with its storage failure.
 test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
-  const h = harness({ 'translation:kakuyomu:101:202': { version: 2 } });
-  const reply = await h.session.handle({ type: 'exportEpisode', format: 'html' });
+  const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
+  const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
   expect(reply).toMatchObject({
     type: 'storageError',
     failure: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
@@ -564,30 +566,30 @@ test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
 
 // FR-EXPORT-01, TR-31: a completed run stores the translation and the state reports it.
 test('TestReadSessionState_RunStored_Reported_StoredTrue', async () => {
-  const h = harness(keyed());
-  h.sent.replies.push({
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
     translations: [{ id: '202:0', text: '訳' }],
   });
-  await h.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'startRun' });
   await flush();
-  const reply = await h.session.handle({ type: 'readSessionState' });
+  const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
 });
 
 // FR-EXPORT-01, TR-31: the session state reports a stored translation, and a clear updates it.
 test('TestReadSessionState_StoredThenCleared_Reported_UpdatesStored', async () => {
-  const h = harness(keyed());
-  await h.stores.episodes.writeTranslation(stale);
-  await h.session.load();
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  await harness.session.load();
   await flush();
-  const before = await h.session.handle({ type: 'readSessionState' });
+  const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
-  expect(h.watches.at(-1)?.keys).toContain('translation:kakuyomu:101:202');
-  h.area.values.delete('translation:kakuyomu:101:202');
-  h.fireWatch();
+  expect(harness.watches.at(-1)?.keys).toContain('translation:kakuyomu:101:202');
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  harness.fireWatch();
   await flush();
-  const after = await h.session.handle({ type: 'readSessionState' });
+  const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: false } });
 });

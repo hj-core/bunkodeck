@@ -1,5 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, test as base, chromium } from '@playwright/test';
+import {
+  type BrowserContext,
+  test as base,
+  chromium,
+  type Page,
+  type Worker,
+} from '@playwright/test';
 
 const extensionPath = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
 
@@ -21,3 +27,20 @@ export const test = base.extend<{ extensionContext: BrowserContext }>({
 
 /** Re-exported matcher for the specs. */
 export const expect = test.expect;
+
+/** The extension's service worker, or a failure. */
+export function workerOf(context: BrowserContext): Worker {
+  const worker = context.serviceWorkers()[0];
+  if (worker === undefined) {
+    throw new Error('Missing service worker');
+  }
+  return worker;
+}
+
+/** Opens the options page of the loaded extension. */
+export async function optionsPage(context: BrowserContext): Promise<Page> {
+  const url = new URL(workerOf(context).url());
+  const page = await context.newPage();
+  await page.goto(`${url.protocol}//${url.host}/options.html`);
+  return page;
+}

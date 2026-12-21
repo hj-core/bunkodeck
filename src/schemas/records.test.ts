@@ -30,7 +30,7 @@ const catalog = {
   updatedAtMs: 1,
 } as const;
 
-const stored = {
+const storedTranslation = {
   version: 3,
   site: 'kakuyomu',
   workId: 'w1',
@@ -134,25 +134,25 @@ test.each(invalidCatalogs)('TestCatalogSchema_%s_Parsed_Rejected', (_case, value
 
 // TR-26: a stored translation parses without a catalog hash.
 test('TestStoredTranslationSchema_UnknownCatalogHash_Parsed_Dropped', () => {
-  const parsed = StoredTranslationSchema.parse({ ...stored, catalogHash: 'ignored' });
+  const parsed = StoredTranslationSchema.parse({ ...storedTranslation, catalogHash: 'ignored' });
   expect(parsed.episodeId).toBe('e1');
   expect(parsed).not.toHaveProperty('catalogHash');
 });
 
 // TR-26: an unknown source fingerprint parses as null.
 test('TestStoredTranslationSchema_NullFingerprint_Parsed_Kept', () => {
-  const value = { ...stored, sourceFingerprint: null };
+  const value = { ...storedTranslation, sourceFingerprint: null };
   expect(StoredTranslationSchema.parse(value).sourceFingerprint).toBeNull();
 });
 
 const invalidTranslations: Array<[string, unknown]> = [
-  ['SeparatorInEpisodeId', { ...stored, episodeId: 'e:1' }],
-  ['MissingUpdatedAtMs', { ...stored, updatedAtMs: undefined }],
-  ['NonStringFingerprint', { ...stored, sourceFingerprint: 42 }],
-  ['EmptyFingerprint', { ...stored, sourceFingerprint: '' }],
-  ['UnknownSite', { ...stored, site: 'unknown' }],
-  ['MissingSite', { ...stored, site: undefined }],
-  ['Version2', { ...stored, version: 2 }],
+  ['SeparatorInEpisodeId', { ...storedTranslation, episodeId: 'e:1' }],
+  ['MissingUpdatedAtMs', { ...storedTranslation, updatedAtMs: undefined }],
+  ['NonStringFingerprint', { ...storedTranslation, sourceFingerprint: 42 }],
+  ['EmptyFingerprint', { ...storedTranslation, sourceFingerprint: '' }],
+  ['UnknownSite', { ...storedTranslation, site: 'unknown' }],
+  ['MissingSite', { ...storedTranslation, site: undefined }],
+  ['Version2', { ...storedTranslation, version: 2 }],
 ];
 
 // TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
@@ -162,16 +162,16 @@ test.each(invalidTranslations)('TestStoredTranslationSchema_%s_Parsed_Rejected',
 
 // TR-26: a checkpoint keeps its provider and model.
 test('TestCheckpointSchema_ValidRecord_Parsed_KeepsProviderAndModel', () => {
-  const parsed = CheckpointSchema.parse(stored);
+  const parsed = CheckpointSchema.parse(storedTranslation);
   expect(parsed.translatedBy.provider).toBe('opencode-go');
   expect(parsed.translatedBy.model).toBe('m1');
 });
 
 // TR-26: a checkpoint without a provider is rejected.
 test('TestCheckpointSchema_MissingProvider_Parsed_Rejected', () => {
-  expect(CheckpointSchema.safeParse({ ...stored, translatedBy: { model: 'm1' } }).success).toBe(
-    false,
-  );
+  expect(
+    CheckpointSchema.safeParse({ ...storedTranslation, translatedBy: { model: 'm1' } }).success,
+  ).toBe(false);
 });
 
 const unreleasedVersions: Array<[string, number]> = [
@@ -181,7 +181,7 @@ const unreleasedVersions: Array<[string, number]> = [
 
 // TR-23: an unreleased checkpoint version has no migration and is rejected.
 test.each(unreleasedVersions)('TestCheckpointSchema_%s_Parsed_Rejected', (_case, version) => {
-  expect(CheckpointSchema.safeParse({ ...stored, version }).success).toBe(false);
+  expect(CheckpointSchema.safeParse({ ...storedTranslation, version }).success).toBe(false);
 });
 
 // TR-24: a hint keeps presence and the last 4 characters, whatever they are.

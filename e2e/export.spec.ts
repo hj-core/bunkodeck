@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test, workerOf } from './fixtures';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
 const translationKey = 'translation:kakuyomu:1:2';
-const secret = 'sk-secret-e2e-9876';
+const apiKey = 'sk-secret-e2e-9876';
 
 /** The stored translation the test exports. */
-const stored = {
+const storedTranslation = {
   version: 3,
   site: 'kakuyomu',
   workId: '1',
@@ -22,15 +22,6 @@ const stored = {
   updatedAtMs: 1,
 };
 
-/** The extension's service worker, or a failure. */
-function workerOf(context: BrowserContext): Worker {
-  const worker = context.serviceWorkers()[0];
-  if (worker === undefined) {
-    throw new Error('Missing service worker');
-  }
-  return worker;
-}
-
 /** Seeds a stored translation and a key in the extension storage. */
 async function seed(context: BrowserContext): Promise<void> {
   await workerOf(context).evaluate(
@@ -40,7 +31,7 @@ async function seed(context: BrowserContext): Promise<void> {
       };
       await chrome.storage.local.set(values);
     },
-    { [translationKey]: stored, 'key:opencode-go': secret },
+    { [translationKey]: storedTranslation, 'key:opencode-go': apiKey },
   );
 }
 
@@ -93,8 +84,9 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
     expect(file?.text).toContain(kakuyomuUrl);
     expect(file?.text).toContain('これはテストの段落です。');
     expect(file?.text).toContain('これは測試訳です。');
+    // C-16: the personal-use notice ships with every export.
     expect(file?.text).toContain('匯出內容僅供個人閱讀使用。');
-    expect(file?.text).not.toContain(secret);
+    expect(file?.text).not.toContain(apiKey);
   }
   expect(html?.text).not.toMatch(/<(img|script|link|iframe)/i);
   expect(html?.text).not.toMatch(/<(a\s|button|input)/i);
