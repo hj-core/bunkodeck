@@ -10,6 +10,7 @@ const idle: RunState = {
   total: 2,
   error: null,
   stale: false,
+  stored: false,
   view: 'bilingual',
   model: null,
   refused: [],

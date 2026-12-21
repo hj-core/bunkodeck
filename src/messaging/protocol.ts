@@ -5,6 +5,7 @@ import { PROVIDER_IDS } from '@/domain/provider';
 import { KEY_HINT_LAST4_LENGTH, VIEW_MODES } from '@/domain/settings';
 import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
 import { TRANSLATION_ERROR_CODES, type TranslationErrorCode } from '@/domain/translation';
+import { EXPORT_FORMATS } from '@/export/episode-file';
 import {
   CatalogSchema,
   CatalogShape,
@@ -276,6 +277,7 @@ export const RunStateSchema = z.object({
   total: z.number().int().nonnegative(),
   error: TranslationErrorCodeSchema.nullable(),
   stale: z.boolean(),
+  stored: z.boolean(),
   view: z.enum(VIEW_MODES),
   model: ModelChoiceSchema.nullable(),
   refused: z.array(z.string().min(1)),
@@ -298,8 +300,21 @@ export const SetModelRequestSchema = z.object({
   type: z.literal('setModel'),
   model: ModelChoiceSchema,
 });
+export const ExportEpisodeRequestSchema = z.object({
+  type: z.literal('exportEpisode'),
+  format: z.enum(EXPORT_FORMATS),
+});
 export const ReadRunStateRequestSchema = z.object({ type: z.literal('readRunState') });
 export const RunStateReplySchema = z.object({ type: z.literal('runState'), state: RunStateSchema });
+
+/** An exported file: its download name and its text. */
+export const ExportFileSchema = z.object({ name: z.string().min(1), text: z.string() });
+
+/** The export reply: the file, or null when no stored translation exists. */
+export const ExportEpisodeReplySchema = z.object({
+  type: z.literal('export'),
+  file: ExportFileSchema.nullable(),
+});
 
 /** Every request to the content script. */
 export const SessionRequestSchema = z.discriminatedUnion('type', [
@@ -308,6 +323,7 @@ export const SessionRequestSchema = z.discriminatedUnion('type', [
   RefreshRunRequestSchema,
   SetViewRequestSchema,
   SetModelRequestSchema,
+  ExportEpisodeRequestSchema,
   ReadRunStateRequestSchema,
 ]);
 
@@ -315,6 +331,8 @@ export const SessionRequestSchema = z.discriminatedUnion('type', [
 export const SessionReplySchema = z.discriminatedUnion('type', [
   AckReplySchema,
   RunStateReplySchema,
+  ExportEpisodeReplySchema,
+  StorageErrorReplySchema,
 ]);
 
 /** One request to the content script. */

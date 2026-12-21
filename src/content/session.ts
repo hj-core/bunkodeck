@@ -8,6 +8,7 @@ import {
 } from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode, EpisodeStore } from '@/domain/translation';
+import { type ExportFormat, exportEpisode } from '@/export/episode-file';
 import type {
   BadgeState,
   RunState,
@@ -39,6 +40,12 @@ export function matchesWatch(keys: string[], changed: string[]): boolean {
   return changed.some((key) => keys.includes(key));
 }
 
+/** The download name of an episode export: its site, work and episode IDs, sanitized. */
+function episodeFileName(episode: Episode, format: ExportFormat): string {
+  const base = `episode-${episode.site}-${episode.workId}-${episode.episodeId}`;
+  return `${base.replace(/[^A-Za-z0-9._-]/g, '_')}.${format === 'html' ? 'html' : 'md'}`;
+}
+
 /** What one episode tab needs. */
 export interface SessionOptions {
   episode: Episode;
@@ -47,6 +54,8 @@ export interface SessionOptions {
   send: (request: WorkerRequest) => Promise<WorkerReply>;
   /** The view the in-page translation starts in. */
   initialView: ViewMode;
+  /** The page URL, written in an export. */
+  url: string;
   /** Subscribes to storage changes; the entrypoint wires it to the browser. */
   watch?: WatchStorage;
   /** The epoch-millisecond clock. */
@@ -83,6 +92,7 @@ export function createSession({
   stores,
   send,
   initialView,
+  url,
   watch,
   now = Date.now,
 }: SessionOptions): Session {
@@ -96,6 +106,7 @@ export function createSession({
   let watchedProvider: ProviderId | null | undefined;
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
+  let stored = false;
   const progress: RunProgress = {
     done: 0,
     total: episode.paragraphs.length,
@@ -134,12 +145,25 @@ export function createSession({
     if (watch === undefined) {
       return;
     }
-    const keys = [catalogRecordKey(episode.site, episode.workId)];
+    const keys = [
+      catalogRecordKey(episode.site, episode.workId),
+      episodeRecordKey({
+        kind: 'translation',
+        site: episode.site,
+        workId: episode.workId,
+        episodeId: episode.episodeId,
+      }),
+    ];
     if (provider !== null) {
       keys.push(keyHintRecordKey(provider));
     }
     unwatch = watch(keys, () => {
       void refreshContext().catch(() => undefined);
+      void syncStale().catch((error: unknown) => {
+        if (error instanceof StorageError) {
+          progress.storageError = error.failure;
+        }
+      });
     });
   }
 
@@ -198,6 +222,7 @@ export function createSession({
       record,
       sourceFingerprint: sourceFingerprint(episode),
     });
+    stored = decision.kind === 'hit';
     progress.stale = decision.kind === 'hit' && decision.stale;
   }
 
@@ -297,6 +322,7 @@ export function createSession({
       total: progress.total,
       error: progress.error,
       stale: progress.stale,
+      stored,
       view,
       model: active,
       refused: [...progress.refused],
@@ -316,6 +342,7 @@ export function createSession({
     async load() {
       try {
         const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
+        stored = decision.kind === 'hit';
         progress.stale = decision.kind === 'hit' && decision.stale;
       } catch (error) {
         if (!(error instanceof StorageError)) {
@@ -349,6 +376,32 @@ export function createSession({
           modelRead = Promise.resolve(request.model);
           void refreshContext().catch(() => undefined);
           return { type: 'ack' };
+        case 'exportEpisode': {
+          const key = episodeRecordKey({
+            kind: 'translation',
+            site: episode.site,
+            workId: episode.workId,
+            episodeId: episode.episodeId,
+          });
+          try {
+            const record = await stores.episodes.readTranslation(key);
+            if (record === null) {
+              return { type: 'export', file: null };
+            }
+            return {
+              type: 'export',
+              file: {
+                name: episodeFileName(episode, request.format),
+                text: exportEpisode(episode, record, request.format, url),
+              },
+            };
+          } catch (error) {
+            if (error instanceof StorageError) {
+              return { type: 'storageError', failure: error.failure };
+            }
+            throw error;
+          }
+        }
         case 'readRunState':
           return { type: 'runState', state: await snapshot() };
       }

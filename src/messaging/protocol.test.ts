@@ -129,6 +129,7 @@ const sessionRequests: Array<[string, unknown]> = [
   ['Refresh', { type: 'refreshRun' }],
   ['SetView', { type: 'setView', view: 'original' }],
   ['SetModel', { type: 'setModel', model: { provider: 'opencode-go', model: 'm1' } }],
+  ['ExportEpisode', { type: 'exportEpisode', format: 'html' }],
   ['ReadRunState', { type: 'readRunState' }],
 ];
 
@@ -150,6 +151,7 @@ const runState = {
   total: 0,
   error: null,
   stale: false,
+  stored: false,
   view: 'bilingual',
   model: null,
   refused: [],
@@ -167,6 +169,20 @@ test('TestSessionReplySchema_RunState_Parsed_Accepted', () => {
 test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
   const state = { ...runState, site: 'unknown' };
   expect(SessionReplySchema.safeParse({ type: 'runState', state }).success).toBe(false);
+});
+
+// TR-06: an unknown export format is rejected.
+test('TestSessionRequestSchema_UnknownExportFormat_Parsed_Rejected', () => {
+  expect(SessionRequestSchema.safeParse({ type: 'exportEpisode', format: 'pdf' }).success).toBe(
+    false,
+  );
+});
+
+// TR-06: the export reply carries the file or null.
+test('TestSessionReplySchema_Export_Parsed_Accepted', () => {
+  const file = { type: 'export', file: { name: 'episode-kakuyomu-101-202.html', text: '<p></p>' } };
+  expect(SessionReplySchema.safeParse(file).success).toBe(true);
+  expect(SessionReplySchema.safeParse({ type: 'export', file: null }).success).toBe(true);
 });
 
 // TR-06, TR-44: the run-state reply carries a storage failure.

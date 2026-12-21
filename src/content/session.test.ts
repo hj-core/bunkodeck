@@ -102,6 +102,7 @@ function harness(
     episode: sessionEpisode,
     stores: sessionStores,
     initialView: 'bilingual',
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
     now: () => 1000,
     watch: watchStorage
       ? (keys, listener) => {
@@ -433,16 +434,20 @@ test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
   expect(h.watches.at(-2)?.active).toBe(false);
 });
 
-// TR-24: the session watches the key hint, never the full key record: a
-// change to `key:<provider>` must not make the content script read it.
+// TR-24: the session watches the catalog, the key hint and the episode record, never the full key.
 test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
-  const keys = ['settings', 'catalog:kakuyomu:101', 'keyHint:opencode-go'];
+  const keys = [
+    'settings',
+    'catalog:kakuyomu:101',
+    'keyHint:opencode-go',
+    'translation:kakuyomu:101:202',
+  ];
   const cases: Array<[string, boolean]> = [
     ['keyHint:opencode-go', true],
     ['settings', true],
     ['catalog:kakuyomu:101', true],
+    ['translation:kakuyomu:101:202', true],
     ['key:opencode-go', false],
-    ['translation:kakuyomu:101:202', false],
   ];
   for (const [changed, expected] of cases) {
     expect(matchesWatch(keys, [changed]), changed).toBe(expected);
@@ -513,4 +518,70 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
     type: 'runState',
     state: { keyPresent: false, catalogName: null },
   });
+});
+
+// FR-EXPORT-01, TR-29: the stored translation exports with the page URL in both formats.
+test.each(['html', 'markdown'] as const)(
+  'TestSessionHandle_%sExport_Stored_ServedWithUrl',
+  async (format) => {
+    const h = harness(keyed());
+    await h.stores.episodes.writeTranslation(stale);
+    const reply = await h.session.handle({ type: 'exportEpisode', format });
+    expect(reply).toMatchObject({
+      type: 'export',
+      file: { name: `episode-kakuyomu-101-202.${format === 'html' ? 'html' : 'md'}` },
+    });
+    const file = reply?.type === 'export' ? reply.file : null;
+    expect(file?.text).toContain('https://kakuyomu.jp/works/101/episodes/202');
+    expect(file?.text).toContain('旧訳');
+  },
+);
+
+// FR-EXPORT-01: no stored translation exports nothing.
+test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
+  const h = harness();
+  await expect(h.session.handle({ type: 'exportEpisode', format: 'html' })).resolves.toEqual({
+    type: 'export',
+    file: null,
+  });
+});
+
+// TR-44: a corrupt stored translation rejects the export with its storage failure.
+test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
+  const h = harness({ 'translation:kakuyomu:101:202': { version: 2 } });
+  const reply = await h.session.handle({ type: 'exportEpisode', format: 'html' });
+  expect(reply).toMatchObject({
+    type: 'storageError',
+    failure: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+  });
+});
+
+// FR-EXPORT-01, TR-31: a completed run stores the translation and the state reports it.
+test('TestReadRunState_RunStored_Reported_StoredTrue', async () => {
+  const h = harness(keyed());
+  h.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await h.session.handle({ type: 'startRun' });
+  await flush();
+  const reply = await h.session.handle({ type: 'readRunState' });
+  expect(reply).toMatchObject({ type: 'runState', state: { stored: true } });
+});
+
+// FR-EXPORT-01, TR-31: the run state reports a stored translation, and a clear updates it.
+test('TestReadRunState_StoredThenCleared_Reported_UpdatesStored', async () => {
+  const h = harness(keyed());
+  await h.stores.episodes.writeTranslation(stale);
+  await h.session.load();
+  await flush();
+  const before = await h.session.handle({ type: 'readRunState' });
+  expect(before).toMatchObject({ type: 'runState', state: { stored: true } });
+  expect(h.watches.at(-1)?.keys).toContain('translation:kakuyomu:101:202');
+  h.area.values.delete('translation:kakuyomu:101:202');
+  h.fireWatch();
+  await flush();
+  const after = await h.session.handle({ type: 'readRunState' });
+  expect(after).toMatchObject({ type: 'runState', state: { stored: false } });
 });

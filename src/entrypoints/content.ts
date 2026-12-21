@@ -36,6 +36,7 @@ export default defineContentScript({
       episode,
       stores,
       initialView: saved?.view ?? 'bilingual',
+      url: location.href,
       watch(keys, listener) {
         const onChanged = (changes: Record<string, unknown>, areaName: string): void => {
           if (areaName === 'local' && matchesWatch(keys, Object.keys(changes))) {
