@@ -1,3 +1,4 @@
+# Settings for the single package at the repository root; this file declares no workspace.
 minimumReleaseAgeExclude:
   - '@sveltejs/load-config@0.2.4'
   - svelte-check@4.8.0

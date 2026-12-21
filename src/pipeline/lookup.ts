@@ -3,8 +3,7 @@ import type { Checkpoint, StoredTranslation } from '@/domain/translation';
 
 /** The result of deciding on a stored translation for an episode. */
 export type StoredTranslationDecision =
-  | { kind: 'miss' }
-  | { kind: 'hit'; storedTranslation: StoredTranslation; stale: boolean };
+  { kind: 'miss' } | { kind: 'hit'; storedTranslation: StoredTranslation; stale: boolean };
 
 /** The stored record and the page's source fingerprint of one decision. */
 export interface StoredTranslationDecisionInput {

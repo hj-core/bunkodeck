@@ -14,22 +14,22 @@
     "test": "vitest run",
     "test:e2e": "wxt build && playwright test"
   },
+  "dependencies": {
+    "svelte": "^5.62.0",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "@playwright/test": "^1.66.0",
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^26.6.12",
     "@wxt-dev/module-svelte": "^2.0.5",
     "happy-dom": "^21.0.4",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
-    "svelte-check": "^4.8.0",
+    "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "wxt": "^0.21.5"
-  },
-  "dependencies": {
-    "svelte": "^5.60.2",
-    "zod": "^4.6.7"
   }
 }
