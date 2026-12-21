@@ -128,7 +128,7 @@
     {/each}
   </div>
   {#if message !== null && !editorOpen}
-    <p class="error">{message}</p>
+    <p class="error" role="alert">{message}</p>
   {/if}
   <div class="row">
     <label class="import">

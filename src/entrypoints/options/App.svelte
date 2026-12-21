@@ -179,7 +179,7 @@
   });
 </script>
 
-<main>
+<main aria-busy={!loaded}>
   <h1>BunkoDeck</h1>
   {#if loaded}
     <section>
@@ -210,7 +210,7 @@
     <section>
       <h2>{copy.apiKey}</h2>
       {#if keyMessage !== null}
-        <p class="error">{keyMessage}</p>
+        <p class="error" role="alert">{keyMessage}</p>
       {/if}
       {#each providers as id}
         {#if maskedKeyHint(hints[id]) !== ''}
@@ -266,6 +266,8 @@
     />
 
     <StorageSection send={requestWorker} />
+  {:else}
+    <p class="muted" aria-hidden="true">…</p>
   {/if}
 </main>
 

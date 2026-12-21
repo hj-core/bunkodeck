@@ -49,12 +49,12 @@
   });
 </script>
 
-<section>
+<section aria-busy={!loaded}>
   <h2>{copy.storage}</h2>
   {#if loaded}
-    <p>{usageText(usedBytes, allowedBytes)}</p>
+    <p role="status">{usageText(usedBytes, allowedBytes)}</p>
     {#if message !== null}
-      <p class="error">{message}</p>
+      <p class="error" role="alert">{message}</p>
     {/if}
     <div class="row">
       <select aria-label={copy.storage} bind:value={range}>
@@ -64,6 +64,8 @@
       </select>
       <button onclick={() => void clear().catch(() => undefined)}>{copy.clearTranslations}</button>
     </div>
+  {:else}
+    <p class="muted" aria-hidden="true">…</p>
   {/if}
 </section>
 

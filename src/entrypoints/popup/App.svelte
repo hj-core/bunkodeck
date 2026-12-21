@@ -225,20 +225,20 @@
   });
 </script>
 
-<main>
+<main aria-busy={!loaded}>
   {#if !loaded}
-    <!-- The popup is empty until the first state read finishes. -->
+    <p class="muted" aria-hidden="true">…</p>
   {:else if popup.kind === 'unsupported'}
-    <p>{copy.unsupportedPage}</p>
+    <p role="status">{copy.unsupportedPage}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else}
     {@const session = popup.session}
-    <p>{progressText(session)}</p>
+    <p role="status">{progressText(session)}</p>
     {#if storageHint(session) !== null}
-      <p>{storageHint(session)}</p>
+      <p role="alert">{storageHint(session)}</p>
     {/if}
     {#if hintOf(session) !== null}
-      <p>{hintOf(session)}</p>
+      <p role={session.error === null ? 'status' : 'alert'}>{hintOf(session)}</p>
     {/if}
     <div class="row">
       <button onclick={() => applyAction({ type: session.running ? 'stopRun' : 'startRun' })}>
@@ -266,7 +266,7 @@
     </div>
     <p>{copy.personalUse}</p>
     {#if exportError !== null}
-      <p>{exportError}</p>
+      <p role="alert">{exportError}</p>
     {/if}
     <label>
       {copy.provider}

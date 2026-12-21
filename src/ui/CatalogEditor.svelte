@@ -282,7 +282,7 @@
 >
   <h2 id="catalog-editor">{copy.catalog}</h2>
   {#if message !== null}
-    <p class="error">{message}</p>
+    <p class="error" role="alert">{message}</p>
   {/if}
 
   {#if discardOnly}
@@ -304,7 +304,7 @@
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
     {#if isCatalogStyleBlank(draft.style)}
-      <p class="hint">{copy.inheritDefaultStyle}</p>
+      <p class="hint" role="status">{copy.inheritDefaultStyle}</p>
     {/if}
 
     <div class="scroll">
