@@ -1,0 +1,213 @@
+import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
+import type { ModelChoice, ProviderId } from '@/domain/provider';
+import {
+  DEFAULT_SETTINGS,
+  type KeyHint,
+  keyHintRecordKey,
+  type SettingsStore,
+} from '@/domain/settings';
+import { StorageError, type StorageFailure } from '@/domain/storage';
+import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
+import { decideStoredTranslation } from '@/pipeline/lookup';
+import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+
+/** Subscribes to changes of stored keys and returns an unsubscribe function. */
+export type WatchStorage = (keys: string[], listener: () => void) => () => void;
+
+/** Whether a storage change touches one of the watched keys (TR-24). */
+export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
+  return changed.some((key) => keys.includes(key));
+}
+
+/** What the cached context reads and reports. */
+export interface ContextDeps {
+  episode: Episode;
+  settings: SettingsStore;
+  catalogs: CatalogStore;
+  episodes: EpisodeStore;
+  /** Sends one request to the service worker. */
+  send: (request: WorkerRequest) => Promise<WorkerReply>;
+  /** Subscribes to storage changes; the entrypoint wires it to the browser. */
+  watch?: WatchStorage;
+  /** Whether a run is in flight. */
+  isRunning: () => boolean;
+  /** Records or clears the storage failure of the session state. */
+  reportStorageError: (failure: StorageFailure | null) => void;
+  /** Records the stored-translation decision of the session state. */
+  reportStored: (hasStoredTranslation: boolean, stale: boolean) => void;
+}
+
+/** The cached context of one episode tab and its storage watch. */
+export interface SessionContext {
+  /** The per-tab model, read once from the settings default. */
+  activeModel(): Promise<ModelChoice | null>;
+  /** The default style, read at each run (FR-CAT-06). */
+  defaultStyle(): Promise<string | null>;
+  /** Whether a key is saved for the active provider. */
+  keyPresent(): boolean;
+  /** The name of the work's catalog, or null. */
+  catalogName(): string | null;
+  /** Re-reads the cached context in call order, then realigns the watch. */
+  refreshContext(): Promise<void>;
+  /** The settled refresh queue, so a snapshot reads the latest context. */
+  settled(): Promise<void>;
+  /** Re-reads the stored decision, so the stale state and the badge stay current. */
+  syncStale(): Promise<void>;
+  /** Sets the tab's model without a settings read. */
+  setModel(model: ModelChoice): void;
+}
+
+/**
+ * Creates the cached context of one episode: the per-tab model, the key
+ * presence, the catalog name and the stored decision, kept current by the
+ * storage watch.
+ */
+export function createSessionContext({
+  episode,
+  settings: settingsStore,
+  catalogs,
+  episodes,
+  send,
+  watch,
+  isRunning,
+  reportStorageError,
+  reportStored,
+}: ContextDeps): SessionContext {
+  let modelReadOnce: Promise<ModelChoice | null> | undefined;
+  let keyPresent = false;
+  let catalogName: string | null = null;
+  /** The provider whose key hint is watched; null when none is. */
+  let watchedProvider: ProviderId | null = null;
+  /** Whether the storage subscription has been set up, which the first sync always does. */
+  let watchBound = false;
+  let unwatch: (() => void) | undefined;
+  let refreshQueue: Promise<void> = Promise.resolve();
+
+  /** The per-tab model, read once from the settings default. */
+  function activeModel(): Promise<ModelChoice | null> {
+    modelReadOnce ??= settingsStore.read().then((settings) => settings?.activeModel ?? null);
+    return modelReadOnce;
+  }
+
+  /**
+   * The default style, read at each run so a change reaches the next
+   * translation: the shipped text for no record, and null for a null field
+   * (FR-CAT-06).
+   */
+  function defaultStyle(): Promise<string | null> {
+    return settingsStore.read().then((settings) => (settings ?? DEFAULT_SETTINGS).defaultStyle);
+  }
+
+  /**
+   * Keeps the storage subscription on the records the session caches: the
+   * work's catalog and, when a provider is known, its key hint.
+   */
+  function syncWatch(provider: ProviderId | null): void {
+    if (watchBound && watchedProvider === provider) {
+      return;
+    }
+    watchedProvider = provider;
+    watchBound = true;
+    unwatch?.();
+    unwatch = undefined;
+    if (watch === undefined) {
+      return;
+    }
+    const keys = [
+      catalogRecordKey(episode.site, episode.workId),
+      episodeRecordKey({
+        kind: 'translation',
+        site: episode.site,
+        workId: episode.workId,
+        episodeId: episode.episodeId,
+      }),
+    ];
+    if (provider !== null) {
+      keys.push(keyHintRecordKey(provider));
+    }
+    unwatch = watch(keys, () => {
+      void refreshContext().catch(() => undefined);
+      void syncStale().catch((error: unknown) => {
+        if (error instanceof StorageError) {
+          reportStorageError(error.failure);
+        }
+      });
+    });
+  }
+
+  /**
+   * Reads the key hint through the worker, which heals a corrupt one. Records a
+   * storage failure instead of reading a full key here (TR-24).
+   */
+  async function readHint(provider: ProviderId): Promise<KeyHint | null> {
+    const reply = await send({ type: 'readKeyHint', provider });
+    if (reply.type === 'keyHint') {
+      return reply.hint;
+    }
+    if (reply.type === 'storageError') {
+      reportStorageError(reply.failure);
+    }
+    return null;
+  }
+
+  /** Re-reads the cached context in call order, then realigns the watch. */
+  function refreshContext(): Promise<void> {
+    const next = refreshQueue
+      .catch(() => undefined)
+      .then(async () => {
+        // A post-run refresh must not clear the failure the run just reported.
+        if (!isRunning()) {
+          reportStorageError(null);
+        }
+        try {
+          const active = await activeModel();
+          const hint = active === null ? null : await readHint(active.provider);
+          keyPresent = hint?.present ?? false;
+          catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
+          syncWatch(active?.provider ?? null);
+        } catch (error) {
+          if (error instanceof StorageError) {
+            reportStorageError(error.failure);
+            return;
+          }
+          throw error;
+        }
+      });
+    refreshQueue = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Re-reads the stored decision, so the stale state and the badge stay current. */
+  async function syncStale(): Promise<void> {
+    const key = episodeRecordKey({
+      kind: 'translation',
+      site: episode.site,
+      workId: episode.workId,
+      episodeId: episode.episodeId,
+    });
+    const record = await episodes.readTranslation(key);
+    const decision = decideStoredTranslation({
+      storedTranslation: record,
+      currentSourceFingerprint: sourceFingerprint(episode),
+    });
+    reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
+  }
+
+  /** Sets the tab's model and realigns the context without a settings read. */
+  function setModel(model: ModelChoice): void {
+    modelReadOnce = Promise.resolve(model);
+    void refreshContext().catch(() => undefined);
+  }
+
+  return {
+    activeModel,
+    defaultStyle,
+    keyPresent: () => keyPresent,
+    catalogName: () => catalogName,
+    refreshContext,
+    settled: () => refreshQueue,
+    syncStale,
+    setModel,
+  };
+}

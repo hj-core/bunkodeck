@@ -1,18 +1,12 @@
-import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
-import type { ModelChoice, ProviderId } from '@/domain/provider';
-import {
-  DEFAULT_SETTINGS,
-  type KeyHint,
-  keyHintRecordKey,
-  type SettingsStore,
-  type ViewMode,
-} from '@/domain/settings';
+import type { CatalogStore } from '@/domain/catalog';
+import type { SettingsStore, ViewMode } from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
 import {
   type Episode,
   type EpisodeStore,
   type ExportFormat,
   episodeRecordKey,
+  type TranslationErrorCode,
 } from '@/domain/translation';
 import { exportEpisode } from '@/export/episode-file';
 import type {
@@ -24,30 +18,18 @@ import type {
   WorkerRequest,
 } from '@/messaging/protocol';
 import { SessionRequestSchema } from '@/messaging/protocol';
-import { decideStoredTranslation } from '@/pipeline/lookup';
-import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import type { InPageTranslation } from './in-page';
-import { injectStored, type RunMode, type RunView, runEpisode } from './run';
+import { injectStored, type RunView } from './run';
+import { createSessionContext, type WatchStorage } from './session-context';
+import { createSessionRunner } from './session-run';
+
+export type { WatchStorage };
 
 /** The stores a session reads and writes. */
 export interface SessionStores {
   settings: SettingsStore;
   catalogs: CatalogStore;
   episodes: EpisodeStore;
-}
-
-/** Subscribes to changes of stored keys and returns an unsubscribe function. */
-export type WatchStorage = (keys: string[], listener: () => void) => () => void;
-
-/** Whether a storage change touches one of the watched keys (TR-24). */
-export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
-  return changed.some((key) => keys.includes(key));
-}
-
-/** The download name of an episode export: its site, work and episode IDs, sanitized. */
-function episodeFileName(episode: Episode, format: ExportFormat): string {
-  const base = `episode-${episode.site}-${episode.workId}-${episode.episodeId}`;
-  return `${base.replace(/[^A-Za-z0-9._-]/g, '_')}.${format === 'html' ? 'html' : 'md'}`;
 }
 
 /** What one episode tab needs. */
@@ -87,9 +69,15 @@ interface SessionProgress {
   storageError: StorageFailure | null;
 }
 
+/** The download name of an episode export: its site, work and episode IDs, sanitized. */
+function episodeFileName(episode: Episode, format: ExportFormat): string {
+  const base = `episode-${episode.site}-${episode.workId}-${episode.episodeId}`;
+  return `${base.replace(/[^A-Za-z0-9._-]/g, '_')}.${format === 'html' ? 'html' : 'md'}`;
+}
+
 /**
- * Creates the in-page wiring of one episode: it owns the per-tab model, runs the
- * episode on the popup's requests, and keeps the state the popup reads.
+ * Creates the in-page wiring of one episode: it owns the popup record, routes
+ * the popup's requests to the run, and composes the cached context and the run.
  */
 export function createSession({
   episode,
@@ -101,18 +89,8 @@ export function createSession({
   now = Date.now,
 }: SessionOptions): Session {
   let inPage: InPageTranslation | null = null;
-  let running: AbortController | null = null;
   let view: ViewMode = initialView;
-  let modelReadOnce: Promise<ModelChoice | null> | undefined;
   let lastBadgeState: BadgeState | null = null;
-  let keyPresent = false;
-  let catalogName: string | null = null;
-  /** The provider whose key hint is watched; null when none is. */
-  let watchedProvider: ProviderId | null = null;
-  /** Whether the storage subscription has been set up, which the first sync always does. */
-  let watchBound = false;
-  let unwatch: (() => void) | undefined;
-  let refreshQueue: Promise<void> = Promise.resolve();
   let hasStoredTranslation = false;
   const progress: SessionProgress = {
     done: 0,
@@ -123,117 +101,6 @@ export function createSession({
     storageError: null,
   };
 
-  /** The per-tab model, read once from the settings default. */
-  function activeModel(): Promise<ModelChoice | null> {
-    modelReadOnce ??= stores.settings.read().then((settings) => settings?.activeModel ?? null);
-    return modelReadOnce;
-  }
-
-  /**
-   * The default style, read at each run so a change reaches the next
-   * translation: the shipped text for no record, and null for a null field
-   * (FR-CAT-06).
-   */
-  function defaultStyle(): Promise<string | null> {
-    return stores.settings.read().then((settings) => (settings ?? DEFAULT_SETTINGS).defaultStyle);
-  }
-
-  /**
-   * Keeps the storage subscription on the records the session caches: the
-   * work's catalog and, when a provider is known, its key hint.
-   */
-  function syncWatch(provider: ProviderId | null): void {
-    if (watchBound && watchedProvider === provider) {
-      return;
-    }
-    watchedProvider = provider;
-    watchBound = true;
-    unwatch?.();
-    unwatch = undefined;
-    if (watch === undefined) {
-      return;
-    }
-    const keys = [
-      catalogRecordKey(episode.site, episode.workId),
-      episodeRecordKey({
-        kind: 'translation',
-        site: episode.site,
-        workId: episode.workId,
-        episodeId: episode.episodeId,
-      }),
-    ];
-    if (provider !== null) {
-      keys.push(keyHintRecordKey(provider));
-    }
-    unwatch = watch(keys, () => {
-      void refreshContext().catch(() => undefined);
-      void syncStale().catch((error: unknown) => {
-        if (error instanceof StorageError) {
-          progress.storageError = error.failure;
-        }
-      });
-    });
-  }
-
-  /**
-   * Reads the key hint through the worker, which heals a corrupt one. Records a
-   * storage failure instead of reading a full key here (TR-24).
-   */
-  async function readHint(provider: ProviderId): Promise<KeyHint | null> {
-    const reply = await send({ type: 'readKeyHint', provider });
-    if (reply.type === 'keyHint') {
-      return reply.hint;
-    }
-    if (reply.type === 'storageError') {
-      progress.storageError = reply.failure;
-    }
-    return null;
-  }
-
-  /** Re-reads the cached context in call order, then realigns the watch. */
-  function refreshContext(): Promise<void> {
-    const next = refreshQueue
-      .catch(() => undefined)
-      .then(async () => {
-        // A post-run refresh must not clear the failure the run just reported.
-        if (running === null) {
-          progress.storageError = null;
-        }
-        try {
-          const active = await activeModel();
-          const hint = active === null ? null : await readHint(active.provider);
-          keyPresent = hint?.present ?? false;
-          catalogName = (await stores.catalogs.read(episode.site, episode.workId))?.name ?? null;
-          syncWatch(active?.provider ?? null);
-        } catch (error) {
-          if (error instanceof StorageError) {
-            progress.storageError = error.failure;
-            return;
-          }
-          throw error;
-        }
-      });
-    refreshQueue = next.catch(() => undefined);
-    return next;
-  }
-
-  /** Re-reads the stored decision, so the stale state and the badge stay current. */
-  async function syncStale(): Promise<void> {
-    const key = episodeRecordKey({
-      kind: 'translation',
-      site: episode.site,
-      workId: episode.workId,
-      episodeId: episode.episodeId,
-    });
-    const record = await stores.episodes.readTranslation(key);
-    const decision = decideStoredTranslation({
-      storedTranslation: record,
-      currentSourceFingerprint: sourceFingerprint(episode),
-    });
-    hasStoredTranslation = decision.kind === 'hit';
-    progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
-  }
-
   /** Sets the toolbar badge for this tab, once per state. */
   function setBadge(state: BadgeState): void {
     if (lastBadgeState === state) {
@@ -241,6 +108,24 @@ export function createSession({
     }
     lastBadgeState = state;
     send({ type: 'setBadge', state }).catch(() => undefined);
+  }
+
+  /** Records or clears the storage failure of the popup record. */
+  function reportStorageError(failure: StorageFailure | null): void {
+    progress.storageError = failure;
+  }
+
+  /** Records the stored-translation decision of the popup record. */
+  function reportStored(hasStored: boolean, stale: boolean): void {
+    hasStoredTranslation = hasStored;
+    progress.storedTranslationIsStale = stale;
+  }
+
+  /** Clears the progress and failure of the previous run. */
+  function resetRun(): void {
+    progress.error = null;
+    progress.refusedParagraphIds.length = 0;
+    progress.storageError = null;
   }
 
   const runView: RunView = {
@@ -265,70 +150,48 @@ export function createSession({
     },
   };
 
-  /** Finishes a run: the stored decision, the context, the badge, and the cleared running state. */
-  async function finishRun(): Promise<void> {
-    try {
-      await syncStale().catch((error: unknown) => {
-        if (error instanceof StorageError) {
-          progress.storageError = error.failure;
-        }
-      });
-      await refreshContext().catch(() => undefined);
-      setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
-    } finally {
-      running = null;
-    }
-  }
+  const context = createSessionContext({
+    episode,
+    settings: stores.settings,
+    catalogs: stores.catalogs,
+    episodes: stores.episodes,
+    send,
+    watch,
+    isRunning: () => runner.isRunning(),
+    reportStorageError,
+    reportStored,
+  });
 
-  /** Runs the episode, or asks for a key first (TR-38). */
-  async function startRun(mode: RunMode): Promise<void> {
-    if (running !== null) {
-      return;
-    }
-    const controller = new AbortController();
-    running = controller;
-    progress.error = null;
-    progress.refusedParagraphIds.length = 0;
-    progress.storageError = null;
-    try {
-      await refreshContext();
-      const active = await activeModel();
-      if (active === null || !keyPresent) {
-        await send({ type: 'openOptions' });
-        return;
-      }
-      setBadge('running');
-      await runEpisode(episode, {
-        catalogs: stores.catalogs,
-        episodes: stores.episodes,
-        send,
-        activeModel: active,
-        defaultStyle: await defaultStyle(),
-        view: runView,
-        now,
-        signal: controller.signal,
-        mode,
-      });
-    } catch (error) {
-      if (error instanceof StorageError) {
-        progress.storageError = error.failure;
-      } else {
-        progress.error = 'provider';
-      }
-    } finally {
-      await finishRun();
-    }
-  }
+  const runner = createSessionRunner({
+    episode,
+    catalogs: stores.catalogs,
+    episodes: stores.episodes,
+    send,
+    view: runView,
+    activeModel: () => context.activeModel(),
+    keyPresent: () => context.keyPresent(),
+    refreshContext: () => context.refreshContext(),
+    defaultStyle: () => context.defaultStyle(),
+    syncStale: () => context.syncStale(),
+    storedIsStale: () => progress.storedTranslationIsStale,
+    setBadge,
+    reportStorageError: (failure) => reportStorageError(failure),
+    reportError: (code: TranslationErrorCode) => {
+      progress.error = code;
+    },
+    resetRun,
+    now,
+  });
 
   /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<SessionState> {
-    await refreshQueue;
-    // A corrupt settings record falls back to no model; refreshContext keeps its failure.
-    const active = await activeModel().catch(() => null);
+    await context.settled();
+    // A corrupt settings record falls back to no model; the context keeps its failure.
+    const active = await context.activeModel().catch(() => null);
     return {
       site: episode.site,
       workId: episode.workId,
-      running: running !== null,
+      running: runner.isRunning(),
       done: progress.done,
       total: progress.total,
       error: progress.error,
@@ -337,8 +200,8 @@ export function createSession({
       storedTranslationIsStale: progress.storedTranslationIsStale,
       view,
       activeModel: active,
-      keyPresent,
-      catalogName,
+      keyPresent: context.keyPresent(),
+      catalogName: context.catalogName(),
       storageError: progress.storageError,
     };
   }
@@ -348,18 +211,17 @@ export function createSession({
     attach(next) {
       inPage = next;
       inPage.setView(view);
-      void refreshContext().catch(() => undefined);
+      void context.refreshContext().catch(() => undefined);
     },
     async load() {
       try {
         const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
-        hasStoredTranslation = decision.kind === 'hit';
-        progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
+        reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
       } catch (error) {
         if (!(error instanceof StorageError)) {
           throw error;
         }
-        progress.storageError = error.failure;
+        reportStorageError(error.failure);
       }
       setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
     },
@@ -371,21 +233,20 @@ export function createSession({
       const request: SessionRequest = parsed.data;
       switch (request.type) {
         case 'startRun':
-          void startRun('run');
+          void runner.startRun('run');
           return { type: 'ack' };
         case 'stopRun':
-          running?.abort();
+          runner.stop();
           return { type: 'ack' };
         case 'refreshRun':
-          void startRun('refresh');
+          void runner.startRun('refresh');
           return { type: 'ack' };
         case 'setView':
           view = request.view;
           inPage?.setView(view);
           return { type: 'ack' };
         case 'setModel':
-          modelReadOnce = Promise.resolve(request.model);
-          void refreshContext().catch(() => undefined);
+          context.setModel(request.model);
           return { type: 'ack' };
         case 'exportEpisode': {
           const key = episodeRecordKey({
