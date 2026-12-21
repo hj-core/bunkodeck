@@ -10,7 +10,7 @@ import { decideCheckpointResume, decideStoredTranslation } from './lookup';
 
 const fingerprint = 'a1b2c3d4e5f60718';
 
-const record: StoredTranslation = {
+const storedTranslation: StoredTranslation = {
   version: 3,
   site: 'kakuyomu',
   workId: '101',
@@ -21,48 +21,63 @@ const record: StoredTranslation = {
   updatedAtMs: 1000,
 };
 
-const unknownRecord: StoredTranslation = { ...record, sourceFingerprint: null };
+const unknownStoredTranslation: StoredTranslation = {
+  ...storedTranslation,
+  sourceFingerprint: null,
+};
 
-const checkpoint: Checkpoint = record;
+const checkpoint: Checkpoint = storedTranslation;
 
-const unknownCheckpoint: Checkpoint = unknownRecord;
+const unknownCheckpoint: Checkpoint = unknownStoredTranslation;
 
 const activeModel: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
 const lookupCases: Array<[string, StoredTranslationDecisionInput, StoredTranslationDecision]> = [
-  ['NullRecord', { record: null, sourceFingerprint: fingerprint }, { kind: 'miss' }],
+  [
+    'NullRecord',
+    { storedTranslation: null, currentSourceFingerprint: fingerprint },
+    { kind: 'miss' },
+  ],
   [
     'MatchingFingerprint',
-    { record, sourceFingerprint: fingerprint },
-    { kind: 'hit', record, stale: false },
+    { storedTranslation, currentSourceFingerprint: fingerprint },
+    { kind: 'hit', storedTranslation, stale: false },
   ],
   [
     'DifferentFingerprint',
-    { record, sourceFingerprint: 'ffffffffffffffff' },
-    { kind: 'hit', record, stale: true },
+    { storedTranslation, currentSourceFingerprint: 'ffffffffffffffff' },
+    { kind: 'hit', storedTranslation, stale: true },
   ],
   [
     'StoredNull',
-    { record: unknownRecord, sourceFingerprint: fingerprint },
-    { kind: 'hit', record: unknownRecord, stale: false },
+    { storedTranslation: unknownStoredTranslation, currentSourceFingerprint: fingerprint },
+    { kind: 'hit', storedTranslation: unknownStoredTranslation, stale: false },
   ],
-  ['CurrentNull', { record, sourceFingerprint: null }, { kind: 'hit', record, stale: false }],
+  [
+    'CurrentNull',
+    { storedTranslation, currentSourceFingerprint: null },
+    { kind: 'hit', storedTranslation, stale: false },
+  ],
 ];
 
 const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | null]> = [
   [
     'MatchingModelAndFingerprint',
-    { checkpoint, activeModel, sourceFingerprint: fingerprint },
+    { checkpoint, activeModel, currentSourceFingerprint: fingerprint },
     checkpoint,
   ],
-  ['NullCheckpoint', { checkpoint: null, activeModel, sourceFingerprint: fingerprint }, null],
-  ['NullModel', { checkpoint, activeModel: null, sourceFingerprint: fingerprint }, null],
+  [
+    'NullCheckpoint',
+    { checkpoint: null, activeModel, currentSourceFingerprint: fingerprint },
+    null,
+  ],
+  ['NullModel', { checkpoint, activeModel: null, currentSourceFingerprint: fingerprint }, null],
   [
     'ProviderMismatch',
     {
       checkpoint,
       activeModel: { provider: 'opencode-zen', model: 'm1' },
-      sourceFingerprint: fingerprint,
+      currentSourceFingerprint: fingerprint,
     },
     null,
   ],
@@ -71,19 +86,19 @@ const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | nu
     {
       checkpoint,
       activeModel: { provider: 'opencode-go', model: 'm2' },
-      sourceFingerprint: fingerprint,
+      currentSourceFingerprint: fingerprint,
     },
     null,
   ],
   [
     'StoredNullFingerprint',
-    { checkpoint: unknownCheckpoint, activeModel, sourceFingerprint: fingerprint },
+    { checkpoint: unknownCheckpoint, activeModel, currentSourceFingerprint: fingerprint },
     null,
   ],
-  ['CurrentNullFingerprint', { checkpoint, activeModel, sourceFingerprint: null }, null],
+  ['CurrentNullFingerprint', { checkpoint, activeModel, currentSourceFingerprint: null }, null],
   [
     'DifferentFingerprint',
-    { checkpoint, activeModel, sourceFingerprint: 'ffffffffffffffff' },
+    { checkpoint, activeModel, currentSourceFingerprint: 'ffffffffffffffff' },
     null,
   ],
 ];

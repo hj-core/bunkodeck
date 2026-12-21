@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { EpisodeRecordKeyInput } from './episode-record-key';
-import { episodeRecordKey, episodeRecordPrefix, matchesProviderModel } from './episode-record-key';
+import { episodeRecordKey, episodeRecordPrefix } from './episode-record-key';
 
 const base: EpisodeRecordKeyInput = {
   kind: 'translation',
@@ -36,12 +36,4 @@ test('TestEpisodeRecordKey_EachKind_Computed_Prefixed', () => {
 test('TestEpisodeRecordPrefix_EachKind_Returned_Prefixed', () => {
   expect(episodeRecordPrefix('translation')).toBe('translation:');
   expect(episodeRecordPrefix('checkpoint')).toBe('checkpoint:');
-});
-
-// TR-26: a checkpoint resumes only with the same provider and model.
-test('TestMatchesProviderModel_ProviderOrModelMismatch_Checked_Rejected', () => {
-  const stored = { provider: 'opencode-go', model: 'm1' } as const;
-  expect(matchesProviderModel(stored, { provider: 'opencode-go', model: 'm1' })).toBe(true);
-  expect(matchesProviderModel(stored, { provider: 'gemini', model: 'm1' })).toBe(false);
-  expect(matchesProviderModel(stored, { provider: 'opencode-go', model: 'm2' })).toBe(false);
 });

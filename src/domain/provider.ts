@@ -17,6 +17,11 @@ export interface ModelChoice {
   model: string;
 }
 
+/** Whether 2 model choices name the same provider and model. */
+export function matchesModelChoice(left: ModelChoice, right: ModelChoice): boolean {
+  return left.provider === right.provider && left.model === right.model;
+}
+
 /** One message of a provider conversation. */
 export interface ProviderMessage {
   role: 'user' | 'assistant';

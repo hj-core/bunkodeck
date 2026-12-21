@@ -8,7 +8,7 @@ export const BATCH_BUDGET = 1200;
 export const CONTEXT_BUDGET = 400;
 
 /** One batch to translate and the context before it (TR-13). */
-export interface TranslationUnit {
+export interface TranslationBatch {
   /** The paragraphs to translate, in document order. */
   paragraphs: Paragraph[];
   /** The preceding paragraphs within the context budget, in document order. */
@@ -16,16 +16,16 @@ export interface TranslationUnit {
 }
 
 /**
- * Returns the paragraphs before `end` whose total length stays within `budget`,
- * nearest first, in document order. It stops at the first paragraph that does
- * not fit, so an older paragraph is never taken instead (TR-13).
+ * Returns the paragraphs before `endIndex` whose total length stays within
+ * `budget`, nearest first, in document order. It stops at the first paragraph
+ * that does not fit, so an older paragraph is never taken instead (TR-13).
  */
-export function precedingWithin(
+export function contextBefore(
   paragraphs: Paragraph[],
-  end: number,
+  endIndex: number,
   budget = CONTEXT_BUDGET,
 ): Paragraph[] {
-  const stop = Math.max(0, Math.min(end, paragraphs.length));
+  const stop = Math.max(0, Math.min(endIndex, paragraphs.length));
   let from = stop;
   let total = 0;
   while (from > 0) {
@@ -44,32 +44,32 @@ export function precedingWithin(
 }
 
 /**
- * Splits the episode into units of whole paragraphs, in order. A unit takes
+ * Splits the episode into batches of whole paragraphs, in order. A batch takes
  * paragraphs while its total length is below the batch budget, and the
- * paragraph that reaches or crosses it is included, so a unit is at most one
- * paragraph over (TR-13). Each unit carries the context before it, selected by
- * `precedingWithin`; the first unit has none, since nothing precedes it.
+ * paragraph that reaches or crosses it is included, so a batch is at most one
+ * paragraph over (TR-13). Each batch carries the context before it, selected by
+ * `contextBefore`; the first batch has none, since nothing precedes it.
  * @throws {RangeError} when a budget is not a positive integer.
  */
-export function batchUnits(
+export function splitBatches(
   paragraphs: Paragraph[],
   batchBudget = BATCH_BUDGET,
   contextBudget = CONTEXT_BUDGET,
-): TranslationUnit[] {
+): TranslationBatch[] {
   if (!Number.isInteger(batchBudget) || batchBudget < 1) {
     throw new RangeError('batch budget must be a positive integer');
   }
   if (!Number.isInteger(contextBudget) || contextBudget < 1) {
     throw new RangeError('context budget must be a positive integer');
   }
-  const units: TranslationUnit[] = [];
+  const batches: TranslationBatch[] = [];
   let start = 0;
   let total = 0;
   for (const [index, paragraph] of paragraphs.entries()) {
     if (index > start && total >= batchBudget) {
-      units.push({
+      batches.push({
         paragraphs: paragraphs.slice(start, index),
-        context: precedingWithin(paragraphs, start, contextBudget),
+        context: contextBefore(paragraphs, start, contextBudget),
       });
       start = index;
       total = 0;
@@ -77,10 +77,10 @@ export function batchUnits(
     total += paragraphLength(paragraph);
   }
   if (start < paragraphs.length) {
-    units.push({
+    batches.push({
       paragraphs: paragraphs.slice(start),
-      context: precedingWithin(paragraphs, start, contextBudget),
+      context: contextBefore(paragraphs, start, contextBudget),
     });
   }
-  return units;
+  return batches;
 }

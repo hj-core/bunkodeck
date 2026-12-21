@@ -126,7 +126,7 @@ export function buildPrompt({ catalog, context, paragraphs }: BuildPromptInput):
 export function followUpMissing(
   request: ProviderRequest,
   reply: ProviderReply,
-  missing: string[],
+  missingIds: string[],
 ): ProviderRequest {
   return {
     ...request,
@@ -135,7 +135,7 @@ export function followUpMissing(
       { role: 'assistant', content: JSON.stringify(reply) },
       {
         role: 'user',
-        content: `These paragraph IDs are missing from your reply: ${missing.join(', ')}. Translate only them and return the same JSON shape.`,
+        content: `These paragraph IDs are missing from your reply: ${missingIds.join(', ')}. Translate only them and return the same JSON shape.`,
       },
     ],
   };

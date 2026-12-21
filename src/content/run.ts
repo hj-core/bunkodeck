@@ -12,7 +12,7 @@ import {
   type TranslationErrorCode,
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { batchUnits, precedingWithin, type TranslationUnit } from '@/pipeline/batch';
+import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
 import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import {
   decideCheckpointResume,
@@ -171,13 +171,13 @@ async function translateBatchWithFollowUp(
     }
     translations.push(...reply.translations);
     const validated = validateReply(batch, { translations });
-    if (validated.missing.length === 0) {
+    if (validated.missingIds.length === 0) {
       return { kind: 'ok', translations };
     }
     current = followUpMissing(
       { model: model.model, messages: current },
       { translations: reply.translations },
-      validated.missing,
+      validated.missingIds,
     ).messages;
   }
   return { kind: 'ok', translations };
@@ -196,7 +196,10 @@ async function storedDecision(
   sourceFingerprint: string,
 ): Promise<StoredTranslationDecision> {
   const record = await episodes.readTranslation(key);
-  return decideStoredTranslation({ record, sourceFingerprint });
+  return decideStoredTranslation({
+    storedTranslation: record,
+    currentSourceFingerprint: sourceFingerprint,
+  });
 }
 
 /** Shows a stored translation and its stale hint, if there is one. */
@@ -204,11 +207,11 @@ function showStored(view: RunView, decision: StoredTranslationDecision): void {
   if (decision.kind === 'miss') {
     return;
   }
-  for (const translation of decision.record.paragraphs) {
+  for (const translation of decision.storedTranslation.paragraphs) {
     view.showParagraph(translation);
   }
   if (decision.stale) {
-    view.showStale(decision.record);
+    view.showStale(decision.storedTranslation);
   }
 }
 
@@ -243,7 +246,7 @@ async function resumeFromCheckpoint(
   const resumedCheckpoint = decideCheckpointResume({
     checkpoint,
     activeModel: model,
-    sourceFingerprint,
+    currentSourceFingerprint: sourceFingerprint,
   });
   const translated = new Map<string, TranslatedParagraph>();
   for (const translation of resumedCheckpoint?.paragraphs ?? []) {
@@ -295,19 +298,19 @@ function reportFailure(
 async function runBatch(
   deps: RunDeps,
   state: EpisodeRun,
-  unit: TranslationUnit,
+  batch: TranslationBatch,
   requestId: string,
 ): Promise<BatchControl> {
   const prompt = buildPrompt({
     catalog: state.catalog,
-    context: unit.context,
-    paragraphs: unit.paragraphs,
+    context: batch.context,
+    paragraphs: batch.paragraphs,
   });
-  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, unit.paragraphs, [
+  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch.paragraphs, [
     { role: 'user', content: prompt },
   ]);
   if (outcome.kind !== 'ok') {
-    return reportFailure(outcome, unit.paragraphs, deps.view);
+    return reportFailure(outcome, batch.paragraphs, deps.view);
   }
   for (const translation of outcome.translations) {
     state.translated.set(translation.id, translation);
@@ -377,20 +380,20 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.size, total);
   const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
-  const units = batchUnits(remaining);
+  const batches = splitBatches(remaining);
   const firstRemaining = episode.paragraphs.findIndex((paragraph) => !translated.has(paragraph.id));
-  const firstUnit = units[0];
-  if (firstUnit !== undefined && firstRemaining >= 0) {
-    units[0] = {
-      ...firstUnit,
-      context: precedingWithin(episode.paragraphs, firstRemaining),
+  const firstBatch = batches[0];
+  if (firstBatch !== undefined && firstRemaining >= 0) {
+    batches[0] = {
+      ...firstBatch,
+      context: contextBefore(episode.paragraphs, firstRemaining),
     };
   }
-  for (const [index, unit] of units.entries()) {
+  for (const [index, batch] of batches.entries()) {
     if (isAborted(deps.signal)) {
       return;
     }
-    if ((await runBatch(deps, state, unit, `${episode.episodeId}:${index}`)) === 'stop') {
+    if ((await runBatch(deps, state, batch, `${episode.episodeId}:${index}`)) === 'stop') {
       return;
     }
   }

@@ -7,7 +7,7 @@ import {
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
 import { isRecordKeyPart, StorageError } from '@/domain/storage';
-import { catalogRecordKey, catalogRecordPrefix } from '@/pipeline/record-key';
+import { CATALOG_RECORD_PREFIX, catalogRecordKey } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { issueText, readRecord } from './record';
 import { CatalogSchema } from './schemas';
@@ -149,8 +149,7 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
       return values[key];
     },
     async list() {
-      const prefix = catalogRecordPrefix();
-      const keys = (await area.keys()).filter((key) => key.startsWith(prefix));
+      const keys = (await area.keys()).filter((key) => key.startsWith(CATALOG_RECORD_PREFIX));
       const values = await area.get(keys);
       return keys.flatMap((key) => {
         const value = values[key];

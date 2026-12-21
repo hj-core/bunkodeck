@@ -1,4 +1,3 @@
-import type { ProviderId } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 
 /**
@@ -26,15 +25,4 @@ export function episodeRecordKey({ kind, site, workId, episodeId }: EpisodeRecor
 /** The storage-key prefix of one record kind. */
 export function episodeRecordPrefix(kind: EpisodeRecordKind): string {
   return `${kind}:`;
-}
-
-/** The provider fields that a checkpoint must match. */
-export interface ProviderModel {
-  provider: ProviderId;
-  model: string;
-}
-
-/** Returns whether two records use the same provider and model. */
-export function matchesProviderModel(left: ProviderModel, right: ProviderModel): boolean {
-  return left.provider === right.provider && left.model === right.model;
 }

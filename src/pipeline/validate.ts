@@ -6,7 +6,7 @@ export interface ValidatedReply {
   /** The accepted translations, in request order. */
   translations: TranslatedParagraph[];
   /** The requested IDs without an accepted translation. */
-  missing: string[];
+  missingIds: string[];
 }
 
 /** Returns whether the source of a paragraph has no text. */
@@ -20,7 +20,10 @@ function hasNoText(paragraph: Paragraph): boolean {
  * first entry, and an empty text is missing unless the source has no text
  * (TR-16).
  */
-export function validateReply(requested: Paragraph[], reply: ProviderReply): ValidatedReply {
+export function validateReply(
+  requestedParagraphs: Paragraph[],
+  reply: ProviderReply,
+): ValidatedReply {
   const byId = new Map<string, TranslatedParagraph>();
   for (const translation of reply.translations) {
     if (!byId.has(translation.id)) {
@@ -28,14 +31,14 @@ export function validateReply(requested: Paragraph[], reply: ProviderReply): Val
     }
   }
   const translations: TranslatedParagraph[] = [];
-  const missing: string[] = [];
-  for (const paragraph of requested) {
+  const missingIds: string[] = [];
+  for (const paragraph of requestedParagraphs) {
     const translation = byId.get(paragraph.id);
     if (translation === undefined || (translation.text === '' && !hasNoText(paragraph))) {
-      missing.push(paragraph.id);
+      missingIds.push(paragraph.id);
     } else {
       translations.push(translation);
     }
   }
-  return { translations, missing };
+  return { translations, missingIds };
 }

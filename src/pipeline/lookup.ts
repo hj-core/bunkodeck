@@ -1,17 +1,16 @@
-import type { ModelChoice } from '@/domain/provider';
+import { type ModelChoice, matchesModelChoice } from '@/domain/provider';
 import type { Checkpoint, StoredTranslation } from '@/domain/translation';
-import { matchesProviderModel } from './episode-record-key';
 
 /** The result of deciding on a stored translation for an episode. */
 export type StoredTranslationDecision =
   | { kind: 'miss' }
-  | { kind: 'hit'; record: StoredTranslation; stale: boolean };
+  | { kind: 'hit'; storedTranslation: StoredTranslation; stale: boolean };
 
 /** The stored record and the page's source fingerprint of one decision. */
 export interface StoredTranslationDecisionInput {
-  record: StoredTranslation | null;
+  storedTranslation: StoredTranslation | null;
   /** The fingerprint of the page now open, or null when it is unknown. */
-  sourceFingerprint: string | null;
+  currentSourceFingerprint: string | null;
 }
 
 /**
@@ -20,17 +19,17 @@ export interface StoredTranslationDecisionInput {
  * fingerprint on either side is not stale (TR-28).
  */
 export function decideStoredTranslation({
-  record,
-  sourceFingerprint,
+  storedTranslation,
+  currentSourceFingerprint,
 }: StoredTranslationDecisionInput): StoredTranslationDecision {
-  if (record === null) {
+  if (storedTranslation === null) {
     return { kind: 'miss' };
   }
   const stale =
-    record.sourceFingerprint !== null &&
-    sourceFingerprint !== null &&
-    record.sourceFingerprint !== sourceFingerprint;
-  return { kind: 'hit', record, stale };
+    storedTranslation.sourceFingerprint !== null &&
+    currentSourceFingerprint !== null &&
+    storedTranslation.sourceFingerprint !== currentSourceFingerprint;
+  return { kind: 'hit', storedTranslation, stale };
 }
 
 /** The checkpoint, the active model and the page's source fingerprint of one decision. */
@@ -38,7 +37,7 @@ export interface CheckpointResumeDecisionInput {
   checkpoint: Checkpoint | null;
   activeModel: ModelChoice | null;
   /** The fingerprint of the page now open, or null when it is unknown. */
-  sourceFingerprint: string | null;
+  currentSourceFingerprint: string | null;
 }
 
 /**
@@ -50,18 +49,18 @@ export interface CheckpointResumeDecisionInput {
 export function decideCheckpointResume({
   checkpoint,
   activeModel,
-  sourceFingerprint,
+  currentSourceFingerprint,
 }: CheckpointResumeDecisionInput): Checkpoint | null {
   if (checkpoint === null || activeModel === null) {
     return null;
   }
-  if (!matchesProviderModel(checkpoint.translatedBy, activeModel)) {
+  if (!matchesModelChoice(checkpoint.translatedBy, activeModel)) {
     return null;
   }
-  if (checkpoint.sourceFingerprint === null || sourceFingerprint === null) {
+  if (checkpoint.sourceFingerprint === null || currentSourceFingerprint === null) {
     return null;
   }
-  if (checkpoint.sourceFingerprint !== sourceFingerprint) {
+  if (checkpoint.sourceFingerprint !== currentSourceFingerprint) {
     return null;
   }
   return checkpoint;

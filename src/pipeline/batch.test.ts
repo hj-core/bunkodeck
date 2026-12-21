@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Paragraph } from '@/domain/translation';
-import { batchUnits, precedingWithin } from './batch';
+import { contextBefore, splitBatches } from './batch';
 
 /** Builds one text paragraph. */
 function text(id: string, content: string): Paragraph {
@@ -32,11 +32,11 @@ const batchCases: Array<[string, Paragraph[], number | undefined, number[]]> = [
 // TR-13: a unit takes whole paragraphs while its total is below the budget, the
 // crossing paragraph included, so it is at most one paragraph over.
 test.each(batchCases)(
-  'TestBatchUnits_%s_Batched_SplitsInOrder',
+  'TestSplitBatches_%s_Batched_SplitsInOrder',
   (_case, episode, budget, expected) => {
-    const units = budget === undefined ? batchUnits(episode) : batchUnits(episode, budget);
-    expect(units.map((unit) => unit.paragraphs.length)).toEqual(expected);
-    expect(units.flatMap((unit) => unit.paragraphs)).toEqual(episode);
+    const batches = budget === undefined ? splitBatches(episode) : splitBatches(episode, budget);
+    expect(batches.map((batch) => batch.paragraphs.length)).toEqual(expected);
+    expect(batches.flatMap((batch) => batch.paragraphs)).toEqual(episode);
   },
 );
 
@@ -49,32 +49,32 @@ const invalidBudgets: Array<[string, number]> = [
 ];
 
 // TR-13: a budget that is not a positive integer is a programming error.
-test.each(invalidBudgets)('TestBatchUnits_%sBatchBudget_Batched_Throws', (_case, budget) => {
-  expect(() => batchUnits(paragraphs(1), budget)).toThrow(RangeError);
+test.each(invalidBudgets)('TestSplitBatches_%sBatchBudget_Batched_Throws', (_case, budget) => {
+  expect(() => splitBatches(paragraphs(1), budget)).toThrow(RangeError);
 });
 
 // TR-13: the context budget is validated the same way.
-test('TestBatchUnits_InvalidContextBudget_Batched_Throws', () => {
-  expect(() => batchUnits(paragraphs(1), 10, 0)).toThrow(RangeError);
+test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
+  expect(() => splitBatches(paragraphs(1), 10, 0)).toThrow(RangeError);
 });
 
-// TR-11, TR-13: a divider is an ordinary paragraph and stays in its unit.
-test('TestBatchUnits_Divider_Present_BatchedWithItsNeighbours', () => {
+// TR-11, TR-13: a divider is an ordinary paragraph and stays in its batch.
+test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   const episode = [text('202:0', '前'), text('202:1', '＊＊＊'), text('202:2', '後')];
-  expect(batchUnits(episode, 4).map((unit) => unit.paragraphs)).toEqual([
+  expect(splitBatches(episode, 4).map((batch) => batch.paragraphs)).toEqual([
     [episode[0], episode[1]],
     [episode[2]],
   ]);
 });
 
-// TR-13: a unit's context is the paragraphs before its first paragraph within
-// the budget, and the first unit has none.
-test('TestBatchUnits_SecondUnit_Context_HasPrecedingIDs', () => {
+// TR-13: a batch's context is the paragraphs before its first paragraph within
+// the budget, and the first batch has none.
+test('TestSplitBatches_SecondBatch_Context_HasPrecedingIDs', () => {
   const source = paragraphs(7, 100);
-  const units = batchUnits(source, 250, 250);
-  expect(units.map((unit) => unit.paragraphs.length)).toEqual([3, 3, 1]);
-  expect(units[0]?.context).toEqual([]);
-  expect(units[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
+  const batches = splitBatches(source, 250, 250);
+  expect(batches.map((batch) => batch.paragraphs.length)).toEqual([3, 3, 1]);
+  expect(batches[0]?.context).toEqual([]);
+  expect(batches[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
 });
 
 const contextCases: Array<[string, number, number | undefined, string[]]> = [
@@ -87,24 +87,26 @@ const contextCases: Array<[string, number, number | undefined, string[]]> = [
 
 // TR-13: the preceding whole paragraphs within the budget, in document order.
 test.each(contextCases)(
-  'TestPrecedingWithin_%s_Selected_PrecedingIDs',
-  (_case, end, budget, expected) => {
+  'TestContextBefore_%s_Selected_PrecedingIDs',
+  (_case, endIndex, budget, expected) => {
     const source = paragraphs(10, 100);
     const selected =
-      budget === undefined ? precedingWithin(source, end) : precedingWithin(source, end, budget);
+      budget === undefined
+        ? contextBefore(source, endIndex)
+        : contextBefore(source, endIndex, budget);
     expect(selected.map((paragraph) => paragraph.id)).toEqual(expected);
   },
 );
 
 // TR-13: a paragraph that does not fit ends the selection; an older one is not taken instead.
-test('TestPrecedingWithin_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
+test('TestContextBefore_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
   const source = [
     text('202:0', 'あ'.repeat(10)),
     text('202:1', 'あ'.repeat(500)),
     text('202:2', 'あ'.repeat(10)),
     text('202:3', 'あ'.repeat(10)),
   ];
-  expect(precedingWithin(source, source.length).map((paragraph) => paragraph.id)).toEqual([
+  expect(contextBefore(source, source.length).map((paragraph) => paragraph.id)).toEqual([
     '202:2',
     '202:3',
   ]);

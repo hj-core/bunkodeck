@@ -15,11 +15,9 @@ export function keyHintRecordKey(provider: ProviderId): string {
 }
 
 /** The storage-key prefix of catalog records. */
-export function catalogRecordPrefix(): string {
-  return 'catalog:';
-}
+export const CATALOG_RECORD_PREFIX = 'catalog:';
 
 /** Derives the storage key of one novel's catalog. */
 export function catalogRecordKey(site: SiteId, workId: string): string {
-  return `${catalogRecordPrefix()}${site}:${workId}`;
+  return `${CATALOG_RECORD_PREFIX}${site}:${workId}`;
 }

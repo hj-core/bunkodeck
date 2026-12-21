@@ -220,8 +220,8 @@ export function createSession({
     });
     const record = await stores.episodes.readTranslation(key);
     const decision = decideStoredTranslation({
-      record,
-      sourceFingerprint: sourceFingerprint(episode),
+      storedTranslation: record,
+      currentSourceFingerprint: sourceFingerprint(episode),
     });
     hasStoredTranslation = decision.kind === 'hit';
     progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import {
   apiKeyRecordKey,
+  CATALOG_RECORD_PREFIX,
   catalogRecordKey,
-  catalogRecordPrefix,
   keyHintRecordKey,
   SETTINGS_KEY,
 } from './record-key';
@@ -23,8 +23,8 @@ test('TestKeyHintRecordKey_Provider_Computed_Prefixed', () => {
 });
 
 // TR-22: the catalog prefix is the literal the key is built from.
-test('TestCatalogRecordPrefix_NoInput_Computed_Prefix', () => {
-  expect(catalogRecordPrefix()).toBe('catalog:');
+test('TestCatalogRecordPrefix_NoInput_Read_Prefix', () => {
+  expect(CATALOG_RECORD_PREFIX).toBe('catalog:');
 });
 
 // TR-22: a catalog is stored under its site and work ID.

@@ -32,23 +32,23 @@ function retryDelayMs(attempt: number, error: unknown): number {
 async function runAttempt<T>(
   attempt: (signal: AbortSignal) => Promise<T>,
   timeoutMs: number,
-  external: AbortSignal | undefined,
+  externalSignal: AbortSignal | undefined,
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => {
     controller.abort(new DOMException('attempt timed out', 'TimeoutError'));
   }, timeoutMs);
-  const onAbort = () => controller.abort(external?.reason);
-  if (external?.aborted === true) {
+  const onAbort = () => controller.abort(externalSignal?.reason);
+  if (externalSignal?.aborted === true) {
     onAbort();
   } else {
-    external?.addEventListener('abort', onAbort, { once: true });
+    externalSignal?.addEventListener('abort', onAbort, { once: true });
   }
   try {
     return await attempt(controller.signal);
   } finally {
     clearTimeout(timeout);
-    external?.removeEventListener('abort', onAbort);
+    externalSignal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -62,19 +62,19 @@ export async function withRetry<T>(
   { attempts = 3, sleep, timeoutMs = 60_000, signal }: RetryOptions,
 ): Promise<T> {
   const canceled = () => signal?.aborted === true;
-  let index = 1;
+  let attemptNumber = 1;
   for (;;) {
     try {
       return await runAttempt(attempt, timeoutMs, signal);
     } catch (error) {
-      if (canceled() || index >= attempts || !isRetryable(error)) {
+      if (canceled() || attemptNumber >= attempts || !isRetryable(error)) {
         throw error;
       }
-      await sleep(retryDelayMs(index, error));
+      await sleep(retryDelayMs(attemptNumber, error));
       if (canceled()) {
         throw error;
       }
-      index += 1;
+      attemptNumber += 1;
     }
   }
 }
