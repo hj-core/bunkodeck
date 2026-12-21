@@ -25,7 +25,7 @@
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { runIgnoringFailure } from '@/ui/options-state';
+  import { runReporting } from '@/ui/options-state';
   import { failureMessage } from '@/ui/storage-section';
 
   interface Props {
@@ -257,6 +257,10 @@
 
   function moveTerm(index: number, move: MoveDirection): void {
     if (draft !== null) {
+      const target = index + move;
+      if (target < 0 || target >= draft.terms.length) {
+        return;
+      }
       // A structural change shifts the issue paths, so every mark is cleared (TR-46, TR-51).
       issues = [];
       message = null;
@@ -281,69 +285,103 @@
   }}
 >
   <h2 id="catalog-editor">{copy.catalog}</h2>
+  {#if editorTarget !== null}
+    <p class="hint">{editorTarget.site} / {editorTarget.workId}</p>
+  {/if}
   {#if message !== null}
-    <p class="error" role="alert">{message}</p>
+    <p id="catalog-message" class="error" role="alert">{message}</p>
   {/if}
 
   {#if discardOnly}
     <!-- The discard-only editor holds no draft fields. -->
   {:else if draft !== null}
-    <input
-      aria-label={copy.catalog}
-      aria-invalid={hasIssue('name')}
-      class:invalid={hasIssue('name')}
-      required
-      value={draft.name}
-      oninput={(event) => editName((event.currentTarget as HTMLInputElement).value)}
-    />
+    <label class="field">
+      {copy.catalogName}
+      <input
+        aria-label={copy.catalogName}
+        aria-invalid={hasIssue('name') || draft.name.trim() === ''}
+        aria-describedby={message === null ? undefined : 'catalog-message'}
+        class:invalid={hasIssue('name') || draft.name.trim() === ''}
+        required
+        value={draft.name}
+        oninput={(event) => editName((event.currentTarget as HTMLInputElement).value)}
+      />
+    </label>
 
-    <textarea
-      aria-label={copy.style}
-      aria-invalid={hasIssue('style')}
-      class:invalid={hasIssue('style')}
-      rows={6}
-      value={draft.style ?? ''}
-      oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
+    <label class="field">
+      {copy.style}
+      <textarea
+        aria-label={copy.style}
+        aria-invalid={hasIssue('style')}
+        aria-describedby={message === null ? undefined : 'catalog-message'}
+        class:invalid={hasIssue('style')}
+        rows={6}
+        value={draft.style ?? ''}
+        oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}
+      ></textarea>
+    </label>
     {#if isCatalogStyleBlank(draft.style)}
       <p class="hint" role="status">{copy.inheritDefaultStyle}</p>
     {/if}
 
     <div class="scroll">
+      <div class="row head">
+        <span>{copy.sourceTerm}</span>
+        <span>{copy.targetTerm}</span>
+      </div>
       {#each draft.terms as pair, index}
         <div class="row">
           <input
-            aria-label={copy.catalog}
-            aria-invalid={hasIssue(`terms.${index}.0`)}
-            class:invalid={hasIssue(`terms.${index}.0`)}
+            aria-label={`${copy.sourceTerm} ${index + 1}`}
+            aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
+            aria-describedby={message === null ? undefined : 'catalog-message'}
+            class:invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
             required
             value={pair[0]}
             oninput={(event) =>
               editTerm(index, 'source', (event.currentTarget as HTMLInputElement).value)}
           />
           <input
-            aria-label={copy.catalog}
-            aria-invalid={hasIssue(`terms.${index}.1`)}
-            class:invalid={hasIssue(`terms.${index}.1`)}
+            aria-label={`${copy.targetTerm} ${index + 1}`}
+            aria-invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
+            aria-describedby={message === null ? undefined : 'catalog-message'}
+            class:invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
             required
             value={pair[1]}
             oninput={(event) =>
               editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
           />
-          <button aria-label={copy.moveUp} onclick={() => moveTerm(index, -1)}>↑</button>
-          <button aria-label={copy.moveDown} onclick={() => moveTerm(index, 1)}>↓</button>
+          <button
+            aria-label={copy.moveUp}
+            disabled={index === 0}
+            onclick={() => moveTerm(index, -1)}
+          >
+            ↑
+          </button>
+          <button
+            aria-label={copy.moveDown}
+            disabled={index === draft.terms.length - 1}
+            onclick={() => moveTerm(index, 1)}
+          >
+            ↓
+          </button>
           <button aria-label={copy.delete} onclick={() => removeTerm(index)}>✕</button>
         </div>
       {/each}
     </div>
+    <div class="row head">
+      <span>{copy.sourceTerm}</span>
+      <span>{copy.targetTerm}</span>
+    </div>
     <div class="row">
       <input
-        aria-label={copy.catalog}
+        aria-label={copy.sourceTerm}
         required
         value={newTerm[0]}
         oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
       />
       <input
-        aria-label={copy.catalog}
+        aria-label={copy.targetTerm}
         required
         value={newTerm[1]}
         oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
@@ -353,25 +391,32 @@
       </button>
     </div>
 
-    <textarea
-      aria-label={copy.notes}
-      aria-invalid={hasIssue('notes')}
-      class:invalid={hasIssue('notes')}
-      rows={4}
-      value={draft.notes ?? ''}
-      oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
+    <label class="field">
+      {copy.notes}
+      <textarea
+        aria-label={copy.notes}
+        aria-invalid={hasIssue('notes')}
+        aria-describedby={message === null ? undefined : 'catalog-message'}
+        class:invalid={hasIssue('notes')}
+        rows={4}
+        value={draft.notes ?? ''}
+        oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}
+      ></textarea>
+    </label>
   {/if}
 
   <footer>
     <div>
       {#if discardOnly || replacesStoredCatalog}
         {#if discardOnly}
-          <button onclick={() => void runIgnoringFailure(exportCatalogRaw)}>
+          <button onclick={() => void runReporting(exportCatalogRaw, (text) => (message = text))}>
             {copy.exportCatalog}
           </button>
         {/if}
         {#if needConfirmDelete}
-          <button onclick={() => void runIgnoringFailure(removeDraft)}>{copy.delete}</button>
+          <button onclick={() => void runReporting(removeDraft, (text) => (message = text))}>
+            {copy.delete}
+          </button>
           <button onclick={() => (needConfirmDelete = false)}>{copy.cancel}</button>
         {:else}
           <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
@@ -379,9 +424,14 @@
       {/if}
     </div>
     <div>
-      <button onclick={closeEditor}>{copy.cancel}</button>
+      {#if !needConfirmDelete}
+        <button onclick={closeEditor}>{copy.cancel}</button>
+      {/if}
       {#if !discardOnly}
-        <button onclick={() => void runIgnoringFailure(saveDraft)} disabled={!isDraftValid()}>
+        <button
+          onclick={() => void runReporting(saveDraft, (text) => (message = text))}
+          disabled={!isDraftValid()}
+        >
           {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
         </button>
       {/if}
@@ -425,6 +475,19 @@
 
   .hint {
     color: var(--bd-muted);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--bd-space-xs);
+  }
+
+  .head {
+    padding-inline: var(--bd-space-sm);
+  }
+
+  .head span {
+    flex: 1;
   }
 
   .error {

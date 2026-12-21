@@ -8,7 +8,6 @@ import {
   modelKey,
   modelOptions,
   parseModelKey,
-  runIgnoringFailure,
   runReporting,
   trimmedKey,
 } from './options-state';
@@ -75,20 +74,6 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
     ...groups,
     { provider: 'opencode-zen', models: ['g1'] },
   ]);
-});
-
-// TR-32: a failed request settles without a rejection.
-test('TestRunIgnoringFailure_FailedAction_Read_Settled', async () => {
-  let ran = 0;
-  await runIgnoringFailure(async () => {
-    ran += 1;
-  });
-  await expect(
-    runIgnoringFailure(async () => {
-      throw new Error('failed');
-    }),
-  ).resolves.toBeUndefined();
-  expect(ran).toBe(1);
 });
 
 // D-5: a failed action reports its message and settles.

@@ -12,7 +12,7 @@
   import CatalogEditor from '@/ui/CatalogEditor.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { runIgnoringFailure } from '@/ui/options-state';
+  import { runReporting } from '@/ui/options-state';
   import { failureMessage } from '@/ui/storage-section';
 
   interface Props {
@@ -30,6 +30,7 @@
 
   let catalogs: Catalog[] = $state([]);
   let message: string | null = $state(null);
+  let listFailed = $state(false);
   let deletionTarget: Catalog | null = $state(null);
   let editorOpen = $state(false);
   let editor = $state<CatalogEditorHandle>();
@@ -39,10 +40,23 @@
     return left?.site === right.site && left.workId === right.workId;
   }
 
-  /** Reads the catalog list. */
+  /** Reads the catalog list, or reports why it cannot. */
   async function refreshList(): Promise<void> {
-    const reply = await send({ type: 'listCatalogs' });
-    catalogs = reply.type === 'catalogs' ? reply.catalogs : [];
+    try {
+      const reply = await send({ type: 'listCatalogs' });
+      if (reply.type === 'catalogs') {
+        catalogs = reply.catalogs;
+        listFailed = false;
+        return;
+      }
+      if (reply.type === 'storageError') {
+        listFailed = true;
+        message = failureMessage(reply.failure);
+      }
+    } catch {
+      listFailed = true;
+      message = copy.translationFailed;
+    }
   }
 
   /** Opens one work's catalog in the editor. */
@@ -92,10 +106,14 @@
   onMount(() => {
     void (async () => {
       await refreshList();
-      if (anchor !== null) {
-        await editWork(anchor.site, anchor.workId);
+      const target = anchor;
+      if (target !== null) {
+        await runReporting(
+          () => editWork(target.site, target.workId),
+          (text) => (message = text),
+        );
       }
-    })().catch(() => undefined);
+    })();
   });
 </script>
 
@@ -107,14 +125,22 @@
         <span class="name">{catalog.name}</span>
         <button
           aria-label={copy.edit}
-          onclick={() => void runIgnoringFailure(() => editWork(catalog.site, catalog.workId))}
+          onclick={() =>
+            void runReporting(
+              () => editWork(catalog.site, catalog.workId),
+              (text) => (message = text),
+            )}
         >
           {copy.edit}
         </button>
         <button onclick={() => exportCatalog(catalog)}>{copy.exportCatalog}</button>
         {#if isSameWork(deletionTarget, catalog)}
           <button
-            onclick={() => void runIgnoringFailure(() => removeWork(catalog.site, catalog.workId))}
+            onclick={() =>
+              void runReporting(
+                () => removeWork(catalog.site, catalog.workId),
+                (text) => (message = text),
+              )}
           >
             {copy.delete}
           </button>
@@ -126,6 +152,9 @@
         {/if}
       </div>
     {/each}
+    {#if catalogs.length === 0 && !listFailed}
+      <p class="hint" role="status">{copy.noCatalogs}</p>
+    {/if}
   </div>
   {#if message !== null && !editorOpen}
     <p class="error" role="alert">{message}</p>
@@ -137,7 +166,10 @@
         type="file"
         accept="application/json,.json"
         onchange={(event) =>
-          void runIgnoringFailure(() => openSelected(event.currentTarget as HTMLInputElement))}
+          void runReporting(
+            () => openSelected(event.currentTarget as HTMLInputElement),
+            (text) => (message = text),
+          )}
       />
     </label>
   </div>
