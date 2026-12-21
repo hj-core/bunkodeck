@@ -164,6 +164,7 @@ test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
   );
   await runEpisode(episode, harness.runDeps);
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  expect(harness.view.progressLog).toEqual(['2/2']);
   expect(harness.requests).toEqual([]);
 });
 
@@ -420,6 +421,16 @@ test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
     injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view }),
   ).resolves.toEqual({ kind: 'miss' });
   expect(harness.view.shown).toEqual([]);
+});
+
+// FR-TRANS-04: a stored hit reports its injected count.
+test('TestInjectStored_StoredHit_Reported_Progress', async () => {
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation(['202:0'], sourceFingerprint(episode)),
+  );
+  await injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view });
+  expect(harness.view.progressLog).toEqual(['1/2']);
 });
 
 // TR-14: the stored catalog is in the prompt.

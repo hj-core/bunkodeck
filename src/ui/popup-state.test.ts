@@ -6,8 +6,10 @@ import {
   hintOf,
   popupState,
   progressText,
+  refusalText,
   startLabel,
   storageHint,
+  unreachableText,
 } from './popup-state';
 
 const idle: SessionState = {
@@ -87,6 +89,18 @@ test.each(storageCases)('TestStorageHint_%s_Read_Line', (_case, storageError, ex
 // FR-TRANS-04: progress fills the count.
 test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');
+});
+
+// FR-ERR-02: a refused paragraph shows the summary line.
+test('TestRefusalText_Refused_Read_C28', () => {
+  expect(refusalText(idle)).toBeNull();
+  expect(refusalText({ ...idle, refusedParagraphIds: ['202:0'] })).toBe('此段無法翻譯。');
+});
+
+// FR-SITE-01: an unreachable script reports C-12 on a supported page and C-15 otherwise.
+test('TestUnreachableText_Page_Read_Message', () => {
+  expect(unreachableText(true)).toBe('翻譯失敗，請稍後再試。');
+  expect(unreachableText(false)).toBe('不支援此頁面。');
 });
 
 // FR-EXPORT-01: the controls follow hasStoredTranslation.

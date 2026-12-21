@@ -93,6 +93,9 @@ export async function injectStored(
   });
   const decision = await storedDecision(deps.episodes, key, sourceFingerprint);
   showStored(deps.view, decision);
+  if (decision.kind === 'hit') {
+    deps.view.showProgress(decision.storedTranslation.paragraphs.length, episode.paragraphs.length);
+  }
   return decision;
 }
 
@@ -168,6 +171,10 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     const decision = await storedDecision(deps.episodes, translationKey, sourceFingerprint);
     showStored(deps.view, decision);
     if (decision.kind === 'hit') {
+      deps.view.showProgress(
+        decision.storedTranslation.paragraphs.length,
+        episode.paragraphs.length,
+      );
       return;
     }
   }

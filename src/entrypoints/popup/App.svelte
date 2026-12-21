@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
+  import { findSiteAdapterEntry } from '@/adapters/registry';
   import type { ProviderId } from '@/domain/provider';
   import {
     type SessionReply,
@@ -19,10 +20,13 @@
     hintOf,
     popupState,
     progressText,
+    refusalText,
     startLabel,
     storageHint,
+    unreachableText,
     type PopupState,
   } from '@/ui/popup-state';
+  import { failureMessage } from '@/ui/storage-section';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let popup: PopupState = $state({ kind: 'unsupported' });
@@ -63,10 +67,16 @@
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
   }
 
-  /** Reads the models of one provider. */
+  /** Reads the models of one provider, or reports why it cannot. */
   async function readModels(provider: ProviderId): Promise<string[]> {
     const reply = await requestWorker({ type: 'listModels', provider });
-    return reply.type === 'models' ? reply.models : [];
+    if (reply.type === 'models') {
+      return reply.models;
+    }
+    if (reply.type === 'storageError') {
+      requestError = failureMessage(reply.failure);
+    }
+    return [];
   }
 
   /** The provider of a popup state's tab model, or null. */
@@ -90,6 +100,7 @@
       }
     } catch {
       if (selectedProvider === provider) {
+        requestError = copy.translationFailed;
         models = [];
         modelsProvider = provider;
       }
@@ -115,7 +126,10 @@
       const fallback = currentProvider;
       selectedProvider = fallback;
       if (fallback !== null && fallback !== modelsProvider) {
-        const list = await readModels(fallback).catch(() => []);
+        const list = await readModels(fallback).catch(() => {
+          requestError = copy.translationFailed;
+          return [];
+        });
         if (selectedProvider === fallback && list.length > 0) {
           models = list;
           modelsProvider = fallback;
@@ -136,6 +150,7 @@
     try {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id;
+      tabSupported = tab?.url !== undefined && findSiteAdapterEntry(tab.url) !== null;
       if (tabId === undefined) {
         popup = popupState(null);
         return;
@@ -156,6 +171,7 @@
           providersLoaded = true;
         } catch {
           providers = [];
+          requestError = copy.translationFailed;
         }
       }
       const session = popup.session;
@@ -178,15 +194,32 @@
 
   /** Sends one action and re-reads the state it changed. */
   async function applyAction(request: SessionRequest): Promise<void> {
-    await requestTab(request).catch(() => undefined);
+    requestError = null;
+    try {
+      const reply = await requestTab(request);
+      if (reply.type === 'storageError') {
+        requestError = failureMessage(reply.failure);
+      }
+    } catch {
+      requestError = copy.translationFailed;
+    }
     await refreshState();
   }
 
   let exportError = $state<string | null>(null);
+  let requestError = $state<string | null>(null);
+  let tabSupported = $state(false);
 
   /** Exports the stored translation and downloads it, or reports why it cannot. */
   async function exportEpisode(format: 'html' | 'markdown'): Promise<void> {
-    const reply = await requestTab({ type: 'exportEpisode', format }).catch(() => undefined);
+    exportError = null;
+    let reply: SessionReply | undefined;
+    try {
+      reply = await requestTab({ type: 'exportEpisode', format });
+    } catch {
+      exportError = copy.translationFailed;
+      return;
+    }
     const outcome = exportOutcome(reply);
     exportError = outcome.kind === 'error' ? outcome.message : null;
     if (outcome.kind === 'download') {
@@ -229,16 +262,27 @@
   {#if !loaded}
     <p class="muted" aria-hidden="true">…</p>
   {:else if popup.kind === 'unsupported'}
-    <p role="status">{copy.unsupportedPage}</p>
+    <p role="status">{unreachableText(tabSupported)}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else}
     {@const session = popup.session}
     <p role="status">{progressText(session)}</p>
     {#if storageHint(session) !== null}
-      <p role="alert">{storageHint(session)}</p>
+      <p class="error" role="alert">{storageHint(session)}</p>
     {/if}
     {#if hintOf(session) !== null}
-      <p role={session.error === null ? 'status' : 'alert'}>{hintOf(session)}</p>
+      <p
+        class={session.error === null ? 'muted' : 'error'}
+        role={session.error === null ? 'status' : 'alert'}
+      >
+        {hintOf(session)}
+      </p>
+    {/if}
+    {#if refusalText(session) !== null}
+      <p role="status">{refusalText(session)}</p>
+    {/if}
+    {#if requestError !== null}
+      <p class="error" role="alert">{requestError}</p>
     {/if}
     <div class="row">
       <button onclick={() => applyAction({ type: session.running ? 'stopRun' : 'startRun' })}>
@@ -246,7 +290,7 @@
       </button>
       <button onclick={() => applyAction({ type: 'refreshRun' })}>{copy.refresh}</button>
     </div>
-    <div class="row">
+    <div class="row" role="group" aria-label={copy.viewMode}>
       {#each VIEW_OPTIONS as [view, label]}
         <button
           aria-pressed={session.view === view}
@@ -264,14 +308,16 @@
         {copy.exportMarkdown}
       </button>
     </div>
-    <p>{copy.personalUse}</p>
+    {#if canExport(session)}
+      <p class="muted">{copy.personalUse}</p>
+    {/if}
     {#if exportError !== null}
-      <p role="alert">{exportError}</p>
+      <p class="error" role="alert">{exportError}</p>
     {/if}
     <label>
       {copy.provider}
       <select value={selectedProvider ?? ''} onchange={chooseProvider}>
-        <option value=""></option>
+        <option value="">{copy.unset}</option>
         {#each providers as provider}
           <option value={provider}>{provider}</option>
         {/each}
@@ -283,18 +329,19 @@
         value={session.activeModel === null ? '' : session.activeModel.model}
         disabled={selectedProvider === null || models.length === 0}
         onchange={(event) => {
-          if (selectedProvider === null) {
+          const model = (event.currentTarget as HTMLSelectElement).value;
+          if (selectedProvider === null || model === '') {
             return;
           }
           void applyAction({
             type: 'setModel',
-            model: {
-              provider: selectedProvider,
-              model: (event.currentTarget as HTMLSelectElement).value,
-            },
+            model: { provider: selectedProvider, model },
           });
         }}
       >
+        {#if session.activeModel === null}
+          <option value="">{copy.unset}</option>
+        {/if}
         {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
           <option value={session.activeModel.model}>{session.activeModel.model}</option>
         {/if}
@@ -303,9 +350,14 @@
         {/each}
       </select>
     </label>
-    <button onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
-      {session.catalogName ?? copy.createCatalog}
-    </button>
+    <div class="row">
+      <button onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
+        {session.catalogName === null ? copy.createCatalog : copy.catalog}
+      </button>
+      {#if session.catalogName !== null}
+        <span class="muted">{session.catalogName}</span>
+      {/if}
+    </div>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {/if}
 </main>

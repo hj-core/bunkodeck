@@ -55,6 +55,16 @@ export function progressText(session: SessionState): string {
   return fill(copy.progress, { done: session.done, total: session.total });
 }
 
+/** The refusal summary line, or null when no paragraph was refused (FR-ERR-02). */
+export function refusalText(session: SessionState): string | null {
+  return session.refusedParagraphIds.length === 0 ? null : copy.refused;
+}
+
+/** The popup message when the content script cannot be reached (FR-SITE-01). */
+export function unreachableText(supported: boolean): string {
+  return supported ? copy.translationFailed : copy.unsupportedPage;
+}
+
 /** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-01). */
 export function canExport(session: SessionState): boolean {
   return session.hasStoredTranslation;
