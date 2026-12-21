@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
-import type { TranslatedParagraph } from '@/domain/translation';
-import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
+import { TranslationError } from '@/domain/translation';
+import {
+  newMalformedReplyError,
+  readJsonBody,
+  readRetryAfterMs,
+  sendRequest,
+  throwForStatus,
+} from './http';
+import { parseReplyContent } from './reply';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The OpenCode Go provider profile. */
@@ -15,17 +22,6 @@ export const OPENCODE_ZEN_PROFILE: ProviderProfile = {
   id: 'opencode-zen',
   baseUrl: 'https://opencode.ai/inference',
 };
-
-/** One translated paragraph in the model's reply. */
-const ReplyParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({
-  id: z.string().min(1),
-  text: z.string(),
-});
-
-/** The JSON content of the model's reply. */
-const ReplyContentSchema: z.ZodType<ProviderReply> = z.object({
-  translations: z.array(ReplyParagraphSchema),
-});
 
 /** The parts of the chat-completion envelope the adapter reads. */
 interface ChatReply {
@@ -60,69 +56,6 @@ export interface OpenCodeProviderOptions {
   fetch: Fetch;
 }
 
-/** Reads a response body as JSON, or returns null when it is not JSON. */
-async function readJsonBody(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-/** Parses a JSON string, or returns null when it is not JSON. */
-function parseJsonText(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
-/** Returns the error of a malformed provider reply. */
-function malformedReply(): TranslationError {
-  return new TranslationError('provider', 'provider reply is malformed');
-}
-
-/**
- * Maps a failed HTTP status to the error code of TR-20. It assumes a non-ok
- * status, so a 3xx is classified as a provider error.
- */
-function codeForStatus(status: number): TranslationErrorCode {
-  switch (status) {
-    case 401:
-    case 403:
-      return 'invalid-key';
-    case 429:
-      return 'rate-limit';
-    default:
-      return status >= 400 && status < 500 ? 'bad-request' : 'provider';
-  }
-}
-
-/** Reads Retry-After (seconds or an HTTP date) as milliseconds, or undefined when invalid. */
-function readRetryAfterMs(response: Response): number | undefined {
-  const value = response.headers.get('retry-after');
-  if (value === null) {
-    return undefined;
-  }
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return Math.max(0, seconds * 1000);
-  }
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
-}
-
-/**
- * Throws the mapped error of a failed HTTP status, carrying the provider's
- * retry delay when one is given.
- */
-function throwForStatus(status: number, retryAfterMs?: number): never {
-  throw new TranslationError(codeForStatus(status), `provider request failed: ${status}`, {
-    retryAfterMs,
-  });
-}
-
 /** Builds the headers and body of one translation request. */
 function requestInit(apiKey: string, { model, messages }: ProviderRequest): RequestInit {
   return {
@@ -139,35 +72,15 @@ function requestInit(apiKey: string, { model, messages }: ProviderRequest): Requ
   };
 }
 
-/** Sends the request with its signal, classifying a failure per TR-20. */
-async function sendRequest(
-  fetch: Fetch,
-  url: string,
-  init: RequestInit,
-  signal?: AbortSignal,
-): Promise<Response> {
-  try {
-    return await fetch(url, { ...init, signal });
-  } catch (error) {
-    if (signal?.aborted === true) {
-      if (signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError') {
-        throw new TranslationError('timeout', 'provider request timed out');
-      }
-      throw error;
-    }
-    throw new TranslationError('provider', 'provider request failed');
-  }
-}
-
 /** Reads the translated paragraphs from a successful response. */
 async function readTranslations(response: Response): Promise<ProviderReply> {
   const reply = ChatReplySchema.safeParse(await readJsonBody(response));
   if (!reply.success) {
-    throw malformedReply();
+    throw newMalformedReplyError();
   }
   const choice = reply.data.choices[0];
   if (choice === undefined) {
-    throw malformedReply();
+    throw newMalformedReplyError();
   }
   if (choice.finish_reason === 'content_filter') {
     throw new TranslationError('refused', 'provider refused the reply');
@@ -175,11 +88,7 @@ async function readTranslations(response: Response): Promise<ProviderReply> {
   if (choice.message.content === null) {
     throw new TranslationError('provider', 'provider reply is empty');
   }
-  const content = ReplyContentSchema.safeParse(parseJsonText(choice.message.content));
-  if (!content.success) {
-    throw malformedReply();
-  }
-  return content.data;
+  return parseReplyContent(choice.message.content);
 }
 
 /**
@@ -196,7 +105,7 @@ async function listModels({ profile, apiKey, fetch }: OpenCodeProviderOptions): 
   }
   const body = ModelListResponseSchema.safeParse(await readJsonBody(response));
   if (!body.success) {
-    throw malformedReply();
+    throw newMalformedReplyError();
   }
   return body.data.data.map((model) => model.id);
 }
