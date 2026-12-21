@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { ParagraphPart } from '@/domain/translation';
+import { createPageBuilder } from './fixtures/page.fixture';
 import { kakuyomuAdapter, kakuyomuPage, parseEpisodeUrl } from './kakuyomu';
-import { createPageBuilder } from './page.fixture';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.

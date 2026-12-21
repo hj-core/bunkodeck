@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { EpisodeUrl } from '@/domain/translation';
+import { createPageBuilder } from './fixtures/page.fixture';
 import { narouAdapter, narouPage, parseEpisodeUrl } from './narou';
-import { createPageBuilder } from './page.fixture';
 
 const validUrl = 'https://ncode.syosetu.com/n1234ab/1/';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
