@@ -34,7 +34,7 @@ export interface ProviderGateway {
 }
 
 /** Finds the entry of one provider. */
-function entryFor(provider: ProviderId): ProviderEntry | undefined {
+function entryForProvider(provider: ProviderId): ProviderEntry | undefined {
   return PROVIDER_ENTRIES.find((entry) => entry.profile.id === provider);
 }
 
@@ -71,51 +71,65 @@ export function createProviderGateway({
 }: ProviderGatewayOptions): ProviderGateway {
   const controllers = new Map<string, AbortController>();
   const modelLists = new Map<ProviderId, Promise<string[]>>();
+
+  /** The cached model list of one provider, fetched once until it is cleared (TR-21). */
+  function cachedModelList(provider: ProviderId): Promise<string[]> {
+    const cached = modelLists.get(provider);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const entry = entryForProvider(provider);
+    if (entry === undefined) {
+      return Promise.resolve([]);
+    }
+    const request = (async () => {
+      const apiKey = await readApiKey(provider);
+      if (apiKey === null) {
+        return [];
+      }
+      return entry.createProvider({ apiKey, fetch }).listModels();
+    })();
+    modelLists.set(provider, request);
+    request.catch(() => {
+      if (modelLists.get(provider) === request) {
+        modelLists.delete(provider);
+      }
+    });
+    return request;
+  }
+
+  /** Translates one conversation through its entry, retried and abortable (TR-07, TR-18). */
+  async function translateThrough(
+    entry: ProviderEntry,
+    model: ModelChoice,
+    messages: ProviderMessage[],
+    signal: AbortSignal,
+  ): Promise<ProviderReply> {
+    const apiKey = await readApiKey(model.provider);
+    if (apiKey === null) {
+      throw new TranslationError('invalid-key', 'no API key saved');
+    }
+    const provider = entry.createProvider({ apiKey, fetch });
+    return withRetry(
+      (attemptSignal) =>
+        provider.translate({ model: model.model, messages, signal: attemptSignal }),
+      { sleep, signal },
+    );
+  }
+
   return {
     list: () => PROVIDER_ENTRIES.map((entry) => entry.profile),
-    listModels(provider) {
-      const cached = modelLists.get(provider);
-      if (cached !== undefined) {
-        return cached;
-      }
-      const entry = entryFor(provider);
-      if (entry === undefined) {
-        return Promise.resolve([]);
-      }
-      const request = (async () => {
-        const apiKey = await readApiKey(provider);
-        if (apiKey === null) {
-          return [];
-        }
-        return entry.createProvider({ apiKey, fetch }).listModels();
-      })();
-      modelLists.set(provider, request);
-      request.catch(() => {
-        if (modelLists.get(provider) === request) {
-          modelLists.delete(provider);
-        }
-      });
-      return request;
-    },
+    listModels: cachedModelList,
     clearModels(provider) {
       modelLists.delete(provider);
     },
     async translate({ requestId, model, messages }) {
       return withController(controllers, requestId, async (signal) => {
-        const entry = entryFor(model.provider);
+        const entry = entryForProvider(model.provider);
         if (entry === undefined) {
           throw new TranslationError('provider', 'provider not available');
         }
-        const apiKey = await readApiKey(model.provider);
-        if (apiKey === null) {
-          throw new TranslationError('invalid-key', 'no API key saved');
-        }
-        const provider = entry.createProvider({ apiKey, fetch });
-        return withRetry(
-          (attemptSignal) =>
-            provider.translate({ model: model.model, messages, signal: attemptSignal }),
-          { sleep, signal },
-        );
+        return translateThrough(entry, model, messages, signal);
       });
     },
     cancel(requestId) {
