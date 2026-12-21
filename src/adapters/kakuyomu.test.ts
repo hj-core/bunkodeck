@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
 import type { ParagraphPart } from '@/domain/translation';
-import { episodeBody, episodeParagraphs, kakuyomuAdapter, parseEpisodeUrl } from './kakuyomu';
+import { kakuyomuAdapter, kakuyomuPage, parseEpisodeUrl } from './kakuyomu';
+import { createPageBuilder } from './page.fixture';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
@@ -33,20 +33,11 @@ const matchCases: Array<[string, string, boolean]> = [
   ...rejected.map(([name, url]): [string, string, boolean] => [name, url, false]),
 ];
 
-/**
- * Builds a document with `html` at `url`. happy-dom implements the DOM
- * interface at runtime, but its TypeScript types are structurally narrower.
- */
-function pageAt(html: string, url = validUrl): Document {
-  const window = new Window({ url });
-  window.document.write(html);
-  window.document.close();
-  return window.document as unknown as Document;
-}
+const pageAt = createPageBuilder(validUrl);
 
 // TR-10: an episode URL is accepted with a trailing slash, a query or a fragment.
 test.each(accepted)('TestParseEpisodeUrl_%s_Parsed_Accepted', (_case, url) => {
-  expect(parseEpisodeUrl(url)).toEqual({ workId: '101', episodeId: '202' });
+  expect(parseEpisodeUrl(url)).toEqual({ site: 'kakuyomu', workId: '101', episodeId: '202' });
 });
 
 // TR-10: another host, port, path or ID is rejected.
@@ -168,23 +159,23 @@ test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, ht
 
 // TR-10: the episode body element is found by the adapter's selector.
 test('TestEpisodeBody_Fixture_Read_ReturnsBody', () => {
-  const body = episodeBody(pageAt(fixture));
+  const body = kakuyomuPage.readBodyElement(pageAt(fixture));
   expect(body?.querySelectorAll('p').length).toBeGreaterThan(0);
 });
 
 // TR-10: a page without the body reads null.
 test('TestEpisodeBody_EmptyDocument_Read_Null', () => {
-  expect(episodeBody(pageAt(''))).toBeNull();
+  expect(kakuyomuPage.readBodyElement(pageAt(''))).toBeNull();
 });
 
 // TR-10: the body paragraph elements are read in document order.
 test('TestEpisodeParagraphs_Fixture_Read_ReturnsParagraphs', () => {
-  const paragraphs = episodeParagraphs(pageAt(fixture));
+  const paragraphs = kakuyomuPage.readParagraphElements(pageAt(fixture));
   expect(paragraphs.length).toBeGreaterThan(0);
   expect(paragraphs[0]?.tagName).toBe('P');
 });
 
 // TR-10: a page without the body reads no paragraphs.
 test('TestEpisodeParagraphs_EmptyDocument_Read_Empty', () => {
-  expect(episodeParagraphs(pageAt(''))).toEqual([]);
+  expect(kakuyomuPage.readParagraphElements(pageAt(''))).toEqual([]);
 });

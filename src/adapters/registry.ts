@@ -1,14 +1,6 @@
 import type { SiteAdapter } from '@/domain/site';
-import {
-  kakuyomuAdapter,
-  episodeBody as kakuyomuBody,
-  episodeParagraphs as kakuyomuParagraphs,
-} from './kakuyomu';
-import {
-  narouAdapter,
-  episodeBody as narouBody,
-  episodeParagraphs as narouParagraphs,
-} from './narou';
+import { kakuyomuAdapter, kakuyomuPage } from './kakuyomu';
+import { narouAdapter, narouPage } from './narou';
 
 /** One supported site: its adapter and the page readers the content script needs. */
 export interface SiteAdapterEntry {
@@ -21,16 +13,8 @@ export interface SiteAdapterEntry {
 
 /** The supported sites, in support order. */
 export const SITE_ADAPTERS: readonly SiteAdapterEntry[] = [
-  {
-    adapter: kakuyomuAdapter,
-    readBodyElement: kakuyomuBody,
-    readParagraphElements: kakuyomuParagraphs,
-  },
-  {
-    adapter: narouAdapter,
-    readBodyElement: narouBody,
-    readParagraphElements: narouParagraphs,
-  },
+  { adapter: kakuyomuAdapter, ...kakuyomuPage },
+  { adapter: narouAdapter, ...narouPage },
 ];
 
 /** The entry of the first adapter that matches the URL, or null. */

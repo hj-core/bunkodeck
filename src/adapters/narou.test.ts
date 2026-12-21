@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { Window } from 'happy-dom';
 import { expect, test } from 'vitest';
-import type { EpisodeUrl } from './narou';
-import { episodeBody, episodeParagraphs, narouAdapter, parseEpisodeUrl } from './narou';
+import type { EpisodeUrl } from '@/domain/translation';
+import { narouAdapter, narouPage, parseEpisodeUrl } from './narou';
+import { createPageBuilder } from './page.fixture';
 
 const validUrl = 'https://ncode.syosetu.com/n1234ab/1/';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
 const fixture = readFileSync('src/adapters/fixtures/narou-episode-unit.html', 'utf8');
 const shortFixture = readFileSync('src/adapters/fixtures/narou-short-story-unit.html', 'utf8');
 
-const accepted: Array<[string, string, EpisodeUrl]> = [
+const accepted: Array<[string, string, Omit<EpisodeUrl, 'site'>]> = [
   ['Episode', validUrl, { workId: 'n1234ab', episodeId: '1' }],
   ['NoTrailingSlash', 'https://ncode.syosetu.com/n1234ab/1', { workId: 'n1234ab', episodeId: '1' }],
   ['Query', `${validUrl}?p=2`, { workId: 'n1234ab', episodeId: '1' }],
@@ -41,20 +41,11 @@ const matchCases: Array<[string, string, boolean]> = [
   ...rejected.map(([name, url]): [string, string, boolean] => [name, url, false]),
 ];
 
-/**
- * Builds a document with `html` at `url`. happy-dom implements the DOM
- * interface at runtime, but its TypeScript types are structurally narrower.
- */
-function pageAt(html: string, url = validUrl): Document {
-  const window = new Window({ url });
-  window.document.write(html);
-  window.document.close();
-  return window.document as unknown as Document;
-}
+const pageAt = createPageBuilder(validUrl);
 
 // TR-10: a Narou episode URL is accepted, on both hosts and for a short story.
 test.each(accepted)('TestParseEpisodeUrl_%s_Parsed_Accepted', (_case, url, ids) => {
-  expect(parseEpisodeUrl(url)).toEqual(ids);
+  expect(parseEpisodeUrl(url)).toEqual({ site: 'narou', ...ids });
 });
 
 // TR-10: another host, port, path or ID is rejected.
@@ -122,24 +113,24 @@ test('TestNarouAdapterParse_PaddedText_Loaded_Trimmed', () => {
 
 // TR-10: the episode body element is found by the adapter's selector.
 test('TestEpisodeBody_Fixture_Read_ReturnsBody', () => {
-  const body = episodeBody(pageAt(fixture));
+  const body = narouPage.readBodyElement(pageAt(fixture));
   expect(body?.querySelectorAll('p').length).toBeGreaterThan(0);
 });
 
 // TR-10: a work page without the novel body reads null.
 test('TestEpisodeBody_WorkPage_Read_Null', () => {
   const html = '<h1 class="p-novel__title">作品</h1>';
-  expect(episodeBody(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'))).toBeNull();
+  expect(narouPage.readBodyElement(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'))).toBeNull();
 });
 
 // TR-10: the body paragraph elements are read in document order.
 test('TestEpisodeParagraphs_Fixture_Read_ReturnsParagraphs', () => {
-  const paragraphs = episodeParagraphs(pageAt(fixture));
+  const paragraphs = narouPage.readParagraphElements(pageAt(fixture));
   expect(paragraphs).toHaveLength(6);
   expect(paragraphs[0]?.tagName).toBe('P');
 });
 
 // TR-10: a page without the body reads no paragraphs.
 test('TestEpisodeParagraphs_EmptyDocument_Read_Empty', () => {
-  expect(episodeParagraphs(pageAt(''))).toEqual([]);
+  expect(narouPage.readParagraphElements(pageAt(''))).toEqual([]);
 });

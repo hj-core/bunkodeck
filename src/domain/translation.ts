@@ -28,12 +28,16 @@ export interface Paragraph {
   parts: ParagraphPart[];
 }
 
-/** An episode read from a supported page. */
-export interface Episode {
+/** The identity of an episode from its URL: its site, work and episode IDs. */
+export interface EpisodeUrl {
   /** The site the episode was read from. */
   site: SiteId;
   workId: string;
   episodeId: string;
+}
+
+/** An episode read from a supported page. */
+export interface Episode extends EpisodeUrl {
   title: string;
   paragraphs: Paragraph[];
 }

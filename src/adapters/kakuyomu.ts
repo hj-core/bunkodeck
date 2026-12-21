@@ -1,30 +1,19 @@
 import type { SiteAdapter } from '@/domain/site';
-import type { Episode, Paragraph } from '@/domain/translation';
-import { readParagraphParts } from './paragraphs';
-
-/** The work and episode IDs of a Kakuyomu episode URL. */
-export interface EpisodeUrl {
-  workId: string;
-  episodeId: string;
-}
+import type { Episode, EpisodeUrl } from '@/domain/translation';
+import { createEpisodeReading, type EpisodeSelectors } from './reading';
 
 const EPISODE_PATH = /^\/works\/(\d+)\/episodes\/(\d+)\/?$/;
 
-const SELECTORS = {
+const SELECTORS: EpisodeSelectors = {
   title: ['.widget-episodeTitle', '.widget-episodeHeader h1'],
   body: '.widget-episodeBody',
   bodyParagraph: '.widget-episodeBody p',
-} as const;
+};
 
-/** The episode body element, or null when the page has none. */
-export function episodeBody(document: Document): HTMLElement | null {
-  return document.querySelector<HTMLElement>(SELECTORS.body);
-}
+const reading = createEpisodeReading(SELECTORS);
 
-/** The body paragraph elements, in document order. */
-export function episodeParagraphs(document: Document): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(SELECTORS.bodyParagraph)];
-}
+/** The page readers the content script needs. */
+export const kakuyomuPage = reading.page;
 
 /** Parses a Kakuyomu episode URL, or returns null when it is not one. */
 export function parseEpisodeUrl(url: string): EpisodeUrl | null {
@@ -43,30 +32,7 @@ export function parseEpisodeUrl(url: string): EpisodeUrl | null {
   if (workId === undefined || episodeId === undefined) {
     return null;
   }
-  return { workId, episodeId };
-}
-
-/** Reads the episode title, or an empty string. */
-function readTitle(document: Document): string {
-  for (const selector of SELECTORS.title) {
-    const title = document.querySelector(selector)?.textContent?.trim();
-    if (title !== undefined && title !== '') {
-      return title;
-    }
-  }
-  return '';
-}
-
-/** Reads the body paragraphs, keeping the document index. */
-function readParagraphs(document: Document, episodeId: string): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  document.querySelectorAll(SELECTORS.bodyParagraph).forEach((node, index) => {
-    paragraphs.push({
-      id: `${episodeId}:${index}`,
-      parts: readParagraphParts(node),
-    });
-  });
-  return paragraphs;
+  return { site: 'kakuyomu', workId, episodeId };
 }
 
 /** The Kakuyomu site adapter. */
@@ -80,10 +46,9 @@ export const kakuyomuAdapter: SiteAdapter = {
       throw new Error('not an episode URL');
     }
     const episode: Episode = {
-      site: 'kakuyomu',
       ...ids,
-      title: readTitle(document),
-      paragraphs: readParagraphs(document, ids.episodeId),
+      title: reading.readTitle(document),
+      paragraphs: reading.readParagraphs(document, ids.episodeId),
     };
     return episode;
   },

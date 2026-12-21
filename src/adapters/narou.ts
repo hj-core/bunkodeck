@@ -1,12 +1,6 @@
 import type { SiteAdapter } from '@/domain/site';
-import type { Episode, Paragraph } from '@/domain/translation';
-import { readParagraphParts } from './paragraphs';
-
-/** The work and episode IDs of a Narou URL. */
-export interface EpisodeUrl {
-  workId: string;
-  episodeId: string;
-}
+import type { Episode, EpisodeUrl } from '@/domain/translation';
+import { createEpisodeReading, type EpisodeSelectors } from './reading';
 
 /**
  * The content hosts of 小説家になろう. The 18+ portals redirect to
@@ -18,22 +12,17 @@ const HOSTS = ['ncode.syosetu.com', 'novel18.syosetu.com'] as const;
 const EPISODE_PATH = /^\/(n\d+[a-z]+)\/(\d+)\/?$/i;
 const WORK_PATH = /^\/(n\d+[a-z]+)\/?$/i;
 
-const SELECTORS = {
-  title: '.p-novel__title',
+const SELECTORS: EpisodeSelectors = {
+  title: ['.p-novel__title'],
   body: '.p-novel__body',
   bodyParagraph:
     '.p-novel__body .p-novel__text:not(.p-novel__text--preface):not(.p-novel__text--afterword) p',
-} as const;
+};
 
-/** The episode body element, or null when the page has none. */
-export function episodeBody(document: Document): HTMLElement | null {
-  return document.querySelector<HTMLElement>(SELECTORS.body);
-}
+const reading = createEpisodeReading(SELECTORS);
 
-/** The body paragraph elements, in document order. */
-export function episodeParagraphs(document: Document): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(SELECTORS.bodyParagraph)];
-}
+/** The page readers the content script needs. */
+export const narouPage = reading.page;
 
 /**
  * Parses a Narou URL into its IDs, or returns null when it is not one. The
@@ -56,7 +45,7 @@ export function parseEpisodeUrl(url: string): EpisodeUrl | null {
     if (workId === undefined || episodeId === undefined) {
       return null;
     }
-    return { workId: workId.toLowerCase(), episodeId };
+    return { site: 'narou', workId: workId.toLowerCase(), episodeId };
   }
   const work = WORK_PATH.exec(parsed.pathname);
   if (work !== null) {
@@ -65,23 +54,9 @@ export function parseEpisodeUrl(url: string): EpisodeUrl | null {
       return null;
     }
     const canonical = workId.toLowerCase();
-    return { workId: canonical, episodeId: canonical };
+    return { site: 'narou', workId: canonical, episodeId: canonical };
   }
   return null;
-}
-
-/** Reads the episode title, or an empty string. */
-function readTitle(document: Document): string {
-  return document.querySelector(SELECTORS.title)?.textContent?.trim() ?? '';
-}
-
-/** Reads the body paragraphs, keeping the document index. */
-function readParagraphs(document: Document, episodeId: string): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  document.querySelectorAll(SELECTORS.bodyParagraph).forEach((node, index) => {
-    paragraphs.push({ id: `${episodeId}:${index}`, parts: readParagraphParts(node) });
-  });
-  return paragraphs;
 }
 
 /** The Narou site adapter. */
@@ -95,10 +70,9 @@ export const narouAdapter: SiteAdapter = {
       throw new Error('not an episode URL');
     }
     const episode: Episode = {
-      site: 'narou',
       ...ids,
-      title: readTitle(document),
-      paragraphs: readParagraphs(document, ids.episodeId),
+      title: reading.readTitle(document),
+      paragraphs: reading.readParagraphs(document, ids.episodeId),
     };
     return episode;
   },
