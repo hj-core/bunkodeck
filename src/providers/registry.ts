@@ -1,11 +1,16 @@
 import type { ModelChoice, ProviderId, ProviderMessage, ProviderReply } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
 import { withRetry } from '@/pipeline/retry';
+import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
-/** The implemented provider entries, in FR-KEY-01 order; Gemini has no adapter yet. */
-export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY];
+/** The implemented provider entries, in FR-KEY-01 order. */
+export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [
+  OPENCODE_GO_ENTRY,
+  OPENCODE_ZEN_ENTRY,
+  GEMINI_ENTRY,
+];
 
 /** One batch to translate through a provider. */
 export interface TranslateProviderInput {

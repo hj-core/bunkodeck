@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import type { ModelChoice, ProviderId, ProviderMessage } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
 import { createProviderGateway, type ProviderGateway } from './registry';
 import type { Fetch } from './types';
@@ -42,13 +42,13 @@ function gateway(
   });
 }
 
-// TR-19: the gateway lists the Go and Zen entries in order.
-test('TestProviderGatewayList_NoInput_Listed_GoAndZen', () => {
+// TR-19: the gateway lists the Go, Zen and Gemini entries in order.
+test('TestProviderGatewayList_NoInput_Listed_GoZenAndGemini', () => {
   expect(
     gateway(() => Promise.resolve(response()))
       .list()
       .map((entry) => entry.id),
-  ).toEqual(['opencode-go', 'opencode-zen']);
+  ).toEqual(['opencode-go', 'opencode-zen', 'gemini']);
 });
 
 // TR-19, TR-21: the Go entry lists its models from the provider.
@@ -62,15 +62,38 @@ test('TestProviderGatewayListModels_GoWithKey_Fetched_Models', async () => {
   expect(urls).toEqual(['https://opencode.ai/inference/go/v1/models']);
 });
 
-// TR-19, TR-21: a provider without an adapter or a key lists nothing, with no request.
-test('TestProviderGatewayListModels_MissingKeyOrAdapter_Fetched_Empty', async () => {
+/** Builds a Gemini model-list response. */
+function geminiModels(): Response {
+  return new Response(
+    JSON.stringify({
+      models: [
+        { name: 'models/gemini-a', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/embedding-a', supportedGenerationMethods: ['embedContent'] },
+      ],
+    }),
+  );
+}
+
+// TR-19, TR-21: the Gemini entry lists its models from the Gemini API.
+test('TestProviderGatewayListModels_GeminiWithKey_Fetched_Models', async () => {
+  const urls: string[] = [];
+  const fetch = (input: RequestInfo | URL): Promise<Response> => {
+    urls.push(String(input));
+    return Promise.resolve(geminiModels());
+  };
+  await expect(gateway(fetch).listModels('gemini')).resolves.toEqual(['gemini-a']);
+  expect(urls[0]).toContain('https://generativelanguage.googleapis.com/v1beta/models');
+});
+
+// TR-19, TR-21: a provider without a key lists nothing, with no request.
+test('TestProviderGatewayListModels_MissingKey_Fetched_Empty', async () => {
   let calls = 0;
   const fetch = (): Promise<Response> => {
     calls += 1;
     return Promise.resolve(response());
   };
   await expect(gateway(fetch, [], null).listModels('opencode-go')).resolves.toEqual([]);
-  await expect(gateway(fetch).listModels('gemini')).resolves.toEqual([]);
+  await expect(gateway(fetch, [], null).listModels('gemini')).resolves.toEqual([]);
   expect(calls).toBe(0);
 });
 
@@ -194,6 +217,31 @@ test('TestProviderGatewayTranslate_Batch_Sent_Translations', async () => {
   expect(reply.translations).toEqual([{ id: '1:0', text: '訳文' }]);
 });
 
+/** Builds a Gemini reply with the given JSON content. */
+function geminiReply(content: string): Response {
+  return new Response(
+    JSON.stringify({ candidates: [{ content: { parts: [{ text: content }] } }] }),
+  );
+}
+
+// TR-07, TR-19: a Gemini batch goes to the Gemini adapter and returns its translations.
+test('TestProviderGatewayTranslate_GeminiBatch_Sent_Translations', async () => {
+  const urls: string[] = [];
+  const fetch = (input: RequestInfo | URL): Promise<Response> => {
+    urls.push(String(input));
+    return Promise.resolve(geminiReply('{"translations":[{"id":"1:0","text":"訳文"}]}'));
+  };
+  const reply = await gateway(fetch).translate({
+    requestId: 'r1',
+    model: { provider: 'gemini', model: 'gemini-2.5-flash' },
+    messages,
+  });
+  expect(reply.translations).toEqual([{ id: '1:0', text: '訳文' }]);
+  expect(urls[0]).toBe(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+  );
+});
+
 // TR-18: a retryable error is retried with the backoff, then succeeds.
 test('TestProviderGatewayTranslate_ServerErrorThenSuccess_Retried_Slept', async () => {
   let calls = 0;
@@ -274,7 +322,8 @@ test('TestProviderGatewayTranslate_NoKey_Rejected_InvalidKey', async () => {
   });
 });
 
-// TR-19: an unregistered provider is rejected before any request.
+// TR-19: an unregistered provider is rejected before any request. The cast stands for a
+// provider added to the domain list before its adapter.
 test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', async () => {
   let calls = 0;
   const fetch = (): Promise<Response> => {
@@ -284,7 +333,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   await expect(
     gateway(fetch).translate({
       requestId: 'r1',
-      model: { provider: 'gemini', model: 'm1' },
+      model: { provider: 'unknown' as ProviderId, model: 'm1' },
       messages,
     }),
   ).rejects.toMatchObject({ code: 'provider' });
