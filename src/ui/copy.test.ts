@@ -81,6 +81,13 @@ const cases: CopyCase[] = [
     expected: '譯文規則檔案已損毀（{detail}），請修正標示的內容後儲存。',
   },
   { name: 'Replace', actual: copy.replace, expected: '取代' },
+  { name: 'CatalogName', actual: copy.catalogName, expected: '名稱' },
+  { name: 'SourceTerm', actual: copy.sourceTerm, expected: '原文' },
+  { name: 'TargetTerm', actual: copy.targetTerm, expected: '譯文' },
+  { name: 'Unset', actual: copy.unset, expected: '未選擇' },
+  { name: 'ViewMode', actual: copy.viewMode, expected: '顯示模式' },
+  { name: 'ClearRange', actual: copy.clearRange, expected: '清除範圍' },
+  { name: 'NoCatalogs', actual: copy.noCatalogs, expected: '尚無譯文規則' },
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

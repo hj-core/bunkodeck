@@ -55,6 +55,13 @@ export const copy = {
   catalogFileUnreadable: '譯文規則檔案無法讀取（{detail}）。', // C-56
   catalogFileDamaged: '譯文規則檔案已損毀（{detail}），請修正標示的內容後儲存。', // C-57
   replace: '取代', // C-58
+  catalogName: '名稱', // C-59
+  sourceTerm: '原文', // C-60
+  targetTerm: '譯文', // C-61
+  unset: '未選擇', // C-62
+  viewMode: '顯示模式', // C-63
+  clearRange: '清除範圍', // C-64
+  noCatalogs: '尚無譯文規則', // C-65
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */
