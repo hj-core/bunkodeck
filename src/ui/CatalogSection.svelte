@@ -7,8 +7,8 @@
     withTermAdded,
     withNotes,
     withStyle,
-    withTermAt,
-    isDefaultStyleUsed,
+    withTermReplaced,
+    isCatalogStyleBlank,
     isCatalogValid,
     type MoveDirection,
     withTermMoved,
@@ -276,7 +276,7 @@
     unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
     next[at] = text;
-    draft = withTermAt(draft, index, next, Date.now());
+    draft = withTermReplaced(draft, index, next, Date.now());
   }
 
   function removeTerm(index: number): void {
@@ -387,7 +387,7 @@
       class:invalid={hasIssue('style')}
       value={draft.style ?? ''}
       oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}></textarea>
-    {#if isDefaultStyleUsed(draft.style)}
+    {#if isCatalogStyleBlank(draft.style)}
       <p class="hint">{copy.inheritDefaultStyle}</p>
     {/if}
 

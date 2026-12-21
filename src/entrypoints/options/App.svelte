@@ -10,7 +10,7 @@
     withDefaultStyle,
     withInitialView,
     withoutModelOfDeletedKey,
-    withoutUnbackedModel,
+    withoutModelWithoutKey,
   } from '@/domain/settings';
   import type { ProviderId } from '@/domain/provider';
   import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
@@ -171,7 +171,7 @@
       }
       styleDraft = settings.defaultStyle ?? '';
       await readHints();
-      const reconciled = withoutUnbackedModel(settings, hints);
+      const reconciled = withoutModelWithoutKey(settings, hints);
       if (reconciled.activeModel !== settings.activeModel) {
         await writeSettings(reconciled);
       }

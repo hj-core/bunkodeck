@@ -47,7 +47,6 @@ export interface TranslatedParagraph {
 /** The schema version of the episode records: the translation and the checkpoint. */
 export const EPISODE_RECORD_VERSION = 3 as const;
 
-/** The schema version of the episode records: the translation and the checkpoint. */
 export type EpisodeRecordVersion = typeof EPISODE_RECORD_VERSION;
 
 /** A completed translation of one episode. */

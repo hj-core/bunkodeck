@@ -11,7 +11,7 @@ import {
   withDefaultStyle,
   withInitialView,
   withoutModelOfDeletedKey,
-  withoutUnbackedModel,
+  withoutModelWithoutKey,
 } from './settings';
 
 const settings: Settings = {
@@ -106,22 +106,22 @@ test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
 });
 
 // FR-KEY-03: an active model whose provider has no saved key is cleared.
-test('TestWithoutUnbackedModel_KeylessActive_Read_Cleared', () => {
+test('TestWithoutModelWithoutKey_KeylessActive_Read_Cleared', () => {
   const current: Settings = {
     version: 2,
     view: 'bilingual',
     activeModel: { provider: 'opencode-go', model: 'm1' },
     defaultStyle: DEFAULT_TRANSLATION_STYLE,
   };
-  expect(withoutUnbackedModel(current, { 'opencode-go': hint(false) })).toEqual({
+  expect(withoutModelWithoutKey(current, { 'opencode-go': hint(false) })).toEqual({
     ...current,
     activeModel: null,
   });
-  const unchanged = withoutUnbackedModel(current, { 'opencode-go': hint(true) });
+  const unchanged = withoutModelWithoutKey(current, { 'opencode-go': hint(true) });
   expect(unchanged).toEqual(current);
   expect(unchanged).not.toBe(current);
   const withoutActive = { ...current, activeModel: null };
-  expect(withoutUnbackedModel(withoutActive, {})).toEqual(withoutActive);
+  expect(withoutModelWithoutKey(withoutActive, {})).toEqual(withoutActive);
 });
 
 // TR-50: the default record reads the shipped text.

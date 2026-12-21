@@ -2,18 +2,18 @@ import { expect, test } from 'vitest';
 import {
   type Catalog,
   effectiveStyle,
+  isCatalogStyleBlank,
   isCatalogValid,
-  isDefaultStyleUsed,
   type MoveDirection,
-  moved,
   newCatalog,
+  withItemMoved,
   withName,
   withNotes,
   withStyle,
   withTermAdded,
-  withTermAt,
   withTermMoved,
   withTermRemoved,
+  withTermReplaced,
 } from './catalog';
 
 /** A catalog with two terms and one note. */
@@ -75,9 +75,9 @@ const inheritCases: Array<[string, string | null, boolean]> = [
 
 // FR-CAT-06: an empty catalog style inherits the default.
 test.each(inheritCases)(
-  'TestIsDefaultStyleUsed_%s_Checked_InheritsOnlyWhenBlank',
+  'TestIsCatalogStyleBlank_%s_Checked_InheritsOnlyWhenBlank',
   (_case, style, expected) => {
-    expect(isDefaultStyleUsed(style)).toBe(expected);
+    expect(isCatalogStyleBlank(style)).toBe(expected);
   },
 );
 
@@ -114,8 +114,8 @@ test('TestWithTermRemoved_Index_Read_Removed', () => {
 });
 
 // FR-CAT-02: a term is rewritten at its index.
-test('TestWithTermAt_Index_Read_Rewritten', () => {
-  const next = withTermAt(catalog(), 0, ['英雄', '英雄'], 9);
+test('TestWithTermReplaced_Index_Read_Replaced', () => {
+  const next = withTermReplaced(catalog(), 0, ['英雄', '英雄'], 9);
   expect(next.terms[0]).toEqual(['英雄', '英雄']);
   expect(next.terms[1]).toEqual(['魔王', '魔王']);
   expect(next.updatedAtMs).toBe(9);
@@ -143,9 +143,12 @@ const moveCases: Array<[string, number, MoveDirection, string[]]> = [
 ];
 
 // FR-CAT-05: a move swaps neighbours and does nothing at an end or out of range.
-test.each(moveCases)('TestMoved_%s_Checked_SwappedOrUnchanged', (_case, index, move, expected) => {
-  expect(moved(['a', 'b', 'c'], index, move)).toEqual(expected);
-});
+test.each(moveCases)(
+  'TestWithItemMoved_%s_Checked_SwappedOrUnchanged',
+  (_case, index, direction, expected) => {
+    expect(withItemMoved(['a', 'b', 'c'], index, direction)).toEqual(expected);
+  },
+);
 
 // FR-CAT-05: terms are reordered in their stored order.
 test('TestWithTermMoved_Term_Read_Reordered', () => {

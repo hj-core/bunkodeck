@@ -4,7 +4,6 @@ import type { ModelChoice, ProviderId } from './provider';
 /** The schema version of the settings record. */
 export const SETTINGS_RECORD_VERSION = 2 as const;
 
-/** The schema version of the settings record. */
 export type SettingsRecordVersion = typeof SETTINGS_RECORD_VERSION;
 
 /** The views the user can switch between, in display order (FR-VIEW-01). */
@@ -50,8 +49,12 @@ export function withDefaultModel(
  * The settings without the default model of a deleted provider's key (FR-KEY-03).
  * It returns a copy even when the key was not active.
  */
-export function withoutModelOfDeletedKey(settings: Settings, deleted: ProviderId): Settings {
-  const activeModel = settings.activeModel?.provider === deleted ? null : settings.activeModel;
+export function withoutModelOfDeletedKey(
+  settings: Settings,
+  deletedProvider: ProviderId,
+): Settings {
+  const activeModel =
+    settings.activeModel?.provider === deletedProvider ? null : settings.activeModel;
   return { ...settings, activeModel };
 }
 
@@ -59,13 +62,13 @@ export function withoutModelOfDeletedKey(settings: Settings, deleted: ProviderId
  * The settings without an active model whose provider has no saved key (FR-KEY-03).
  * It returns a copy even when the model is backed or absent.
  */
-export function withoutUnbackedModel(
+export function withoutModelWithoutKey(
   settings: Settings,
-  hints: Partial<Record<ProviderId, KeyHint>>,
+  keyHints: Partial<Record<ProviderId, KeyHint>>,
 ): Settings {
-  const active = settings.activeModel;
-  const unbacked = active !== null && hints[active.provider]?.present !== true;
-  return { ...settings, activeModel: unbacked ? null : active };
+  const activeModel = settings.activeModel;
+  const unbacked = activeModel !== null && keyHints[activeModel.provider]?.present !== true;
+  return { ...settings, activeModel: unbacked ? null : activeModel };
 }
 
 /** The settings with the default style set, or cleared when the value is blank (FR-CAT-06). */
@@ -78,7 +81,6 @@ export function withDefaultStyle(settings: Settings, style: string | null): Sett
 /** The schema version of the key-hint record. */
 export const KEY_HINT_RECORD_VERSION = 1 as const;
 
-/** The schema version of the key-hint record. */
 export type KeyHintRecordVersion = typeof KEY_HINT_RECORD_VERSION;
 
 /** The non-secret summary of a saved API key. */

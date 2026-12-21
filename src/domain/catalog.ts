@@ -3,7 +3,6 @@ import type { SiteId } from './site';
 /** The schema version of the catalog record. */
 export const CATALOG_RECORD_VERSION = 3 as const;
 
-/** The schema version of the catalog record. */
 export type CatalogRecordVersion = typeof CATALOG_RECORD_VERSION;
 
 /** A Japanese source term with its Traditional Chinese target, as `[source, target]`. */
@@ -60,8 +59,13 @@ export function withTermAdded(catalog: Catalog, term: TermPair, now: number): Ca
   return { ...catalog, terms: [...catalog.terms, term], updatedAtMs: now };
 }
 
-/** The catalog with the term at an index rewritten (FR-CAT-02). */
-export function withTermAt(catalog: Catalog, index: number, term: TermPair, now: number): Catalog {
+/** The catalog with the term at an index replaced (FR-CAT-02). */
+export function withTermReplaced(
+  catalog: Catalog,
+  index: number,
+  term: TermPair,
+  now: number,
+): Catalog {
   const terms = catalog.terms.map((value, at) => (at === index ? term : value));
   return { ...catalog, terms, updatedAtMs: now };
 }
@@ -72,8 +76,8 @@ export function withTermRemoved(catalog: Catalog, index: number, now: number): C
 }
 
 /** The catalog with its notes text set, or cleared when it is blank (FR-CAT-03). */
-export function withNotes(catalog: Catalog, note: string, now: number): Catalog {
-  return { ...catalog, notes: isBlankText(note) ? null : note, updatedAtMs: now };
+export function withNotes(catalog: Catalog, notes: string, now: number): Catalog {
+  return { ...catalog, notes: isBlankText(notes) ? null : notes, updatedAtMs: now };
 }
 
 // Reordering
@@ -82,8 +86,8 @@ export function withNotes(catalog: Catalog, note: string, now: number): Catalog 
 export type MoveDirection = -1 | 1;
 
 /** The list with the item at an index moved one place, unchanged at an end or out of range (FR-CAT-05). */
-export function moved<T>(items: T[], index: number, move: MoveDirection): T[] {
-  const target = index + move;
+export function withItemMoved<T>(items: T[], index: number, direction: MoveDirection): T[] {
+  const target = index + direction;
   if (index < 0 || index >= items.length || target < 0 || target >= items.length) {
     return items;
   }
@@ -102,10 +106,10 @@ export function moved<T>(items: T[], index: number, move: MoveDirection): T[] {
 export function withTermMoved(
   catalog: Catalog,
   index: number,
-  move: MoveDirection,
+  direction: MoveDirection,
   now: number,
 ): Catalog {
-  return { ...catalog, terms: moved(catalog.terms, index, move), updatedAtMs: now };
+  return { ...catalog, terms: withItemMoved(catalog.terms, index, direction), updatedAtMs: now };
 }
 
 // Validation
@@ -128,7 +132,7 @@ export function isBlankText(text: string | null): boolean {
 }
 
 /** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-06). */
-export function isDefaultStyleUsed(style: string | null): boolean {
+export function isCatalogStyleBlank(style: string | null): boolean {
   return isBlankText(style);
 }
 
