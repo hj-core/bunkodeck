@@ -8,10 +8,10 @@ const HOUR = 60 * 60 * 1000;
 test('TestStorageRanges_Now_Read_CutoffPerRange', () => {
   const now = 1_800_000_000_000;
   const ranges = storageRanges(now);
-  expect(ranges[0]?.cutoff).toBe(now - HOUR);
-  expect(ranges[1]?.cutoff).toBe(now - 24 * HOUR);
-  expect(ranges[2]?.cutoff).toBe(now - 7 * 24 * HOUR);
-  expect(ranges[3]?.cutoff).toBeUndefined();
+  expect(ranges[0]?.cutoffMs).toBe(now - HOUR);
+  expect(ranges[1]?.cutoffMs).toBe(now - 24 * HOUR);
+  expect(ranges[2]?.cutoffMs).toBe(now - 7 * 24 * HOUR);
+  expect(ranges[3]?.cutoffMs).toBeUndefined();
   expect(ranges.map((range) => range.label)).toEqual(['1 小時', '24 小時', '7 天', '全部']);
 });
 

@@ -10,7 +10,7 @@ import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { memoryArea } from '@/storage/memory-area.fixture';
 import { createSettingsStore } from '@/storage/settings';
-import { createStorageUsage } from '@/storage/usage';
+import { createStorageUsageStore } from '@/storage/usage';
 import type { MessageDeps } from './handlers';
 import { handleMessage } from './handlers';
 
@@ -81,7 +81,7 @@ function deps(area = memoryArea()): MessageDeps & {
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
-    usage: createStorageUsage(area),
+    usage: createStorageUsageStore(area),
     providers,
     openOptions() {
       options.calls += 1;
@@ -181,8 +181,8 @@ test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
   expect(JSON.stringify(reply)).not.toContain('sk-secret-1234');
 });
 
-// TR-24: a corrupt hint is healed from the key record in the worker.
-test('TestHandleMessage_ReadKeyHint_CorruptHint_Healed', async () => {
+// TR-24: a corrupt hint is derived from the key record in the worker.
+test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   const area = memoryArea({
     'key:opencode-zen': 'sk-secret-1234',
     'keyHint:opencode-zen': { version: 1 },
@@ -349,7 +349,7 @@ test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', as
     settings,
   });
   await expect(
-    handleMessage({ type: 'clearTranslations', cutoff: 200 }, deps(area)),
+    handleMessage({ type: 'clearTranslations', cutoffMs: 200 }, deps(area)),
   ).resolves.toEqual({ type: 'ack' });
   expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:kakuyomu:101:203']);
 });

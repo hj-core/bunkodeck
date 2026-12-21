@@ -1,5 +1,5 @@
 import type { ProviderId } from '@/domain/provider';
-import { isValidKeyHint, type KeyHint, keyHintOf, type SettingsStore } from '@/domain/settings';
+import { isValidKeyHint, keyHintOf, type SettingsStore } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
@@ -9,11 +9,6 @@ import { KeyHintSchema, SettingsSchema } from './schemas';
 /** A corrupt stored record, with its sanitized detail. */
 function corruptStored(recordKey: string, detail: string): StorageError {
   return new StorageError('corrupt', recordKey, 'corrupt stored value', { detail });
-}
-
-/** The hint of no saved key. */
-function absentHint(): KeyHint {
-  return keyHintOf(null);
 }
 
 /**
@@ -33,14 +28,14 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
       const key = keyHintRecordKey(provider);
       const values = await area.get([key]);
       const value = values[key];
-      return value === undefined ? absentHint() : parseStored(KeyHintSchema, value, key);
+      return value === undefined ? keyHintOf(null) : parseStored(KeyHintSchema, value, key);
     },
-    async healKeyHint(provider) {
+    async deriveKeyHint(provider) {
       const keyRecord = apiKeyRecordKey(provider);
       const values = await area.get([keyRecord]);
       const value = values[keyRecord];
       if (value === undefined) {
-        return absentHint();
+        return keyHintOf(null);
       }
       if (typeof value !== 'string') {
         throw corruptStored(keyRecord, 'value: invalid_type');

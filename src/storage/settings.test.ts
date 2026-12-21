@@ -84,13 +84,13 @@ test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   expect((failure as StorageError).message).toBe('corrupt stored value');
 });
 
-// TR-24: a corrupt hint is healed from the key record, and the hint is written.
-test('TestSettingsStoreHealKeyHint_KeySaved_Derived_HintWritten', async () => {
+// TR-24: a corrupt hint is derived from the key record, and the hint is written.
+test('TestSettingsStoreDeriveKeyHint_KeySaved_Derived_HintWritten', async () => {
   const area = memoryArea({
     'key:opencode-zen': 'sk-secret-1234',
     'keyHint:opencode-zen': { version: 1 },
   });
-  await expect(createSettingsStore(area).healKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -103,10 +103,10 @@ test('TestSettingsStoreHealKeyHint_KeySaved_Derived_HintWritten', async () => {
 });
 
 // TR-24: a failed hint write still returns the derived hint.
-test('TestSettingsStoreHealKeyHint_WriteFails_Derived_HintReturned', async () => {
+test('TestSettingsStoreDeriveKeyHint_WriteFails_Derived_HintReturned', async () => {
   const area = memoryArea({ 'key:opencode-zen': 'sk-secret-1234' });
   area.set = () => Promise.reject(new Error('boom'));
-  await expect(createSettingsStore(area).healKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -114,10 +114,10 @@ test('TestSettingsStoreHealKeyHint_WriteFails_Derived_HintReturned', async () =>
 });
 
 // TR-24, TR-44: a corrupt key record is a corrupt error naming the key, and nothing is written.
-test('TestSettingsStoreHealKeyHint_KeyCorrupt_Healed_ThrowsCorrupt', async () => {
+test('TestSettingsStoreDeriveKeyHint_KeyCorrupt_Derived_ThrowsCorrupt', async () => {
   const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
   const failure: unknown = await createSettingsStore(area)
-    .healKeyHint('opencode-zen')
+    .deriveKeyHint('opencode-zen')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
@@ -126,9 +126,9 @@ test('TestSettingsStoreHealKeyHint_KeyCorrupt_Healed_ThrowsCorrupt', async () =>
 });
 
 // TR-24, TR-44: a key shorter than 4 characters cannot produce a valid hint and is corrupt.
-test('TestSettingsStoreHealKeyHint_KeyShort_Healed_ThrowsCorrupt', async () => {
+test('TestSettingsStoreDeriveKeyHint_KeyShort_Derived_ThrowsCorrupt', async () => {
   const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode-zen': 'abc' }))
-    .healKeyHint('opencode-zen')
+    .deriveKeyHint('opencode-zen')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
@@ -137,9 +137,9 @@ test('TestSettingsStoreHealKeyHint_KeyShort_Healed_ThrowsCorrupt', async () => {
 });
 
 // TR-24, TR-44: an empty key record cannot produce a valid hint and is corrupt.
-test('TestSettingsStoreHealKeyHint_KeyEmpty_Healed_ThrowsCorrupt', async () => {
+test('TestSettingsStoreDeriveKeyHint_KeyEmpty_Derived_ThrowsCorrupt', async () => {
   const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode-zen': '' }))
-    .healKeyHint('opencode-zen')
+    .deriveKeyHint('opencode-zen')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
@@ -147,7 +147,7 @@ test('TestSettingsStoreHealKeyHint_KeyEmpty_Healed_ThrowsCorrupt', async () => {
 });
 
 // TR-24: an absent key gives the absent hint without a write.
-test('TestSettingsStoreHealKeyHint_KeyAbsent_Healed_AbsentHintNoWrite', async () => {
+test('TestSettingsStoreDeriveKeyHint_KeyAbsent_Derived_AbsentHintNoWrite', async () => {
   const area = memoryArea();
   const writes: string[] = [];
   const originalSet = area.set.bind(area);
@@ -155,7 +155,7 @@ test('TestSettingsStoreHealKeyHint_KeyAbsent_Healed_AbsentHintNoWrite', async ()
     writes.push(...Object.keys(items));
     return originalSet(items);
   };
-  await expect(createSettingsStore(area).healKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
     version: 1,
     present: false,
     last4: '',

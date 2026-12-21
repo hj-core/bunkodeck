@@ -12,6 +12,7 @@ import {
 import { SITE_IDS } from '@/domain/site';
 import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
 import {
+  type Checkpoint,
   EPISODE_RECORD_VERSION,
   type StoredTranslation,
   type TranslatedParagraph,
@@ -92,7 +93,7 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
 });
 
 /** Validates a checkpoint, which has the stored-translation shape. */
-export const CheckpointSchema: z.ZodType<StoredTranslation> = StoredTranslationSchema;
+export const CheckpointSchema: z.ZodType<Checkpoint> = StoredTranslationSchema;
 
 /** Validates the non-secret summary of a saved API key. */
 export const KeyHintSchema: z.ZodType<KeyHint> = z

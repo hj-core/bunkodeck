@@ -41,13 +41,13 @@ async function translateBatch(
   }
 }
 
-/** Reads a key hint, healing a corrupt one in the worker (TR-24). */
-async function readOrHealHint(settings: SettingsStore, provider: ProviderId): Promise<KeyHint> {
+/** Reads a key hint, deriving a corrupt one in the worker (TR-24). */
+async function readOrDeriveHint(settings: SettingsStore, provider: ProviderId): Promise<KeyHint> {
   try {
     return await settings.readKeyHint(provider);
   } catch (error) {
     if (error instanceof StorageError && error.code === 'corrupt') {
-      return settings.healKeyHint(provider);
+      return settings.deriveKeyHint(provider);
     }
     throw error;
   }
@@ -104,7 +104,7 @@ async function route(
     case 'readKeyHint':
       return {
         type: 'keyHint',
-        hint: await readOrHealHint(deps.settings, request.provider),
+        hint: await readOrDeriveHint(deps.settings, request.provider),
       };
     case 'readCatalog':
       return {
@@ -129,7 +129,7 @@ async function route(
       await deps.catalogs.delete(request.site, request.workId);
       return { type: 'ack' };
     case 'clearTranslations':
-      await deps.episodes.clear(request.cutoff);
+      await deps.episodes.clear(request.cutoffMs);
       return { type: 'ack' };
     case 'readStorageUsage': {
       const usage = await deps.usage.read();

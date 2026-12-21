@@ -31,8 +31,8 @@
 
   async function clear(): Promise<void> {
     message = null;
-    const cutoff = storageRanges(Date.now())[range]?.cutoff;
-    const reply = await send({ type: 'clearTranslations', cutoff });
+    const cutoffMs = storageRanges(Date.now())[range]?.cutoffMs;
+    const reply = await send({ type: 'clearTranslations', cutoffMs });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
       return;

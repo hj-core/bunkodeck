@@ -176,7 +176,7 @@ export const DeleteCatalogRequestSchema = z.object({
 
 export const ClearTranslationsRequestSchema = z.object({
   type: z.literal('clearTranslations'),
-  cutoff: TimestampSchema.optional(),
+  cutoffMs: TimestampSchema.optional(),
 });
 
 export const ReadStorageUsageRequestSchema = z.object({ type: z.literal('readStorageUsage') });

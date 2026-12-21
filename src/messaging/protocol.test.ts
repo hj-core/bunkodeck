@@ -46,7 +46,7 @@ const requests: Array<[string, unknown]> = [
   ['SaveCatalog', { type: 'saveCatalog', catalog }],
   ['DeleteCatalog', { type: 'deleteCatalog', site: 'kakuyomu', workId: '101' }],
   ['ClearTranslations', { type: 'clearTranslations' }],
-  ['ClearTranslationsCutoff', { type: 'clearTranslations', cutoff: 1000 }],
+  ['ClearTranslationsCutoff', { type: 'clearTranslations', cutoffMs: 1000 }],
   ['ReadStorageUsage', { type: 'readStorageUsage' }],
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'opencode-zen' }],

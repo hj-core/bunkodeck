@@ -4,7 +4,7 @@ import { copy, fill } from './copy';
 /** One choice of the storage range select. */
 export interface RangeOption {
   /** The cutoff in epoch milliseconds, or undefined for everything. */
-  cutoff?: number;
+  cutoffMs?: number;
   label: string;
 }
 
@@ -13,9 +13,9 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The range choices with their cutoff computed from now (FR-CACHE-03). */
 export function storageRanges(now: number): RangeOption[] {
   return [
-    { cutoff: now - HOUR_MS, label: copy.rangeHour },
-    { cutoff: now - 24 * HOUR_MS, label: copy.rangeDay },
-    { cutoff: now - 7 * 24 * HOUR_MS, label: copy.rangeWeek },
+    { cutoffMs: now - HOUR_MS, label: copy.rangeHour },
+    { cutoffMs: now - 24 * HOUR_MS, label: copy.rangeDay },
+    { cutoffMs: now - 7 * 24 * HOUR_MS, label: copy.rangeWeek },
     { label: copy.rangeAll },
   ];
 }

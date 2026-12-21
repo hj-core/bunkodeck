@@ -7,7 +7,7 @@ import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { createSettingsStore, readApiKey } from '@/storage/settings';
-import { createStorageUsage } from '@/storage/usage';
+import { createStorageUsageStore } from '@/storage/usage';
 
 export default defineBackground(() => {
   const area = chromeStorageArea(browser.storage.local);
@@ -15,7 +15,7 @@ export default defineBackground(() => {
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
-    usage: createStorageUsage(area),
+    usage: createStorageUsageStore(area),
     providers: createProviderGateway({
       readApiKey: (provider) => readApiKey(area, provider),
       fetch: (input, init) => fetch(input, init),

@@ -81,8 +81,8 @@ export interface EpisodeStore {
   readCheckpoint(key: string): Promise<Checkpoint | null>;
   writeCheckpoint(record: Checkpoint): Promise<void>;
   deleteCheckpoint(key: string): Promise<void>;
-  /** Removes every stored translation and checkpoint, or those older than the cutoff. */
-  clear(cutoff?: number): Promise<void>;
+  /** Removes every stored translation and checkpoint, or those older than `cutoffMs`. */
+  clear(cutoffMs?: number): Promise<void>;
 }
 
 /** The failure kinds the extension reports to the user, in reporting order. */

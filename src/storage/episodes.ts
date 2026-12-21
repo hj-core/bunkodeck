@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { EpisodeStore, StoredTranslation } from '@/domain/translation';
-import { episodeRecordKey, episodeRecordPrefix } from '@/pipeline/episode-record-key';
+import {
+  type EpisodeRecordKind,
+  episodeRecordKey,
+  episodeRecordPrefix,
+} from '@/pipeline/episode-record-key';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
 import { CheckpointSchema, StoredTranslationSchema, TimestampSchema } from './schemas';
@@ -11,7 +15,7 @@ const DatedRecordSchema = z.object({ updatedAtMs: TimestampSchema });
 /** Writes one episode record under its derived key. */
 async function writeRecord(
   area: StorageArea,
-  kind: 'translation' | 'checkpoint',
+  kind: EpisodeRecordKind,
   record: StoredTranslation,
 ): Promise<void> {
   const key = episodeRecordKey({
@@ -35,19 +39,19 @@ export function createEpisodeStore(area: StorageArea): EpisodeStore {
     readCheckpoint: (key) => readRecord(area, key, CheckpointSchema),
     writeCheckpoint: (record) => writeRecord(area, 'checkpoint', record),
     deleteCheckpoint: (key) => area.remove([key]),
-    async clear(cutoff) {
+    async clear(cutoffMs) {
       const prefixes = [episodeRecordPrefix('translation'), episodeRecordPrefix('checkpoint')];
       const keys = (await area.keys()).filter((key) =>
         prefixes.some((prefix) => key.startsWith(prefix)),
       );
-      if (cutoff === undefined) {
+      if (cutoffMs === undefined) {
         await area.remove(keys);
         return;
       }
       const values = await area.get(keys);
       const older = keys.filter((key) => {
         const dated = DatedRecordSchema.safeParse(values[key]);
-        return dated.success && dated.data.updatedAtMs < cutoff;
+        return dated.success && dated.data.updatedAtMs < cutoffMs;
       });
       await area.remove(older);
     },
