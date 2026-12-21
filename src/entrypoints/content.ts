@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { findSiteAdapter } from '@/adapters/registry';
 import { createInPageTranslation } from '@/content/in-page';
-import { createSession, matchesWatch } from '@/content/session';
+import { createSession, touchesWatchedKey } from '@/content/session';
 import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -39,7 +39,7 @@ export default defineContentScript({
       url: location.href,
       watch(keys, listener) {
         const onChanged = (changes: Record<string, unknown>, areaName: string): void => {
-          if (areaName === 'local' && matchesWatch(keys, Object.keys(changes))) {
+          if (areaName === 'local' && touchesWatchedKey(keys, Object.keys(changes))) {
             listener();
           }
         };

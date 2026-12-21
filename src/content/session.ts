@@ -36,7 +36,7 @@ export interface SessionStores {
 export type WatchStorage = (keys: string[], listener: () => void) => () => void;
 
 /** Whether a storage change touches one of the watched keys (TR-24). */
-export function matchesWatch(keys: string[], changed: string[]): boolean {
+export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
   return changed.some((key) => keys.includes(key));
 }
 
@@ -99,10 +99,11 @@ export function createSession({
   let inPage: InPageTranslation | null = null;
   let running: AbortController | null = null;
   let view: ViewMode = initialView;
-  let modelRead: Promise<ModelChoice | null> | undefined;
-  let badge: BadgeState | null = null;
+  let modelReadOnce: Promise<ModelChoice | null> | undefined;
+  let lastBadgeState: BadgeState | null = null;
   let keyPresent = false;
   let catalogName: string | null = null;
+  /** The provider whose key hint is watched; null when none is, undefined before the first sync. */
   let watchedProvider: ProviderId | null | undefined;
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
@@ -118,8 +119,8 @@ export function createSession({
 
   /** The per-tab model, read once from the settings default. */
   function activeModel(): Promise<ModelChoice | null> {
-    modelRead ??= stores.settings.read().then((settings) => settings?.activeModel ?? null);
-    return modelRead;
+    modelReadOnce ??= stores.settings.read().then((settings) => settings?.activeModel ?? null);
+    return modelReadOnce;
   }
 
   /**
@@ -228,10 +229,10 @@ export function createSession({
 
   /** Sets the toolbar badge for this tab, once per state. */
   function setBadge(state: BadgeState): void {
-    if (badge === state) {
+    if (lastBadgeState === state) {
       return;
     }
-    badge = state;
+    lastBadgeState = state;
     send({ type: 'setBadge', state }).catch(() => undefined);
   }
 
@@ -373,7 +374,7 @@ export function createSession({
           inPage?.setView(view);
           return { type: 'ack' };
         case 'setModel':
-          modelRead = Promise.resolve(request.model);
+          modelReadOnce = Promise.resolve(request.model);
           void refreshContext().catch(() => undefined);
           return { type: 'ack' };
         case 'exportEpisode': {

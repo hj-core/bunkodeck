@@ -11,7 +11,7 @@ import { memoryArea } from '@/storage/memory-area.fixture';
 import { KeyHintSchema } from '@/storage/schemas';
 import { createSettingsStore } from '@/storage/settings';
 import type { InPageTranslation } from './in-page';
-import { createSession, matchesWatch, type SessionStores } from './session';
+import { createSession, type SessionStores, touchesWatchedKey } from './session';
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
@@ -435,7 +435,7 @@ test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
 });
 
 // TR-24: the session watches the catalog, the key hint and the episode record, never the full key.
-test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
+test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
   const keys = [
     'settings',
     'catalog:kakuyomu:101',
@@ -450,7 +450,7 @@ test('TestMatchesWatch_ChangedKeys_Checked_MatchesWatchedKey', () => {
     ['key:opencode-go', false],
   ];
   for (const [changed, expected] of cases) {
-    expect(matchesWatch(keys, [changed]), changed).toBe(expected);
+    expect(touchesWatchedKey(keys, [changed]), changed).toBe(expected);
   }
 });
 
