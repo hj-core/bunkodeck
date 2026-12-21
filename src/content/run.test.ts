@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import type { ModelChoice } from '@/domain/provider';
-import type { Episode, StoredTranslation } from '@/domain/translation';
+import { type Episode, episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';

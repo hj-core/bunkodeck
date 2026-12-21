@@ -1,13 +1,14 @@
-import type { CatalogStore } from '@/domain/catalog';
+import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
 import type { ModelChoice, ProviderId } from '@/domain/provider';
 import {
   DEFAULT_SETTINGS,
   type KeyHint,
+  keyHintRecordKey,
   type SettingsStore,
   type ViewMode,
 } from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
-import type { Episode, EpisodeStore } from '@/domain/translation';
+import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import { type ExportFormat, exportEpisode } from '@/export/episode-file';
 import type {
   BadgeState,
@@ -18,9 +19,7 @@ import type {
   WorkerRequest,
 } from '@/messaging/protocol';
 import { SessionRequestSchema } from '@/messaging/protocol';
-import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import { decideStoredTranslation } from '@/pipeline/lookup';
-import { catalogRecordKey, keyHintRecordKey } from '@/pipeline/record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';

@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import {
+  CATALOG_RECORD_PREFIX,
   type Catalog,
+  catalogRecordKey,
   effectiveStyle,
   isCatalogStyleBlank,
   isCatalogValid,
@@ -172,3 +174,18 @@ test.each(validCases)(
     expect(isCatalogValid(record)).toBe(expected);
   },
 );
+
+// TR-22: the catalog prefix is the literal the key is built from.
+test('TestCatalogRecordPrefix_NoInput_Read_Prefix', () => {
+  expect(CATALOG_RECORD_PREFIX).toBe('catalog:');
+});
+
+// TR-22: a catalog is stored under its site and work ID.
+test('TestCatalogRecordKey_SiteAndWorkID_Computed_Prefixed', () => {
+  expect(catalogRecordKey('kakuyomu', '101')).toBe('catalog:kakuyomu:101');
+});
+
+// TR-22: the site is part of the key.
+test('TestCatalogRecordKey_DifferentSite_Computed_DifferentKey', () => {
+  expect(catalogRecordKey('narou', '101')).not.toBe(catalogRecordKey('kakuyomu', '101'));
+});

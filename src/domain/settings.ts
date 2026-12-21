@@ -115,6 +115,21 @@ export function isValidKeyHint(hint: KeyHint): boolean {
 
 // The port
 
+// Storage identity
+
+/** The storage key of the settings record. */
+export const SETTINGS_KEY = 'settings';
+
+/** Derives the storage key of one provider's API key. */
+export function apiKeyRecordKey(provider: ProviderId): string {
+  return `key:${provider}`;
+}
+
+/** Derives the storage key of one provider's key hint. */
+export function keyHintRecordKey(provider: ProviderId): string {
+  return `keyHint:${provider}`;
+}
+
 /**
  * Reads and writes settings, writes and deletes API keys, and reads the key hint.
  * Only the service worker's storage implementation reads a full key; this port exposes the hint.

@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Settings } from '@/domain/settings';
+import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY, type Settings } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
-import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import { memoryArea } from './memory-area.fixture';
 import { createSettingsStore, readApiKey } from './settings';
 

@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import {
+  CATALOG_RECORD_PREFIX,
   CATALOG_RECORD_VERSION,
   type CatalogRepair,
   type CatalogStore,
+  catalogRecordKey,
   type TermPair,
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
 import { isRecordKeyPart, StorageError } from '@/domain/storage';
-import { CATALOG_RECORD_PREFIX, catalogRecordKey } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { issueText, readRecord } from './record';
 import { CatalogSchema } from './schemas';

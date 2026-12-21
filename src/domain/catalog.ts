@@ -154,6 +154,16 @@ export interface CatalogRepair {
   issues: string[];
 }
 
+// Storage identity
+
+/** The storage-key prefix of catalog records. */
+export const CATALOG_RECORD_PREFIX = 'catalog:';
+
+/** Derives the storage key of one novel's catalog. */
+export function catalogRecordKey(site: SiteId, workId: string): string {
+  return `${CATALOG_RECORD_PREFIX}${site}:${workId}`;
+}
+
 /**
  * Reads, writes and deletes the catalog of each novel.
  * @throws {StorageError} when the storage operation fails.

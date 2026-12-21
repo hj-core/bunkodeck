@@ -1,7 +1,13 @@
 import type { ProviderId } from '@/domain/provider';
-import { isValidKeyHint, keyHintOf, type SettingsStore } from '@/domain/settings';
+import {
+  apiKeyRecordKey,
+  isValidKeyHint,
+  keyHintOf,
+  keyHintRecordKey,
+  SETTINGS_KEY,
+  type SettingsStore,
+} from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
-import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY } from '@/pipeline/record-key';
 import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';
 import { KeyHintSchema, SettingsSchema } from './schemas';

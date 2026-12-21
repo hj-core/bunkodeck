@@ -6,6 +6,7 @@ import {
   EPISODE_RECORD_VERSION,
   type Episode,
   type EpisodeStore,
+  episodeRecordKey,
   type Paragraph,
   type StoredTranslation,
   type TranslatedParagraph,
@@ -13,7 +14,6 @@ import {
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
-import { episodeRecordKey } from '@/pipeline/episode-record-key';
 import {
   decideCheckpointResume,
   decideStoredTranslation,

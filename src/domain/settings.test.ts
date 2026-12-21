@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest';
 import {
+  apiKeyRecordKey,
   DEFAULT_SETTINGS,
   DEFAULT_TRANSLATION_STYLE,
   isValidKeyHint,
   type KeyHint,
   keyHintOf,
+  keyHintRecordKey,
   mergeSettings,
+  SETTINGS_KEY,
   type Settings,
   withDefaultModel,
   withDefaultStyle,
@@ -156,3 +159,18 @@ test.each(hintShapeCases)(
     expect(isValidKeyHint(value)).toBe(expected);
   },
 );
+
+// TR-22: the settings record has a fixed key.
+test('TestSettingsKey_NoInput_Read_IsSettings', () => {
+  expect(SETTINGS_KEY).toBe('settings');
+});
+
+// TR-22: an API key is stored under its provider.
+test('TestAPIKeyRecordKey_Provider_Computed_Prefixed', () => {
+  expect(apiKeyRecordKey('opencode-go')).toBe('key:opencode-go');
+});
+
+// TR-22: a key hint is stored under its provider.
+test('TestKeyHintRecordKey_Provider_Computed_Prefixed', () => {
+  expect(keyHintRecordKey('opencode-zen')).toBe('keyHint:opencode-zen');
+});

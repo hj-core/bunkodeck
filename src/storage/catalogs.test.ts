@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Catalog } from '@/domain/catalog';
+import { type Catalog, catalogRecordKey } from '@/domain/catalog';
 import { StorageError } from '@/domain/storage';
-import { catalogRecordKey } from '@/pipeline/record-key';
 import { createCatalogStore } from './catalogs';
 import { memoryArea } from './memory-area.fixture';
 

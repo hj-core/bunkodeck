@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import type { EpisodeStore, StoredTranslation } from '@/domain/translation';
 import {
   type EpisodeRecordKind,
+  type EpisodeStore,
   episodeRecordKey,
   episodeRecordPrefix,
-} from '@/pipeline/episode-record-key';
+  type StoredTranslation,
+} from '@/domain/translation';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
 import { CheckpointSchema, StoredTranslationSchema, TimestampSchema } from './schemas';
