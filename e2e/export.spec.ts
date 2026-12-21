@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext } from '@playwright/test';
 import { expect, test, workerOf } from './fixtures';
+import { seedStorage } from './harness';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -21,19 +22,6 @@ const storedTranslation = {
   translatedBy: { provider: 'opencode-go', model: 'm1' },
   updatedAtMs: 1,
 };
-
-/** Seeds a stored translation and a key in the extension storage. */
-async function seed(context: BrowserContext): Promise<void> {
-  await workerOf(context).evaluate(
-    async (values) => {
-      const { chrome } = globalThis as unknown as {
-        chrome: { storage: { local: { set(items: Record<string, unknown>): Promise<void> } } };
-      };
-      await chrome.storage.local.set(values);
-    },
-    { [translationKey]: storedTranslation, 'key:opencode-go': apiKey },
-  );
-}
 
 /** Sends ExportEpisode to the episode tab and returns its file, or null. */
 async function exportTab(
@@ -66,7 +54,10 @@ async function exportTab(
 
 // FR-EXPORT-01 to FR-EXPORT-03: a stored episode exports in both formats, with its URL, no control and no key.
 test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext }) => {
-  await seed(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'key:opencode-go': apiKey,
+  });
   const page = await extensionContext.newPage();
   await page.route(kakuyomuUrl, (route) =>
     route.fulfill({ path: kakuyomuFixture, contentType: 'text/html' }),

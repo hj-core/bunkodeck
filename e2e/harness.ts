@@ -1,0 +1,425 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { workerOf } from './fixtures';
+
+/** A request recorded by the provider mock. */
+export interface ProviderCall {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
+/** One scripted provider reply. */
+export type ProviderReply =
+  | { kind: 'translate' }
+  | { kind: 'translateExcept'; missingIds: string[] }
+  | { kind: 'refuse' }
+  | { kind: 'status'; status: number; retryAfterSeconds?: number };
+
+/** What the provider mock does, declaratively. */
+export interface ProviderMockPlan {
+  /** One reply per translation call; the last reply repeats. The model list takes none. */
+  replies: ProviderReply[];
+  /** The models the model list returns. */
+  models?: string[];
+  /** A delay before every translation reply, in milliseconds. */
+  delayMs?: number;
+}
+
+/**
+ * Installs the provider mock in the extension service worker: it records every
+ * fetch call and its console output, and answers from the plan.
+ */
+export async function installProviderMock(
+  context: BrowserContext,
+  plan: ProviderMockPlan,
+): Promise<void> {
+  await workerOf(context).evaluate(async (config) => {
+    interface Call {
+      url: string;
+      method: string;
+      headers: Record<string, string>;
+      body: string | null;
+    }
+    interface State {
+      calls: Call[];
+      consoleLines: string[];
+      replies: ProviderMockPlan['replies'];
+    }
+    const state: State = { calls: [], consoleLines: [], replies: [...config.replies] };
+    (globalThis as unknown as { __bunkodeckMock: State }).__bunkodeckMock = state;
+
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      const original = console[level].bind(console);
+      console[level] = (...args: unknown[]): void => {
+        state.consoleLines.push(args.map((arg) => String(arg)).join(' '));
+        original(...args);
+      };
+    }
+
+    interface Requested {
+      /** The paragraphs to translate, with their source text; null for a follow-up. */
+      paragraphs: Array<{ id: string; text: string | null }>;
+    }
+
+    /**
+     * The paragraphs a message asks for: the lines after the batch heading, or
+     * a follow-up's ID list. The few-shot examples before the heading never count.
+     */
+    const requested = (message: string): Requested => {
+      const heading = message.lastIndexOf('## Paragraphs to translate');
+      if (heading >= 0) {
+        const paragraphs: Array<{ id: string; text: string | null }> = [];
+        const lines = message.slice(heading).split('\n').slice(1);
+        for (const line of lines) {
+          const match = /^\[([^\]]+)\](?: (.*))?$/.exec(line);
+          if (match !== null) {
+            paragraphs.push({ id: match[1] ?? '', text: match[2] ?? '' });
+          }
+        }
+        return { paragraphs };
+      }
+      const followUp = /missing from your reply: ([^.]*)\./.exec(message);
+      if (followUp === null) {
+        return { paragraphs: [] };
+      }
+      return {
+        paragraphs: (followUp[1] ?? '')
+          .split(', ')
+          .filter((id) => id !== '')
+          .map((id) => ({ id, text: null })),
+      };
+    };
+
+    /** The next planned reply, with the last one repeating. */
+    const nextReply = (): ProviderMockPlan['replies'][number] => {
+      if (state.replies.length > 1) {
+        const reply = state.replies[0];
+        state.replies.shift();
+        if (reply !== undefined) {
+          return reply;
+        }
+      }
+      return state.replies[0] ?? { kind: 'translate' };
+    };
+
+    const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json', ...headers },
+      });
+
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const headers: Record<string, string> = {};
+      for (const [name, value] of Object.entries((init?.headers ?? {}) as Record<string, string>)) {
+        headers[name.toLowerCase()] = String(value);
+      }
+      state.calls.push({
+        url,
+        method: init?.method ?? 'GET',
+        headers,
+        body: typeof init?.body === 'string' ? init.body : null,
+      });
+      if (!/^https:\/\/(opencode\.ai|generativelanguage\.googleapis\.com)\//.test(url)) {
+        throw new Error(`unexpected request: ${url}`);
+      }
+      if (url.endsWith('/v1/models')) {
+        return json({ data: (config.models ?? ['mock-model']).map((id) => ({ id })) });
+      }
+      const reply = nextReply();
+      const signal = init?.signal;
+      if (signal?.aborted === true) {
+        throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+      }
+      if (config.delayMs !== undefined) {
+        await new Promise<void>((resolve, reject) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const onAbort = (): void => {
+            if (timer !== undefined) {
+              clearTimeout(timer);
+            }
+            reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+          };
+          timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+          }, config.delayMs);
+          signal?.addEventListener('abort', onAbort, { once: true });
+        });
+      }
+      if (reply.kind === 'status') {
+        return json(
+          {},
+          reply.status,
+          reply.retryAfterSeconds === undefined
+            ? {}
+            : { 'retry-after': String(reply.retryAfterSeconds) },
+        );
+      }
+      if (reply.kind === 'refuse') {
+        return json({
+          choices: [{ message: { content: null }, finish_reason: 'content_filter' }],
+        });
+      }
+      const body = init?.body;
+      const messages =
+        typeof body === 'string'
+          ? (JSON.parse(body) as { messages: Array<{ role: string; content: string }> }).messages
+          : [];
+      const lastUser = [...messages].reverse().find((message) => message.role === 'user');
+      const { paragraphs } = requested(lastUser?.content ?? '');
+      const omitted = reply.kind === 'translateExcept' ? reply.missingIds : [];
+      const translations = paragraphs
+        .filter((paragraph) => !omitted.includes(paragraph.id))
+        .map((paragraph) => ({
+          id: paragraph.id,
+          // A follow-up has no source text at hand; an empty source paragraph keeps its empty reply.
+          text: paragraph.text === '' ? '' : `譯文：${paragraph.id}`,
+        }));
+      return json({
+        choices: [
+          { message: { content: JSON.stringify({ translations }) }, finish_reason: 'stop' },
+        ],
+      });
+    };
+  }, plan);
+}
+
+/** The provider calls recorded in this context, in order. */
+export async function providerCalls(context: BrowserContext): Promise<ProviderCall[]> {
+  return workerOf(context).evaluate(() => {
+    const mock = (globalThis as unknown as { __bunkodeckMock?: { calls: ProviderCall[] } })
+      .__bunkodeckMock;
+    return mock?.calls ?? [];
+  });
+}
+
+/** The console lines recorded in the worker. */
+export async function workerConsole(context: BrowserContext): Promise<string[]> {
+  return workerOf(context).evaluate(() => {
+    const mock = (globalThis as unknown as { __bunkodeckMock?: { consoleLines: string[] } })
+      .__bunkodeckMock;
+    return mock?.consoleLines ?? [];
+  });
+}
+
+/** Waits until the provider mock has recorded this many calls. */
+export async function waitForProviderCalls(
+  context: BrowserContext,
+  count: number,
+  timeoutMs = 10_000,
+): Promise<void> {
+  await workerOf(context).evaluate(
+    async ({ count, timeoutMs }) => {
+      const mock = (globalThis as unknown as { __bunkodeckMock?: { calls: unknown[] } })
+        .__bunkodeckMock;
+      if (mock === undefined) {
+        throw new Error('provider mock is not installed');
+      }
+      const deadline = Date.now() + timeoutMs;
+      while (mock.calls.length < count) {
+        if (Date.now() > deadline) {
+          throw new Error(`timed out waiting for ${count} provider calls`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    },
+    { count, timeoutMs },
+  );
+}
+
+/** Writes records into the extension storage. */
+export async function seedStorage(
+  context: BrowserContext,
+  items: Record<string, unknown>,
+): Promise<void> {
+  await workerOf(context).evaluate(async (values) => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { storage: { local: { set(items: Record<string, unknown>): Promise<void> } } };
+    };
+    await chrome.storage.local.set(values);
+  }, items);
+}
+
+/** Every record in the extension storage. */
+export async function readStorage(context: BrowserContext): Promise<Record<string, unknown>> {
+  return workerOf(context).evaluate(async () => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { storage: { local: { get(keys: null): Promise<Record<string, unknown>> } } };
+    };
+    return chrome.storage.local.get(null);
+  });
+}
+
+/** The ID of the tab whose URL is this one. */
+export async function tabIdOf(context: BrowserContext, url: string): Promise<number> {
+  return workerOf(context).evaluate(async (target) => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { tabs: { query(query: { url: string }): Promise<Array<{ id?: number }>> } };
+    };
+    const [tab] = await chrome.tabs.query({ url: target });
+    if (tab?.id === undefined) {
+      throw new Error(`missing tab: ${target}`);
+    }
+    return tab.id;
+  }, url);
+}
+
+/** Sends one message to a tab and returns its reply. */
+export async function sendToTab(
+  context: BrowserContext,
+  tabId: number,
+  message: unknown,
+): Promise<unknown> {
+  return workerOf(context).evaluate(
+    async (request) => {
+      const { chrome } = globalThis as unknown as {
+        chrome: {
+          tabs: { sendMessage(tabId: number, message: unknown): Promise<unknown> };
+        };
+      };
+      return chrome.tabs.sendMessage(request.tabId, request.message);
+    },
+    { tabId, message },
+  );
+}
+
+/** The toolbar badge text of one tab. */
+export async function badgeText(context: BrowserContext, tabId: number): Promise<string> {
+  return workerOf(context).evaluate(async (id) => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { action: { getBadgeText(details: { tabId: number }): Promise<string> } };
+    };
+    return chrome.action.getBadgeText({ tabId: id });
+  }, tabId);
+}
+
+/** What an episode page serves. */
+export type EpisodePageOptions = { url: string } & ({ fixture: string } | { html: string });
+
+/** Opens an episode page from a fixture file or generated HTML. */
+export async function openEpisode(
+  context: BrowserContext,
+  options: EpisodePageOptions,
+): Promise<Page> {
+  const page = await context.newPage();
+  await page.route(options.url, (route) =>
+    'html' in options
+      ? route.fulfill({ body: options.html, contentType: 'text/html' })
+      : route.fulfill({ path: options.fixture, contentType: 'text/html' }),
+  );
+  await page.goto(options.url);
+  await page.locator('.bunkodeck').waitFor({ state: 'attached' });
+  return page;
+}
+
+/** A Kakuyomu episode page with this body. */
+export function kakuyomuEpisodeHtml(paragraphs: string[]): string {
+  const body = paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join('\n        ');
+  return `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>測試作品</title>
+  </head>
+  <body>
+    <main>
+      <div class="widget-episodeHeader">
+        <h1>第一話</h1>
+      </div>
+      <div class="widget-episodeBody">
+        ${body}
+      </div>
+    </main>
+  </body>
+</html>`;
+}
+
+/** What the popup opener patches or targets. */
+export interface PopupOptions {
+  /** The page brought to front before the popup opens, so tabs.query resolves it. */
+  target?: Page;
+  /** A tab descriptor the popup reads instead of the active tab. */
+  tab?: { id: number; url?: string };
+  /** Delays every tab message, for the loading state. */
+  delayTabMessagesMs?: number;
+  /** Rejects every tab message, for the unreachable state. */
+  failTabMessages?: boolean;
+}
+
+/** Opens the popup as an extension page and targets the chosen tab. */
+export async function openPopup(
+  context: BrowserContext,
+  options: PopupOptions = {},
+): Promise<Page> {
+  const extension = new URL(workerOf(context).url());
+  const page = await context.newPage();
+  if (
+    options.tab !== undefined ||
+    options.delayTabMessagesMs !== undefined ||
+    options.failTabMessages === true
+  ) {
+    await page.addInitScript(
+      (config) => {
+        const { chrome } = globalThis as unknown as {
+          chrome?: {
+            tabs?: {
+              query(query: { active?: boolean; currentWindow?: boolean }): Promise<unknown[]>;
+              sendMessage(tabId: number, message: unknown): Promise<unknown>;
+            };
+          };
+        };
+        if (chrome?.tabs === undefined) {
+          return;
+        }
+        const tabs = chrome.tabs;
+        if (config.tab !== null) {
+          tabs.query = async () => [config.tab];
+        }
+        if (config.delayMs > 0 || config.fail) {
+          const original = tabs.sendMessage.bind(tabs);
+          tabs.sendMessage = async (tabId: number, message: unknown) => {
+            if (config.delayMs > 0) {
+              await new Promise((resolve) => setTimeout(resolve, config.delayMs));
+            }
+            if (config.fail) {
+              throw new Error('no receiver');
+            }
+            return original(tabId, message);
+          };
+        }
+      },
+      {
+        tab: options.tab ?? null,
+        delayMs: options.delayTabMessagesMs ?? 0,
+        fail: options.failTabMessages === true,
+      },
+    );
+  }
+  if (options.target !== undefined) {
+    await options.target.bringToFront();
+  }
+  await page.goto(`${extension.protocol}//${extension.host}/popup.html`);
+  return page;
+}
+
+/** The requests the pages of a context made. */
+export interface NetworkCapture {
+  urls: string[];
+}
+
+/** Records the page requests and aborts every request no fixture route serves. */
+export function captureNetwork(context: BrowserContext): NetworkCapture {
+  const capture: NetworkCapture = { urls: [] };
+  context.on('request', (request) => capture.urls.push(request.url()));
+  void context.route('**/*', (route) => route.abort());
+  return capture;
+}
+
+/** Records the console lines of one page. */
+export function captureConsole(page: Page): string[] {
+  const lines: string[] = [];
+  page.on('console', (message) => lines.push(message.text()));
+  return lines;
+}
