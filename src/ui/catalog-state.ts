@@ -1,3 +1,4 @@
+import type { CatalogFileRead } from '@/domain/catalog';
 import { isSiteId, type SiteId } from '@/domain/site';
 import { isRecordKeyPart } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
@@ -21,6 +22,17 @@ export function isReplacementReply(reply: WorkerReply): boolean {
 export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
   const safeWorkId = workId.replace(/[^A-Za-z0-9._-]/g, '_');
   return `catalog-${site}-${safeWorkId}${isRescueCopy ? '-raw' : ''}.json`;
+}
+
+/** A catalog file that can be shown in the editor: valid or repair (TR-51). */
+export type CatalogFileDraft = Exclude<CatalogFileRead, { kind: 'unreadable' }>;
+
+/** The imperative API of the catalog editor, called by the section. */
+export interface CatalogEditorHandle {
+  /** Opens one work's catalog: the strict read first, then the repair read. */
+  openWork(site: SiteId, workId: string): Promise<void>;
+  /** Opens a parsed catalog file in the editor. */
+  openImported(read: CatalogFileDraft, replacesStoredCatalog: boolean): void;
 }
 
 // The catalog anchor
