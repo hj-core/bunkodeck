@@ -307,7 +307,7 @@ test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
   const h = harness();
   await h.session.handle({ type: 'setModel', model });
   const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { model } });
+  expect(reply).toMatchObject({ type: 'runState', state: { activeModel: model } });
 });
 
 // TR-31: the run state reports progress after a run.
@@ -567,7 +567,7 @@ test('TestReadRunState_RunStored_Reported_StoredTrue', async () => {
   await h.session.handle({ type: 'startRun' });
   await flush();
   const reply = await h.session.handle({ type: 'readRunState' });
-  expect(reply).toMatchObject({ type: 'runState', state: { stored: true } });
+  expect(reply).toMatchObject({ type: 'runState', state: { hasStoredTranslation: true } });
 });
 
 // FR-EXPORT-01, TR-31: the run state reports a stored translation, and a clear updates it.
@@ -577,11 +577,11 @@ test('TestReadRunState_StoredThenCleared_Reported_UpdatesStored', async () => {
   await h.session.load();
   await flush();
   const before = await h.session.handle({ type: 'readRunState' });
-  expect(before).toMatchObject({ type: 'runState', state: { stored: true } });
+  expect(before).toMatchObject({ type: 'runState', state: { hasStoredTranslation: true } });
   expect(h.watches.at(-1)?.keys).toContain('translation:kakuyomu:101:202');
   h.area.values.delete('translation:kakuyomu:101:202');
   h.fireWatch();
   await flush();
   const after = await h.session.handle({ type: 'readRunState' });
-  expect(after).toMatchObject({ type: 'runState', state: { stored: false } });
+  expect(after).toMatchObject({ type: 'runState', state: { hasStoredTranslation: false } });
 });

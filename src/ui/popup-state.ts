@@ -36,7 +36,7 @@ export function hintOf(run: RunState): string | null {
   if (run.error !== null) {
     return errorCopy(run.error);
   }
-  if (run.stale && !run.running) {
+  if (run.storedTranslationIsStale && !run.running) {
     return copy.sourceChanged;
   }
   return run.keyPresent ? null : copy.keyPrompt;
@@ -57,7 +57,7 @@ export function progressText(run: RunState): string {
 
 /** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-01). */
 export function canExport(run: RunState): boolean {
-  return run.stored;
+  return run.hasStoredTranslation;
 }
 
 /** What the popup does with an export reply. */

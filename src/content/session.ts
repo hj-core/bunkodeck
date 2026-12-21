@@ -78,8 +78,8 @@ interface RunProgress {
   done: number;
   total: number;
   error: RunState['error'];
-  stale: boolean;
-  refused: string[];
+  refusedParagraphIds: string[];
+  storedTranslationIsStale: boolean;
   storageError: StorageFailure | null;
 }
 
@@ -106,13 +106,13 @@ export function createSession({
   let watchedProvider: ProviderId | null | undefined;
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
-  let stored = false;
+  let hasStoredTranslation = false;
   const progress: RunProgress = {
     done: 0,
     total: episode.paragraphs.length,
     error: null,
-    stale: false,
-    refused: [],
+    refusedParagraphIds: [],
+    storedTranslationIsStale: false,
     storageError: null,
   };
 
@@ -222,8 +222,8 @@ export function createSession({
       record,
       sourceFingerprint: sourceFingerprint(episode),
     });
-    stored = decision.kind === 'hit';
-    progress.stale = decision.kind === 'hit' && decision.stale;
+    hasStoredTranslation = decision.kind === 'hit';
+    progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
   }
 
   /** Sets the toolbar badge for this tab, once per state. */
@@ -238,7 +238,7 @@ export function createSession({
   const runView: RunView = {
     showParagraph: (translation) => inPage?.showParagraph(translation),
     showRefused: (id) => {
-      progress.refused.push(id);
+      progress.refusedParagraphIds.push(id);
       inPage?.showRefused(id);
     },
     showProgress: (done, total) => {
@@ -246,7 +246,7 @@ export function createSession({
       progress.total = total;
     },
     showStale: () => {
-      progress.stale = true;
+      progress.storedTranslationIsStale = true;
       setBadge('stale');
     },
     showError: (code) => {
@@ -265,7 +265,7 @@ export function createSession({
     const controller = new AbortController();
     running = controller;
     progress.error = null;
-    progress.refused.length = 0;
+    progress.refusedParagraphIds.length = 0;
     progress.storageError = null;
     try {
       await refreshContext();
@@ -302,7 +302,7 @@ export function createSession({
           }
         }
         await refreshContext().catch(() => undefined);
-        setBadge(progress.stale ? 'stale' : 'idle');
+        setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
       } finally {
         running = null;
       }
@@ -321,11 +321,11 @@ export function createSession({
       done: progress.done,
       total: progress.total,
       error: progress.error,
-      stale: progress.stale,
-      stored,
+      refusedParagraphIds: [...progress.refusedParagraphIds],
+      hasStoredTranslation,
+      storedTranslationIsStale: progress.storedTranslationIsStale,
       view,
-      model: active,
-      refused: [...progress.refused],
+      activeModel: active,
       keyPresent,
       catalogName,
       storageError: progress.storageError,
@@ -342,15 +342,15 @@ export function createSession({
     async load() {
       try {
         const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
-        stored = decision.kind === 'hit';
-        progress.stale = decision.kind === 'hit' && decision.stale;
+        hasStoredTranslation = decision.kind === 'hit';
+        progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
       } catch (error) {
         if (!(error instanceof StorageError)) {
           throw error;
         }
         progress.storageError = error.failure;
       }
-      setBadge(progress.stale ? 'stale' : 'idle');
+      setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
     },
     async handle(message) {
       const parsed = SessionRequestSchema.safeParse(message);

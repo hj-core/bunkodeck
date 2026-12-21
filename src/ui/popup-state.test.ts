@@ -17,11 +17,11 @@ const idle: RunState = {
   done: 1,
   total: 2,
   error: null,
-  stale: false,
-  stored: false,
+  refusedParagraphIds: [],
+  hasStoredTranslation: false,
+  storedTranslationIsStale: false,
   view: 'bilingual',
-  model: null,
-  refused: [],
+  activeModel: null,
   keyPresent: true,
   catalogName: null,
   storageError: null,
@@ -47,9 +47,11 @@ test('TestStartLabel_Idle_Running_ReadsLabel', () => {
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
-  expect(hintOf({ ...idle, stale: true })).toBe('原文已更新');
-  expect(hintOf({ ...idle, stale: true, running: true })).toBeNull();
-  expect(hintOf({ ...idle, stale: true, error: 'provider' })).toBe('翻譯失敗，請稍後再試。');
+  expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
+  expect(hintOf({ ...idle, storedTranslationIsStale: true, running: true })).toBeNull();
+  expect(hintOf({ ...idle, storedTranslationIsStale: true, error: 'provider' })).toBe(
+    '翻譯失敗，請稍後再試。',
+  );
 });
 
 const storageCases: Array<[string, RunState['storageError'], string | null]> = [
@@ -87,10 +89,10 @@ test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');
 });
 
-// FR-EXPORT-01: the controls follow the stored flag.
+// FR-EXPORT-01: the controls follow hasStoredTranslation.
 test('TestCanExport_Stored_Read_Enabled', () => {
-  expect(canExport({ ...idle, stored: false })).toBe(false);
-  expect(canExport({ ...idle, stored: true })).toBe(true);
+  expect(canExport({ ...idle, hasStoredTranslation: false })).toBe(false);
+  expect(canExport({ ...idle, hasStoredTranslation: true })).toBe(true);
 });
 
 const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof exportOutcome>]> = [

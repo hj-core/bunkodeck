@@ -70,7 +70,7 @@
 
   /** The provider of a popup state's tab model, or an empty string. */
   function providerOf(value: PopupState): string {
-    return value.kind === 'episode' ? (value.run.model?.provider ?? '') : '';
+    return value.kind === 'episode' ? (value.run.activeModel?.provider ?? '') : '';
   }
 
   /** The provider of the tab's model, or an empty string. */
@@ -160,8 +160,8 @@
         }
       }
       const run = popup.run;
-      if (selectedProvider === '' && run.model !== null) {
-        selectedProvider = run.model.provider;
+      if (selectedProvider === '' && run.activeModel !== null) {
+        selectedProvider = run.activeModel.provider;
       }
       await syncModels(selectedProvider);
     } catch {
@@ -281,7 +281,7 @@
     <label>
       {copy.model}
       <select
-        value={run.model === null ? '' : run.model.model}
+        value={run.activeModel === null ? '' : run.activeModel.model}
         disabled={selectedProvider === '' || models.length === 0}
         onchange={(event) =>
           applyAction({
@@ -292,8 +292,8 @@
             },
           })}
       >
-        {#if run.model !== null && !models.includes(run.model.model)}
-          <option value={run.model.model}>{run.model.model}</option>
+        {#if run.activeModel !== null && !models.includes(run.activeModel.model)}
+          <option value={run.activeModel.model}>{run.activeModel.model}</option>
         {/if}
         {#each models as name}
           <option value={name}>{name}</option>

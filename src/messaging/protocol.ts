@@ -270,19 +270,26 @@ export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
 /** The state of the run in one tab. */
 export const RunStateSchema = z.object({
+  // The open episode.
   site: SiteSchema,
   workId: z.string().min(1),
+  // The run.
   running: z.boolean(),
+  /** The translated paragraph count. */
   done: z.number().int().nonnegative(),
+  /** The episode paragraph count. */
   total: z.number().int().nonnegative(),
   error: TranslationErrorCodeSchema.nullable(),
-  stale: z.boolean(),
-  stored: z.boolean(),
+  refusedParagraphIds: z.array(z.string().min(1)),
+  // The stored translation of the episode.
+  hasStoredTranslation: z.boolean(),
+  storedTranslationIsStale: z.boolean(),
+  // The tab.
   view: z.enum(VIEW_MODES),
-  model: ModelChoiceSchema.nullable(),
-  refused: z.array(z.string().min(1)),
+  activeModel: ModelChoiceSchema.nullable(),
   keyPresent: z.boolean(),
   catalogName: z.string().nullable(),
+  // The last storage failure.
   storageError: StorageFailureSchema.nullable(),
 });
 
