@@ -12,7 +12,10 @@
   } from '@/messaging/protocol';
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
+  import { download } from '@/ui/download';
   import {
+    canExport,
+    exportOutcome,
     hintOf,
     popupState,
     progressText,
@@ -180,6 +183,20 @@
     await refreshState();
   }
 
+  let exportError = $state<string | null>(null);
+
+  /** Exports the stored translation and downloads it, or reports why it cannot. */
+  async function exportEpisode(format: 'html' | 'markdown'): Promise<void> {
+    const reply = await requestTab({ type: 'exportEpisode', format }).catch(() => undefined);
+    const outcome = exportOutcome(reply);
+    exportError = outcome.kind === 'error' ? outcome.message : null;
+    if (outcome.kind === 'download') {
+      download(outcome.name, outcome.text);
+    } else if (outcome.kind === 'refresh') {
+      await refreshState();
+    }
+  }
+
   /** Polls only while a run is in flight; the actions refresh the rest. */
   function syncTimer(running: boolean): void {
     if (destroyed) {
@@ -240,6 +257,18 @@
         </button>
       {/each}
     </div>
+    <div class="row">
+      <button disabled={!canExport(run)} onclick={() => exportEpisode('html')}>
+        {copy.exportHtml}
+      </button>
+      <button disabled={!canExport(run)} onclick={() => exportEpisode('markdown')}>
+        {copy.exportMarkdown}
+      </button>
+    </div>
+    <p>{copy.personalUse}</p>
+    {#if exportError !== null}
+      <p>{exportError}</p>
+    {/if}
     <label>
       {copy.provider}
       <select value={selectedProvider} onchange={chooseProvider}>

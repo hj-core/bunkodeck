@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest';
-import type { RunState } from '@/messaging/protocol';
-import { hintOf, popupState, progressText, startLabel, storageHint } from './popup-state';
+import type { RunState, SessionReply } from '@/messaging/protocol';
+import {
+  canExport,
+  exportOutcome,
+  hintOf,
+  popupState,
+  progressText,
+  startLabel,
+  storageHint,
+} from './popup-state';
 
 const idle: RunState = {
   site: 'kakuyomu',
@@ -77,4 +85,33 @@ test.each(storageCases)('TestStorageHint_%s_Read_Line', (_case, storageError, ex
 // FR-TRANS-04: progress fills the count.
 test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');
+});
+
+// FR-EXPORT-01: the controls follow the stored flag.
+test('TestCanExport_Stored_Read_Enabled', () => {
+  expect(canExport({ ...idle, stored: false })).toBe(false);
+  expect(canExport({ ...idle, stored: true })).toBe(true);
+});
+
+const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof exportOutcome>]> = [
+  [
+    'File',
+    { type: 'export', file: { name: 'episode-kakuyomu-101-202.html', text: '<p>訳</p>' } },
+    { kind: 'download', name: 'episode-kakuyomu-101-202.html', text: '<p>訳</p>' },
+  ],
+  ['NullFile', { type: 'export', file: null }, { kind: 'refresh' }],
+  [
+    'StorageError',
+    {
+      type: 'storageError',
+      failure: { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
+    },
+    { kind: 'error', message: 'catalog:101無法讀取（name: too_small），已略過。' },
+  ],
+  ['NoReply', undefined, { kind: 'refresh' }],
+];
+
+// FR-EXPORT-01, TR-31: an export reply maps to its popup action.
+test.each(exportCases)('TestExportOutcome_%s_Read_Outcome', (_case, reply, expected) => {
+  expect(exportOutcome(reply)).toEqual(expected);
 });

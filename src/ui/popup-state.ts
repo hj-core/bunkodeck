@@ -1,5 +1,5 @@
 import type { TranslationErrorCode } from '@/domain/translation';
-import type { RunState } from '@/messaging/protocol';
+import type { RunState, SessionReply } from '@/messaging/protocol';
 import { copy, fill } from './copy';
 import { failureMessage } from './storage-section';
 
@@ -53,4 +53,26 @@ export function storageHint(run: RunState): string | null {
 /** The progress line. */
 export function progressText(run: RunState): string {
   return fill(copy.progress, { done: run.done, total: run.total });
+}
+
+/** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-01). */
+export function canExport(run: RunState): boolean {
+  return run.stored;
+}
+
+/** What the popup does with an export reply. */
+export type ExportOutcome =
+  | { kind: 'download'; name: string; text: string }
+  | { kind: 'refresh' }
+  | { kind: 'error'; message: string };
+
+/** Maps an export reply to the popup's action: download, refresh, or show the failure. */
+export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {
+  if (reply?.type === 'export' && reply.file !== null) {
+    return { kind: 'download', name: reply.file.name, text: reply.file.text };
+  }
+  if (reply?.type === 'storageError') {
+    return { kind: 'error', message: failureMessage(reply.failure) };
+  }
+  return { kind: 'refresh' };
 }

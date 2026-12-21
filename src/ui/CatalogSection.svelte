@@ -23,6 +23,7 @@
     saveAction,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
+  import { download } from '@/ui/download';
   import { attempted } from '@/ui/options-state';
   import { failureMessage } from '@/ui/storage-section';
 
@@ -193,18 +194,6 @@
       return;
     }
     download(catalogFileName(site, workId, true), reply.text);
-  }
-
-  /** Downloads text as a file. */
-  function download(name: string, text: string): void {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   /** Reads the chosen file and opens it in the editor, or reports why it cannot open (FR-CAT-07). */
