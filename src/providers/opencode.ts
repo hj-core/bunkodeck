@@ -228,7 +228,7 @@ export function createOpenCodeProvider(options: OpenCodeProviderOptions): Provid
 }
 
 /** Builds an entry for one profile, so its factory always uses its own profile. */
-function entryFor(profile: ProviderProfile): ProviderEntry {
+function entryForProfile(profile: ProviderProfile): ProviderEntry {
   return {
     profile,
     createProvider: (options) => createOpenCodeProvider({ ...options, profile }),
@@ -236,7 +236,7 @@ function entryFor(profile: ProviderProfile): ProviderEntry {
 }
 
 /** The OpenCode Go entry: its profile and the factory of its adapter. */
-export const OPENCODE_GO_ENTRY: ProviderEntry = entryFor(OPENCODE_GO_PROFILE);
+export const OPENCODE_GO_ENTRY: ProviderEntry = entryForProfile(OPENCODE_GO_PROFILE);
 
 /** The OpenCode Zen entry: its profile and the factory of its adapter. */
-export const OPENCODE_ZEN_ENTRY: ProviderEntry = entryFor(OPENCODE_ZEN_PROFILE);
+export const OPENCODE_ZEN_ENTRY: ProviderEntry = entryForProfile(OPENCODE_ZEN_PROFILE);

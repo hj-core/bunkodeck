@@ -13,27 +13,27 @@ import {
 /** One supported site: its adapter and the page readers the content script needs. */
 export interface SiteAdapterEntry {
   readonly adapter: SiteAdapter;
-  /** The episode body element, or null when the page has none. */
-  readonly body: (document: Document) => HTMLElement | null;
-  /** The body paragraph elements, in document order. */
-  readonly paragraphs: (document: Document) => HTMLElement[];
+  /** Reads the episode body element, or null when the page has none. */
+  readonly readBodyElement: (document: Document) => HTMLElement | null;
+  /** Reads the body paragraph elements, in document order. */
+  readonly readParagraphElements: (document: Document) => HTMLElement[];
 }
 
 /** The supported sites, in support order. */
 export const SITE_ADAPTERS: readonly SiteAdapterEntry[] = [
   {
     adapter: kakuyomuAdapter,
-    body: kakuyomuBody,
-    paragraphs: kakuyomuParagraphs,
+    readBodyElement: kakuyomuBody,
+    readParagraphElements: kakuyomuParagraphs,
   },
   {
     adapter: narouAdapter,
-    body: narouBody,
-    paragraphs: narouParagraphs,
+    readBodyElement: narouBody,
+    readParagraphElements: narouParagraphs,
   },
 ];
 
 /** The entry of the first adapter that matches the URL, or null. */
-export function findSiteAdapter(url: string): SiteAdapterEntry | null {
+export function findSiteAdapterEntry(url: string): SiteAdapterEntry | null {
   return SITE_ADAPTERS.find((entry) => entry.adapter.match(url)) ?? null;
 }

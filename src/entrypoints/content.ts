@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { findSiteAdapter } from '@/adapters/registry';
+import { findSiteAdapterEntry } from '@/adapters/registry';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession, touchesWatchedKey } from '@/content/session';
 import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
@@ -9,6 +9,11 @@ import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { createSettingsStore } from '@/storage/settings';
 
+/** The 0-based document index at the end of a paragraph ID, which is `episodeId:index` (TR-11). */
+function paragraphIndex(id: string): number {
+  return Number(id.slice(id.lastIndexOf(':') + 1));
+}
+
 export default defineContentScript({
   matches: [
     'https://kakuyomu.jp/works/*/episodes/*',
@@ -16,11 +21,11 @@ export default defineContentScript({
     'https://novel18.syosetu.com/*',
   ],
   async main() {
-    const entry = findSiteAdapter(location.href);
+    const entry = findSiteAdapterEntry(location.href);
     if (entry === null) {
       return;
     }
-    const body = entry.body(document);
+    const body = entry.readBodyElement(document);
     if (body === null) {
       return;
     }
@@ -51,9 +56,9 @@ export default defineContentScript({
         return WorkerReplySchema.parse(reply);
       },
     });
-    const paragraphs = entry.paragraphs(document);
+    const paragraphElements = entry.readParagraphElements(document);
     const inPage = createInPageTranslation({
-      host: (id) => paragraphs[Number(id.slice(id.lastIndexOf(':') + 1))] ?? null,
+      host: (id) => paragraphElements[paragraphIndex(id)] ?? null,
       body,
       initialView: session.initialView,
     });
