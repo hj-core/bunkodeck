@@ -61,17 +61,17 @@ export async function withRetry<T>(
   attempt: (signal: AbortSignal) => Promise<T>,
   { attempts = 3, sleep, timeoutMs = 60_000, signal }: RetryOptions,
 ): Promise<T> {
-  const canceled = () => signal?.aborted === true;
+  const cancelled = () => signal?.aborted === true;
   let attemptNumber = 1;
   for (;;) {
     try {
       return await runAttempt(attempt, timeoutMs, signal);
     } catch (error) {
-      if (canceled() || attemptNumber >= attempts || !isRetryable(error)) {
+      if (cancelled() || attemptNumber >= attempts || !isRetryable(error)) {
         throw error;
       }
       await sleep(retryDelayMs(attemptNumber, error));
-      if (canceled()) {
+      if (cancelled()) {
         throw error;
       }
       attemptNumber += 1;

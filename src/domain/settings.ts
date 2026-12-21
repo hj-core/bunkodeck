@@ -91,7 +91,10 @@ export interface KeyHint {
 }
 
 /** The number of trailing key characters a hint keeps. */
-export const KEY_HINT_LAST4_LENGTH = 4;
+export const KEY_HINT_SUFFIX_LENGTH = 4;
+
+/** The shortest API key accepted, which the hint can show in full (TR-24). */
+export const API_KEY_MIN_LENGTH = 4;
 
 /**
  * The hint of a key: the absent hint for null, otherwise present with its last
@@ -104,13 +107,13 @@ export function keyHintOf(key: string | null): KeyHint {
   return {
     version: KEY_HINT_RECORD_VERSION,
     present: true,
-    last4: key.length >= KEY_HINT_LAST4_LENGTH ? key.slice(-KEY_HINT_LAST4_LENGTH) : '',
+    last4: key.length >= KEY_HINT_SUFFIX_LENGTH ? key.slice(-KEY_HINT_SUFFIX_LENGTH) : '',
   };
 }
 
 /** Whether a hint has the record shape: exactly 4 characters when present, none when absent. */
 export function isValidKeyHint(hint: KeyHint): boolean {
-  return hint.present ? hint.last4.length === KEY_HINT_LAST4_LENGTH : hint.last4 === '';
+  return hint.present ? hint.last4.length === KEY_HINT_SUFFIX_LENGTH : hint.last4 === '';
 }
 
 // The port

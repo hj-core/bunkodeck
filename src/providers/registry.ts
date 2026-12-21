@@ -48,6 +48,13 @@ async function withController<T>(
   }
 }
 
+/** What the provider gateway needs: a key reader, a fetch function and a sleep. */
+export interface ProviderGatewayOptions {
+  readApiKey: (provider: ProviderId) => Promise<string | null>;
+  fetch: Fetch;
+  sleep: (ms: number) => Promise<void>;
+}
+
 /**
  * Creates the provider gateway over a key reader, a fetch function and a
  * sleep, so the provider layer stays free of storage (TR-05, TR-19).
@@ -56,11 +63,7 @@ export function createProviderGateway({
   readApiKey,
   fetch,
   sleep,
-}: {
-  readApiKey: (provider: ProviderId) => Promise<string | null>;
-  fetch: Fetch;
-  sleep: (ms: number) => Promise<void>;
-}): ProviderGateway {
+}: ProviderGatewayOptions): ProviderGateway {
   const controllers = new Map<string, AbortController>();
   const modelLists = new Map<ProviderId, Promise<string[]>>();
   return {

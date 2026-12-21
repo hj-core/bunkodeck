@@ -19,11 +19,11 @@ export interface MessageDeps {
   /** Opens the options page, which a content script cannot do itself. */
   openOptions: () => Promise<void>;
   /** Sets the toolbar badge of one tab (TR-45). */
-  setBadge: (state: BadgeState, tabId: number | undefined) => Promise<void>;
+  setBadge: (state: BadgeState, tabId?: number) => Promise<void>;
 }
 
 /** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
-async function translateBatch(
+async function handleTranslateBatch(
   { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
 ): Promise<WorkerReply> {
@@ -80,11 +80,11 @@ export async function handleMessage(
 async function route(
   request: WorkerRequest,
   deps: MessageDeps,
-  tabId: number | undefined,
-): Promise<WorkerReply | undefined> {
+  tabId?: number,
+): Promise<WorkerReply> {
   switch (request.type) {
     case 'translateBatch':
-      return translateBatch(request, deps.providers);
+      return handleTranslateBatch(request, deps.providers);
     case 'cancel':
       deps.providers.cancel(request.requestId);
       return { type: 'cancelled', requestId: request.requestId };

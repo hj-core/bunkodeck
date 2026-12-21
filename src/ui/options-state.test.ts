@@ -40,7 +40,7 @@ test('TestMaskedKeyHint_HintCarryingKey_Masked_KeyNotShown', () => {
   expect(masked).not.toContain('sk-secret');
 });
 
-// D-4: an option value round-trips the provider and the model.
+// TR-21: an option value round-trips the provider and the model.
 test('TestModelKey_Choice_Written_Parsed', () => {
   expect(modelKey({ provider: 'opencode-go', model: 'm1' })).toBe('opencode-go/m1');
   expect(parseModelKey('opencode-go/m1')).toEqual({ provider: 'opencode-go', model: 'm1' });
@@ -50,7 +50,7 @@ test('TestModelKey_Choice_Written_Parsed', () => {
   expect(parseModelKey('nope/m1')).toBeNull();
 });
 
-// D-4: only the providers with a saved key and models contribute, in registry order.
+// TR-21: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
   const hints = { 'opencode-go': hint(true), 'opencode-zen': hint(false), gemini: hint(true) };
   const lists = { 'opencode-go': ['m1'], gemini: ['c1', 'c2'], 'opencode-zen': ['g1'] };
@@ -61,7 +61,7 @@ test('TestMergedModels_Hints_Read_Groups', () => {
   expect(mergedModels(['opencode-go'], hints, {})).toEqual([]);
 });
 
-// D-4: the active model stays listed even when no saved key lists it.
+// TR-21: the active model stays listed even when no saved key lists it.
 test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
   const groups = [{ provider: 'opencode-go' as const, models: ['m1'] }];
   expect(modelOptions(groups, null)).toEqual(groups);

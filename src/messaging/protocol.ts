@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
 import type { ProviderMessage } from '@/domain/provider';
-import { KEY_HINT_LAST4_LENGTH, VIEW_MODES } from '@/domain/settings';
+import { API_KEY_MIN_LENGTH, VIEW_MODES } from '@/domain/settings';
 import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
 import {
   EXPORT_FORMATS,
@@ -89,7 +89,7 @@ export const SaveSettingsRequestSchema = z.object({
 export const SaveKeyRequestSchema = z.object({
   type: z.literal('saveKey'),
   provider: ProviderSchema,
-  key: z.string().min(KEY_HINT_LAST4_LENGTH),
+  key: z.string().min(API_KEY_MIN_LENGTH),
 });
 
 export const DeleteKeyRequestSchema = z.object({

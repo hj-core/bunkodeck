@@ -1,5 +1,5 @@
 import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
-import { isValidKeyHint, type KeyHint, keyHintOf } from '@/domain/settings';
+import { API_KEY_MIN_LENGTH, type KeyHint } from '@/domain/settings';
 
 /** Runs an action, keeping the caller's state when it fails. */
 export async function runIgnoringFailure(run: () => Promise<void>): Promise<void> {
@@ -17,9 +17,9 @@ export function trimmedKey(draft: string): string {
   return draft.trim();
 }
 
-/** Whether a key draft can be written: long enough for the hint of TR-24. */
+/** Whether a key draft can be written: at least the minimum length (TR-24). */
 export function isKeyDraftValid(draft: string): boolean {
-  return isValidKeyHint(keyHintOf(trimmedKey(draft)));
+  return trimmedKey(draft).length >= API_KEY_MIN_LENGTH;
 }
 
 /** The masked value shown for a saved key: dots and its last 4 characters (FR-KEY-02). */
@@ -53,7 +53,7 @@ export function parseModelKey(value: string): ModelChoice | null {
   return { provider, model: value.slice(index + 1) };
 }
 
-/** The model lists of the providers with a saved key and at least one model, in registry order (D-4). */
+/** The model lists of the providers with a saved key and at least one model, in registry order (TR-21). */
 export function mergedModels(
   providers: ProviderId[],
   hints: Partial<Record<ProviderId, KeyHint>>,
@@ -65,7 +65,7 @@ export function mergedModels(
   });
 }
 
-/** The merged groups, keeping the active model even when no saved key lists it (D-4). */
+/** The merged groups, keeping the active model even when no saved key lists it (TR-21). */
 export function modelOptions(groups: ModelGroup[], active: ModelChoice | null): ModelGroup[] {
   if (
     active === null ||

@@ -139,7 +139,7 @@ function requestInit(apiKey: string, { model, messages }: ProviderRequest): Requ
   };
 }
 
-/** Sends the request with its signal, classifying a failure per D-8. */
+/** Sends the request with its signal, classifying a failure per TR-20. */
 async function sendRequest(
   fetch: Fetch,
   url: string,

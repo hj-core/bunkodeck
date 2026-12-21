@@ -52,7 +52,7 @@ export function failureMessage(failure: StorageFailure): string {
       : fill(copy.storageUnreadable, { record: failure.recordKey, detail: failure.detail });
   }
   if (failure.code === 'quota') {
-    return fill(copy.storageFull, { record: failure.recordKey, detail: '' });
+    return fill(copy.storageFull, { record: failure.recordKey });
   }
   return copy.translationFailed;
 }

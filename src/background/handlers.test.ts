@@ -44,7 +44,7 @@ const translation: StoredTranslation = {
 };
 
 /** Dependencies over an area, with a recorded provider gateway. */
-function deps(area = memoryArea()): MessageDeps & {
+function createMessageDeps(area = memoryArea()): MessageDeps & {
   modelCalls: string[];
   modelClears: string[];
   cancels: string[];
@@ -104,7 +104,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
         model: { provider: 'opencode-go', model: 'm1' },
         messages: [{ role: 'user', content: '原文' }],
       },
-      deps(),
+      createMessageDeps(),
     ),
   ).resolves.toEqual({
     type: 'batch',
@@ -115,7 +115,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
 
 // TR-06: a provider error returns its code.
 test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   messageDeps.providers = {
     ...messageDeps.providers,
     translate: () => Promise.reject(new TranslationError('rate-limit', 'rate limited')),
@@ -140,7 +140,7 @@ test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
 
 // TR-06, TR-07, TR-32: a cancel routes to the provider.
 test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await expect(handleMessage({ type: 'cancel', requestId: 'r1' }, messageDeps)).resolves.toEqual({
     type: 'cancelled',
     requestId: 'r1',
@@ -151,7 +151,7 @@ test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
 // TR-06: a settings read routes to the store.
 test('TestHandleMessage_ReadSettings_Routed_Settings', async () => {
   const area = memoryArea({ settings });
-  await expect(handleMessage({ type: 'readSettings' }, deps(area))).resolves.toEqual({
+  await expect(handleMessage({ type: 'readSettings' }, createMessageDeps(area))).resolves.toEqual({
     type: 'settings',
     settings,
   });
@@ -160,7 +160,9 @@ test('TestHandleMessage_ReadSettings_Routed_Settings', async () => {
 // TR-06: a settings write routes to the store.
 test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
   const area = memoryArea();
-  await expect(handleMessage({ type: 'saveSettings', settings }, deps(area))).resolves.toEqual({
+  await expect(
+    handleMessage({ type: 'saveSettings', settings }, createMessageDeps(area)),
+  ).resolves.toEqual({
     type: 'ack',
   });
   expect(area.values.get('settings')).toEqual(settings);
@@ -168,7 +170,7 @@ test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
 
 // TR-06, TR-24: a key save routes, and the hint reply never carries the key.
 test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await handleMessage(
     { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
     messageDeps,
@@ -188,7 +190,7 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
     'keyHint:opencode-zen': { version: 1 },
   });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, deps(area)),
+    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'keyHint',
     hint: { version: 1, present: true, last4: '1234' },
@@ -204,7 +206,7 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
 test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
   const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, deps(area)),
+    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'storageError',
     failure: { code: 'corrupt', recordKey: 'key:opencode-zen', detail: 'value: invalid_type' },
@@ -215,7 +217,9 @@ test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
 test('TestHandleMessage_SaveSettings_AreaRejects_RepliedStorageError', async () => {
   const area = memoryArea();
   area.set = () => Promise.reject(new StorageError('quota', 'settings', 'storage quota exceeded'));
-  await expect(handleMessage({ type: 'saveSettings', settings }, deps(area))).resolves.toEqual({
+  await expect(
+    handleMessage({ type: 'saveSettings', settings }, createMessageDeps(area)),
+  ).resolves.toEqual({
     type: 'storageError',
     failure: { code: 'quota', recordKey: 'settings', detail: null },
   });
@@ -223,7 +227,7 @@ test('TestHandleMessage_SaveSettings_AreaRejects_RepliedStorageError', async () 
 
 // TR-44: a storage failure during a batch is not a provider error.
 test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   messageDeps.providers = {
     ...messageDeps.providers,
     translate: () =>
@@ -248,7 +252,7 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
 // TR-06, TR-37: a key delete routes and removes the key.
 test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   const area = memoryArea();
-  const messageDeps = deps(area);
+  const messageDeps = createMessageDeps(area);
   await handleMessage(
     { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
     messageDeps,
@@ -261,7 +265,7 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
 
 // TR-21: a key save or delete drops the cached model list.
 test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await handleMessage(
     { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
     messageDeps,
@@ -274,7 +278,10 @@ test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
 test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(
-    handleMessage({ type: 'readCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
+    handleMessage(
+      { type: 'readCatalog', site: 'kakuyomu', workId: '101' },
+      createMessageDeps(area),
+    ),
   ).resolves.toEqual({
     type: 'catalog',
     catalog,
@@ -286,7 +293,10 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   const damaged = { ...catalog, name: '', terms: [['魔導', '魔法']], notes: '備註' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
   await expect(
-    handleMessage({ type: 'salvageCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
+    handleMessage(
+      { type: 'salvageCatalog', site: 'kakuyomu', workId: '101' },
+      createMessageDeps(area),
+    ),
   ).resolves.toEqual({
     type: 'salvagedCatalog',
     repair: { catalog: damaged, issues: ['name: too_small'] },
@@ -298,17 +308,23 @@ test('TestHandleMessage_ReadCatalogRaw_Routed_JsonText', async () => {
   const damaged = { version: 2, name: '作品' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
   await expect(
-    handleMessage({ type: 'readCatalogRaw', site: 'kakuyomu', workId: '101' }, deps(area)),
+    handleMessage(
+      { type: 'readCatalogRaw', site: 'kakuyomu', workId: '101' },
+      createMessageDeps(area),
+    ),
   ).resolves.toEqual({ type: 'rawCatalog', text: JSON.stringify(damaged) });
   await expect(
-    handleMessage({ type: 'readCatalogRaw', site: 'kakuyomu', workId: '102' }, deps(area)),
+    handleMessage(
+      { type: 'readCatalogRaw', site: 'kakuyomu', workId: '102' },
+      createMessageDeps(area),
+    ),
   ).resolves.toEqual({ type: 'rawCatalog', text: null });
 });
 
 // TR-06, TR-25: a catalog list routes to the store.
 test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
-  await expect(handleMessage({ type: 'listCatalogs' }, deps(area))).resolves.toEqual({
+  await expect(handleMessage({ type: 'listCatalogs' }, createMessageDeps(area))).resolves.toEqual({
     type: 'catalogs',
     catalogs: [catalog],
   });
@@ -317,7 +333,9 @@ test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
 // TR-06, TR-25: a catalog save routes to the store.
 test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
   const area = memoryArea();
-  await expect(handleMessage({ type: 'saveCatalog', catalog }, deps(area))).resolves.toEqual({
+  await expect(
+    handleMessage({ type: 'saveCatalog', catalog }, createMessageDeps(area)),
+  ).resolves.toEqual({
     type: 'ack',
   });
   expect(area.values.get('catalog:kakuyomu:101')).toEqual(catalog);
@@ -327,7 +345,10 @@ test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
 test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(
-    handleMessage({ type: 'deleteCatalog', site: 'kakuyomu', workId: '101' }, deps(area)),
+    handleMessage(
+      { type: 'deleteCatalog', site: 'kakuyomu', workId: '101' },
+      createMessageDeps(area),
+    ),
   ).resolves.toEqual({ type: 'ack' });
   expect(area.values.has('catalog:kakuyomu:101')).toBe(false);
 });
@@ -335,7 +356,9 @@ test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
 // TR-06: a translations clear routes to the store.
 test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
   const area = memoryArea({ 'translation:kakuyomu:101:202': translation, settings });
-  await expect(handleMessage({ type: 'clearTranslations' }, deps(area))).resolves.toEqual({
+  await expect(
+    handleMessage({ type: 'clearTranslations' }, createMessageDeps(area)),
+  ).resolves.toEqual({
     type: 'ack',
   });
   expect([...area.values.keys()]).toEqual(['settings']);
@@ -349,7 +372,7 @@ test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', as
     settings,
   });
   await expect(
-    handleMessage({ type: 'clearTranslations', cutoffMs: 200 }, deps(area)),
+    handleMessage({ type: 'clearTranslations', cutoffMs: 200 }, createMessageDeps(area)),
   ).resolves.toEqual({ type: 'ack' });
   expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:kakuyomu:101:203']);
 });
@@ -358,7 +381,9 @@ test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', as
 test('TestHandleMessage_ReadStorageUsage_Routed_Usage', async () => {
   const area = memoryArea();
   area.getBytesInUse = () => Promise.resolve(1234);
-  await expect(handleMessage({ type: 'readStorageUsage' }, deps(area))).resolves.toEqual({
+  await expect(
+    handleMessage({ type: 'readStorageUsage' }, createMessageDeps(area)),
+  ).resolves.toEqual({
     type: 'storageUsage',
     usedBytes: 1234,
     allowedBytes: 10 * 1024 * 1024,
@@ -367,7 +392,7 @@ test('TestHandleMessage_ReadStorageUsage_Routed_Usage', async () => {
 
 // TR-06, TR-19: the provider list routes to the registry.
 test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
-  await expect(handleMessage({ type: 'listProviders' }, deps())).resolves.toEqual({
+  await expect(handleMessage({ type: 'listProviders' }, createMessageDeps())).resolves.toEqual({
     type: 'providers',
     providers: ['opencode-go', 'opencode-zen'],
   });
@@ -375,7 +400,7 @@ test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
 
 // TR-06, TR-21: a model list routes to the provider for the selected provider.
 test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await expect(
     handleMessage({ type: 'listModels', provider: 'opencode-zen' }, messageDeps),
   ).resolves.toEqual({ type: 'models', models: ['m1', 'm2'] });
@@ -384,7 +409,7 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
 
 // TR-38: opening the options page routes to the worker.
 test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await expect(handleMessage({ type: 'openOptions' }, messageDeps)).resolves.toEqual({
     type: 'ack',
   });
@@ -393,7 +418,7 @@ test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {
 
 // TR-45: the badge request routes with the sender's tab.
 test('TestHandleMessage_SetBadge_Routed_Ack', async () => {
-  const messageDeps = deps();
+  const messageDeps = createMessageDeps();
   await expect(
     handleMessage({ type: 'setBadge', state: 'stale' }, messageDeps, 7),
   ).resolves.toEqual({ type: 'ack' });
@@ -402,10 +427,12 @@ test('TestHandleMessage_SetBadge_Routed_Ack', async () => {
 
 // TR-06: an unknown message is ignored.
 test('TestHandleMessage_Unknown_Handled_Undefined', async () => {
-  await expect(handleMessage({ type: 'unknown' }, deps())).resolves.toBeUndefined();
+  await expect(handleMessage({ type: 'unknown' }, createMessageDeps())).resolves.toBeUndefined();
 });
 
 // TR-06: a malformed message is ignored.
 test('TestHandleMessage_Malformed_Handled_Undefined', async () => {
-  await expect(handleMessage({ type: 'readCatalog' }, deps())).resolves.toBeUndefined();
+  await expect(
+    handleMessage({ type: 'readCatalog' }, createMessageDeps()),
+  ).resolves.toBeUndefined();
 });

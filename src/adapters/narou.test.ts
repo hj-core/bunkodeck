@@ -112,7 +112,7 @@ test('TestNarouAdapterParse_ShortStoryFixture_Loaded_ReturnsWorkAsEpisode', () =
   expect(episode.paragraphs).toHaveLength(2);
 });
 
-// D-5: a text part is trimmed.
+// TR-10: a text part is trimmed.
 test('TestNarouAdapterParse_PaddedText_Loaded_Trimmed', () => {
   const html = '<div class="p-novel__body"><div class="p-novel__text"><p> 文章 </p></div></div>';
   expect(narouAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([

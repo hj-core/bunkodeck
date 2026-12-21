@@ -95,7 +95,7 @@ test('TestKakuyomuAdapterParse_Divider_Loaded_KeptAsParagraph', () => {
   ]);
 });
 
-// D-10: a text part is trimmed.
+// TR-10: a text part is trimmed.
 test('TestKakuyomuAdapterParse_PaddedText_Loaded_Trimmed', () => {
   const html = '<div class="widget-episodeBody"><p> 文章 </p></div>';
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([

@@ -276,7 +276,7 @@
     if (pair === undefined) {
       return;
     }
-    // An edit unmarks only its own path; the issue paths stay numeric (D-11).
+    // An edit unmarks only its own path; the issue paths stay numeric (TR-46, TR-51).
     const at = side === 'source' ? 0 : 1;
     unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
@@ -286,7 +286,7 @@
 
   function removeTerm(index: number): void {
     if (draft !== null) {
-      // A structural change shifts the issue paths, so every mark is cleared (D-11).
+      // A structural change shifts the issue paths, so every mark is cleared (TR-46, TR-51).
       issues = [];
       message = null;
       draft = withTermRemoved(draft, index, Date.now());
@@ -295,7 +295,7 @@
 
   function moveTerm(index: number, move: MoveDirection): void {
     if (draft !== null) {
-      // A structural change shifts the issue paths, so every mark is cleared (D-11).
+      // A structural change shifts the issue paths, so every mark is cleared (TR-46, TR-51).
       issues = [];
       message = null;
       draft = withTermMoved(draft, index, move, Date.now());
