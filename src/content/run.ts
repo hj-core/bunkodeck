@@ -20,8 +20,11 @@ import {
   type StoredTranslationDecision,
 } from '@/pipeline/lookup';
 import { buildPrompt, followUpMissing } from '@/pipeline/prompt';
-import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+import { sourceFingerprint as computeSourceFingerprint } from '@/pipeline/source-fingerprint';
 import { validateReply } from '@/pipeline/validate';
+
+/** Whether a run translates or refreshes the stored translation (FR-CACHE-04). */
+export type RunMode = 'run' | 'refresh';
 
 /** What a run shows the in-page view. */
 export interface RunView {
@@ -50,8 +53,8 @@ export interface RunDeps {
   activeModel: ModelChoice;
   /** The default translation style of the settings, or null (FR-CAT-06). */
   defaultStyle: string | null;
-  /** Re-runs the episode with the current catalog and model (FR-CACHE-04). */
-  refresh?: boolean;
+  /** Whether this run refreshes the stored translation with the current catalog and model (FR-CACHE-04). */
+  mode: RunMode;
   /** Stops the run between batches. */
   signal?: AbortSignal;
   /** The epoch-millisecond clock, injected for tests. */
@@ -63,15 +66,15 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-/** The catalog used when a work has none or the session disabled it. */
+/** The catalog used when a work has none. */
 function emptyCatalog(site: SiteId, workId: string): Catalog {
   return newCatalog(site, workId, '', 0);
 }
 
 /** One episode record, complete or partial, with the fields the run knows. */
-function episodeRecord(
+function storedEpisodeRecord(
   episode: Episode,
-  fingerprint: string,
+  sourceFingerprint: string,
   paragraphs: TranslatedParagraph[],
   model: ModelChoice,
   now: number,
@@ -81,7 +84,7 @@ function episodeRecord(
     site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
-    sourceFingerprint: fingerprint,
+    sourceFingerprint,
     paragraphs,
     translatedBy: model,
     updatedAtMs: now,
@@ -131,6 +134,12 @@ type BatchOutcome =
   | { kind: 'storage'; failure: StorageFailure }
   | { kind: 'cancelled' };
 
+/** The rounds of one batch: the first request and one follow-up (TR-17). */
+const BATCH_ROUNDS = 2;
+
+/** The request-ID suffix of the follow-up (TR-17). */
+const FOLLOW_UP_SUFFIX = ':f';
+
 /**
  * Translates one batch and, when IDs are missing, follows up once with only
  * them (TR-17).
@@ -144,8 +153,13 @@ async function translateBatchWithFollowUp(
 ): Promise<BatchOutcome> {
   const translations: TranslatedParagraph[] = [];
   let current = messages;
-  for (let round = 0; round < 2; round += 1) {
-    const reply = await sendBatch(deps, round === 0 ? requestId : `${requestId}:f`, model, current);
+  for (let round = 0; round < BATCH_ROUNDS; round += 1) {
+    const reply = await sendBatch(
+      deps,
+      round === 0 ? requestId : `${requestId}${FOLLOW_UP_SUFFIX}`,
+      model,
+      current,
+    );
     if (reply === null) {
       return { kind: 'cancelled' };
     }
@@ -179,10 +193,10 @@ export interface StoredDeps {
 async function storedDecision(
   episodes: EpisodeStore,
   key: string,
-  fingerprint: string,
+  sourceFingerprint: string,
 ): Promise<StoredTranslationDecision> {
   const record = await episodes.readTranslation(key);
-  return decideStoredTranslation({ record, sourceFingerprint: fingerprint });
+  return decideStoredTranslation({ record, sourceFingerprint });
 }
 
 /** Shows a stored translation and its stale hint, if there is one. */
@@ -206,14 +220,14 @@ export async function injectStored(
   episode: Episode,
   deps: StoredDeps,
 ): Promise<StoredTranslationDecision> {
-  const fingerprint = sourceFingerprint(episode);
+  const sourceFingerprint = computeSourceFingerprint(episode);
   const key = episodeRecordKey({
     kind: 'translation',
     site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
   });
-  const decision = await storedDecision(deps.episodes, key, fingerprint);
+  const decision = await storedDecision(deps.episodes, key, sourceFingerprint);
   showStored(deps.view, decision);
   return decision;
 }
@@ -223,16 +237,16 @@ async function resumeFromCheckpoint(
   deps: RunDeps,
   key: string,
   model: ModelChoice,
-  fingerprint: string,
+  sourceFingerprint: string,
 ): Promise<Map<string, TranslatedParagraph>> {
   const checkpoint = await deps.episodes.readCheckpoint(key);
-  const resume = decideCheckpointResume({
+  const resumedCheckpoint = decideCheckpointResume({
     checkpoint,
     activeModel: model,
-    sourceFingerprint: fingerprint,
+    sourceFingerprint,
   });
   const translated = new Map<string, TranslatedParagraph>();
-  for (const translation of resume?.paragraphs ?? []) {
+  for (const translation of resumedCheckpoint?.paragraphs ?? []) {
     translated.set(translation.id, translation);
     deps.view.showParagraph(translation);
   }
@@ -243,11 +257,11 @@ async function resumeFromCheckpoint(
 type BatchControl = 'continue' | 'stop';
 
 /** The state one run carries between batches. */
-interface RunState {
+interface EpisodeRun {
   episode: Episode;
   catalog: Catalog;
   model: ModelChoice;
-  fingerprint: string;
+  sourceFingerprint: string;
   translated: Map<string, TranslatedParagraph>;
 }
 
@@ -280,7 +294,7 @@ function reportFailure(
  */
 async function runBatch(
   deps: RunDeps,
-  state: RunState,
+  state: EpisodeRun,
   unit: TranslationUnit,
   requestId: string,
 ): Promise<BatchControl> {
@@ -300,9 +314,9 @@ async function runBatch(
     deps.view.showParagraph(translation);
   }
   await deps.episodes.writeCheckpoint(
-    episodeRecord(
+    storedEpisodeRecord(
       state.episode,
-      state.fingerprint,
+      state.sourceFingerprint,
       [...state.translated.values()],
       state.model,
       deps.now(),
@@ -319,7 +333,7 @@ async function runBatch(
  * @throws {StorageError} when a store fails; the caller reports it (TR-44).
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
-  const fingerprint = sourceFingerprint(episode);
+  const sourceFingerprint = computeSourceFingerprint(episode);
   const translationKey = episodeRecordKey({
     kind: 'translation',
     site: episode.site,
@@ -333,29 +347,33 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     episodeId: episode.episodeId,
   });
 
-  if (deps.refresh !== true) {
-    const decision = await storedDecision(deps.episodes, translationKey, fingerprint);
+  if (deps.mode !== 'refresh') {
+    const decision = await storedDecision(deps.episodes, translationKey, sourceFingerprint);
     showStored(deps.view, decision);
     if (decision.kind === 'hit') {
       return;
     }
   }
 
-  const activeModel = deps.activeModel;
-
   const catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
-  const storedCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
+  const baseCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
   // A catalog with no style inherits the default, which may be null (FR-CAT-06).
   const catalog: Catalog = {
-    ...storedCatalog,
-    style: effectiveStyle(storedCatalog.style, deps.defaultStyle),
+    ...baseCatalog,
+    style: effectiveStyle(baseCatalog.style, deps.defaultStyle),
   };
   const translated =
-    deps.refresh === true
+    deps.mode === 'refresh'
       ? new Map<string, TranslatedParagraph>()
-      : await resumeFromCheckpoint(deps, checkpointKey, activeModel, fingerprint);
+      : await resumeFromCheckpoint(deps, checkpointKey, deps.activeModel, sourceFingerprint);
 
-  const state: RunState = { episode, catalog, model: activeModel, fingerprint, translated };
+  const state: EpisodeRun = {
+    episode,
+    catalog,
+    model: deps.activeModel,
+    sourceFingerprint,
+    translated,
+  };
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.size, total);
   const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
@@ -380,7 +398,13 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     return;
   }
   await deps.episodes.writeTranslation(
-    episodeRecord(episode, fingerprint, [...translated.values()], activeModel, deps.now()),
+    storedEpisodeRecord(
+      episode,
+      sourceFingerprint,
+      [...translated.values()],
+      deps.activeModel,
+      deps.now(),
+    ),
   );
   await deps.episodes.deleteCheckpoint(checkpointKey);
 }

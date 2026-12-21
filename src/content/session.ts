@@ -23,7 +23,7 @@ import { decideStoredTranslation } from '@/pipeline/lookup';
 import { catalogRecordKey, keyHintRecordKey } from '@/pipeline/record-key';
 import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 import type { InPageTranslation } from './in-page';
-import { injectStored, type RunView, runEpisode } from './run';
+import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 
 /** The stores a session reads and writes. */
 export interface SessionStores {
@@ -259,7 +259,7 @@ export function createSession({
   };
 
   /** Runs the episode, or asks for a key first (TR-38). */
-  async function startRun(refresh: boolean): Promise<void> {
+  async function startRun(mode: RunMode): Promise<void> {
     if (running !== null) {
       return;
     }
@@ -285,7 +285,7 @@ export function createSession({
         view: runView,
         now,
         signal: controller.signal,
-        refresh,
+        mode,
       });
     } catch (error) {
       if (error instanceof StorageError) {
@@ -361,13 +361,13 @@ export function createSession({
       const request: SessionRequest = parsed.data;
       switch (request.type) {
         case 'startRun':
-          void startRun(false);
+          void startRun('run');
           return { type: 'ack' };
         case 'stopRun':
           running?.abort();
           return { type: 'ack' };
         case 'refreshRun':
-          void startRun(true);
+          void startRun('refresh');
           return { type: 'ack' };
         case 'setView':
           view = request.view;

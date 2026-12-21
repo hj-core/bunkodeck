@@ -128,6 +128,7 @@ function harness(initial: Record<string, unknown> = {}): Harness {
     view,
     activeModel: model,
     defaultStyle: null,
+    mode: 'run',
     now: () => 1000,
   };
   return { area, runDeps, view, requests, replies };
@@ -340,7 +341,7 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
     translation(['202:0', '202:1'], sourceFingerprint(episode)),
   );
   h.replies.push(batchReply('202:0', ['202:0', '202:1']));
-  await runEpisode(episode, { ...h.runDeps, refresh: true });
+  await runEpisode(episode, { ...h.runDeps, mode: 'refresh' });
   expect(h.requests).toHaveLength(1);
 });
 
