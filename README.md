@@ -1,5 +1,9 @@
 # BunkoDeck
 
+<p align="center">
+  <img src="public/icon-128.png" alt="BunkoDeck icon" width="128">
+</p>
+
 A Chrome extension that translates Japanese web novels into Traditional Chinese in the page.
 
 BunkoDeck reads the open episode on Kakuyomu or 小説家になろう and shows a Traditional Chinese
