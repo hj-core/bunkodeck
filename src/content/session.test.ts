@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import type { ModelChoice } from '@/domain/provider';
-import { DEFAULT_TRANSLATION_STYLE } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE, type SettingsStore } from '@/domain/settings';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { KeyHintSchema } from '@/schemas/records';
@@ -93,9 +93,11 @@ function createHarness(
   initial: Record<string, unknown> = {},
   watchStorage = true,
   sessionEpisode: Episode = episode,
+  wrapSettings: (inner: SettingsStore) => SettingsStore = (inner) => inner,
 ) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
+  sessionStores.settings = wrapSettings(sessionStores.settings);
   const sent: Sent = { requests: [], replies: [], badges: [] };
   const watches: Watch[] = [];
   const session = createSession({
@@ -150,6 +152,25 @@ function keyed(): Record<string, unknown> {
     settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: '預設風格' },
     'key:opencode-go': 'sk-secret-1234',
     'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+  };
+}
+
+/** A settings store whose reads wait for their gate, in call order. */
+function gatedSettings(
+  inner: SettingsStore,
+  gates: Array<Promise<void> | undefined>,
+): SettingsStore {
+  let call = 0;
+  return {
+    ...inner,
+    async read() {
+      const gate = gates[call];
+      call += 1;
+      if (gate !== undefined) {
+        await gate;
+      }
+      return inner.read();
+    },
   };
 }
 
@@ -245,7 +266,7 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   expect(prompts.at(-1)).toContain('新風格');
 });
 
-// TR-44: a corrupt settings record keeps the storage-error path.
+// TR-44: a corrupt settings record is reported on the context line only.
 test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const harness = createHarness({
     settings: { version: 1 },
@@ -257,7 +278,11 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { running: false, storageError: { code: 'corrupt', recordKey: 'settings' } },
+    state: {
+      running: false,
+      runStorageError: null,
+      contextStorageError: { code: 'corrupt', recordKey: 'settings' },
+    },
   });
 });
 
@@ -276,7 +301,7 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
     type: 'sessionState',
     state: {
       running: false,
-      storageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' },
+      runStorageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' },
     },
   });
 });
@@ -428,7 +453,9 @@ test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { storageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' } },
+    state: {
+      contextStorageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+    },
   });
 });
 
@@ -572,4 +599,152 @@ test('TestReadSessionState_StoredThenCleared_Reported_UpdatesStored', async () =
   await flush();
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: false } });
+});
+
+// TR-45: clearing the stored translation clears the stale badge.
+test('TestSyncWatch_StoredTranslationCleared_Badge_ReturnedIdle', async () => {
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  await harness.session.load();
+  expect(harness.sent.badges).toEqual(['stale']);
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  await flush();
+  harness.fireWatch();
+  await flush();
+  expect(harness.sent.badges.at(-1)).toBe('idle');
+});
+
+// TR-44: a storage refresh after a run keeps the failure the run reported.
+test('TestSessionHandle_StorageErrorThenRefresh_Reported_Kept', async () => {
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
+    type: 'storageError',
+    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  harness.fireWatch();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { runStorageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' } },
+  });
+});
+
+// TR-44: a context failure and its repair leave the run's failure shown.
+test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => {
+  const harness = createHarness(keyed());
+  harness.sent.replies.push({
+    type: 'storageError',
+    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  harness.area.values.set('catalog:kakuyomu:101', { version: 99 });
+  harness.fireWatch();
+  await flush();
+  const during = await harness.session.handle({ type: 'readSessionState' });
+  expect(during).toMatchObject({
+    type: 'sessionState',
+    state: {
+      runStorageError: { code: 'quota' },
+      contextStorageError: { code: 'corrupt', recordKey: 'catalog:kakuyomu:101' },
+    },
+  });
+  harness.area.values.delete('catalog:kakuyomu:101');
+  harness.fireWatch();
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { runStorageError: { code: 'quota' }, contextStorageError: null },
+  });
+});
+
+// TR-45: a stop during the pre-run refresh starts no run.
+test('TestSessionHandle_StopDuringRefresh_Handled_NoRunStarted', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const harness = createHarness(keyed(), true, episode, (inner) => gatedSettings(inner, [gate]));
+  await harness.session.handle({ type: 'startRun' });
+  await harness.session.handle({ type: 'stopRun' });
+  release();
+  await flush();
+  expect(harness.sent.badges).not.toContain('running');
+  expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
+  expect(harness.inPage.shown).toEqual([]);
+});
+
+// TR-45: a stop during the default-style read starts no run.
+test('TestSessionHandle_StopDuringDefaultStyle_Handled_NoRunStarted', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const harness = createHarness(keyed(), true, episode, (inner) =>
+    gatedSettings(inner, [undefined, gate]),
+  );
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await harness.session.handle({ type: 'stopRun' });
+  release();
+  await flush();
+  expect(harness.sent.badges).not.toContain('running');
+  expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
+});
+
+// TR-45: a stop during the model read starts no run.
+test('TestSessionHandle_StopDuringActiveModel_Handled_NoRunStarted', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const harness = createHarness(
+    {
+      ...keyed(),
+      settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: '預設風格' },
+    },
+    true,
+    episode,
+    (inner) => gatedSettings(inner, [undefined, undefined, gate]),
+  );
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await harness.session.handle({ type: 'stopRun' });
+  release();
+  await flush();
+  expect(harness.sent.badges).not.toContain('running');
+  expect(harness.sent.requests.map((request) => request.type)).not.toContain('openOptions');
+  expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
+});
+
+// TR-44: a new run clears the retained failure, so a later context error can clear again.
+test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
+  const harness = createHarness(keyed());
+  harness.sent.replies.push(
+    {
+      type: 'storageError',
+      failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+    },
+    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
+  );
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  harness.area.values.set('catalog:kakuyomu:101', { version: 99 });
+  harness.fireWatch();
+  await flush();
+  harness.area.values.delete('catalog:kakuyomu:101');
+  harness.fireWatch();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { runStorageError: null } });
 });

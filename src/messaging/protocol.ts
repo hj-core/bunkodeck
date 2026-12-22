@@ -284,8 +284,10 @@ export const SessionStateSchema = z.object({
   activeModel: ModelChoiceSchema.nullable(),
   keyPresent: z.boolean(),
   catalogName: z.string().nullable(),
-  // The last storage failure.
-  storageError: StorageFailureSchema.nullable(),
+  // The run's last storage failure.
+  runStorageError: StorageFailureSchema.nullable(),
+  // The context's last read failure.
+  contextStorageError: StorageFailureSchema.nullable(),
 });
 
 /** The state of the content-script session in one tab. */

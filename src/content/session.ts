@@ -59,14 +59,15 @@ export interface Session {
   handle(message: unknown): Promise<SessionReply | undefined>;
 }
 
-/** The part of the session state that a run updates. */
+/** The part of the session state that a run or the context updates. */
 interface SessionProgress {
   done: number;
   total: number;
   error: SessionState['error'];
   refusedParagraphIds: string[];
   storedTranslationIsStale: boolean;
-  storageError: StorageFailure | null;
+  /** The shown storage failure: the run's last failure (TR-44). */
+  runStorageError: StorageFailure | null;
 }
 
 /** The download name of an episode export: its site, work and episode IDs, sanitized. */
@@ -92,13 +93,15 @@ export function createSession({
   let view: ViewMode = initialView;
   let lastBadgeState: BadgeState | null = null;
   let hasStoredTranslation = false;
+  /** The context's last storage failure; the run's is in the progress (TR-44). */
+  let lastContextStorageError: StorageFailure | null = null;
   const progress: SessionProgress = {
     done: 0,
     total: episode.paragraphs.length,
     error: null,
     refusedParagraphIds: [],
     storedTranslationIsStale: false,
-    storageError: null,
+    runStorageError: null,
   };
 
   /** Sets the toolbar badge for this tab, once per state. */
@@ -110,22 +113,33 @@ export function createSession({
     send({ type: 'setBadge', state }).catch(() => undefined);
   }
 
-  /** Records or clears the storage failure of the popup record. */
-  function reportStorageError(failure: StorageFailure | null): void {
-    progress.storageError = failure;
+  /** Shows the badge of the current state: running wins, then stale, then idle (TR-45). */
+  function syncBadge(): void {
+    setBadge(runner.isRunning() ? 'running' : progress.storedTranslationIsStale ? 'stale' : 'idle');
   }
 
-  /** Records the stored-translation decision of the popup record. */
+  /** Records or clears the context's storage failure (TR-44). */
+  function reportContextStorageError(failure: StorageFailure | null): void {
+    lastContextStorageError = failure;
+  }
+
+  /** Records a storage failure the run reported (TR-44). */
+  function reportRunStorageError(failure: StorageFailure): void {
+    progress.runStorageError = failure;
+  }
+
+  /** Records the stored-translation decision of the popup record and its badge. */
   function reportStored(hasStored: boolean, stale: boolean): void {
     hasStoredTranslation = hasStored;
     progress.storedTranslationIsStale = stale;
+    syncBadge();
   }
 
   /** Clears the progress and failure of the previous run. */
   function resetRun(): void {
     progress.error = null;
     progress.refusedParagraphIds.length = 0;
-    progress.storageError = null;
+    progress.runStorageError = null;
   }
 
   const runView: RunView = {
@@ -140,13 +154,13 @@ export function createSession({
     },
     showStale: () => {
       progress.storedTranslationIsStale = true;
-      setBadge('stale');
+      syncBadge();
     },
     showError: (code) => {
       progress.error = code;
     },
     showStorageError: (failure) => {
-      progress.storageError = failure;
+      reportRunStorageError(failure);
     },
   };
 
@@ -158,7 +172,7 @@ export function createSession({
     send,
     watch,
     isRunning: () => runner.isRunning(),
-    reportStorageError,
+    reportStorageError: reportContextStorageError,
     reportStored,
   });
 
@@ -173,9 +187,9 @@ export function createSession({
     refreshContext: () => context.refreshContext(),
     defaultStyle: () => context.defaultStyle(),
     syncStale: () => context.syncStale(),
-    storedIsStale: () => progress.storedTranslationIsStale,
-    setBadge,
-    reportStorageError: (failure) => reportStorageError(failure),
+    syncBadge,
+    reportStorageError: reportRunStorageError,
+    reportContextError: reportContextStorageError,
     reportError: (code: TranslationErrorCode) => {
       progress.error = code;
     },
@@ -202,7 +216,8 @@ export function createSession({
       activeModel: active,
       keyPresent: context.keyPresent(),
       catalogName: context.catalogName(),
-      storageError: progress.storageError,
+      runStorageError: progress.runStorageError,
+      contextStorageError: lastContextStorageError,
     };
   }
 
@@ -221,9 +236,9 @@ export function createSession({
         if (!(error instanceof StorageError)) {
           throw error;
         }
-        reportStorageError(error.failure);
+        reportContextStorageError(error.failure);
       }
-      setBadge(progress.storedTranslationIsStale ? 'stale' : 'idle');
+      syncBadge();
     },
     async handle(message) {
       const parsed = SessionRequestSchema.safeParse(message);

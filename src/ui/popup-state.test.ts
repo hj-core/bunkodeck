@@ -2,13 +2,14 @@ import { expect, test } from 'vitest';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import {
   canExport,
+  contextStorageHint,
   exportOutcome,
   hintOf,
   popupState,
   progressText,
   refusalText,
+  runStorageHint,
   startLabel,
-  storageHint,
   unreachableText,
 } from './popup-state';
 
@@ -26,7 +27,8 @@ const idle: SessionState = {
   activeModel: null,
   keyPresent: true,
   catalogName: null,
-  storageError: null,
+  runStorageError: null,
+  contextStorageError: null,
 };
 
 // FR-SITE-01: no session answer means the unsupported state.
@@ -56,7 +58,7 @@ test('TestHintOf_States_Read_OneHint', () => {
   );
 });
 
-const storageCases: Array<[string, SessionState['storageError'], string | null]> = [
+const storageCases: Array<[string, SessionState['runStorageError'], string | null]> = [
   ['None', null, null],
   [
     'CorruptWithDetail',
@@ -82,8 +84,15 @@ const storageCases: Array<[string, SessionState['storageError'], string | null]>
 ];
 
 // FR-STOR-01: each storage failure maps to its line, and C-43 needs a detail.
-test.each(storageCases)('TestStorageHint_%s_Read_Line', (_case, storageError, expected) => {
-  expect(storageHint({ ...idle, storageError })).toBe(expected);
+test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runStorageError, expected) => {
+  expect(runStorageHint({ ...idle, runStorageError })).toBe(expected);
+});
+
+// TR-31: the context's storage failure has its own line.
+test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
+  const failure = { code: 'corrupt' as const, recordKey: 'settings', detail: 'version: bad' };
+  expect(contextStorageHint({ ...idle, contextStorageError: failure })).toContain('settings');
+  expect(contextStorageHint(idle)).toBeNull();
 });
 
 // FR-TRANS-04: progress fills the count.

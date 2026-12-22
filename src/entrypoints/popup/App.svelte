@@ -16,13 +16,14 @@
   import { download } from '@/ui/download';
   import {
     canExport,
+    contextStorageHint,
     exportOutcome,
     hintOf,
     popupState,
     progressText,
     refusalText,
     startLabel,
-    storageHint,
+    runStorageHint,
     unreachableText,
     type PopupState,
   } from '@/ui/popup-state';
@@ -267,8 +268,11 @@
   {:else}
     {@const session = popup.session}
     <p role="status">{progressText(session)}</p>
-    {#if storageHint(session) !== null}
-      <p class="error" role="alert">{storageHint(session)}</p>
+    {#if runStorageHint(session) !== null}
+      <p class="error" role="alert">{runStorageHint(session)}</p>
+    {/if}
+    {#if contextStorageHint(session) !== null}
+      <p class="error" role="alert">{contextStorageHint(session)}</p>
     {/if}
     {#if hintOf(session) !== null}
       <p

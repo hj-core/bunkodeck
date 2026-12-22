@@ -157,7 +157,8 @@ const sessionState = {
   activeModel: null,
   keyPresent: false,
   catalogName: null,
-  storageError: null,
+  runStorageError: null,
+  contextStorageError: null,
 };
 
 // TR-06: the session state reply parses.
@@ -191,13 +192,17 @@ test('TestSessionReplySchema_Export_Parsed_Accepted', () => {
 test('TestSessionReplySchema_SessionStateStorageError_Parsed_Accepted', () => {
   const state = {
     ...sessionState,
-    storageError: { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
+    runStorageError: {
+      code: 'corrupt',
+      recordKey: 'catalog:101',
+      detail: 'name: too_small',
+    },
   };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(true);
 });
 
 // TR-06, TR-44: a malformed storage failure is rejected.
 test('TestSessionReplySchema_MalformedStorageError_Parsed_Rejected', () => {
-  const state = { ...sessionState, storageError: { code: 'corrupt' } };
+  const state = { ...sessionState, runStorageError: { code: 'corrupt' } };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });

@@ -2,7 +2,7 @@ import type { CatalogStore } from '@/domain/catalog';
 import type { ModelChoice } from '@/domain/provider';
 import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode, EpisodeStore, TranslationErrorCode } from '@/domain/translation';
-import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { type RunMode, type RunView, runEpisode } from './run';
 
 /** What a run needs from the session. */
@@ -23,12 +23,12 @@ export interface RunnerDeps {
   defaultStyle: () => Promise<string | null>;
   /** Re-reads the stored decision. */
   syncStale: () => Promise<void>;
-  /** Whether the stored translation is stale. */
-  storedIsStale: () => boolean;
-  /** Sets the toolbar badge for this tab. */
-  setBadge: (state: BadgeState) => void;
+  /** Shows the toolbar badge of the current run and stored state. */
+  syncBadge: () => void;
   /** Records a storage failure in the session state. */
   reportStorageError: (failure: StorageFailure) => void;
+  /** Records a pre-run read failure on the context line. */
+  reportContextError: (failure: StorageFailure) => void;
   /** Records a provider error in the session state. */
   reportError: (code: TranslationErrorCode) => void;
   /** Clears the progress and failure of the previous run. */
@@ -50,28 +50,43 @@ export interface SessionRunner {
 /** Creates the run of one episode tab, which owns its in-flight controller. */
 export function createSessionRunner(deps: RunnerDeps): SessionRunner {
   let running: AbortController | null = null;
+  /** Whether a finished run is still writing its result, which blocks a new start. */
+  let finishing = false;
 
   async function startRun(mode: RunMode): Promise<void> {
-    if (running !== null) {
+    if (running !== null || finishing) {
       return;
     }
     const controller = new AbortController();
     running = controller;
     deps.resetRun();
+    /** Whether the pre-run reads are done, so a failure belongs to the run. */
+    let inRun = false;
     try {
       await deps.refreshContext();
+      if (controller.signal.aborted) {
+        return;
+      }
       const active = await deps.activeModel();
+      if (controller.signal.aborted) {
+        return;
+      }
       if (active === null || !deps.keyPresent()) {
         await deps.send({ type: 'openOptions' });
         return;
       }
-      deps.setBadge('running');
+      const defaultStyle = await deps.defaultStyle();
+      if (controller.signal.aborted) {
+        return;
+      }
+      deps.syncBadge();
+      inRun = true;
       await runEpisode(deps.episode, {
         catalogs: deps.catalogs,
         episodes: deps.episodes,
         send: deps.send,
         activeModel: active,
-        defaultStyle: await deps.defaultStyle(),
+        defaultStyle,
         view: deps.view,
         now: deps.now,
         signal: controller.signal,
@@ -79,7 +94,11 @@ export function createSessionRunner(deps: RunnerDeps): SessionRunner {
       });
     } catch (error) {
       if (error instanceof StorageError) {
-        deps.reportStorageError(error.failure);
+        if (inRun) {
+          deps.reportStorageError(error.failure);
+        } else {
+          deps.reportContextError(error.failure);
+        }
       } else {
         deps.reportError('provider');
       }
@@ -90,16 +109,18 @@ export function createSessionRunner(deps: RunnerDeps): SessionRunner {
 
   /** Finishes a run: the stored decision, the context, the badge, and the cleared running state. */
   async function finishRun(): Promise<void> {
+    finishing = true;
+    running = null;
     try {
       await deps.syncStale().catch((error: unknown) => {
         if (error instanceof StorageError) {
-          deps.reportStorageError(error.failure);
+          deps.reportContextError(error.failure);
         }
       });
       await deps.refreshContext().catch(() => undefined);
-      deps.setBadge(deps.storedIsStale() ? 'stale' : 'idle');
     } finally {
-      running = null;
+      finishing = false;
+      deps.syncBadge();
     }
   }
 

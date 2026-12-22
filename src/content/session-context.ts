@@ -32,7 +32,7 @@ export interface ContextDeps {
   watch?: WatchStorage;
   /** Whether a run is in flight. */
   isRunning: () => boolean;
-  /** Records or clears the storage failure of the session state. */
+  /** Records or clears the storage failure of a context read (TR-44). */
   reportStorageError: (failure: StorageFailure | null) => void;
   /** Records the stored-translation decision of the session state. */
   reportStored: (hasStoredTranslation: boolean, stale: boolean) => void;
@@ -178,7 +178,7 @@ export function createSessionContext({
     const next = refreshQueue
       .catch(() => undefined)
       .then(async () => {
-        // A post-run refresh must not clear the failure the run just reported.
+        // Clears only the context's line, never the run's (TR-44).
         if (!isRunning()) {
           reportStorageError(null);
         }

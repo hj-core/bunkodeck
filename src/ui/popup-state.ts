@@ -43,11 +43,16 @@ export function hintOf(session: SessionState): string | null {
 }
 
 /**
- * The storage message line, or null when there is none. C-43 needs a detail;
- * without one the generic failure shows (C-45 is options-only).
+ * The run's storage message line, or null when there is none. C-43 needs a
+ * detail; without one the generic failure shows (C-45 is options-only).
  */
-export function storageHint(session: SessionState): string | null {
-  return session.storageError === null ? null : failureMessage(session.storageError);
+export function runStorageHint(session: SessionState): string | null {
+  return session.runStorageError === null ? null : failureMessage(session.runStorageError);
+}
+
+/** The storage message line of a context read, or null when there is none (TR-31). */
+export function contextStorageHint(session: SessionState): string | null {
+  return session.contextStorageError === null ? null : failureMessage(session.contextStorageError);
 }
 
 /** The progress line. */
