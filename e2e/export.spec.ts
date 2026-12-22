@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test, workerOf } from './fixtures';
-import { seedStorage } from './harness';
+import { openPopup, seedStorage } from './harness';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -82,4 +83,65 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(html?.text).not.toMatch(/<(img|script|link|iframe)/i);
   expect(html?.text).not.toMatch(/<(a\s|button|input)/i);
   expect(html?.text).not.toMatch(/src=|href=/);
+});
+
+/** Opens the episode page from the fixture. */
+async function openEpisodePage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ path: kakuyomuFixture, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+  return page;
+}
+
+// FR-EXPORT-01, FR-EXPORT-03, TR-31: without a stored translation the controls are
+// disabled and C-16 is hidden.
+test('TestExportEpisode_NoStoredTranslation_Opened_DisabledWithoutNotice', async ({
+  extensionContext,
+}) => {
+  const page = await openEpisodePage(extensionContext);
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('button', { name: '匯出 HTML' })).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '匯出 Markdown' })).toBeDisabled();
+  await expect(popup.getByText('匯出內容僅供個人閱讀使用。')).toHaveCount(0);
+});
+
+// FR-EXPORT-01, FR-EXPORT-03, TR-31, TR-39: a stored translation enables the
+// controls, shows C-16, and downloads a file that carries it.
+test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'key:opencode-go': apiKey,
+  });
+  const page = await openEpisodePage(extensionContext);
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('button', { name: '匯出 HTML' })).toBeEnabled();
+  await expect(popup.getByRole('button', { name: '匯出 Markdown' })).toBeEnabled();
+  await expect(popup.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+
+  const started = popup.waitForEvent('download');
+  await popup.getByRole('button', { name: '匯出 HTML' }).click();
+  const download = await started;
+  expect(download.suggestedFilename()).toBe('episode-kakuyomu-1-2.html');
+  const text = readFileSync(await download.path(), 'utf8');
+  expect(text).toContain('第一話');
+  expect(text).toContain('これは測試訳です。');
+  expect(text).toContain('匯出內容僅供個人閱讀使用。');
+  expect(text).not.toContain(apiKey);
+
+  const startedMarkdown = popup.waitForEvent('download');
+  await popup.getByRole('button', { name: '匯出 Markdown' }).click();
+  const markdown = await startedMarkdown;
+  expect(markdown.suggestedFilename()).toBe('episode-kakuyomu-1-2.md');
+  const markdownText = readFileSync(await markdown.path(), 'utf8');
+  expect(markdownText).toContain('第一話');
+  expect(markdownText).toContain('これは測試訳です。');
+  expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');
+  expect(markdownText).not.toContain(apiKey);
 });
