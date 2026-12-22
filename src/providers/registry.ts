@@ -3,7 +3,7 @@ import { TranslationError } from '@/domain/translation';
 import { withRetry } from '@/pipeline/retry';
 import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
-import type { Fetch, ProviderEntry, ProviderProfile } from './types';
+import type { Fetch, ProviderEntry, ProviderHandle, ProviderProfile } from './types';
 
 /** The implemented provider entries, in FR-KEY-01 order. */
 export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [
@@ -70,66 +70,52 @@ export function createProviderGateway({
   sleep,
 }: ProviderGatewayOptions): ProviderGateway {
   const controllers = new Map<string, AbortController>();
-  const modelLists = new Map<ProviderId, Promise<string[]>>();
+  const handles = new Map<ProviderId, ProviderHandle>();
 
-  /** The cached model list of one provider, fetched once until it is cleared (TR-21). */
-  function cachedModelList(provider: ProviderId): Promise<string[]> {
-    const cached = modelLists.get(provider);
+  /** The cached handle of one provider, which owns its model list. */
+  function handleForProvider(provider: ProviderId): ProviderHandle | undefined {
+    const entry = entryForProvider(provider);
+    if (entry === undefined) {
+      return undefined;
+    }
+    const cached = handles.get(provider);
     if (cached !== undefined) {
       return cached;
     }
-    const entry = entryForProvider(provider);
-    if (entry === undefined) {
-      return Promise.resolve([]);
-    }
-    const request = (async () => {
-      const apiKey = await readApiKey(provider);
-      if (apiKey === null) {
-        return [];
-      }
-      return entry.createProvider({ apiKey, fetch }).listModels();
-    })();
-    modelLists.set(provider, request);
-    request.catch(() => {
-      if (modelLists.get(provider) === request) {
-        modelLists.delete(provider);
-      }
-    });
-    return request;
-  }
-
-  /** Translates one conversation through its entry, retried and abortable (TR-07, TR-18). */
-  async function translateThrough(
-    entry: ProviderEntry,
-    model: ModelChoice,
-    messages: ProviderMessage[],
-    signal: AbortSignal,
-  ): Promise<ProviderReply> {
-    const apiKey = await readApiKey(model.provider);
-    if (apiKey === null) {
-      throw new TranslationError('invalid-key', 'no API key saved');
-    }
-    const provider = entry.createProvider({ apiKey, fetch });
-    return withRetry(
-      (attemptSignal) =>
-        provider.translate({ model: model.model, messages, signal: attemptSignal }),
-      { sleep, signal },
-    );
+    const handle = entry.createHandle({ fetch });
+    handles.set(provider, handle);
+    return handle;
   }
 
   return {
     list: () => PROVIDER_ENTRIES.map((entry) => entry.profile),
-    listModels: cachedModelList,
+    async listModels(provider) {
+      const handle = handleForProvider(provider);
+      if (handle === undefined) {
+        return [];
+      }
+      const apiKey = await readApiKey(provider);
+      return apiKey === null ? [] : handle.listModels(apiKey);
+    },
     clearModels(provider) {
-      modelLists.delete(provider);
+      handles.get(provider)?.clearModels();
     },
     async translate({ requestId, model, messages }) {
       return withController(controllers, requestId, async (signal) => {
-        const entry = entryForProvider(model.provider);
-        if (entry === undefined) {
+        const handle = handleForProvider(model.provider);
+        if (handle === undefined) {
           throw new TranslationError('provider', 'provider not available');
         }
-        return translateThrough(entry, model, messages, signal);
+        const apiKey = await readApiKey(model.provider);
+        if (apiKey === null) {
+          throw new TranslationError('invalid-key', 'no API key saved');
+        }
+        const provider = handle.createProvider({ apiKey, requestId });
+        return withRetry(
+          (attemptSignal) =>
+            provider.translate({ model: model.model, messages, signal: attemptSignal }),
+          { sleep, signal },
+        );
       });
     },
     cancel(requestId) {

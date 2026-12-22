@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Provider, ProviderMessage, ProviderReply, ProviderRequest } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
+import { createCachedPromise } from './cached-promise';
 import {
   newMalformedReplyError,
   readJsonBody,
@@ -227,8 +228,19 @@ export function createGeminiProvider(options: GeminiProviderOptions): Provider {
   };
 }
 
-/** The Gemini entry: its profile and the factory of its adapter. */
+/** The Gemini entry: its profile and its handle with a cached model list. */
 export const GEMINI_ENTRY: ProviderEntry = {
   profile: GEMINI_PROFILE,
-  createProvider: (options) => createGeminiProvider({ ...options, profile: GEMINI_PROFILE }),
+  createHandle: ({ fetch }) => {
+    const models = createCachedPromise<string[]>();
+    return {
+      listModels: (apiKey) =>
+        models.read(() => listModels({ profile: GEMINI_PROFILE, apiKey, fetch })),
+      clearModels() {
+        models.clear();
+      },
+      createProvider: ({ apiKey }) =>
+        createGeminiProvider({ profile: GEMINI_PROFILE, apiKey, fetch }),
+    };
+  },
 };

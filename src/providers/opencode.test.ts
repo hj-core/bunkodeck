@@ -1,8 +1,14 @@
 import { expect, test } from 'vitest';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
 import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
-import { createOpenCodeProvider, OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from './opencode';
-import type { Fetch } from './types';
+import type { ApiFamily, OpenCodeProviderOptions } from './opencode';
+import {
+  createOpenCodeProvider,
+  OPENCODE_GO_ENTRY,
+  OPENCODE_GO_PROFILE,
+  OPENCODE_ZEN_PROFILE,
+} from './opencode';
+import type { Fetch, ProviderHandle, ProviderProfile } from './types';
 
 const prompt = 'この段落を翻訳してください。';
 const request: ProviderRequest = {
@@ -39,14 +45,62 @@ function recordingFetch(response: Response): {
   };
 }
 
-/** Creates a Go provider with the given fetch. */
-function goProvider(fetch: Fetch): Provider {
-  return createOpenCodeProvider({ profile: OPENCODE_GO_PROFILE, apiKey, fetch });
+/** Creates a Go provider with the given fetch and options. */
+function goProvider(fetch: Fetch, options: Partial<OpenCodeProviderOptions> = {}): Provider {
+  return createOpenCodeProvider({ profile: OPENCODE_GO_PROFILE, apiKey, fetch, ...options });
 }
 
-/** Creates a Zen provider with the given fetch. */
-function zenProvider(fetch: Fetch): Provider {
-  return createOpenCodeProvider({ profile: OPENCODE_ZEN_PROFILE, apiKey, fetch });
+/** Creates a Zen provider with the given fetch and options. */
+function zenProvider(fetch: Fetch, options: Partial<OpenCodeProviderOptions> = {}): Provider {
+  return createOpenCodeProvider({ profile: OPENCODE_ZEN_PROFILE, apiKey, fetch, ...options });
+}
+
+/** The Anthropic Messages envelope. */
+function messagesReply(text: string): Response {
+  return jsonResponse({
+    id: 'msg_1',
+    type: 'message',
+    role: 'assistant',
+    model: 'model-1',
+    content: [{ type: 'text', text }],
+    stop_reason: 'end_turn',
+    stop_sequence: null,
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+}
+
+/** The OpenAI Responses envelope. */
+function responsesReply(text: string): Response {
+  return jsonResponse({
+    id: 'resp_1',
+    object: 'response',
+    created_at: 0,
+    status: 'completed',
+    model: 'model-1',
+    output: [
+      {
+        type: 'message',
+        id: 'msg_1',
+        status: 'completed',
+        role: 'assistant',
+        content: [{ type: 'output_text', text, annotations: [] }],
+      },
+    ],
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+}
+
+/** The Google generateContent envelope. */
+function googleReply(text: string): Response {
+  return jsonResponse({
+    candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+  });
+}
+
+/** Resolves one fixed API family. */
+function resolves(value: ApiFamily): () => Promise<ApiFamily> {
+  return () => Promise.resolve(value);
 }
 
 // TR-19: the OpenCode Go profile has its own provider ID and base URL.
@@ -65,7 +119,7 @@ test('TestOpenCodeZenProfile_Entry_Read_HasIDAndBaseURL', () => {
   });
 });
 
-// TR-19: the request goes to the profile's base URL with the key, the model and the prompt.
+// TR-04, TR-19: the request goes through the AI SDK to the profile's base URL with the key and the prompt.
 test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
   await goProvider(fetch).translate(request);
@@ -79,11 +133,9 @@ test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', asy
   const headers = new Headers(call.init?.headers);
   expect(headers.get('authorization')).toBe(`Bearer ${apiKey}`);
   expect(headers.get('content-type')).toBe('application/json');
-  expect(JSON.parse(call.init?.body as string)).toEqual({
-    model: 'model-1',
-    messages: request.messages,
-    response_format: { type: 'json_object' },
-  });
+  const body = JSON.parse(call.init?.body as string);
+  expect(body).toMatchObject({ model: 'model-1', messages: request.messages });
+  expect(body).not.toHaveProperty('response_format');
 });
 
 // TR-17: the adapter sends every message of the conversation in order.
@@ -316,4 +368,302 @@ test('TestCreateOpenCodeProviderListModels_MalformedBody_Rejected_AsProvider', a
   const fetch: Fetch = () => Promise.resolve(jsonResponse({ data: [{ name: 'x' }] }));
   const models = goProvider(fetch).listModels();
   await expect(models).rejects.toMatchObject({ code: 'provider' });
+});
+
+const profileCases: Array<[string, ProviderProfile, string]> = [
+  ['Go', OPENCODE_GO_PROFILE, 'https://opencode.ai/inference/go'],
+  ['Zen', OPENCODE_ZEN_PROFILE, 'https://opencode.ai/inference'],
+];
+
+const familyCases: Array<[string, ApiFamily, string, () => Response, string, string]> = [
+  [
+    'Chat',
+    'chat-completions',
+    'openai/v1/chat/completions',
+    () => chatReply('{"translations":[]}'),
+    'authorization',
+    `Bearer ${apiKey}`,
+  ],
+  [
+    'Responses',
+    'responses',
+    'openai/v1/responses',
+    () => responsesReply('{"translations":[]}'),
+    'authorization',
+    `Bearer ${apiKey}`,
+  ],
+  [
+    'Messages',
+    'messages',
+    'anthropic/v1/messages',
+    () => messagesReply('{"translations":[]}'),
+    'authorization',
+    `Bearer ${apiKey}`,
+  ],
+  [
+    'Google',
+    'generate-content',
+    'google/v1beta/models/model-1:generateContent',
+    () => googleReply('{"translations":[]}'),
+    'x-goog-api-key',
+    apiKey,
+  ],
+];
+
+// TR-19: each API family calls its own endpoint on each profile base and reads its own reply.
+test.each(familyCases)(
+  'TestCreateOpenCodeProvider_%sFamily_Sent_UsesFamilyEndpoint',
+  async (_case, family, path, reply) => {
+    for (const [profile, base] of profileCases.map(([, entry, url]) => [entry, url] as const)) {
+      const { fetch, calls } = recordingFetch(reply());
+      await expect(
+        createOpenCodeProvider({
+          profile,
+          apiKey,
+          fetch,
+          resolveFamily: resolves(family),
+        }).translate(request),
+      ).resolves.toEqual({ translations: [] });
+      expect(calls.map((call) => call.url)).toEqual([`${base}/${path}`]);
+    }
+  },
+);
+
+// TR-16, TR-19: no family sends a structured-output field; the prompt carries the shape.
+test.each(familyCases)(
+  'TestCreateOpenCodeProvider_%sFamily_Sent_HasNoStructuredOutputField',
+  async (_case, family, _path, reply) => {
+    const { fetch, calls } = recordingFetch(reply());
+    await goProvider(fetch, { resolveFamily: resolves(family) }).translate(request);
+    const body = JSON.parse(calls[0]?.init?.body as string);
+    expect(body).not.toHaveProperty('response_format');
+    expect(body).not.toHaveProperty('text.format');
+    expect(body.generationConfig?.responseMimeType).toBeUndefined();
+    expect(body.generationConfig?.responseSchema).toBeUndefined();
+    expect(body).not.toHaveProperty('tools');
+  },
+);
+
+// NFR-PRIV-02, TR-35: per family, the key is in its auth header and nowhere else.
+test.each(familyCases)(
+  'TestCreateOpenCodeProvider_%sFamily_Sent_KeyOnlyInAuthHeader',
+  async (_case, family, _path, reply, header, value) => {
+    const { fetch, calls } = recordingFetch(reply());
+    await goProvider(fetch, { resolveFamily: resolves(family) }).translate(request);
+    const call = calls[0];
+    if (call === undefined) {
+      throw new Error('no request was sent');
+    }
+    const headers = new Headers(call.init?.headers);
+    expect(headers.get(header)).toBe(value);
+    for (const [name, headerValue] of headers.entries()) {
+      if (name !== header) {
+        expect(headerValue).not.toContain(apiKey);
+      }
+    }
+    expect(call.url).not.toContain(apiKey);
+    expect(call.init?.body as string).not.toContain(apiKey);
+  },
+);
+
+// TR-18: a stalled family lookup ends with the attempt timeout, not a hang.
+test('TestCreateOpenCodeProvider_StalledLookup_TimeoutAborted_RejectedAsTimeout', async () => {
+  const controller = new AbortController();
+  const resolveFamily = (_model: string, signal?: AbortSignal): Promise<ApiFamily | null> =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  const fetch: Fetch = () => Promise.resolve(chatReply('{"translations":[]}'));
+  const pending = goProvider(fetch, { resolveFamily }).translate({
+    ...request,
+    signal: controller.signal,
+  });
+  controller.abort(new DOMException('timed out', 'TimeoutError'));
+  await expect(pending).rejects.toMatchObject({ code: 'timeout' });
+});
+
+const sessionCases: Array<[string, (fetch: Fetch) => Provider, string | null]> = [
+  ['Go', (fetch) => goProvider(fetch, { sessionId: '202:0:f' }), '202:0'],
+  ['Zen', (fetch) => zenProvider(fetch, { sessionId: '202:0' }), null],
+];
+
+// TR-19: Go carries one session per conversation, a follow-up sharing its batch; Zen carries none.
+test.each(sessionCases)(
+  'TestCreateOpenCodeProvider_%sProfile_Sent_SetsSessionHeader',
+  async (_case, makeProvider, expected) => {
+    const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+    await makeProvider(fetch).translate(request);
+    expect(new Headers(calls[0]?.init?.headers).get('x-opencode-session')).toBe(expected);
+  },
+);
+
+// TR-19: a model the list names no family for uses Chat Completions.
+test('TestCreateOpenCodeProvider_NoFamily_Sent_UsesChatCompletions', async () => {
+  const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
+  await goProvider(fetch, { resolveFamily: () => Promise.resolve(null) }).translate(request);
+  expect(calls[0]?.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
+});
+
+const apiCases: Array<[string, unknown, string]> = [
+  ['Chat', { 'chat-completions': {} }, 'Chat'],
+  ['Responses', { responses: {} }, 'Responses'],
+  ['Messages', { messages: {} }, 'Messages'],
+  ['Google', { 'generate-content': {} }, 'Google'],
+  ['TwoFamilies', { messages: {}, 'chat-completions': {} }, 'Chat'],
+  ['Malformed', 'not-an-object', 'Chat'],
+  ['None', {}, 'Chat'],
+];
+
+// TR-19, TR-21: the cached list's family decides the endpoint, tolerated per item.
+test.each(apiCases)('TestOpenCodeEntry_%sApi_Translated_UsesFamily', async (_case, api, family) => {
+  const familyCase = familyCases.find(([name]) => name === family);
+  if (familyCase === undefined) {
+    throw new Error('missing family case');
+  }
+  const [, , path, reply] = familyCase;
+  const urls: string[] = [];
+  const fetch: Fetch = (input) => {
+    const url = String(input);
+    urls.push(url);
+    return Promise.resolve(
+      url.endsWith('/v1/models') ? jsonResponse({ data: [{ id: 'model-1', api }] }) : reply(),
+    );
+  };
+  await OPENCODE_GO_ENTRY.createHandle({ fetch })
+    .createProvider({ apiKey, requestId: 'r1' })
+    .translate(request);
+  expect(urls[1]).toBe(`https://opencode.ai/inference/go/${path}`);
+});
+
+/** Creates a Go handle over the given fetch. */
+function goHandle(fetch: Fetch): ProviderHandle {
+  return OPENCODE_GO_ENTRY.createHandle({ fetch });
+}
+
+// TR-21: the handle caches its list until it is cleared.
+test('TestOpenCodeHandleListModels_Cached_Cleared_Refetched', async () => {
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return Promise.resolve(jsonResponse({ data: [{ id: 'm1' }] }));
+  };
+  const handle = goHandle(fetch);
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['m1']);
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['m1']);
+  expect(calls).toBe(1);
+  handle.clearModels();
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['m1']);
+  expect(calls).toBe(2);
+});
+
+// TR-21: concurrent reads share one fetch.
+test('TestOpenCodeHandleListModels_Concurrent_Shared_OneFetch', async () => {
+  const pending: Array<(value: Response) => void> = [];
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return new Promise((resolve) => pending.push(resolve));
+  };
+  const handle = goHandle(fetch);
+  const first = handle.listModels(apiKey);
+  const second = handle.listModels(apiKey);
+  expect(pending).toHaveLength(1);
+  pending[0]?.(jsonResponse({ data: [{ id: 'm1' }] }));
+  await expect(first).resolves.toEqual(['m1']);
+  await expect(second).resolves.toEqual(['m1']);
+  expect(calls).toBe(1);
+});
+
+// TR-19: a list that cannot be read falls back to Chat Completions.
+test('TestOpenCodeHandleTranslate_ListUnreadable_FellBack_ChatURL', async () => {
+  const urls: string[] = [];
+  const fetch: Fetch = (input) => {
+    const url = String(input);
+    urls.push(url);
+    return Promise.resolve(
+      url.endsWith('/v1/models')
+        ? new Response('', { status: 500 })
+        : chatReply('{"translations":[]}'),
+    );
+  };
+  await goHandle(fetch).createProvider({ apiKey, requestId: 'r1' }).translate(request);
+  expect(urls[1]).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
+});
+
+// TR-07, TR-19: an aborted lookup is dropped from the cache, so the next read refetches.
+test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_Refetches', async () => {
+  let listCalls = 0;
+  const fetch: Fetch = (input) => {
+    if (!String(input).endsWith('/v1/models')) {
+      return Promise.resolve(chatReply('{"translations":[]}'));
+    }
+    listCalls += 1;
+    return listCalls > 1
+      ? Promise.resolve(jsonResponse({ data: [{ id: 'model-1' }] }))
+      : new Promise(() => {});
+  };
+  const handle = goHandle(fetch);
+  const controller = new AbortController();
+  const pending = handle
+    .createProvider({ apiKey, requestId: 'r1' })
+    .translate({ ...request, signal: controller.signal });
+  controller.abort();
+  await expect(pending).rejects.toBeInstanceOf(DOMException);
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['model-1']);
+  expect(listCalls).toBe(2);
+});
+
+// TR-07, TR-19: one request's cancel does not cost another request its family.
+test('TestOpenCodeHandleTranslate_FirstLookupCancelled_Second_KeptFamily', async () => {
+  const urls: string[] = [];
+  let resolveList: (value: Response) => void = () => {};
+  const fetch: Fetch = (input) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.endsWith('/v1/models')) {
+      return new Promise((resolve) => {
+        resolveList = resolve;
+      });
+    }
+    if (url.includes('/anthropic/v1/messages')) {
+      return Promise.resolve(
+        jsonResponse({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'model-1',
+          content: [{ type: 'text', text: '{"translations":[]}' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+      );
+    }
+    return Promise.resolve(chatReply('{"translations":[]}'));
+  };
+  const handle = goHandle(fetch);
+  const controller = new AbortController();
+  const first = handle
+    .createProvider({ apiKey, requestId: 'r1' })
+    .translate({ ...request, signal: controller.signal });
+  const second = handle.createProvider({ apiKey, requestId: 'r2' }).translate(request);
+  controller.abort();
+  await expect(first).rejects.toBeInstanceOf(DOMException);
+  resolveList(jsonResponse({ data: [{ id: 'model-1', api: { messages: {} } }] }));
+  await expect(second).resolves.toEqual({ translations: [] });
+  expect(urls).toContain('https://opencode.ai/inference/go/anthropic/v1/messages');
+  expect(urls).not.toContain('https://opencode.ai/inference/go/openai/v1/chat/completions');
+});
+
+// TR-19: the handle maps the request ID to the Go session header, a follow-up sharing it.
+test('TestProviderHandleCreateProvider_RequestId_Sent_SessionHeader', async () => {
+  const sessions: Array<string | null> = [];
+  const fetch: Fetch = (input, init) => {
+    if (String(input).endsWith('/v1/models')) {
+      return Promise.resolve(jsonResponse({ data: [{ id: 'model-1' }] }));
+    }
+    sessions.push(new Headers(init?.headers).get('x-opencode-session'));
+    return Promise.resolve(chatReply('{"translations":[]}'));
+  };
+  await goHandle(fetch).createProvider({ apiKey, requestId: 'r1:f' }).translate(request);
+  expect(sessions).toEqual(['r1']);
 });

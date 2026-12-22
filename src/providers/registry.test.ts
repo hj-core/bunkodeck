@@ -21,11 +21,6 @@ function chatReply(content: string): Response {
 const response = (): Response =>
   new Response(JSON.stringify({ data: [{ id: 'm1' }, { id: 'm2' }] }));
 
-/** Lets pending promise work run. */
-function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 /** A gateway over a saved key, a fetch and a recorded sleep. */
 function gateway(
   fetch: Fetch,
@@ -97,22 +92,6 @@ test('TestProviderGatewayListModels_MissingKey_Fetched_Empty', async () => {
   expect(calls).toBe(0);
 });
 
-// TR-21: a model list is fetched once and cached until it is cleared.
-test('TestProviderGatewayListModels_Cached_Cleared_Refetched', async () => {
-  let calls = 0;
-  const fetch = (): Promise<Response> => {
-    calls += 1;
-    return Promise.resolve(response());
-  };
-  const providers = gateway(fetch);
-  await providers.listModels('opencode-go');
-  await providers.listModels('opencode-go');
-  expect(calls).toBe(1);
-  providers.clearModels('opencode-go');
-  await providers.listModels('opencode-go');
-  expect(calls).toBe(2);
-});
-
 // TR-21: clearing one provider keeps another provider's cached list.
 test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   let calls = 0;
@@ -145,68 +124,6 @@ test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async
   providers.clearModels('opencode-go');
   await expect(providers.listModels('opencode-go')).resolves.toEqual([]);
   expect(calls).toBe(1);
-});
-
-// TR-21: a cleared in-flight fetch does not repopulate the cache.
-test('TestProviderGatewayListModels_ClearedInFlight_Resolved_Refetched', async () => {
-  const pending: Array<(value: Response) => void> = [];
-  let calls = 0;
-  const fetch = (): Promise<Response> => {
-    calls += 1;
-    return new Promise((resolve) => pending.push(resolve));
-  };
-  const providers = gateway(fetch);
-  const first = providers.listModels('opencode-go');
-  await flush();
-  expect(pending).toHaveLength(1);
-  providers.clearModels('opencode-go');
-  pending[0]?.(response());
-  await expect(first).resolves.toEqual(['m1', 'm2']);
-  const second = providers.listModels('opencode-go');
-  await flush();
-  expect(pending).toHaveLength(2);
-  pending[1]?.(response());
-  await expect(second).resolves.toEqual(['m1', 'm2']);
-  expect(calls).toBe(2);
-});
-
-// TR-21: concurrent calls share one fetch.
-test('TestProviderGatewayListModels_Concurrent_Shared_OneFetch', async () => {
-  const pending: Array<(value: Response) => void> = [];
-  let calls = 0;
-  const fetch = (): Promise<Response> => {
-    calls += 1;
-    return new Promise((resolve) => pending.push(resolve));
-  };
-  const providers = gateway(fetch);
-  const first = providers.listModels('opencode-go');
-  const second = providers.listModels('opencode-go');
-  await flush();
-  expect(pending).toHaveLength(1);
-  pending[0]?.(response());
-  await expect(first).resolves.toEqual(['m1', 'm2']);
-  await expect(second).resolves.toEqual(['m1', 'm2']);
-  expect(calls).toBe(1);
-});
-
-// TR-21: a rejected fetch from before a clear does not remove the newer entry.
-test('TestProviderGatewayListModels_ClearedThenRejected_Newer_Kept', async () => {
-  const pending: Array<{ resolve: (value: Response) => void; reject: (reason: Error) => void }> =
-    [];
-  const fetch = (): Promise<Response> =>
-    new Promise((resolve, reject) => pending.push({ resolve, reject }));
-  const providers = gateway(fetch);
-  const first = providers.listModels('opencode-go');
-  await flush();
-  providers.clearModels('opencode-go');
-  const second = providers.listModels('opencode-go');
-  await flush();
-  expect(pending).toHaveLength(2);
-  pending[0]?.reject(new Error('network'));
-  await expect(first).rejects.toBeInstanceOf(Error);
-  pending[1]?.resolve(response());
-  await expect(second).resolves.toEqual(['m1', 'm2']);
-  expect(providers.listModels('opencode-go')).toBe(second);
 });
 
 // TR-07, TR-19: a batch goes to the provider and returns its translations.
@@ -244,12 +161,19 @@ test('TestProviderGatewayTranslate_GeminiBatch_Sent_Translations', async () => {
 
 // TR-18: a retryable error is retried with the backoff, then succeeds.
 test('TestProviderGatewayTranslate_ServerErrorThenSuccess_Retried_Slept', async () => {
-  let calls = 0;
-  const fetch = (): Promise<Response> => {
-    calls += 1;
-    return Promise.resolve(
-      calls < 3 ? new Response('', { status: 500 }) : chatReply('{"translations":[]}'),
-    );
+  const failures = [
+    new Response('', { status: 500 }),
+    new Response('', { status: 500 }),
+    chatReply('{"translations":[]}'),
+  ];
+  let translations = 0;
+  const fetch = (input: RequestInfo | URL): Promise<Response> => {
+    if (String(input).endsWith('/v1/models')) {
+      return Promise.resolve(response());
+    }
+    const reply = failures[Math.min(translations, failures.length - 1)];
+    translations += 1;
+    return Promise.resolve(reply ?? new Response('', { status: 500 }));
   };
   const sleeps: number[] = [];
   await gateway(fetch, sleeps).translate({ requestId: 'r1', model, messages });

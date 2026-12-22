@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
 import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
-import { createGeminiProvider, GEMINI_PROFILE } from './gemini';
+import { createGeminiProvider, GEMINI_ENTRY, GEMINI_PROFILE } from './gemini';
 import type { Fetch } from './types';
 
 const prompt = 'この段落を翻訳してください。';
@@ -266,4 +266,24 @@ test('TestCreateGeminiProvider_Failure_Reported_LogsNothing', async () => {
       spy.mockRestore();
     }
   }
+});
+
+// TR-21: the Gemini handle caches its list until it is cleared.
+test('TestGeminiHandleListModels_Cached_Cleared_Refetched', async () => {
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return Promise.resolve(
+      jsonResponse({
+        models: [{ name: 'models/gemini-a', supportedGenerationMethods: ['generateContent'] }],
+      }),
+    );
+  };
+  const handle = GEMINI_ENTRY.createHandle({ fetch });
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  expect(calls).toBe(1);
+  handle.clearModels();
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  expect(calls).toBe(2);
 });

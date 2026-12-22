@@ -8,7 +8,6 @@ import {
   seedStorage,
   sendToTab,
   tabIdOf,
-  waitForProviderCalls,
 } from './harness';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
@@ -77,15 +76,20 @@ async function openTab(context: BrowserContext): Promise<number> {
   return tabIdOf(context, kakuyomuUrl);
 }
 
-/** The prompt of the first provider request. */
+/** The prompt of the first translation request (the model list has no body). */
 async function promptOf(context: BrowserContext): Promise<string> {
-  await waitForProviderCalls(context, 1);
-  const [call] = await providerCalls(context);
-  if (call?.body === null || call?.body === undefined) {
-    throw new Error('missing provider request body');
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const call = (await providerCalls(context)).find((entry) => entry.body !== null);
+    if (call?.body !== null && call?.body !== undefined) {
+      const body = JSON.parse(call.body) as { messages: Array<{ content: string }> };
+      return body.messages[0]?.content ?? '';
+    }
+    if (Date.now() > deadline) {
+      throw new Error('missing provider request body');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  const body = JSON.parse(call.body) as { messages: Array<{ content: string }> };
-  return body.messages[0]?.content ?? '';
 }
 
 // FR-CAT-02, FR-CAT-03, FR-CAT-04, TR-14, TR-15: the open work's catalog reaches the
