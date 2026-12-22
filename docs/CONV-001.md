@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.9 |
+| Version | 1.10 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
@@ -38,7 +38,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 ## 3. Formatting and linting
 
-- Biome formats and lints TypeScript, JSON, CSS and HTML: `pnpm biome check .`, `pnpm biome format --write .`, `pnpm biome lint .`. Its configuration is `biome.json`.
+- Biome formats and lints TypeScript, JavaScript modules, JSON, CSS and HTML: `pnpm biome check .`, `pnpm biome format --write .`, `pnpm biome lint .`. Its configuration is `biome.json`.
 - The format is 2-space indentation, single quotes, semicolons, trailing commas and a 100-column line width.
 - Biome is the only linter. ESLint is not added.
 - Biome does not format `.svelte` files. Prettier with `prettier-plugin-svelte` formats them: `pnpm format:svelte`, checked by `pnpm check:svelte`.

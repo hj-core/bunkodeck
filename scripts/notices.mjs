@@ -36,14 +36,11 @@ const packages = execFileSync('pnpm', ['list', '--prod', '--depth', 'Infinity', 
     return {
       name: meta.name ?? 'unknown',
       version: meta.version ?? '',
-      license:
-        typeof meta.license === 'string' ? meta.license : (meta.license?.type ?? 'UNKNOWN'),
+      license: typeof meta.license === 'string' ? meta.license : (meta.license?.type ?? 'UNKNOWN'),
       text: file === undefined ? null : readFileSync(file, 'utf8').trim(),
     };
   })
-  .sort(
-    (left, right) => compare(left.name, right.name) || compare(left.version, right.version),
-  );
+  .sort((left, right) => compare(left.name, right.name) || compare(left.version, right.version));
 
 /** The packages grouped by declared license and identical text. */
 const groups = new Map();
