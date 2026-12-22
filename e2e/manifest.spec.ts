@@ -5,6 +5,7 @@ import { expect, test } from './fixtures';
 
 /** The manifest fields this test reads. */
 interface BuiltManifest {
+  minimum_chrome_version?: string;
   permissions?: string[];
   host_permissions?: string[];
   optional_permissions?: string[];
@@ -21,6 +22,12 @@ const supportedHosts = [
   'https://opencode.ai/*',
   'https://generativelanguage.googleapis.com/*',
 ];
+
+// TR-01, TR-06: the built manifest keeps the Chrome floor the messaging relies on.
+test('TestManifest_MinimumChromeVersion_Declared_Chrome130', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  expect(manifest.minimum_chrome_version).toBe('130');
+});
 
 // NFR-PERM-01, TR-33: the built manifest requests only storage and the supported hosts.
 test('TestManifest_Built_Permissions_OnlyStorageAndSupportedHosts', async () => {

@@ -4,7 +4,13 @@ import { findSiteAdapterEntry } from '@/adapters/registry';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
 import { touchesWatchedKey } from '@/content/session-context';
-import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
+import {
+  SessionRequestSchema,
+  type WorkerReply,
+  WorkerReplySchema,
+  type WorkerRequest,
+} from '@/messaging/protocol';
+import { respondTo } from '@/messaging/respond';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
@@ -65,7 +71,12 @@ export default defineContentScript({
     });
     session.attach(inPage);
     document.body.append(inPage.element);
-    browser.runtime.onMessage.addListener((message: unknown) => session.handle(message));
+    browser.runtime.onMessage.addListener(
+      respondTo({
+        match: (message) => SessionRequestSchema.safeParse(message).success,
+        handle: (message) => session.handle(message),
+      }),
+    );
     await session.load();
   },
 });

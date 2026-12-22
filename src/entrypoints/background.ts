@@ -2,6 +2,8 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { badgeColor, badgeText } from '@/background/badge';
 import { handleMessage, type MessageDeps } from '@/background/handlers';
+import { WorkerRequestSchema } from '@/messaging/protocol';
+import { respondTo } from '@/messaging/respond';
 import { createProviderGateway } from '@/providers/registry';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -30,7 +32,10 @@ export default defineBackground(() => {
       return Promise.resolve();
     },
   };
-  browser.runtime.onMessage.addListener((message: unknown, sender) =>
-    handleMessage(message, deps, sender.tab?.id),
+  browser.runtime.onMessage.addListener(
+    respondTo({
+      match: (message) => WorkerRequestSchema.safeParse(message).success,
+      handle: (message, sender) => handleMessage(message, deps, sender.tab?.id),
+    }),
   );
 });
