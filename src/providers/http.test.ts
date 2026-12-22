@@ -1,6 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
-import { codeForStatus, readRetryAfterMs, sendRequest, throwForStatus } from './http';
+import {
+  codeForStatus,
+  readRetryAfterMs,
+  sendRequest,
+  throwForStatus,
+  timeoutErrorOf,
+} from './http';
 import type { Fetch } from './types';
 
 const statusCases: Array<[number, TranslationErrorCode]> = [
@@ -54,6 +60,16 @@ test('TestReadRetryAfterMs_Header_Mapped_Milliseconds', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+// TR-18: only a TimeoutError abort is a timeout; another abort returns null.
+test('TestTimeoutErrorOf_Signal_Mapped_TimeoutOrNull', () => {
+  const timeout = new AbortController();
+  timeout.abort(new DOMException('timed out', 'TimeoutError'));
+  expect(timeoutErrorOf(timeout.signal)).toMatchObject({ code: 'timeout' });
+  const cancel = new AbortController();
+  cancel.abort();
+  expect(timeoutErrorOf(cancel.signal)).toBeNull();
 });
 
 // TR-07, TR-20: a timeout abort maps to the timeout code.

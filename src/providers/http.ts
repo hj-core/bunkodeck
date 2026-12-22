@@ -40,9 +40,8 @@ export function codeForStatus(status: number): TranslationErrorCode {
   }
 }
 
-/** Reads Retry-After (seconds or an HTTP date) as milliseconds, or undefined when invalid. */
-export function readRetryAfterMs(response: Response): number | undefined {
-  const value = response.headers.get('retry-after');
+/** Parses Retry-After (seconds or an HTTP date) as milliseconds, or undefined when invalid. */
+export function parseRetryAfterMs(value: string | null): number | undefined {
   if (value === null) {
     return undefined;
   }
@@ -54,6 +53,11 @@ export function readRetryAfterMs(response: Response): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
+/** Reads Retry-After from a response, as milliseconds. */
+export function readRetryAfterMs(response: Response): number | undefined {
+  return parseRetryAfterMs(response.headers.get('retry-after'));
+}
+
 /**
  * Throws the mapped error of a failed HTTP status, carrying the provider's
  * retry delay when one is given.
@@ -62,6 +66,13 @@ export function throwForStatus(status: number, retryAfterMs?: number): never {
   throw new TranslationError(codeForStatus(status), `provider request failed: ${status}`, {
     retryAfterMs,
   });
+}
+
+/** The timeout error of an aborted attempt, or null when it was another abort (TR-18). */
+export function timeoutErrorOf(signal: AbortSignal): TranslationError | null {
+  return signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
+    ? new TranslationError('timeout', 'provider request timed out')
+    : null;
 }
 
 /** Sends the request with its signal, classifying a failure per TR-20. */
@@ -75,8 +86,9 @@ export async function sendRequest(
     return await fetch(url, { ...init, signal });
   } catch (error) {
     if (signal?.aborted === true) {
-      if (signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError') {
-        throw new TranslationError('timeout', 'provider request timed out');
+      const timeout = timeoutErrorOf(signal);
+      if (timeout !== null) {
+        throw timeout;
       }
       throw error;
     }

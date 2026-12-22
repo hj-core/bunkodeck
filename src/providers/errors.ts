@@ -1,0 +1,63 @@
+import { APICallError, RetryError } from 'ai';
+import { TranslationError } from '@/domain/translation';
+import { codeForStatus, parseRetryAfterMs, timeoutErrorOf } from './http';
+
+/** Whether a Gemini error body names an invalid API key (TR-20). */
+function namesInvalidKey(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+  const error = (data as { error?: unknown }).error;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const details = (error as { details?: unknown }).details;
+  return (
+    Array.isArray(details) &&
+    details.some(
+      (detail) =>
+        typeof detail === 'object' &&
+        detail !== null &&
+        (detail as { reason?: unknown }).reason === 'API_KEY_INVALID',
+    )
+  );
+}
+
+/**
+ * Maps a caught provider failure to our error (TR-20, TR-35). The message
+ * carries the HTTP status only, never the request or the response body. A
+ * cancel rethrows the abort reason unchanged; a timeout becomes a timeout.
+ */
+export function toTranslationError(error: unknown, signal?: AbortSignal): TranslationError {
+  if (signal?.aborted === true) {
+    const timeout = timeoutErrorOf(signal);
+    if (timeout !== null) {
+      return timeout;
+    }
+    throw signal.reason ?? error;
+  }
+  if (RetryError.isInstance(error)) {
+    return toTranslationError(error.lastError, signal);
+  }
+  if (APICallError.isInstance(error)) {
+    const status = error.statusCode;
+    const retryAfter = parseRetryAfterMs(
+      error.responseHeaders === undefined
+        ? null
+        : new Headers(error.responseHeaders).get('retry-after'),
+    );
+    if (status === 400 && namesInvalidKey(error.data)) {
+      return new TranslationError('invalid-key', `provider request failed: ${status}`, {
+        retryAfterMs: retryAfter,
+      });
+    }
+    return new TranslationError(
+      codeForStatus(status ?? 0),
+      `provider request failed: ${status ?? 'unknown'}`,
+      {
+        retryAfterMs: retryAfter,
+      },
+    );
+  }
+  return new TranslationError('provider', 'provider request failed');
+}
