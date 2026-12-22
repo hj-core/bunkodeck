@@ -1,0 +1,124 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  badgeText,
+  installProviderMock,
+  kakuyomuEpisodeHtml,
+  openEpisode,
+  openPopup,
+  readStorage,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+} from './harness';
+
+const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+/** 5 paragraphs of about 500 characters: 3 in the first batch, 2 in the second. */
+const episodeHtml = kakuyomuEpisodeHtml(
+  [0, 1, 2, 3, 4].map((index) => `段落${index}：${'あ'.repeat(495)}`),
+);
+const translationKey = 'translation:kakuyomu:1:2';
+const checkpointKey = 'checkpoint:kakuyomu:1:2';
+const apiKey = 'sk-test-0123456789';
+
+/** The settings the tab starts from. */
+const settings = {
+  version: 2,
+  view: 'bilingual',
+  activeModel: { provider: 'opencode-go', model: 'mock-model' },
+  defaultStyle: null,
+};
+
+/** The part of a session-state reply this spec reads. */
+interface SessionStateReply {
+  type: string;
+  state: { running: boolean; done: number; total: number };
+}
+
+/** Seeds a key and a model, then opens the episode. */
+async function openEpisodeWithKey(context: BrowserContext): Promise<Page> {
+  await seedStorage(context, {
+    settings,
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  return openEpisode(context, { url: kakuyomuUrl, html: episodeHtml });
+}
+
+/** Reads the session state of the episode tab. */
+async function sessionState(context: BrowserContext, tabId: number): Promise<SessionStateReply> {
+  return (await sendToTab(context, tabId, { type: 'readSessionState' })) as SessionStateReply;
+}
+
+/** The progress a session state carries, as one comparable value. */
+async function progress(context: BrowserContext, tabId: number): Promise<string> {
+  const { state } = await sessionState(context, tabId);
+  return `${state.done}/${state.total}/${state.running}`;
+}
+
+// FR-TRANS-01, FR-TRANS-04, TR-08, TR-26, TR-45, TR-48: a Kakuyomu episode translates
+// through the provider, rises to 5 of 5, keeps the in-flight badge, then stores the record.
+test('TestRunEpisode_KakuyomuEpisode_Started_InjectedAndStored', async ({ extensionContext }) => {
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 1200 });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('...');
+
+  // The first batch of 3 paragraphs arrives while the second of 2 is in flight.
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('3/5/true');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/false');
+
+  const blocks = page.locator('.bunkodeck-translation');
+  const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
+  await expect(blocks).toHaveCount(5);
+  await expect(sources).toHaveCount(5);
+  for (let index = 0; index < 5; index += 1) {
+    const block = blocks.nth(index);
+    const source = sources.nth(index);
+    await expect(block).toHaveAttribute('data-id', `2:${index}`);
+    await expect(block).toHaveAttribute('lang', 'zh-Hant');
+    await expect(block).toHaveText(`譯文：2:${index}`);
+    // The Japanese paragraph stays in the page, and the block follows it.
+    await expect(source).toContainText(`段落${index}：`);
+    expect(await source.evaluate((element) => element.nextElementSibling?.className)).toBe(
+      'bunkodeck-translation',
+    );
+  }
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 5/5')).toBeVisible();
+
+  const stored = await readStorage(extensionContext);
+  const record = stored[translationKey] as {
+    paragraphs: Array<{ id: string }>;
+    translatedBy: { provider: string; model: string };
+  };
+  expect(record.paragraphs).toHaveLength(5);
+  expect(record.translatedBy).toEqual({ provider: 'opencode-go', model: 'mock-model' });
+  expect(stored[checkpointKey]).toBeUndefined();
+});
+
+// FR-TRANS-04, TR-07, TR-08, TR-26, TR-45: Stop ends the run and keeps the shown paragraphs.
+test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionContext }) => {
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 1500 });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const blocks = page.locator('.bunkodeck-translation');
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(blocks).toHaveCount(3);
+  await sendToTab(extensionContext, tabId, { type: 'stopRun' });
+
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
+  await expect(blocks).toHaveCount(3);
+  const state = await sessionState(extensionContext, tabId);
+  expect(state.state.running).toBe(false);
+
+  const stored = await readStorage(extensionContext);
+  expect(stored[translationKey]).toBeUndefined();
+  const checkpoint = stored[checkpointKey] as { paragraphs: unknown[] };
+  expect(checkpoint.paragraphs).toHaveLength(3);
+});
