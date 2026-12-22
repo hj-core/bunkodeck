@@ -1,0 +1,187 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test, workerOf } from './fixtures';
+import {
+  captureConsole,
+  captureNetwork,
+  installProviderMock,
+  type ProviderCall,
+  providerCalls,
+  readStorage,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+  workerConsole,
+} from './harness';
+
+const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
+const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const sourceParagraph = 'これはテストの段落です。';
+const apiKey = 'sk-secret-privacy-9876';
+const outputPath = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
+
+/** The endpoints and APIs no analytics or telemetry may use. */
+const ANALYTICS_MARKERS = [
+  'google-analytics.com',
+  'googletagmanager.com',
+  'sentry.io',
+  'posthog.com',
+  'segment.io',
+  'mixpanel.com',
+  'amplitude.com',
+  'sendBeacon',
+];
+
+/** The analytics endpoint pattern, for URLs and console lines. */
+const ANALYTICS_PATTERN = /analytics|telemetry|sentry|posthog|segment|mixpanel|amplitude/;
+
+/** Seeds a key, its hint and a model. */
+async function seedKeyAndModel(context: BrowserContext): Promise<void> {
+  await seedStorage(context, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '9876' },
+  });
+}
+
+/** The translation requests recorded so far. */
+async function translationCalls(context: BrowserContext): Promise<ProviderCall[]> {
+  return (await providerCalls(context)).filter((call) => call.url.endsWith('/chat/completions'));
+}
+
+/** Runs the episode to completion and returns its page, tab and console output. */
+async function runEpisode(
+  context: BrowserContext,
+): Promise<{ page: Page; tabId: number; consoleLines: string[] }> {
+  await seedKeyAndModel(context);
+  await installProviderMock(context, { replies: [{ kind: 'translate' }] });
+  const page = await context.newPage();
+  const consoleLines = captureConsole(page);
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ path: kakuyomuFixture, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await page.locator('.bunkodeck').waitFor({ state: 'attached' });
+  const tabId = await tabIdOf(context, kakuyomuUrl);
+  await sendToTab(context, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
+        state: { running: boolean };
+      };
+      return state.state.running;
+    })
+    .toBe(false);
+  return { page, tabId, consoleLines };
+}
+
+/** Every built script, page and the manifest, joined, for the static analytics check. */
+function builtBundle(): string {
+  return readdirSync(outputPath, { recursive: true })
+    .filter((file) => /\.(js|html|json)$/.test(String(file)))
+    .map((file) => readFileSync(`${outputPath}/${String(file)}`, 'utf8'))
+    .join('\n');
+}
+
+// NFR-PRIV-01, TR-32: a run sends the novel text only to the selected provider,
+// no other host is contacted, and a stored hit sends no translation request.
+test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extensionContext }) => {
+  const network = captureNetwork(extensionContext);
+  const { page } = await runEpisode(extensionContext);
+
+  const calls = await providerCalls(extensionContext);
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls) {
+    expect(call.url).toMatch(/^https:\/\/opencode\.ai\//);
+  }
+  expect((await translationCalls(extensionContext))[0]?.body).toContain(sourceParagraph);
+  for (const url of network.urls) {
+    expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
+  }
+
+  await page.reload();
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  for (const url of network.urls) {
+    expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
+  }
+  expect((await providerCalls(extensionContext)).length).toBe(calls.length);
+});
+
+// NFR-PRIV-02, TR-35: the key reaches only the provider Authorization header and
+// the interface shows only its masked hint; it is in no other record, body,
+// export, translation or log, and no log carries the novel text.
+test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
+  extensionContext,
+}) => {
+  const { page, tabId, consoleLines } = await runEpisode(extensionContext);
+
+  for (const call of await translationCalls(extensionContext)) {
+    expect(call.headers.authorization).toBe(`Bearer ${apiKey}`);
+    expect(call.url).not.toContain(apiKey);
+    for (const [name, value] of Object.entries(call.headers)) {
+      if (name !== 'authorization') {
+        expect(value).not.toContain(apiKey);
+      }
+    }
+    expect(call.body ?? '').not.toContain(apiKey);
+  }
+  const stored = await readStorage(extensionContext);
+  expect(stored['key:opencode-go']).toBe(apiKey);
+  for (const [key, value] of Object.entries(stored)) {
+    if (key === 'key:opencode-go') {
+      continue;
+    }
+    expect(JSON.stringify(value)).not.toContain(apiKey);
+  }
+  for (const block of await page.locator('.bunkodeck-translation').all()) {
+    expect(await block.innerText()).not.toContain(apiKey);
+  }
+  const exported = (await sendToTab(extensionContext, tabId, {
+    type: 'exportEpisode',
+    format: 'html',
+  })) as { file: { text: string } };
+  expect(exported.file.text).not.toContain(apiKey);
+
+  // No log carries the key or the novel text; the provider error message shape is
+  // asserted by the provider unit tests under TR-35.
+  const logs = [...consoleLines, ...(await workerConsole(extensionContext))].join('\n');
+  expect(logs).not.toContain(apiKey);
+  expect(logs).not.toContain(sourceParagraph);
+
+  const optionsUrl = new URL(workerOf(extensionContext).url());
+  const options = await extensionContext.newPage();
+  const optionsConsole = captureConsole(options);
+  await options.goto(`${optionsUrl.protocol}//${optionsUrl.host}/options.html`);
+  await expect(options.getByText('••••••••9876')).toBeVisible();
+  await expect(options.getByText(apiKey)).toHaveCount(0);
+  expect(optionsConsole.join('\n')).not.toContain(apiKey);
+});
+
+// NFR-PRIV-03, TR-36: no analytics or telemetry module is bundled, and no
+// analytics endpoint is contacted during a run.
+test('TestPrivacy_TranslationRun_Started_NoAnalytics', async ({ extensionContext }) => {
+  const bundle = builtBundle();
+  for (const marker of ANALYTICS_MARKERS) {
+    expect(bundle).not.toContain(marker);
+  }
+
+  const network = captureNetwork(extensionContext);
+  const { consoleLines } = await runEpisode(extensionContext);
+  for (const call of await providerCalls(extensionContext)) {
+    expect(call.url).toMatch(/^https:\/\/opencode\.ai\//);
+    expect(call.url).not.toMatch(ANALYTICS_PATTERN);
+  }
+  for (const url of network.urls) {
+    expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
+    expect(url).not.toMatch(ANALYTICS_PATTERN);
+  }
+  expect(consoleLines.join('\n')).not.toMatch(ANALYTICS_PATTERN);
+  expect((await workerConsole(extensionContext)).join('\n')).not.toMatch(ANALYTICS_PATTERN);
+});

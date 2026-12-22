@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from './fixtures';
@@ -8,6 +9,7 @@ interface BuiltManifest {
   host_permissions?: string[];
   optional_permissions?: string[];
   optional_host_permissions?: string[];
+  content_security_policy?: { extension_pages?: string };
 }
 
 const manifestPath = fileURLToPath(new URL('../.output/chrome-mv3/manifest.json', import.meta.url));
@@ -27,4 +29,49 @@ test('TestManifest_Built_Permissions_OnlyStorageAndSupportedHosts', async () => 
   expect([...(manifest.host_permissions ?? [])].sort()).toEqual([...supportedHosts].sort());
   expect(manifest.optional_permissions ?? []).toEqual([]);
   expect(manifest.optional_host_permissions ?? []).toEqual([]);
+});
+
+// NFR-PERM-01, TR-33: no broad host access and no tab, scripting or cookie permission.
+test('TestManifest_Built_Permissions_Excluded_BroadAccessAbsent', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  for (const permission of ['tabs', 'activeTab', 'scripting', 'webRequest', 'cookies']) {
+    expect(manifest.permissions ?? []).not.toContain(permission);
+  }
+  for (const host of ['<all_urls>', 'http://*/*', 'https://*/*', '*://*/*']) {
+    expect(manifest.host_permissions ?? []).not.toContain(host);
+  }
+});
+
+// TR-34: every built script is local and the CSP allows no remote or evaluated code.
+test('TestManifest_Built_CSP_NoRemoteCode', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  const csp =
+    manifest.content_security_policy?.extension_pages ?? "script-src 'self'; object-src 'self'";
+  expect(csp).not.toMatch(/unsafe-eval|unsafe-inline|https?:|wss?:/);
+
+  for (const name of ['popup.html', 'options.html']) {
+    const html = await readFile(
+      fileURLToPath(new URL(`../.output/chrome-mv3/${name}`, import.meta.url)),
+      'utf8',
+    );
+    const sources = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(sources.length).toBeGreaterThan(0);
+    for (const source of sources) {
+      expect(source).not.toMatch(/^(https?:|data:|blob:|\/\/)/);
+    }
+  }
+
+  const output = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
+  const bundle = (
+    await Promise.all(
+      readdirSync(output, { recursive: true })
+        .filter((file) => String(file).endsWith('.js'))
+        .map((file) => readFile(`${output}/${String(file)}`, 'utf8')),
+    )
+  ).join('\n');
+  expect(bundle).not.toMatch(/\bimportScripts\(/);
+  expect(bundle).not.toMatch(/\bnew Function\(/);
+  expect(bundle).not.toMatch(/\beval\(/);
 });
