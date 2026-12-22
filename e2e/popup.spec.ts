@@ -1,0 +1,223 @@
+import { fileURLToPath } from 'node:url';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  installProviderMock,
+  kakuyomuEpisodeHtml,
+  openEpisode,
+  openPopup,
+  providerCalls,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+} from './harness';
+
+const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
+const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const translationKey = 'translation:kakuyomu:1:2';
+const apiKey = 'sk-test-0123456789';
+
+/** The settings the tab starts from. */
+const settings = {
+  version: 2,
+  view: 'bilingual',
+  activeModel: { provider: 'opencode-go', model: 'mock-model' },
+  defaultStyle: null,
+};
+
+/** The stored translation the export case uses. */
+const storedTranslation = {
+  version: 3,
+  site: 'kakuyomu',
+  workId: '1',
+  episodeId: '2',
+  sourceFingerprint: null,
+  paragraphs: [{ id: '2:0', text: 'これは測試訳です。' }],
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
+  updatedAtMs: 1,
+};
+
+/** Seeds a key and a model. */
+async function seedKeyAndModel(context: BrowserContext): Promise<void> {
+  await seedStorage(context, {
+    settings,
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+}
+
+/** Opens an arbitrary page from this HTML. */
+async function openPage(context: BrowserContext, url: string, html: string): Promise<Page> {
+  const page = await context.newPage();
+  await page.route(url, (route) => route.fulfill({ body: html, contentType: 'text/html' }));
+  await page.goto(url);
+  return page;
+}
+
+// FR-UI-02, TR-31: the popup shows its loading state while it reads the tab.
+test('TestPopup_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, {
+    target: page,
+    delayTabMessagesMs: 1500,
+  });
+
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'true');
+  await expect(popup.locator('main p[aria-hidden="true"]')).toHaveText('…');
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(popup.locator('main p[aria-hidden="true"]')).toHaveCount(0);
+});
+
+// FR-UI-01, FR-UI-02: the view switch is one labelled group and the progress is a status.
+test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  const group = popup.getByRole('group', { name: '顯示模式' });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole('button')).toHaveCount(3);
+  await expect(popup.getByText(/翻譯進度/)).toHaveAttribute('role', 'status');
+});
+
+// FR-SITE-01, TR-31: another page shows C-15.
+test('TestPopup_UnsupportedPage_Opened_ShowsC15', async ({ extensionContext }) => {
+  const page = await openPage(
+    extensionContext,
+    'https://example.com/',
+    '<html><body><p>other</p></body></html>',
+  );
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
+});
+
+// FR-SITE-01, TR-31: a supported page whose content script does not answer shows C-12.
+test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionContext }) => {
+  const page = await openPage(
+    extensionContext,
+    kakuyomuUrl,
+    '<html><body><p>no episode body</p></body></html>',
+  );
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('status')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-KEY-04, TR-38: with no key the popup shows C-27 and Translate opens the
+// options page without a translation request.
+test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { settings });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('請先設定 API 金鑰。')).toHaveAttribute('role', 'status');
+
+  const [options] = await Promise.all([
+    extensionContext.waitForEvent('page'),
+    popup.getByRole('button', { name: '翻譯此章節' }).click(),
+  ]);
+
+  // Chromium opens the options entry either as options.html or as the extensions page's options view.
+  await expect(options).toHaveURL(/(options\.html|options=)/);
+  expect(await providerCalls(extensionContext)).toHaveLength(0);
+});
+
+// FR-UI-01, FR-UI-02, TR-31: a failed popup action reports C-12 in an alert.
+test('TestPopup_FailedAction_Clicked_ShowsRequestError', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
+
+  await popup.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        tabs: {
+          sendMessage(tabId: number, message: { type?: string }): Promise<unknown>;
+        };
+      };
+    };
+    const tabs = chrome.tabs;
+    const original = tabs.sendMessage.bind(tabs);
+    tabs.sendMessage = async (tabId, message) => {
+      if (message.type === 'startRun') {
+        throw new Error('no receiver');
+      }
+      return original(tabId, message);
+    };
+  });
+  await popup.getByRole('button', { name: '翻譯此章節' }).click();
+  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-ERR-02, FR-UI-02: the refusal summary is a status line.
+test('TestPopup_RefusedRun_Opened_ShowsRefusalStatus', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'refuse' }, { kind: 'translate' }],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map(() => 'あ'.repeat(500))),
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { running: boolean };
+      };
+      return state.state.running;
+    })
+    .toBe(false);
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('此段無法翻譯。')).toHaveAttribute('role', 'status');
+});
+
+// FR-STOR-01, TR-31, TR-44: an unreadable stored record is reported in an alert.
+test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { [translationKey]: { version: 99 } });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('alert')).toContainText(translationKey);
+  await expect(popup.getByRole('alert')).toContainText('無法讀取');
+});
+
+// FR-UI-01, FR-UI-02, TR-31: a failed export reports C-12 in an alert.
+test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, { [translationKey]: storedTranslation });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('button', { name: '匯出 HTML' })).toBeEnabled();
+
+  await page.close();
+  await popup.getByRole('button', { name: '匯出 HTML' }).click();
+  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
