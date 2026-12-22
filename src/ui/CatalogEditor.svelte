@@ -451,7 +451,8 @@
     overflow-y: auto;
   }
 
-  dialog {
+  /* The open dialog only: the user agent hides a closed one, and this rule must not override it. */
+  dialog[open] {
     border: none;
     border-radius: var(--bd-radius);
     display: grid;

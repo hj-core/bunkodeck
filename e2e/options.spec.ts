@@ -1,0 +1,346 @@
+import { readFileSync } from 'node:fs';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, optionsPage, test, workerOf } from './fixtures';
+import { installProviderMock, readStorage, seedStorage } from './harness';
+
+const translationKey = 'translation:kakuyomu:101:7';
+const checkpointKey = 'checkpoint:kakuyomu:101:7';
+
+/** A valid catalog record, with any field replaced. */
+function catalogRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    version: 3,
+    site: 'kakuyomu',
+    workId: '101',
+    name: '作品一',
+    style: '風格一',
+    terms: [['勇者', '勇士']],
+    notes: null,
+    updatedAtMs: 1,
+    ...overrides,
+  };
+}
+
+/** The stored translation the storage section clears. */
+const storedTranslation = {
+  version: 3,
+  site: 'kakuyomu',
+  workId: '101',
+  episodeId: '7',
+  sourceFingerprint: null,
+  paragraphs: [{ id: '7:0', text: 'これは測試訳です。' }],
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
+  updatedAtMs: 1,
+};
+
+/** Opens the options page, optionally at a catalog anchor. */
+async function openOptions(context: BrowserContext, hash = ''): Promise<Page> {
+  const url = new URL(workerOf(context).url());
+  const page = await context.newPage();
+  await page.goto(`${url.protocol}//${url.host}/options.html${hash}`);
+  return page;
+}
+
+/** The storage section of the options page. */
+function storageSection(page: Page) {
+  return page.locator('section').filter({ has: page.getByRole('heading', { name: '儲存空間' }) });
+}
+
+// FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
+test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
+  const page = await optionsPage(extensionContext, { delayWorkerRepliesMs: 500 });
+
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('main p[aria-hidden="true"]')).toHaveText('…');
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', {
+    timeout: 15_000,
+  });
+  await expect(page.locator('main p[aria-hidden="true"]')).toHaveCount(0);
+});
+
+// FR-UI-01, FR-UI-02, FR-STOR-03, TR-49: the initial view is one labelled group, the
+// empty catalog list is a status, and the storage figures and range are shown.
+test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+
+  await expect(page.getByRole('group', { name: '顯示模式' })).toBeVisible();
+  await expect(page.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
+  // The catalog editor is closed until it is opened.
+  await expect(page.locator('dialog')).toBeHidden();
+  const storage = storageSection(page);
+  await expect(storage.getByRole('status')).toContainText('/');
+  await expect(storage.getByRole('combobox', { name: '清除範圍' })).toBeVisible();
+  await expect(storage.locator('select option:checked')).toHaveText('全部');
+});
+
+// FR-CAT-06, TR-50: the default style is saved, and the reset restores the shipped style.
+test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  const section = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '預設翻譯風格' }) });
+
+  await section.getByLabel('預設翻譯風格').fill('自訂預設');
+  await section.getByRole('button', { name: '儲存' }).click();
+  await expect
+    .poll(
+      async () =>
+        ((await readStorage(extensionContext)).settings as { defaultStyle?: string })?.defaultStyle,
+    )
+    .toBe('自訂預設');
+
+  await section.getByRole('button', { name: '重設為預設' }).click();
+  await expect
+    .poll(
+      async () =>
+        ((await readStorage(extensionContext)).settings as { defaultStyle?: string })?.defaultStyle,
+    )
+    .toContain('Translate Japanese web novel prose into');
+});
+
+// FR-STOR-01, TR-44, TR-49: a catalog list that cannot be read shows its failure.
+test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  await workerOf(extensionContext).evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        storage: { local: { get(keys: string[] | null): Promise<Record<string, unknown>> } };
+      };
+    };
+    const local = chrome.storage.local;
+    const original = local.get.bind(local);
+    local.get = async (keys) => {
+      if (Array.isArray(keys) && keys.some((key) => key.startsWith('catalog:'))) {
+        throw new Error('storage failure');
+      }
+      return original(keys);
+    };
+  });
+
+  const page = await openOptions(extensionContext);
+  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-CAT-06, FR-CAT-08, TR-49: a stored catalog opens with its work identity, C-58 and
+// C-53 only while the style is empty.
+test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndReplaceLabel', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('kakuyomu / 101')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '取代' })).toBeVisible();
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+
+  await dialog.getByLabel('翻譯風格').fill('');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveAttribute(
+    'role',
+    'status',
+  );
+  await dialog.getByLabel('翻譯風格').fill('風格二');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+});
+
+// FR-STOR-04, TR-46: a structurally readable catalog opens for repair, with its
+// invalid field marked and its save disabled until it validates.
+test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '' }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText('已損毀');
+  await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
+  const save = dialog.getByRole('button', { name: '取代' });
+  await expect(save).toBeDisabled();
+
+  await dialog.getByLabel('名稱').fill('作品二');
+  await expect(save).toBeEnabled();
+});
+
+// FR-STOR-04, FR-STOR-05, TR-46, TR-52: an untrustworthy catalog is discard-only, the
+// rescue export writes it unchanged, and the delete needs its confirmation.
+test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ extensionContext }) => {
+  const record = catalogRecord({ workId: '999' });
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': record });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText('catalog:kakuyomu:101');
+  await expect(dialog.getByRole('alert')).toContainText('無法讀取');
+
+  const started = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '匯出譯文規則' }).click();
+  const download = await started;
+  expect(download.suggestedFilename()).toBe('catalog-kakuyomu-101-raw.json');
+  expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(record);
+
+  await dialog.getByRole('button', { name: '刪除' }).click();
+  await dialog.getByRole('button', { name: '刪除' }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
+    .toBeUndefined();
+});
+
+// FR-CAT-07, TR-51: a damaged catalog file opens as a draft, marks its invalid fields,
+// shows C-57 and enables the save once the draft validates.
+test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 3,
+        site: 'kakuyomu',
+        workId: '102',
+        name: '',
+        style: null,
+        terms: [['', '']],
+        notes: null,
+        updatedAtMs: 1,
+      }),
+    ),
+  });
+  const dialog = page.locator('dialog');
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText('譯文規則檔案已損毀');
+  await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('原文 1')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
+  const save = dialog.getByRole('button', { name: '儲存' });
+  await expect(save).toBeDisabled();
+
+  await dialog.getByLabel('名稱').fill('作品');
+  await dialog.getByLabel('原文 1').fill('勇者');
+  await dialog.getByLabel('譯文 1').fill('勇士');
+  await expect(save).toBeEnabled();
+});
+
+// FR-CACHE-03, TR-49: the clear confirms first, the cancel clears nothing, and the
+// confirmation removes the stored translation.
+test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    [checkpointKey]: storedTranslation,
+  });
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await storage.getByRole('button', { name: '取消' }).click();
+  expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
+  expect((await readStorage(extensionContext))[checkpointKey]).toBeDefined();
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))[translationKey])
+    .toBeUndefined();
+  expect((await readStorage(extensionContext))[checkpointKey]).toBeUndefined();
+});
+
+// FR-STOR-01, TR-44, TR-49: a rejected clear shows its storage message and keeps the record.
+test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { [translationKey]: storedTranslation });
+  await failStorage(extensionContext, 'remove');
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await expect(storage.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
+});
+
+/** Replaces one storage method in the worker. */
+async function failStorage(context: BrowserContext, method: 'set' | 'remove'): Promise<void> {
+  await workerOf(context).evaluate(async (operation) => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        storage: {
+          local: {
+            set(items: Record<string, unknown>): Promise<void>;
+            remove(keys: string[]): Promise<void>;
+          };
+        };
+      };
+    };
+    const local = chrome.storage.local;
+    if (operation === 'set') {
+      const original = local.set.bind(local);
+      local.set = async (items) => {
+        if (Object.keys(items).includes('settings')) {
+          throw new Error('storage unavailable');
+        }
+        return original(items);
+      };
+    } else {
+      local.remove = async () => {
+        throw new Error('storage unavailable');
+      };
+    }
+  }, method);
+}
+
+// FR-UI-02, TR-49: a rejected settings write shows the page alert.
+test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ extensionContext }) => {
+  await failStorage(extensionContext, 'set');
+  const page = await openOptions(extensionContext);
+
+  await page.getByRole('button', { name: '僅譯文' }).click();
+  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-UI-02, TR-21, TR-49: a failed model list shows the model alert.
+test('TestOptionsPage_ModelListFailed_Opened_ShowsModelAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  await workerOf(extensionContext).evaluate(() => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/v1/models')) {
+        throw new Error('model list failed');
+      }
+      return original(input, init);
+    };
+  });
+
+  const page = await openOptions(extensionContext);
+  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-UI-02, TR-24, TR-49: an unreadable key hint shows the key alert.
+test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'key:opencode-go': 42,
+    'keyHint:opencode-go': 42,
+  });
+  const page = await openOptions(extensionContext);
+
+  await expect(page.getByRole('alert')).toContainText('key:opencode-go');
+});
