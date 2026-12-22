@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.7 |
+| Version | 1.8 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
-| Last Updated | 2026-12-19 |
+| Last Updated | 2026-12-22 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -80,6 +80,9 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Svelte Vite plugin | `@sveltejs/vite-plugin-svelte` | Svelte compilation in Vite |
 | WXT Svelte module | `@wxt-dev/module-svelte` | Svelte support in WXT |
 | Zod | `zod` | Runtime schemas |
+| AI SDK | `ai` | Provider calls, messages and errors |
+| AI SDK OpenCode provider | `@opencode/ai-sdk-provider` | OpenCode Go and OpenCode Zen models |
+| AI SDK Google provider | `@ai-sdk/google` | Gemini models |
 | Biome | `@biomejs/biome` | Lint and format |
 | Vitest | `vitest` | Unit tests |
 | Playwright | `@playwright/test` | Extension end-to-end tests |
@@ -90,4 +93,4 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 Biome covers TypeScript, JSON, CSS and HTML; Prettier covers `.svelte` only.
 
-No ESLint and no vendor AI SDK is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.
+No ESLint is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.

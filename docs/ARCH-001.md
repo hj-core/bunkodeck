@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.16 |
+| Version | 1.17 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-21 |
+| Last Updated | 2026-12-22 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -81,7 +81,7 @@ A module in an inner layer never imports an outer one.
 | `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
 
-A provider adapter owns its request shape, its authentication header and its error mapping. The pipeline never branches on a provider name.
+The AI SDK provider owns the request shape and the authentication header; the adapter owns its profile base, its family method, its descriptor and its error mapping. The pipeline never branches on a provider name.
 
 ## 5. Data flow
 
