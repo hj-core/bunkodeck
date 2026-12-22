@@ -238,6 +238,37 @@ test('TestProviderGatewayCancel_DuringKeyRead_Aborted_Rejected', async () => {
   await expect(pending).rejects.toBeInstanceOf(DOMException);
 });
 
+// TR-07: a cancel aborts only its own request, not a concurrent one.
+test('TestProviderGatewayCancel_OneOfTwo_Aborted_OtherCompletes', async () => {
+  const pending: Array<{ resolve: (response: Response) => void }> = [];
+  let bothStarted: () => void = () => {};
+  const started = new Promise<void>((resolve) => {
+    bothStarted = resolve;
+  });
+  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (String(input).endsWith('/v1/models')) {
+      return Promise.resolve(response());
+    }
+    return new Promise((resolve, reject) => {
+      pending.push({ resolve });
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('aborted', 'AbortError'));
+      });
+      if (pending.length === 2) {
+        bothStarted();
+      }
+    });
+  };
+  const providers = gateway(fetch);
+  const first = providers.translate({ requestId: 'a', model, messages });
+  const second = providers.translate({ requestId: 'b', model, messages });
+  await started;
+  providers.cancel('a');
+  await expect(first).rejects.toBeInstanceOf(DOMException);
+  pending[1]?.resolve(chatReply('{"translations":[]}'));
+  await expect(second).resolves.toEqual({ translations: [] });
+});
+
 // TR-24: no saved key is rejected as an invalid key.
 test('TestProviderGatewayTranslate_NoKey_Rejected_InvalidKey', async () => {
   const providers = gateway(() => Promise.resolve(chatReply('{"translations":[]}')), [], null);

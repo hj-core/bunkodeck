@@ -79,5 +79,7 @@ test('TestRunEpisode_GoModel_Started_SendsSessionHeader', async ({ extensionCont
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openWith(extensionContext, 'mock-model');
   await run(extensionContext, page);
-  expect((await translationCall(extensionContext))?.headers['x-opencode-session']).toBe('2:0');
+  expect((await translationCall(extensionContext))?.headers['x-opencode-session']).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:0$/,
+  );
 });

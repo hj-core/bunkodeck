@@ -63,6 +63,8 @@ export interface RunDeps {
   signal?: AbortSignal;
   /** The epoch-millisecond clock, injected for tests. */
   now: () => number;
+  /** The token that makes one run's request IDs unique, a UUID by default (TR-07). */
+  newRunToken?: () => string;
 }
 
 /** The catalog used when a work has none. */
@@ -200,6 +202,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   };
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.size, total);
+  const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
   const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
   const batches = splitBatches(remaining);
   const firstRemaining = episode.paragraphs.findIndex((paragraph) => !translated.has(paragraph.id));
@@ -214,7 +217,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     if (isAborted(deps.signal)) {
       return;
     }
-    if ((await runBatch(deps, state, batch, `${episode.episodeId}:${index}`)) === 'stop') {
+    if ((await runBatch(deps, state, batch, `${runToken}:${index}`)) === 'stop') {
       return;
     }
   }

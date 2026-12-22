@@ -131,6 +131,7 @@ function createHarness(initial: Record<string, unknown> = {}): Harness {
     defaultStyle: null,
     mode: 'run',
     now: () => 1000,
+    newRunToken: () => 'run1',
   };
   return { area, runDeps, view, requests, replies };
 }
@@ -178,39 +179,56 @@ test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
   expect(harness.requests).toEqual([]);
 });
 
-// TR-13: a long episode is sent in batches of 20, one at a time.
+// TR-13: a long episode is sent one batch at a time.
 test('TestRunEpisode_LongEpisode_Sent_OneBatchAtATime', async () => {
   const harness = createHarness();
   harness.replies.push(
     batchReply(
-      '202:0',
+      'run1:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
-    batchReply('202:1', ['202:20']),
+    batchReply('run1:1', ['202:20']),
   );
   await runEpisode(longEpisode, harness.runDeps);
   expect(harness.requests).toHaveLength(2);
-  expect(harness.requests[0]).toMatchObject({ type: 'translateBatch', requestId: '202:0' });
-  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:1' });
+  expect(harness.requests[0]).toMatchObject({ type: 'translateBatch', requestId: 'run1:0' });
+  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'run1:1' });
   expect(harness.view.shown).toHaveLength(21);
 });
 
 // TR-17: a missing ID is followed up once, with only that ID.
 test('TestRunEpisode_MissingID_FollowedUp_Once', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(harness.requests).toHaveLength(2);
-  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: '202:0:f' });
+  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'run1:0:f' });
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
+});
+
+// TR-07: two runs of the same episode use distinct request IDs.
+test('TestRunEpisode_SecondRun_Started_UsesDistinctRequestID', async () => {
+  const harness = createHarness();
+  let token = 'run-a';
+  harness.runDeps.newRunToken = () => token;
+  harness.replies.push(batchReply('run-a:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  token = 'run-b';
+  harness.runDeps.mode = 'refresh';
+  harness.replies.push(batchReply('run-b:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  const ids = harness.requests.flatMap((request) =>
+    request.type === 'translateBatch' ? [request.requestId] : [],
+  );
+  expect(ids).toEqual(['run-a:0', 'run-b:0']);
 });
 
 // FR-ERR-02: a refused batch is marked and the next batch still runs.
 test('TestRunEpisode_RefusedBatch_Marked_NextBatchRuns', async () => {
   const harness = createHarness();
   harness.replies.push(
-    { type: 'batchError', requestId: '202:0', code: 'refused', message: 'refused' },
-    batchReply('202:1', ['202:20']),
+    { type: 'batchError', requestId: 'run1:0', code: 'refused', message: 'refused' },
+    batchReply('run1:1', ['202:20']),
   );
   await runEpisode(longEpisode, harness.runDeps);
   expect(harness.view.refusedIds).toEqual(
@@ -236,12 +254,12 @@ test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
         .readCheckpoint(key)
         .then((value) => {
           captured.checkpoint = value;
-          return batchReply('202:1', ['202:20']);
+          return batchReply('run1:1', ['202:20']);
         });
     }
     return Promise.resolve(
       batchReply(
-        '202:0',
+        'run1:0',
         longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
       ),
     );
@@ -257,7 +275,7 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   await harness.runDeps.episodes.writeCheckpoint(
     storedTranslation(['202:0'], sourceFingerprint(episode)),
   );
-  harness.replies.push(batchReply('202:0', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(harness.requests).toHaveLength(1);
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
@@ -269,7 +287,7 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
 // TR-13: the first unit has no context.
 test('TestRunEpisode_FirstUnit_Context_Empty', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(promptOf(harness.requests[0])).not.toContain('## Context');
 });
@@ -280,7 +298,7 @@ test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
   await harness.runDeps.episodes.writeCheckpoint(
     storedTranslation(['202:0'], sourceFingerprint(episode)),
   );
-  harness.replies.push(batchReply('202:0', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('一段落目。');
@@ -295,7 +313,7 @@ test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async ()
     site: 'narou',
   };
   await harness.runDeps.episodes.writeCheckpoint(checkpoint);
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:0]');
@@ -306,7 +324,7 @@ test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async ()
 test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(storedTranslation(['202:0'], 'ffffffffffffffff'));
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:0]');
@@ -316,7 +334,7 @@ test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => 
 // TR-26: completion stores the translation, deletes the checkpoint and is a hit next time.
 test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   const checkpointKey = episodeRecordKey({
     kind: 'checkpoint',
@@ -346,7 +364,7 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
   await harness.runDeps.episodes.writeTranslation(
     storedTranslation(['202:0', '202:1'], sourceFingerprint(episode)),
   );
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, { ...harness.runDeps, mode: 'refresh' });
   expect(harness.requests).toHaveLength(1);
 });
@@ -377,12 +395,12 @@ test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
   controller.abort();
   complete({
     type: 'batchError',
-    requestId: '202:0',
+    requestId: 'run1:0',
     code: 'provider',
     message: 'translation failed',
   });
   await running;
-  expect(harness.requests).toContainEqual({ type: 'cancel', requestId: '202:0' });
+  expect(harness.requests).toContainEqual({ type: 'cancel', requestId: 'run1:0' });
   expect(harness.view.errors).toEqual([]);
 });
 
@@ -391,10 +409,10 @@ test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
   const harness = createHarness();
   harness.replies.push(
     batchReply(
-      '202:0',
+      'run1:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
-    batchReply('202:1', ['202:20']),
+    batchReply('run1:1', ['202:20']),
   );
   await runEpisode(longEpisode, harness.runDeps);
   expect(harness.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
@@ -446,7 +464,7 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
     updatedAtMs: 1,
   };
   const harness = createHarness({ 'catalog:kakuyomu:101': catalog });
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(promptOf(harness.requests[0])).toContain('魔導 → 魔法');
   expect(promptOf(harness.requests[0])).toContain('冷靜');
@@ -457,10 +475,10 @@ test('TestRunEpisode_SecondBatch_Context_BoundedByBudget', async () => {
   const harness = createHarness();
   harness.replies.push(
     batchReply(
-      '202:0',
+      'run1:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
-    batchReply('202:1', ['202:20']),
+    batchReply('run1:1', ['202:20']),
   );
   await runEpisode(longEpisode, harness.runDeps);
   const prompt = promptOf(harness.requests[1]);
@@ -487,7 +505,7 @@ function catalogWithStyle(style: string | null): Catalog {
 test('TestRunEpisode_CatalogWithoutStyle_Sent_UsesDefault', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
   harness.runDeps.defaultStyle = '預設風格';
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('### Style');
@@ -498,7 +516,7 @@ test('TestRunEpisode_CatalogWithoutStyle_Sent_UsesDefault', async () => {
 test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle('作品風格') });
   harness.runDeps.defaultStyle = '預設風格';
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('作品風格');
@@ -508,7 +526,7 @@ test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
 // FR-CAT-06: a null default gives no style section.
 test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
-  harness.replies.push(batchReply('202:0', ['202:0', '202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(promptOf(harness.requests[0])).not.toContain('### Style');
 });
@@ -516,7 +534,7 @@ test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
 // TR-17: the follow-up appends the reply and requests only the missing ID.
 test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('202:0', ['202:0']), batchReply('202:0:f', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   const followUp = harness.requests[1];
   if (followUp?.type !== 'translateBatch') {
@@ -533,10 +551,10 @@ test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
   const harness = createHarness();
   harness.replies.push(
     batchReply(
-      '202:0',
+      'run1:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
-    { type: 'batchError', requestId: '202:1', code: 'refused', message: 'refused' },
+    { type: 'batchError', requestId: 'run1:1', code: 'refused', message: 'refused' },
   );
   await runEpisode(longEpisode, harness.runDeps);
   const translationKey = episodeRecordKey({
