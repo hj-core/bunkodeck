@@ -37,6 +37,17 @@ test.each(statusCases)('TestToTranslationError_%sStatus_Mapped_Code', (_case, st
   expect(toTranslationError(apiError({ status }))).toMatchObject({ code });
 });
 
+// TR-20, TR-18: malformed response headers never change the status mapping.
+test('TestToTranslationError_MalformedHeaders_Mapped_NoRetryAfter', () => {
+  const malformed = { 'retry-after': '1', 'bad\nname': 'x' };
+  expect(toTranslationError(apiError({ status: 401, headers: malformed }))).toMatchObject({
+    code: 'invalid-key',
+  });
+  expect(
+    toTranslationError(apiError({ status: 429, headers: malformed })).retryAfterMs,
+  ).toBeUndefined();
+});
+
 const retryAfterCases: Array<[string, string, string, number | undefined]> = [
   ['Seconds', 'Retry-After', '2', 2000],
   ['LowercaseSeconds', 'retry-after', '2', 2000],

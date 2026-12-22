@@ -2,6 +2,18 @@ import { APICallError, RetryError } from 'ai';
 import { TranslationError } from '@/domain/translation';
 import { codeForStatus, parseJsonText, parseRetryAfterMs, timeoutErrorOf } from './http';
 
+/** The Retry-After of a response's headers, or undefined when they are absent or malformed. */
+function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
+  if (headers === undefined) {
+    return undefined;
+  }
+  try {
+    return parseRetryAfterMs(new Headers(headers).get('retry-after'));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether one Gemini error body names an invalid API key (TR-20). */
 function hasInvalidKeyReason(data: unknown): boolean {
   if (typeof data !== 'object' || data === null) {
@@ -48,11 +60,7 @@ export function toTranslationError(error: unknown, signal?: AbortSignal): Transl
   }
   if (APICallError.isInstance(error)) {
     const status = error.statusCode;
-    const retryAfter = parseRetryAfterMs(
-      error.responseHeaders === undefined
-        ? null
-        : new Headers(error.responseHeaders).get('retry-after'),
-    );
+    const retryAfter = retryAfterOf(error.responseHeaders);
     if (status === 400 && namesInvalidKey(error)) {
       return new TranslationError('invalid-key', `provider request failed: ${status}`, {
         retryAfterMs: retryAfter,

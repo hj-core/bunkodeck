@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { badgeColor, badgeText } from '@/background/badge';
+import { setBadge } from '@/background/badge';
 import { handleMessage, type MessageDeps } from '@/background/handlers';
 import { WorkerRequestSchema } from '@/messaging/protocol';
 import { respondTo } from '@/messaging/respond';
@@ -27,9 +27,7 @@ export default defineBackground(() => {
       await browser.runtime.openOptionsPage();
     },
     setBadge(state, tabId) {
-      browser.action.setBadgeText({ text: badgeText(state), tabId });
-      browser.action.setBadgeBackgroundColor({ color: badgeColor(state), tabId });
-      return Promise.resolve();
+      return setBadge(browser.action, state, tabId);
     },
   };
   browser.runtime.onMessage.addListener(

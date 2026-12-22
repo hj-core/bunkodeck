@@ -16,3 +16,25 @@ export function badgeText(state: BadgeState): string {
 export function badgeColor(state: BadgeState): string {
   return state === 'stale' ? '#b45309' : '#2563eb';
 }
+
+/** The action calls the badge setter needs (TR-45). */
+export interface BadgeAction {
+  setBadgeText(details: { text: string; tabId?: number }): Promise<unknown>;
+  setBadgeBackgroundColor(details: { color: string; tabId?: number }): Promise<unknown>;
+}
+
+/**
+ * Sets both parts of one tab's badge and settles even when the action API
+ * fails, since the badge is cosmetic and a closed tab must not reject a run
+ * (TR-45).
+ */
+export async function setBadge(
+  action: BadgeAction,
+  state: BadgeState,
+  tabId?: number,
+): Promise<void> {
+  await Promise.all([
+    action.setBadgeText({ text: badgeText(state), tabId }),
+    action.setBadgeBackgroundColor({ color: badgeColor(state), tabId }),
+  ]).catch(() => undefined);
+}
