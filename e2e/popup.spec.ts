@@ -205,6 +205,21 @@ test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extension
   await expect(popup.getByRole('alert')).toContainText('無法讀取');
 });
 
+// FR-STOR-01, TR-31, TR-44: a corrupt settings record does not stop the episode tab.
+test('TestPopup_CorruptSettings_Opened_ShowsStorageAlertAndEpisode', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { settings: { version: 99 } });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('alert')).toContainText('settings');
+  await expect(popup.getByRole('alert')).toContainText('無法讀取');
+});
+
 // FR-UI-01, FR-UI-02, TR-31: a failed export reports C-12 in an alert.
 test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);

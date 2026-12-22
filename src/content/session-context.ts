@@ -86,17 +86,39 @@ export function createSessionContext({
 
   /** The per-tab model, read once from the settings default. */
   function activeModel(): Promise<ModelChoice | null> {
-    modelReadOnce ??= settingsStore.read().then((settings) => settings?.activeModel ?? null);
+    if (modelReadOnce === undefined) {
+      const request = settingsStore.read().then(
+        (settings) => {
+          const model = settings?.activeModel ?? null;
+          // A null is not cached: a key or model saved later must reach an open tab.
+          if (model === null && modelReadOnce === request) {
+            modelReadOnce = undefined;
+          }
+          return model;
+        },
+        (error: unknown) => {
+          // A failed read is retried on the next call.
+          if (modelReadOnce === request) {
+            modelReadOnce = undefined;
+          }
+          throw error;
+        },
+      );
+      modelReadOnce = request;
+    }
     return modelReadOnce;
   }
 
   /**
    * The default style, read at each run so a change reaches the next
-   * translation: the shipped text for no record, and null for a null field
+   * translation: the shipped text for no record, a failed read or a null field
    * (FR-CAT-06).
    */
   function defaultStyle(): Promise<string | null> {
-    return settingsStore.read().then((settings) => (settings ?? DEFAULT_SETTINGS).defaultStyle);
+    return settingsStore.read().then(
+      (settings) => (settings ?? DEFAULT_SETTINGS).defaultStyle,
+      () => DEFAULT_SETTINGS.defaultStyle,
+    );
   }
 
   /**
@@ -160,18 +182,21 @@ export function createSessionContext({
         if (!isRunning()) {
           reportStorageError(null);
         }
+        let active: ModelChoice | null = null;
         try {
-          const active = await activeModel();
+          active = await activeModel();
           const hint = active === null ? null : await readHint(active.provider);
           keyPresent = hint?.present ?? false;
           catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
-          syncWatch(active?.provider ?? null);
         } catch (error) {
           if (error instanceof StorageError) {
             reportStorageError(error.failure);
-            return;
+          } else {
+            throw error;
           }
-          throw error;
+        } finally {
+          // The catalog watch binds even when the settings or catalog read fails (TR-24).
+          syncWatch(active?.provider ?? null);
         }
       });
     refreshQueue = next.catch(() => undefined);

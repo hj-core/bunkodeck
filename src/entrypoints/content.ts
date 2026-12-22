@@ -43,7 +43,8 @@ export default defineContentScript({
       catalogs: createCatalogStore(area),
       episodes: createEpisodeStore(area),
     };
-    const saved = await stores.settings.read();
+    // A corrupt settings record is reported by the session's first context refresh (FR-STOR-01, TR-44).
+    const saved = await stores.settings.read().catch(() => null);
     const session = createSession({
       episode,
       stores,
