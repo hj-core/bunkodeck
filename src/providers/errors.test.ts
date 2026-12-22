@@ -11,6 +11,7 @@ function apiError(options: {
   status?: number;
   headers?: Record<string, string>;
   data?: unknown;
+  body?: string;
 }): APICallError {
   return new APICallError({
     message: 'failed',
@@ -18,7 +19,7 @@ function apiError(options: {
     requestBodyValues: { messages: [{ role: 'user', content: prompt }] },
     statusCode: options.status,
     responseHeaders: options.headers,
-    responseBody: `body-marker ${apiKey}`,
+    responseBody: options.body ?? `body-marker ${apiKey}`,
     data: options.data,
   });
 }
@@ -58,6 +59,19 @@ test('TestToTranslationError_GeminiInvalidKey_Mapped_InvalidKey', () => {
   expect(toTranslationError(apiError({ status: 400, data }))).toMatchObject({
     code: 'invalid-key',
   });
+});
+
+// TR-20, TR-35: a Gemini invalid key named only in the response body still maps, without the body.
+test('TestToTranslationError_GeminiInvalidKeyBody_Mapped_InvalidKey', () => {
+  const error = apiError({
+    status: 400,
+    body: `{"error":{"message":"body-marker ${apiKey}","details":[{"reason":"API_KEY_INVALID"}]}}`,
+  });
+  const mapped = toTranslationError(error);
+  expect(mapped).toMatchObject({ code: 'invalid-key' });
+  expect(mapped.message).not.toContain('body-marker');
+  expect(mapped.message).not.toContain(apiKey);
+  expect(mapped.message).not.toContain(prompt);
 });
 
 // TR-20: a retry error is unwrapped to its last failure, with its code and delay.

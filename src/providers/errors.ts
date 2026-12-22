@@ -1,9 +1,9 @@
 import { APICallError, RetryError } from 'ai';
 import { TranslationError } from '@/domain/translation';
-import { codeForStatus, parseRetryAfterMs, timeoutErrorOf } from './http';
+import { codeForStatus, parseJsonText, parseRetryAfterMs, timeoutErrorOf } from './http';
 
-/** Whether a Gemini error body names an invalid API key (TR-20). */
-function namesInvalidKey(data: unknown): boolean {
+/** Whether one Gemini error body names an invalid API key (TR-20). */
+function hasInvalidKeyReason(data: unknown): boolean {
   if (typeof data !== 'object' || data === null) {
     return false;
   }
@@ -20,6 +20,13 @@ function namesInvalidKey(data: unknown): boolean {
         detail !== null &&
         (detail as { reason?: unknown }).reason === 'API_KEY_INVALID',
     )
+  );
+}
+
+/** Whether a Gemini failure names an invalid API key, in its data or its body (TR-20). */
+function namesInvalidKey(error: APICallError): boolean {
+  return (
+    hasInvalidKeyReason(error.data) || hasInvalidKeyReason(parseJsonText(error.responseBody ?? ''))
   );
 }
 
@@ -46,7 +53,7 @@ export function toTranslationError(error: unknown, signal?: AbortSignal): Transl
         ? null
         : new Headers(error.responseHeaders).get('retry-after'),
     );
-    if (status === 400 && namesInvalidKey(error.data)) {
+    if (status === 400 && namesInvalidKey(error)) {
       return new TranslationError('invalid-key', `provider request failed: ${status}`, {
         retryAfterMs: retryAfter,
       });

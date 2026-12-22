@@ -1,7 +1,9 @@
+import { createGoogle } from '@ai-sdk/google';
 import { z } from 'zod';
-import type { Provider, ProviderMessage, ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { Provider } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
 import { createCachedPromise } from './cached-promise';
+import { generateTranslations } from './generate';
 import {
   newMalformedReplyError,
   readJsonBody,
@@ -9,7 +11,6 @@ import {
   sendRequest,
   throwForStatus,
 } from './http';
-import { parseReplyContent } from './reply';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
 
 /** The Gemini provider profile. */
@@ -24,44 +25,20 @@ const API_VERSION = 'v1beta';
 /** The most models one list page can carry. */
 const MODEL_PAGE_SIZE = 1000;
 
-/** The finish reasons that mean the model refused or filtered the reply (TR-20). */
-const REFUSAL_FINISH_REASONS = new Set([
-  'SAFETY',
-  'RECITATION',
-  'BLOCKLIST',
-  'PROHIBITED_CONTENT',
-  'SPII',
-  'IMAGE_SAFETY',
-]);
-
-/** The parts of a Gemini reply the adapter reads. */
-interface GeminiReply {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
-    finishReason?: string;
-  }>;
-  promptFeedback?: { blockReason?: string };
+/** The options of the Gemini provider. */
+export interface GeminiProviderOptions {
+  profile: ProviderProfile;
+  apiKey: string;
+  fetch: Fetch;
 }
 
-const GeminiReplySchema: z.ZodType<GeminiReply> = z.object({
-  candidates: z
-    .array(
-      z.object({
-        content: z.object({ parts: z.array(z.object({ text: z.string().optional() })) }).optional(),
-        finishReason: z.string().optional(),
-      }),
-    )
-    .optional(),
-  promptFeedback: z.object({ blockReason: z.string().optional() }).optional(),
-});
-
-/** One page of the model list. */
-interface GeminiModelList {
+/** One page of the native model list. */
+interface ModelListPage {
   models?: Array<{ name: string; supportedGenerationMethods?: string[] }>;
   nextPageToken?: string;
 }
 
-const GeminiModelListSchema: z.ZodType<GeminiModelList> = z.object({
+const ModelListPageSchema: z.ZodType<ModelListPage> = z.object({
   models: z
     .array(
       z.object({
@@ -73,51 +50,20 @@ const GeminiModelListSchema: z.ZodType<GeminiModelList> = z.object({
   nextPageToken: z.string().optional(),
 });
 
-/** The Gemini error body: the reason lives in the ErrorInfo details. */
-interface GeminiError {
+/** The native error body: the reason lives in the ErrorInfo details. */
+interface NativeError {
   error?: { details?: Array<{ reason?: string }> };
 }
 
-const GeminiErrorSchema: z.ZodType<GeminiError> = z.object({
+const NativeErrorSchema: z.ZodType<NativeError> = z.object({
   error: z
     .object({ details: z.array(z.object({ reason: z.string().optional() })).optional() })
     .optional(),
 });
 
-/** The options of the Gemini provider. */
-export interface GeminiProviderOptions {
-  profile: ProviderProfile;
-  apiKey: string;
-  fetch: Fetch;
-}
-
-/** Maps the conversation to Gemini contents; an assistant turn is the model role. */
-function contentsOf(messages: ProviderMessage[]): Array<{
-  role: 'user' | 'model';
-  parts: Array<{ text: string }>;
-}> {
-  return messages.map((message) => ({
-    role: message.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: message.content }],
-  }));
-}
-
-/** Builds the body of one translation request: the contents and the JSON output mode. */
-function requestBody({ messages }: ProviderRequest): string {
-  return JSON.stringify({
-    contents: contentsOf(messages),
-    generationConfig: { responseMimeType: 'application/json' },
-  });
-}
-
-/** The URL of one model's generateContent method. */
-function generateUrl(baseUrl: string, model: string): string {
-  return `${baseUrl}/${API_VERSION}/models/${encodeURIComponent(model)}:generateContent`;
-}
-
-/** Whether a Gemini error body names an invalid API key. */
-async function hasInvalidKeyReason(response: Response): Promise<boolean> {
-  const body = GeminiErrorSchema.safeParse(await readJsonBody(response));
+/** Whether a native error body names an invalid API key (TR-20). */
+async function namesInvalidKey(response: Response): Promise<boolean> {
+  const body = NativeErrorSchema.safeParse(await readJsonBody(response));
   return (
     body.success &&
     body.data.error?.details?.some((detail) => detail.reason === 'API_KEY_INVALID') === true
@@ -125,12 +71,12 @@ async function hasInvalidKeyReason(response: Response): Promise<boolean> {
 }
 
 /**
- * Throws the mapped Gemini error: a 400 whose error reason is API_KEY_INVALID is
- * an invalid key, and every other status follows TR-20.
+ * Throws the mapped error of the native API: a 400 whose reason is
+ * API_KEY_INVALID is an invalid key, and every other status follows TR-20.
  */
-async function throwForGeminiStatus(response: Response): Promise<never> {
+async function throwForNativeStatus(response: Response): Promise<never> {
   const retryAfterMs = readRetryAfterMs(response);
-  if (response.status === 400 && (await hasInvalidKeyReason(response))) {
+  if (response.status === 400 && (await namesInvalidKey(response))) {
     throw new TranslationError('invalid-key', `provider request failed: ${response.status}`, {
       retryAfterMs,
     });
@@ -138,55 +84,11 @@ async function throwForGeminiStatus(response: Response): Promise<never> {
   throwForStatus(response.status, retryAfterMs);
 }
 
-/** Reads the translated paragraphs from a successful response. */
-async function readTranslations(response: Response): Promise<ProviderReply> {
-  const reply = GeminiReplySchema.safeParse(await readJsonBody(response));
-  if (!reply.success) {
-    throw newMalformedReplyError();
-  }
-  if (reply.data.promptFeedback?.blockReason !== undefined) {
-    throw new TranslationError('refused', 'provider refused the reply');
-  }
-  const candidate = reply.data.candidates?.[0];
-  if (candidate === undefined) {
-    throw new TranslationError('provider', 'provider reply is empty');
-  }
-  if (candidate.finishReason !== undefined && REFUSAL_FINISH_REASONS.has(candidate.finishReason)) {
-    throw new TranslationError('refused', 'provider refused the reply');
-  }
-  const text = (candidate.content?.parts ?? []).map((part) => part.text ?? '').join('');
-  if (text === '') {
-    throw new TranslationError('provider', 'provider reply is empty');
-  }
-  return parseReplyContent(text);
-}
-
-/** Sends one translation request and reads the reply. */
-async function translateBatch(
-  { profile, apiKey, fetch }: GeminiProviderOptions,
-  request: ProviderRequest,
-): Promise<ProviderReply> {
-  const response = await sendRequest(
-    fetch,
-    generateUrl(profile.baseUrl, request.model),
-    {
-      method: 'POST',
-      headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
-      body: requestBody(request),
-    },
-    request.signal,
-  );
-  if (!response.ok) {
-    await throwForGeminiStatus(response);
-  }
-  return readTranslations(response);
-}
-
 /**
  * Lists every model that supports generateContent, following the pages. The
  * list is fetched at runtime and is not a stored setting (TR-21).
  */
-async function listModels({ profile, apiKey, fetch }: GeminiProviderOptions): Promise<string[]> {
+async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions): Promise<string[]> {
   const models: string[] = [];
   let pageToken: string | undefined;
   do {
@@ -200,9 +102,9 @@ async function listModels({ profile, apiKey, fetch }: GeminiProviderOptions): Pr
       headers: { 'x-goog-api-key': apiKey },
     });
     if (!response.ok) {
-      await throwForGeminiStatus(response);
+      await throwForNativeStatus(response);
     }
-    const body = GeminiModelListSchema.safeParse(await readJsonBody(response));
+    const body = ModelListPageSchema.safeParse(await readJsonBody(response));
     if (!body.success) {
       throw newMalformedReplyError();
     }
@@ -217,14 +119,16 @@ async function listModels({ profile, apiKey, fetch }: GeminiProviderOptions): Pr
 }
 
 /**
- * Creates the Gemini provider. The caller injects the API key, which the
- * service worker reads (TR-24), and the fetch function, so a test never
- * reaches a real provider.
+ * Creates the Gemini provider: the AI SDK for translation and the native list
+ * for the models. The caller injects the API key, which the service worker
+ * reads (TR-24), and the fetch function, so a test never reaches a real
+ * provider.
  */
 export function createGeminiProvider(options: GeminiProviderOptions): Provider {
+  const google = createGoogle({ apiKey: options.apiKey, fetch: options.fetch });
   return {
-    translate: (request) => translateBatch(options, request),
-    listModels: () => listModels(options),
+    translate: (request) => generateTranslations(google(request.model), request),
+    listModels: () => fetchModelIds(options),
   };
 }
 
@@ -235,7 +139,7 @@ export const GEMINI_ENTRY: ProviderEntry = {
     const models = createCachedPromise<string[]>();
     return {
       listModels: (apiKey) =>
-        models.read(() => listModels({ profile: GEMINI_PROFILE, apiKey, fetch })),
+        models.read(() => fetchModelIds({ profile: GEMINI_PROFILE, apiKey, fetch })),
       clearModels() {
         models.clear();
       },

@@ -72,10 +72,10 @@ test('TestCreateGeminiProvider_Request_Built_UsesModelHeaderAndPrompt', async ()
   const headers = new Headers(call.init?.headers);
   expect(headers.get('x-goog-api-key')).toBe(apiKey);
   expect(headers.get('content-type')).toBe('application/json');
-  expect(JSON.parse(call.init?.body as string)).toEqual({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: 'application/json' },
-  });
+  const body = JSON.parse(call.init?.body as string);
+  expect(body.contents).toEqual([{ role: 'user', parts: [{ text: prompt }] }]);
+  expect(body.generationConfig?.responseMimeType).toBeUndefined();
+  expect(body.generationConfig?.responseSchema).toBeUndefined();
 });
 
 // TR-17: the adapter sends every message of the conversation in order, the assistant as the model role.
@@ -133,11 +133,11 @@ test.each(refusalCases)(
   },
 );
 
-const failureCases: Array<[string, Response, string]> = [
+const failureCases: Array<[string, Response, string | undefined]> = [
   ['NoCandidate', jsonResponse({}), 'provider reply is empty'],
   ['EmptyText', geminiReply(['']), 'provider reply is empty'],
   ['NonJsonContent', geminiReply(['not json']), 'provider reply is malformed'],
-  ['WrongEnvelope', jsonResponse({ candidates: 'x' }), 'provider reply is malformed'],
+  ['WrongEnvelope', jsonResponse({ candidates: 'x' }), undefined],
 ];
 
 // TR-20: a missing candidate, an empty text or a malformed reply is a provider error.
@@ -147,7 +147,7 @@ test.each(failureCases)(
     const fetch: Fetch = () => Promise.resolve(response);
     await expect(geminiProvider(fetch).translate(request)).rejects.toMatchObject({
       code: 'provider',
-      message,
+      ...(message === undefined ? {} : { message }),
     });
   },
 );

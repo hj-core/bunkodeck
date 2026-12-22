@@ -1,10 +1,9 @@
 import { createOpenCode, type OpenCodeProvider } from '@opencode/ai-sdk-provider';
-import { generateText } from 'ai';
 import { z } from 'zod';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
 import { createCachedPromise } from './cached-promise';
 import { toTranslationError } from './errors';
+import { generateTranslations } from './generate';
 import {
   newMalformedReplyError,
   readJsonBody,
@@ -12,7 +11,6 @@ import {
   sendRequest,
   throwForStatus,
 } from './http';
-import { parseReplyContent } from './reply';
 import type { Fetch, ProviderEntry, ProviderHandle, ProviderProfile } from './types';
 
 /** The OpenCode Go provider profile. */
@@ -110,25 +108,6 @@ function familyModel(provider: OpenCodeProvider, family: ApiFamily, model: strin
   }
 }
 
-/** Sends the conversation to one family model, mapping an SDK failure to our error (TR-20). */
-async function generateReply(
-  model: ReturnType<typeof familyModel>,
-  request: ProviderRequest,
-  providerOptions: { opencode: { sessionId: string } } | undefined,
-) {
-  try {
-    return await generateText({
-      model,
-      messages: request.messages,
-      maxRetries: 0,
-      abortSignal: request.signal,
-      providerOptions,
-    });
-  } catch (error) {
-    throw toTranslationError(error, request.signal);
-  }
-}
-
 /** The Go session option: one conversation per request, a follow-up sharing its batch. */
 function sessionOptions(
   profile: ProviderProfile,
@@ -153,18 +132,11 @@ async function translateBatch(
   } catch (error) {
     throw toTranslationError(error, request.signal);
   }
-  const reply = await generateReply(
+  return generateTranslations(
     familyModel(opencode, family ?? 'chat-completions', request.model),
     request,
     sessionOptions(profile, sessionId),
   );
-  if (reply.finishReason === 'content-filter') {
-    throw new TranslationError('refused', 'provider refused the reply');
-  }
-  if (reply.text === '') {
-    throw new TranslationError('provider', 'provider reply is empty');
-  }
-  return parseReplyContent(reply.text);
 }
 
 /**
