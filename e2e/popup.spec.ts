@@ -111,6 +111,18 @@ test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionC
   await expect(popup.getByRole('status')).toHaveText('翻譯失敗，請稍後再試。');
 });
 
+// FR-SITE-01, TR-06, TR-31: a matched work TOC page shows C-15, not C-12.
+test('TestPopup_NarouWorkTocPage_Opened_ShowsC15', async ({ extensionContext }) => {
+  const page = await openPage(
+    extensionContext,
+    'https://ncode.syosetu.com/n1234ab/',
+    '<html><body><h1 class="p-novel__title">作品名</h1></body></html>',
+  );
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
+});
+
 // FR-KEY-04, TR-38: with no key the popup shows C-27 and Translate opens the
 // options page without a translation request.
 test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({

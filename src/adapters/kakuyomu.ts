@@ -1,6 +1,6 @@
 import type { SiteAdapter } from '@/domain/site';
 import type { Episode, EpisodeUrl } from '@/domain/translation';
-import { createEpisodeReading, type EpisodeSelectors } from './reading';
+import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './reading';
 
 const EPISODE_PATH = /^\/works\/(\d+)\/episodes\/(\d+)\/?$/;
 
@@ -14,6 +14,11 @@ const reading = createEpisodeReading(SELECTORS);
 
 /** The page readers the content script needs. */
 export const kakuyomuPage = reading.page;
+
+/** The Kakuyomu URL shape is an episode only, so a matched page is always an episode. */
+export function kakuyomuPageKind(): PageKind {
+  return 'episode';
+}
 
 /** Parses a Kakuyomu episode URL, or returns null when it is not one. */
 export function parseEpisodeUrl(url: string): EpisodeUrl | null {

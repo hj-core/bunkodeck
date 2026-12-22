@@ -61,6 +61,9 @@
     const reply = await requestTab({ type: 'readSessionState' });
     if (reply.type === 'sessionState') {
       popup = popupState(reply.state);
+    } else if (reply.type === 'pageUnsupported') {
+      notEpisode = true;
+      popup = popupState(null);
     }
   }
 
@@ -152,6 +155,7 @@
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id;
       tabSupported = tab?.url !== undefined && findSiteAdapterEntry(tab.url) !== null;
+      notEpisode = false;
       if (tabId === undefined) {
         popup = popupState(null);
         return;
@@ -210,6 +214,7 @@
   let exportError = $state<string | null>(null);
   let requestError = $state<string | null>(null);
   let tabSupported = $state(false);
+  let notEpisode = $state(false);
 
   /** Exports the stored translation and downloads it, or reports why it cannot. */
   async function exportEpisode(format: 'html' | 'markdown'): Promise<void> {
@@ -263,7 +268,7 @@
   {#if !loaded}
     <p class="muted" aria-hidden="true">…</p>
   {:else if popup.kind === 'unsupported'}
-    <p role="status">{unreachableText(tabSupported)}</p>
+    <p role="status">{unreachableText(tabSupported, notEpisode)}</p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else}
     {@const session = popup.session}

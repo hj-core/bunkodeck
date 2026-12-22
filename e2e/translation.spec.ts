@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
@@ -99,6 +100,25 @@ test('TestRunEpisode_KakuyomuEpisode_Started_InjectedAndStored', async ({ extens
   expect(record.paragraphs).toHaveLength(5);
   expect(record.translatedBy).toEqual({ provider: 'opencode-go', model: 'mock-model' });
   expect(stored[checkpointKey]).toBeUndefined();
+});
+
+// FR-TRANS-01, FR-SITE-01: a Narou short story (a work page with a body) translates.
+test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContext }) => {
+  const shortUrl = 'https://ncode.syosetu.com/n1234ab/';
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openEpisode(extensionContext, {
+    url: shortUrl,
+    fixture: fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url)),
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const tabId = await tabIdOf(extensionContext, shortUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
 });
 
 // FR-TRANS-04, TR-07, TR-08, TR-26, TR-45: Stop ends the run and keeps the shown paragraphs.

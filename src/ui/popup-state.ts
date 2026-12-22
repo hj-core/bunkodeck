@@ -65,9 +65,13 @@ export function refusalText(session: SessionState): string | null {
   return session.refusedParagraphIds.length === 0 ? null : copy.refused;
 }
 
-/** The popup message when the content script cannot be reached (FR-SITE-01). */
-export function unreachableText(supported: boolean): string {
-  return supported ? copy.translationFailed : copy.unsupportedPage;
+/**
+ * The popup message when the content script cannot serve the tab: C-15 for an
+ * unsupported URL or a non-episode page, C-12 for an unresponsive episode page
+ * (FR-SITE-01).
+ */
+export function unreachableText(supported: boolean, pageUnsupported = false): string {
+  return supported && !pageUnsupported ? copy.translationFailed : copy.unsupportedPage;
 }
 
 /** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-01). */

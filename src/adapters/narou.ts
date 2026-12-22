@@ -1,6 +1,6 @@
 import type { SiteAdapter } from '@/domain/site';
 import type { Episode, EpisodeUrl } from '@/domain/translation';
-import { createEpisodeReading, type EpisodeSelectors } from './reading';
+import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './reading';
 
 /**
  * The content hosts of 小説家になろう. The 18+ portals redirect to
@@ -23,6 +23,17 @@ const reading = createEpisodeReading(SELECTORS);
 
 /** The page readers the content script needs. */
 export const narouPage = reading.page;
+
+/**
+ * Reports a work page without an episode body as such: the `/<ncode>/` shape is
+ * both the short story and the table of contents, and only the document tells
+ * them apart (TR-10).
+ */
+export function narouPageKind(document: Document): PageKind {
+  const ids = parseEpisodeUrl(document.location.href);
+  const isWorkUrl = ids !== null && ids.episodeId === ids.workId;
+  return isWorkUrl && document.querySelector(SELECTORS.body) === null ? 'work' : 'episode';
+}
 
 /**
  * Parses a Narou URL into its IDs, or returns null when it is not one. The

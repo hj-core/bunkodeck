@@ -34,6 +34,15 @@ export default defineContentScript({
     }
     const body = entry.readBodyElement(document);
     if (body === null) {
+      // A Narou work page without an episode body is a table of contents (TR-10).
+      if (entry.readPageKind(document) === 'work') {
+        browser.runtime.onMessage.addListener(
+          respondTo({
+            match: (message) => SessionRequestSchema.safeParse(message).success,
+            handle: () => Promise.resolve({ type: 'pageUnsupported' }),
+          }),
+        );
+      }
       return;
     }
     const episode = entry.adapter.parse(document);

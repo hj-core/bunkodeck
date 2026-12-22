@@ -213,6 +213,9 @@ export const SetBadgeRequestSchema = z.object({
   state: BadgeStateSchema,
 });
 
+/** The reply of a matched page that is not an episode, such as a work's table of contents. */
+export const PageUnsupportedReplySchema = z.object({ type: z.literal('pageUnsupported') });
+
 /** The reply to a request that only writes. */
 export const AckReplySchema = z.object({ type: z.literal('ack') });
 
@@ -337,6 +340,7 @@ export const SessionRequestSchema = z.discriminatedUnion('type', [
 /** The reply to a session request. */
 export const SessionReplySchema = z.discriminatedUnion('type', [
   AckReplySchema,
+  PageUnsupportedReplySchema,
   SessionStateReplySchema,
   ExportEpisodeReplySchema,
   StorageErrorReplySchema,

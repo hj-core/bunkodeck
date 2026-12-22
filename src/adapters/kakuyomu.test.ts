@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { ParagraphPart } from '@/domain/translation';
 import { createPageBuilder } from './fixtures/page.fixture';
-import { kakuyomuAdapter, kakuyomuPage, parseEpisodeUrl } from './kakuyomu';
+import { kakuyomuAdapter, kakuyomuPage, kakuyomuPageKind, parseEpisodeUrl } from './kakuyomu';
 
 const validUrl = 'https://kakuyomu.jp/works/101/episodes/202';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
@@ -48,6 +48,11 @@ test.each(rejected)('TestParseEpisodeUrl_%s_Parsed_Rejected', (_case, url) => {
 // TR-09: match follows the parsed URL.
 test.each(matchCases)('TestKakuyomuAdapterMatch_%s_Checked_Matched', (_case, url, matched) => {
   expect(kakuyomuAdapter.match(url)).toBe(matched);
+});
+
+// TR-10: a matched Kakuyomu page is always an episode, since its URL shape is one.
+test('TestKakuyomuPageKind_AnyPage_Read_Episode', () => {
+  expect(kakuyomuPageKind()).toBe('episode');
 });
 
 // TR-09: parse reads the IDs from the document URL.

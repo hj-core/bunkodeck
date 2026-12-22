@@ -112,6 +112,11 @@ test('TestUnreachableText_Page_Read_Message', () => {
   expect(unreachableText(false)).toBe('不支援此頁面。');
 });
 
+// FR-SITE-01: a matched non-episode page reads as unsupported, not as a failure.
+test('TestUnreachableText_MatchedNonEpisode_Read_Unsupported', () => {
+  expect(unreachableText(true, true)).toBe('不支援此頁面。');
+});
+
 // FR-EXPORT-01: the controls follow hasStoredTranslation.
 test('TestCanExport_Stored_Read_Enabled', () => {
   expect(canExport({ ...idle, hasStoredTranslation: false })).toBe(false);

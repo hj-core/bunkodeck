@@ -94,6 +94,9 @@ export function readParagraphParts(node: Node): ParagraphPart[] {
 
 // Episode reading
 
+/** What a matched page is: an episode, or a work page without an episode body. */
+export type PageKind = 'episode' | 'work';
+
 /** The selectors one adapter reads an episode page with. */
 export interface EpisodeSelectors {
   /** The title selectors, tried in order. */

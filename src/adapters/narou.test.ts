@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { EpisodeUrl } from '@/domain/translation';
 import { createPageBuilder } from './fixtures/page.fixture';
-import { narouAdapter, narouPage, parseEpisodeUrl } from './narou';
+import { narouAdapter, narouPage, narouPageKind, parseEpisodeUrl } from './narou';
 
 const validUrl = 'https://ncode.syosetu.com/n1234ab/1/';
 // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
@@ -56,6 +56,26 @@ test.each(rejected)('TestParseEpisodeUrl_%s_Parsed_Rejected', (_case, url) => {
 // TR-09: match follows the parsed URL.
 test.each(matchCases)('TestNarouAdapterMatch_%s_Checked_Matched', (_case, url, matched) => {
   expect(narouAdapter.match(url)).toBe(matched);
+});
+
+// TR-10: a work URL without an episode body is a table of contents, not a short story.
+test('TestNarouPageKind_WorkUrlWithoutBody_Read_Work', () => {
+  const page = createPageBuilder('https://ncode.syosetu.com/n1234ab/')(
+    '<h1 class="p-novel__title">作品名</h1>',
+  );
+  expect(narouPageKind(page)).toBe('work');
+});
+
+// TR-10: a work URL with an episode body is a short story.
+test('TestNarouPageKind_WorkUrlWithBody_Read_Episode', () => {
+  const page = createPageBuilder('https://ncode.syosetu.com/n1234ab/')(shortFixture);
+  expect(narouPageKind(page)).toBe('episode');
+});
+
+// TR-10: an episode URL without a body is still an episode page.
+test('TestNarouPageKind_EpisodeUrlWithoutBody_Read_Episode', () => {
+  const page = createPageBuilder(validUrl)('<p>no body</p>');
+  expect(narouPageKind(page)).toBe('episode');
 });
 
 // TR-09: parse reads the IDs from the document URL and stamps the site.

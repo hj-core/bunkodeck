@@ -168,6 +168,11 @@ test('TestSessionReplySchema_SessionState_Parsed_Accepted', () => {
   );
 });
 
+// TR-06: the non-episode page reply parses.
+test('TestSessionReplySchema_PageUnsupported_Parsed_Accepted', () => {
+  expect(SessionReplySchema.safeParse({ type: 'pageUnsupported' }).success).toBe(true);
+});
+
 // TR-32: the session state names a known site only.
 test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
   const state = { ...sessionState, site: 'unknown' };
