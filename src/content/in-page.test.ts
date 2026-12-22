@@ -60,6 +60,14 @@ test('TestCreateInPageTranslation_ShowParagraphWithoutHost_Appended_ToBody', () 
   expect(body.lastElementChild?.textContent).toBe('孤立');
 });
 
+// TR-16, TR-48: an empty translation injects no block.
+test('TestCreateInPageTranslation_ShowParagraphEmpty_Injected_NoBlock', () => {
+  const { inPage, second } = setup();
+  inPage.showParagraph({ id: '202:1', text: '' });
+  expect(second.nextElementSibling).toBeNull();
+  expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+});
+
 // TR-41: the block copies its source paragraph's writing mode.
 test('TestCreateInPageTranslation_ShowParagraph_Copied_WritingMode', () => {
   const { inPage, first } = setup();

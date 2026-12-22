@@ -124,6 +124,9 @@ export function createInPageTranslation({
     element,
     setView,
     showParagraph(translation) {
+      if (translation.text === '') {
+        return;
+      }
       const existing = blocks.get(translation.id);
       if (existing !== undefined) {
         existing.textContent = translation.text;
