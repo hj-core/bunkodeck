@@ -42,7 +42,7 @@ test('TestManifest_Built_Permissions_Excluded_BroadAccessAbsent', async () => {
   }
 });
 
-// TR-34: every built script is local and the CSP allows no remote or evaluated code.
+// TR-04, TR-34: every built script is local and the CSP allows no remote or evaluated code.
 test('TestManifest_Built_CSP_NoRemoteCode', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   const csp =
@@ -74,4 +74,5 @@ test('TestManifest_Built_CSP_NoRemoteCode', async () => {
   expect(bundle).not.toMatch(/\bimportScripts\(/);
   expect(bundle).not.toMatch(/\bnew Function\(/);
   expect(bundle).not.toMatch(/\beval\(/);
+  expect(bundle).not.toMatch(/import\(\s*["']https?:/);
 });

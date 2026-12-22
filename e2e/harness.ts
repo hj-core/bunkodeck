@@ -16,12 +16,15 @@ export type ProviderReply =
   | { kind: 'refuse' }
   | { kind: 'status'; status: number; retryAfterSeconds?: number };
 
+/** One model the mock lists: an ID, or an ID with its API metadata. */
+export type MockModel = string | { id: string; api?: Record<string, unknown> };
+
 /** What the provider mock does, declaratively. */
 export interface ProviderMockPlan {
   /** One reply per translation call; the last reply repeats. The model list takes none. */
   replies: ProviderReply[];
   /** The models the model list returns. */
-  models?: string[];
+  models?: MockModel[];
   /** A delay before every translation reply, in milliseconds. */
   delayMs?: number;
 }
@@ -109,6 +112,125 @@ export async function installProviderMock(
         headers: { 'content-type': 'application/json', ...headers },
       });
 
+    /** The text of a string content or of text parts. */
+    const contentText = (content: unknown): string => {
+      if (typeof content === 'string') {
+        return content;
+      }
+      if (!Array.isArray(content)) {
+        return '';
+      }
+      return content
+        .map((part) => {
+          const text =
+            typeof part === 'object' && part !== null
+              ? (part as { text?: unknown }).text
+              : undefined;
+          return typeof text === 'string' ? text : '';
+        })
+        .join('');
+    };
+
+    /** The last user turn's text, in each family's body shape. */
+    const lastUserText = (url: string, body: Record<string, unknown>): string => {
+      const items = url.includes('/openai/v1/responses')
+        ? body.input
+        : url.includes('/google/v1beta/')
+          ? body.contents
+          : body.messages;
+      const last = (Array.isArray(items) ? [...items] : [])
+        .reverse()
+        .find(
+          (item) =>
+            typeof item === 'object' &&
+            item !== null &&
+            (item as { role?: unknown }).role === 'user',
+        ) as { content?: unknown; parts?: unknown } | undefined;
+      return last === undefined ? '' : contentText(last.parts ?? last.content);
+    };
+
+    /** The translation envelope of the family the URL names. */
+    const translationEnvelope = (
+      url: string,
+      translations: Array<{ id: string; text: string }>,
+    ): unknown => {
+      const content = JSON.stringify({ translations });
+      if (url.includes('/openai/v1/responses')) {
+        return {
+          id: 'resp_mock',
+          object: 'response',
+          created_at: 0,
+          status: 'completed',
+          model: 'mock',
+          output: [
+            {
+              type: 'message',
+              id: 'msg_mock',
+              status: 'completed',
+              role: 'assistant',
+              content: [{ type: 'output_text', text: content, annotations: [] }],
+            },
+          ],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+        };
+      }
+      if (url.includes('/anthropic/v1/messages')) {
+        return {
+          id: 'msg_mock',
+          type: 'message',
+          role: 'assistant',
+          model: 'mock',
+          content: [{ type: 'text', text: content }],
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        };
+      }
+      if (url.includes('/google/v1beta/')) {
+        return {
+          candidates: [
+            { content: { parts: [{ text: content }], role: 'model' }, finishReason: 'STOP' },
+          ],
+          usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+        };
+      }
+      return { choices: [{ message: { content }, finish_reason: 'stop' }] };
+    };
+
+    /** The refusal envelope of the family the URL names. */
+    const refusalEnvelope = (url: string): unknown => {
+      if (url.includes('/openai/v1/responses')) {
+        return {
+          id: 'resp_mock',
+          object: 'response',
+          created_at: 0,
+          status: 'incomplete',
+          incomplete_details: { reason: 'content_filter' },
+          model: 'mock',
+          output: [],
+          usage: { input_tokens: 1, output_tokens: 0, total_tokens: 1 },
+        };
+      }
+      if (url.includes('/anthropic/v1/messages')) {
+        return {
+          id: 'msg_mock',
+          type: 'message',
+          role: 'assistant',
+          model: 'mock',
+          content: [],
+          stop_reason: 'refusal',
+          usage: { input_tokens: 1, output_tokens: 0 },
+        };
+      }
+      if (url.includes('/google/v1beta/')) {
+        return {
+          candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }],
+          promptFeedback: { blockReason: 'SAFETY' },
+        };
+      }
+      return { choices: [{ message: { content: null }, finish_reason: 'content_filter' }] };
+    };
+
     globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const headers: Record<string, string> = {};
@@ -125,7 +247,11 @@ export async function installProviderMock(
         throw new Error(`unexpected request: ${url}`);
       }
       if (url.endsWith('/v1/models')) {
-        return json({ data: (config.models ?? ['mock-model']).map((id) => ({ id })) });
+        return json({
+          data: (config.models ?? ['mock-model']).map((model) =>
+            typeof model === 'string' ? { id: model } : model,
+          ),
+        });
       }
       const reply = nextReply();
       const signal = init?.signal;
@@ -158,17 +284,12 @@ export async function installProviderMock(
         );
       }
       if (reply.kind === 'refuse') {
-        return json({
-          choices: [{ message: { content: null }, finish_reason: 'content_filter' }],
-        });
+        return json(refusalEnvelope(url));
       }
-      const body = init?.body;
-      const messages =
-        typeof body === 'string'
-          ? (JSON.parse(body) as { messages: Array<{ role: string; content: string }> }).messages
-          : [];
-      const lastUser = [...messages].reverse().find((message) => message.role === 'user');
-      const { paragraphs } = requested(lastUser?.content ?? '');
+      const bodyText = init?.body;
+      const body =
+        typeof bodyText === 'string' ? (JSON.parse(bodyText) as Record<string, unknown>) : {};
+      const { paragraphs } = requested(lastUserText(url, body));
       const omitted = reply.kind === 'translateExcept' ? reply.missingIds : [];
       const translations = paragraphs
         .filter((paragraph) => !omitted.includes(paragraph.id))
@@ -177,11 +298,7 @@ export async function installProviderMock(
           // A follow-up has no source text at hand; an empty source paragraph keeps its empty reply.
           text: paragraph.text === '' ? '' : `譯文：${paragraph.id}`,
         }));
-      return json({
-        choices: [
-          { message: { content: JSON.stringify({ translations }) }, finish_reason: 'stop' },
-        ],
-      });
+      return json(translationEnvelope(url, translations));
     };
   }, plan);
 }
