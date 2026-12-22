@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.8 |
+| Version | 1.9 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
@@ -92,5 +92,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Node types | `@types/node` | Configuration files |
 
 Biome covers TypeScript, JSON, CSS and HTML; Prettier covers `.svelte` only.
+
+When a dependency is added, removed or upgraded, `pnpm notices` (`scripts/notices.mjs`) regenerates `public/THIRD-PARTY-NOTICES.md` from the installed production tree. It ships with the extension, as does `public/LICENSE.md`.
 
 No ESLint is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.

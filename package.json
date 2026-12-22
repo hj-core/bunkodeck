@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "hj-core",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hj-core/bunkodeck.git"
+  },
+  "homepage": "https://github.com/hj-core/bunkodeck",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
@@ -11,6 +18,7 @@
     "check:svelte": "prettier --check \"src/**/*.svelte\"",
     "format:svelte": "prettier --write \"src/**/*.svelte\"",
     "biome": "biome",
+    "notices": "node scripts/notices.mjs",
     "test": "vitest run",
     "test:e2e": "wxt build && playwright test"
   },
