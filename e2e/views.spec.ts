@@ -1,0 +1,181 @@
+import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  installProviderMock,
+  kakuyomuEpisodeHtml,
+  openEpisode,
+  openPopup,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+} from './harness';
+
+const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const verticalUrl = 'https://kakuyomu.jp/works/3/episodes/4';
+const apiKey = 'sk-test-0123456789';
+const viewLabels = ['雙語', '僅譯文', '僅原文'] as const;
+
+/** A rectangle in page coordinates. */
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Whether two rectangles intersect. */
+function overlaps(left: Box, right: Box): boolean {
+  return (
+    left.x < right.x + right.width &&
+    right.x < left.x + left.width &&
+    left.y < right.y + right.height &&
+    right.y < left.y + left.height
+  );
+}
+
+/** Asserts a locator is shown or hidden. */
+async function expectShown(locator: Locator, shown: boolean): Promise<void> {
+  if (shown) {
+    await expect(locator).toBeVisible();
+  } else {
+    await expect(locator).toBeHidden();
+  }
+}
+
+/** Seeds a key and a model. */
+async function seedKeyAndModel(context: BrowserContext): Promise<void> {
+  await seedStorage(context, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+}
+
+/** Opens an episode, translates it fully, and returns the page and tab. */
+async function runEpisode(
+  context: BrowserContext,
+  url: string,
+  html: string,
+  paragraphs: number,
+): Promise<{ page: Page; tabId: number }> {
+  await seedKeyAndModel(context);
+  await installProviderMock(context, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(context, { url, html });
+  const tabId = await tabIdOf(context, url);
+  await sendToTab(context, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(paragraphs);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
+        state: { running: boolean };
+      };
+      return state.state.running;
+    })
+    .toBe(false);
+  return { page, tabId };
+}
+
+/**
+ * Clicks one view and asserts the pressed state of the group and the shown
+ * text of every source and translation.
+ */
+async function expectView(
+  page: Page,
+  popup: Page,
+  label: (typeof viewLabels)[number],
+  sourceShown: boolean,
+  blockShown: boolean,
+  paragraphs: number,
+): Promise<void> {
+  await popup.getByRole('button', { name: label }).click();
+  for (const name of viewLabels) {
+    await expect(popup.getByRole('button', { name })).toHaveAttribute(
+      'aria-pressed',
+      String(name === label),
+    );
+  }
+  const blocks = page.locator('.bunkodeck-translation');
+  const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
+  await expect(blocks).toHaveCount(paragraphs);
+  await expect(sources).toHaveCount(paragraphs);
+  for (let index = 0; index < paragraphs; index += 1) {
+    const block = blocks.nth(index);
+    const source = sources.nth(index);
+    await expect(block).toBeAttached();
+    await expect(block).toHaveText(`譯文：2:${index}`);
+    await expect(source).toBeAttached();
+    await expectShown(block, blockShown);
+    await expectShown(source, sourceShown);
+  }
+}
+
+// FR-VIEW-01, TR-40: each view shows and hides its text, and the translation stays in the DOM.
+test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
+  extensionContext,
+}) => {
+  const { page } = await runEpisode(
+    extensionContext,
+    kakuyomuUrl,
+    kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']),
+    3,
+  );
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('button', { name: '雙語' })).toHaveAttribute('aria-pressed', 'true');
+
+  await expectView(page, popup, '僅譯文', false, true, 3);
+  await expectView(page, popup, '僅原文', true, false, 3);
+  await expectView(page, popup, '雙語', true, true, 3);
+});
+
+// FR-VIEW-02, TR-41, TR-48: the injected block copies the writing mode, stays clear
+// of its source, is selectable and carries its language and sibling place.
+test('TestApplyWritingMode_VerticalEpisode_Injected_CopiedNonOverlappingSelectable', async ({
+  extensionContext,
+}) => {
+  const html = kakuyomuEpisodeHtml(['一番目', '二番目']).replace(
+    '<div class="widget-episodeBody">',
+    '<div class="widget-episodeBody" style="writing-mode: vertical-rl">',
+  );
+  const { page } = await runEpisode(extensionContext, verticalUrl, html, 2);
+  const source = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)').first();
+  const block = page.locator('.bunkodeck-translation').first();
+
+  expect(await source.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
+    'vertical-rl',
+  );
+  expect(await block.evaluate((element) => (element as HTMLElement).style.writingMode)).toBe(
+    'vertical-rl',
+  );
+  await expect(block).toHaveAttribute('lang', 'zh-Hant');
+  expect(await source.evaluate((element) => element.nextElementSibling?.className)).toBe(
+    'bunkodeck-translation',
+  );
+  await expect(page.locator('.bunkodeck style')).toHaveCount(1);
+  await expect(
+    page.locator(
+      '.bunkodeck button, .bunkodeck input, .bunkodeck select, .bunkodeck textarea, .bunkodeck a',
+    ),
+  ).toHaveCount(0);
+
+  const sourceBox = await source.boundingBox();
+  const blockBox = await block.boundingBox();
+  if (sourceBox === null || blockBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(overlaps(sourceBox, blockBox)).toBe(false);
+
+  const selected = await block.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    return selection?.toString() ?? '';
+  });
+  expect(selected).toBe('譯文：4:0');
+});
