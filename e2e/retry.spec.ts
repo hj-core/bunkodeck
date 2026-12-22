@@ -1,0 +1,179 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  installProviderMock,
+  kakuyomuEpisodeHtml,
+  openEpisode,
+  openPopup,
+  type ProviderCall,
+  type ProviderReply,
+  providerCalls,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+  waitForProviderCalls,
+} from './harness';
+
+const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
+const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const apiKey = 'sk-test-0123456789';
+
+/** 5 long paragraphs: 3 in the first batch, 2 in the second. */
+const longEpisodeHtml = kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map(() => 'あ'.repeat(500)));
+
+/** Seeds a key and a model. */
+async function seedKeyAndModel(context: BrowserContext): Promise<void> {
+  await seedStorage(context, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+}
+
+/** Opens the episode, starts a run with these replies, and returns the page and tab. */
+async function startEpisode(
+  context: BrowserContext,
+  options: { replies: ProviderReply[]; html?: string },
+): Promise<{ page: Page; tabId: number }> {
+  await seedKeyAndModel(context);
+  await installProviderMock(context, { replies: options.replies });
+  const page = await openEpisode(context, {
+    url: kakuyomuUrl,
+    html: options.html ?? readFileSync(kakuyomuFixture, 'utf8'),
+  });
+  const tabId = await tabIdOf(context, kakuyomuUrl);
+  await sendToTab(context, tabId, { type: 'startRun' });
+  return { page, tabId };
+}
+
+/** The part of a session-state reply this spec reads. */
+interface SessionStateReply {
+  state: { running: boolean };
+}
+
+/** Reads the session state of the episode tab. */
+async function sessionState(context: BrowserContext, tabId: number): Promise<SessionStateReply> {
+  return (await sendToTab(context, tabId, { type: 'readSessionState' })) as SessionStateReply;
+}
+
+/** Waits until the run is no longer in flight, so the popup reads the final state. */
+async function settled(context: BrowserContext, tabId: number): Promise<void> {
+  await expect.poll(async () => (await sessionState(context, tabId)).state.running).toBe(false);
+}
+
+/** The translation requests recorded so far. */
+async function translationCalls(context: BrowserContext): Promise<ProviderCall[]> {
+  return (await providerCalls(context)).filter((call) => call.url.endsWith('/chat/completions'));
+}
+
+/** The last user message of one provider request. */
+function lastUserMessage(call: ProviderCall | undefined): string {
+  if (call?.body === null || call?.body === undefined) {
+    throw new Error('missing provider request body');
+  }
+  const body = JSON.parse(call.body) as { messages: Array<{ role: string; content: string }> };
+  return [...body.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
+}
+
+// FR-TRANS-05, TR-16, TR-17: a reply missing one paragraph ID gets one follow-up
+// that names only that ID, and the paragraph is injected.
+test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested', async ({
+  extensionContext,
+}) => {
+  const { page } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'translateExcept', missingIds: ['2:1'] }, { kind: 'translate' }],
+  });
+
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation[data-id="2:1"]')).toHaveText('譯文：2:1');
+  const calls = await translationCalls(extensionContext);
+  expect(calls).toHaveLength(2);
+  const followUp = lastUserMessage(calls[1]);
+  expect(followUp).toContain('missing from your reply: 2:1.');
+  expect(followUp).not.toContain('2:0');
+  expect(followUp).not.toContain('2:2');
+});
+
+// FR-ERR-02, TR-18, TR-20: a refused batch is marked paragraph by paragraph,
+// the run continues, and the popup summarises the refusal.
+test('TestTranslateBatch_FirstBatchRefused_Continued_MarkedAndSummarized', async ({
+  extensionContext,
+}) => {
+  const { page, tabId } = await startEpisode(extensionContext, {
+    html: longEpisodeHtml,
+    replies: [{ kind: 'refuse' }, { kind: 'translate' }],
+  });
+
+  await expect(page.locator('.bunkodeck-refused')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await settled(extensionContext, tabId);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
+});
+
+// FR-ERR-01, TR-20: an invalid key is not retried, keeps the Japanese text, and shows C-13.
+test('TestTranslateBatch_InvalidKey_Rejected_KeyMessageShown', async ({ extensionContext }) => {
+  const { page, tabId } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'status', status: 401 }],
+  });
+
+  await waitForProviderCalls(extensionContext, 1);
+  await settled(extensionContext, tabId);
+  expect(await translationCalls(extensionContext)).toHaveLength(1);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  await expect(page.locator('.widget-episodeBody p')).toHaveCount(3);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('alert')).toHaveText('API 金鑰無效。');
+});
+
+// FR-ERR-01, TR-18, TR-20: a persistent provider error is retried 3 times in
+// all, then reported as C-12.
+test('TestTranslateBatch_ProviderError_Retried_CappedAtThreeAttempts', async ({
+  extensionContext,
+}) => {
+  const { page, tabId } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'status', status: 500 }],
+  });
+
+  await waitForProviderCalls(extensionContext, 3);
+  await settled(extensionContext, tabId);
+  expect(await translationCalls(extensionContext)).toHaveLength(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  await expect(page.locator('.widget-episodeBody p')).toHaveCount(3);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。', { timeout: 15_000 });
+});
+
+// FR-TRANS-06, TR-18, TR-20: a rate limit with Retry-After is retried and the run completes.
+test('TestTranslateBatch_RateLimitThenSuccess_Retried_Completed', async ({ extensionContext }) => {
+  const { page, tabId } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'status', status: 429, retryAfterSeconds: 0 }, { kind: 'translate' }],
+  });
+
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await settled(extensionContext, tabId);
+  expect(await translationCalls(extensionContext)).toHaveLength(2);
+});
+
+// FR-TRANS-06, TR-18, TR-20: an exhausted rate limit is reported as C-14.
+test('TestTranslateBatch_RateLimitExhausted_Rejected_RequestLimitShown', async ({
+  extensionContext,
+}) => {
+  const { page, tabId } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'status', status: 429, retryAfterSeconds: 0 }],
+  });
+
+  await waitForProviderCalls(extensionContext, 3);
+  await settled(extensionContext, tabId);
+  expect(await translationCalls(extensionContext)).toHaveLength(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('alert')).toHaveText('已達請求上限，請稍後再試。');
+});
