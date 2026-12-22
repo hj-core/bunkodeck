@@ -7,6 +7,7 @@ import {
   catalogFileName,
   isReplacementReply,
   parseCatalogAnchor,
+  repairDetail,
   saveControlCopy,
 } from './catalog-state';
 
@@ -91,4 +92,33 @@ test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
     site: 'narou',
     workId: 'n1234ab',
   });
+});
+
+// TR-46: a marked repair joins its issue paths.
+test('TestRepairDetail_Issues_Read_Joined', () => {
+  expect(
+    repairDetail(['name: too_small', 'style: invalid_type'], {
+      code: 'corrupt',
+      recordKey: 'catalog:kakuyomu:101',
+      detail: 'ignored',
+    }),
+  ).toBe('name: too_small; style: invalid_type');
+});
+
+// TR-46: an unmarked repair reads the original failure detail.
+test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
+  expect(
+    repairDetail([], {
+      code: 'corrupt',
+      recordKey: 'catalog:kakuyomu:101',
+      detail: 'updatedAtMs: too_small',
+    }),
+  ).toBe('updatedAtMs: too_small');
+});
+
+// TR-46: an unmarked repair without a detail reads the code, never an empty detail.
+test('TestRepairDetail_NoIssuesAndNoDetail_Read_Code', () => {
+  expect(
+    repairDetail([], { code: 'corrupt', recordKey: 'catalog:kakuyomu:101', detail: null }),
+  ).toBe('corrupt');
 });

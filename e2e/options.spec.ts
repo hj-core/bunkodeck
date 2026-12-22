@@ -169,6 +169,25 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   await expect(save).toBeEnabled();
 });
 
+// FR-STOR-04, TR-46: a catalog whose only corrupt field is unmarked metadata still
+// shows C-45 with a detail, not empty parentheses.
+test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ updatedAtMs: -1 }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await expect(dialog).toBeVisible();
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText('已損毀');
+  await expect(alert).toContainText('updatedAtMs');
+  await expect(alert).not.toContainText('（）');
+  await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'false');
+});
+
 // FR-STOR-04, FR-STOR-05, TR-46, TR-52: an untrustworthy catalog is discard-only, the
 // rescue export writes it unchanged, and the delete needs its confirmation.
 test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ extensionContext }) => {

@@ -1,6 +1,6 @@
 import type { CatalogFileRead } from '@/domain/catalog';
 import { isSiteId, type SiteId } from '@/domain/site';
-import { isRecordKeyPart } from '@/domain/storage';
+import { isRecordKeyPart, type StorageFailure } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
 
 // Catalog files
@@ -8,6 +8,15 @@ import type { WorkerReply } from '@/messaging/protocol';
 /** The copy key of the editor's save control: C-18 for a new catalog, C-58 for a stored one (FR-CAT-08). */
 export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'replace' {
   return replacesStoredCatalog ? 'replace' : 'save';
+}
+
+/**
+ * The detail of a repair message: its issue paths, or the original failure's
+ * detail, or its code when that is absent, so C-45 never shows empty
+ * parentheses (TR-46).
+ */
+export function repairDetail(issues: string[], failure: StorageFailure): string {
+  return issues.length > 0 ? issues.join('; ') : (failure.detail ?? failure.code);
 }
 
 /**

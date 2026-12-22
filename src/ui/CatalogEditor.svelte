@@ -21,6 +21,7 @@
     type CatalogFileDraft,
     catalogFileName,
     isReplacementReply,
+    repairDetail,
     saveControlCopy,
   } from '@/ui/catalog-state';
   import { copy, fill } from '@/ui/copy';
@@ -128,7 +129,7 @@
       issues = repaired.repair.issues;
       message = fill(copy.catalogDamaged, {
         record: reply.failure.recordKey,
-        detail: repaired.repair.issues.join('; '),
+        detail: repairDetail(repaired.repair.issues, reply.failure),
       });
       showEditor();
       return;
