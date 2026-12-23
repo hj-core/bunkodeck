@@ -85,6 +85,8 @@ source; e2e tests are in `e2e/` and use a mock provider - no test calls a real p
 - The extension requests only local storage and access to Kakuyomu, 小説家になろう and the API
   endpoints of the supported providers.
 
+The standalone policy is in [PRIVACY.md](PRIVACY.md).
+
 ## Scope
 
 The extension does not support other sites, bulk episode crawling, sharing translations between
