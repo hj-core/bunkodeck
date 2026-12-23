@@ -4,8 +4,8 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.21 |
-| Status | Draft |
+| Version | 1.22 |
+| Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
 | Last Updated | 2026-12-23 |
