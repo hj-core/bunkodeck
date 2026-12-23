@@ -4,6 +4,7 @@ import { isBlankText } from './text';
 /** The schema version of the catalog record. */
 export const CATALOG_RECORD_VERSION = 3 as const;
 
+/** The type of the catalog record's schema version. */
 export type CatalogRecordVersion = typeof CATALOG_RECORD_VERSION;
 
 /** A Japanese source term with its Traditional Chinese target, as `[source, target]`. */

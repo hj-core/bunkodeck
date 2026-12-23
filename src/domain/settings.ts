@@ -4,6 +4,7 @@ import { isBlankText } from './text';
 /** The schema version of the settings record. */
 export const SETTINGS_RECORD_VERSION = 2 as const;
 
+/** The type of the settings record's schema version. */
 export type SettingsRecordVersion = typeof SETTINGS_RECORD_VERSION;
 
 /** The views the user can switch between, in display order (FR-VIEW-01). */
@@ -81,6 +82,7 @@ export function withDefaultStyle(settings: Settings, style: string | null): Sett
 /** The schema version of the key-hint record. */
 export const KEY_HINT_RECORD_VERSION = 1 as const;
 
+/** The type of the key-hint record's schema version. */
 export type KeyHintRecordVersion = typeof KEY_HINT_RECORD_VERSION;
 
 /** The non-secret summary of a saved API key. */
