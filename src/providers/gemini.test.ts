@@ -227,6 +227,42 @@ test('TestCreateGeminiProvider_ModelListError_Rejected_MapsCode', async () => {
   await expect(geminiProvider(fetch).listModels()).rejects.toMatchObject({ code: 'provider' });
 });
 
+// TR-21: the model-list request carries a timeout signal.
+test('TestCreateGeminiProvider_ModelList_Requested_CarriesTimeoutSignal', async () => {
+  const { fetch, calls } = recordingFetch([jsonResponse({ models: [] })]);
+  await geminiProvider(fetch).listModels();
+  expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+});
+
+// TR-21: a list that never stops paging ends at the 100-page cap with a provider error.
+test('TestCreateGeminiProvider_ModelListEndlessPages_Rejected_AsProvider', async () => {
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return Promise.resolve(jsonResponse({ models: [], nextPageToken: 'again' }));
+  };
+  await expect(geminiProvider(fetch).listModels()).rejects.toMatchObject({ code: 'provider' });
+  expect(calls).toBe(100);
+});
+
+// TR-20, TR-21: a list request that times out maps to the timeout code.
+test('TestCreateGeminiProvider_ModelListTimeout_Rejected_AsTimeout', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch: Fetch = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+      });
+    const settled = geminiProvider(fetch)
+      .listModels()
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await settled).toMatchObject({ code: 'timeout' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 // TR-20: a malformed model list is a provider error.
 test('TestCreateGeminiProvider_ModelListMalformed_Rejected_AsProvider', async () => {
   const fetch: Fetch = () => Promise.resolve(jsonResponse({ models: 'x' }));

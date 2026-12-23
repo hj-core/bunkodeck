@@ -512,6 +512,8 @@ const apiCases: Array<[string, unknown, string]> = [
   ['TwoFamilies', { messages: {}, 'chat-completions': {} }, 'Chat'],
   ['Malformed', 'not-an-object', 'Chat'],
   ['None', {}, 'Chat'],
+  ['NullFamily', { 'chat-completions': null, responses: {} }, 'Responses'],
+  ['FalseFamily', { 'chat-completions': false, messages: {} }, 'Messages'],
 ];
 
 // TR-19, TR-21: the cached list's family decides the endpoint, tolerated per item.
@@ -539,6 +541,35 @@ test.each(apiCases)('TestOpenCodeEntry_%sApi_Translated_UsesFamily', async (_cas
 function goHandle(fetch: Fetch): ProviderHandle {
   return OPENCODE_GO_ENTRY.createHandle({ fetch });
 }
+
+// TR-21: an already-aborted family lookup keeps the cached list.
+test('TestOpenCodeEntry_AlreadyAbortedLookup_Translated_KeepsCache', async () => {
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return Promise.resolve(
+      jsonResponse({ data: [{ id: 'model-1', api: { 'chat-completions': {} } }] }),
+    );
+  };
+  const handle = goHandle(fetch);
+  await handle.listModels(apiKey);
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    handle
+      .createProvider({ apiKey, requestId: 'r1' })
+      .translate({ ...request, signal: controller.signal }),
+  ).rejects.toBeDefined();
+  await handle.listModels(apiKey);
+  expect(calls).toBe(1);
+});
+
+// TR-21: the model-list request carries a timeout signal.
+test('TestOpenCodeEntry_ModelList_Requested_CarriesTimeoutSignal', async () => {
+  const { fetch, calls } = recordingFetch(jsonResponse({ data: [{ id: 'm1' }] }));
+  await goHandle(fetch).listModels(apiKey);
+  expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+});
 
 // TR-21: the handle caches its list until it is cleared.
 test('TestOpenCodeHandleListModels_Cached_Cleared_Refetched', async () => {

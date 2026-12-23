@@ -8,7 +8,7 @@ import {
   newMalformedReplyError,
   readJsonBody,
   readRetryAfterMs,
-  sendRequest,
+  sendListRequest,
   throwForStatus,
 } from './http';
 import type { Fetch, ProviderEntry, ProviderProfile } from './types';
@@ -24,6 +24,9 @@ const API_VERSION = 'v1beta';
 
 /** The most models one list page can carry. */
 const MODEL_PAGE_SIZE = 1000;
+
+/** The most list pages followed, so a repeated token cannot loop. */
+const MAX_MODEL_PAGES = 100;
 
 /** The options of the Gemini provider. */
 export interface GeminiProviderOptions {
@@ -91,13 +94,18 @@ async function throwForNativeStatus(response: Response): Promise<never> {
 async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions): Promise<string[]> {
   const models: string[] = [];
   let pageToken: string | undefined;
+  let page = 0;
   do {
+    page += 1;
+    if (page > MAX_MODEL_PAGES) {
+      throw new TranslationError('provider', 'model list has too many pages');
+    }
     const url = new URL(`${profile.baseUrl}/${API_VERSION}/models`);
     url.searchParams.set('pageSize', String(MODEL_PAGE_SIZE));
     if (pageToken !== undefined) {
       url.searchParams.set('pageToken', pageToken);
     }
-    const response = await sendRequest(fetch, url.toString(), {
+    const response = await sendListRequest(fetch, url.toString(), {
       method: 'GET',
       headers: { 'x-goog-api-key': apiKey },
     });

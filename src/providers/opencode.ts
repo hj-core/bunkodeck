@@ -8,7 +8,7 @@ import {
   newMalformedReplyError,
   readJsonBody,
   readRetryAfterMs,
-  sendRequest,
+  sendListRequest,
   throwForStatus,
 } from './http';
 import type { Fetch, ProviderEntry, ProviderHandle, ProviderProfile } from './types';
@@ -56,7 +56,12 @@ function familyOfApi(api: unknown): ApiFamily | null {
     return null;
   }
   const families = api as Record<string, unknown>;
-  return API_FAMILIES.find((family) => families[family] !== undefined) ?? null;
+  return (
+    API_FAMILIES.find((family) => {
+      const value = families[family];
+      return value !== undefined && value !== null && value !== false;
+    }) ?? null
+  );
 }
 
 /** Fetches the models of one profile with their API family (TR-21). */
@@ -69,7 +74,7 @@ async function fetchModels({
   apiKey: string;
   fetch: Fetch;
 }): Promise<ListedModel[]> {
-  const response = await sendRequest(fetch, `${profile.baseUrl}/v1/models`, {
+  const response = await sendListRequest(fetch, `${profile.baseUrl}/v1/models`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${apiKey}` },
   });
@@ -153,6 +158,11 @@ export function createOpenCodeProvider(options: OpenCodeProviderOptions): Provid
   };
 }
 
+/** Whether the signal has aborted, read afresh after an await. */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 /** Resolves with the promise, or rejects with the signal's reason when it aborts first. */
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
@@ -186,18 +196,21 @@ function entryForProfile(profile: ProviderProfile): ProviderEntry {
         return models.read(() => fetchModels({ profile, apiKey, fetch }));
       }
 
-      /** The family of one model; an aborted lookup ends the attempt and drops the cache. */
+      /** The family of one model; an aborted lookup ends the attempt and drops only its pending load. */
       async function resolveFamily(
         apiKey: string,
         model: string,
         signal?: AbortSignal,
       ): Promise<ApiFamily | null> {
+        if (isAborted(signal)) {
+          throw signal?.reason;
+        }
         const pending = list(apiKey);
         let listed: ListedModel[];
         try {
           listed = signal === undefined ? await pending : await abortable(pending, signal);
         } catch (error) {
-          if (signal?.aborted === true) {
+          if (isAborted(signal)) {
             models.clear(pending);
             throw error;
           }

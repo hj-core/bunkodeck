@@ -43,6 +43,9 @@ export function codeForStatus(status: number): TranslationErrorCode {
 /** The longest Retry-After honoured, 5 minutes (TR-18). */
 export const MAX_RETRY_AFTER_MS = 5 * 60_000;
 
+/** The timeout of one model-list request, 30 s (TR-21). */
+export const MODEL_LIST_TIMEOUT_MS = 30_000;
+
 /** Parses Retry-After (seconds or an HTTP date) as milliseconds, or undefined when blank or invalid. */
 export function parseRetryAfterMs(value: string | null): number | undefined {
   if (value === null || value.trim() === '') {
@@ -78,6 +81,26 @@ export function timeoutErrorOf(signal: AbortSignal): TranslationError | null {
   return signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
     ? new TranslationError('timeout', 'provider request timed out')
     : null;
+}
+
+/**
+ * Sends one model-list request with its timeout (TR-21). The timeout aborts it
+ * as a TimeoutError, which maps to the timeout code (TR-20).
+ */
+export async function sendListRequest(
+  fetch: Fetch,
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('model list timed out', 'TimeoutError'));
+  }, MODEL_LIST_TIMEOUT_MS);
+  try {
+    return await sendRequest(fetch, url, init, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Sends the request with its signal, classifying a failure per TR-20. */
