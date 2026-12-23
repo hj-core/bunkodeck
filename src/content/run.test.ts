@@ -199,10 +199,10 @@ test('TestRunEpisode_LongEpisode_Sent_OneBatchAtATime', async () => {
 // TR-17: a missing ID is followed up once, with only that ID.
 test('TestRunEpisode_MissingID_FollowedUp_Once', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f1', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   expect(harness.requests).toHaveLength(2);
-  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'run1:0:f' });
+  expect(harness.requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'run1:0:f1' });
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
 });
 
@@ -362,7 +362,7 @@ test('TestRunEpisode_IncompleteSecondBatch_Checkpoint_KeepsLeadingBatches', asyn
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
     batchReply('run1:1', []),
-    batchReply('run1:1:f', []),
+    batchReply('run1:1:f1', []),
   );
   await runEpisode(longEpisode, harness.runDeps);
   const checkpointKey = episodeRecordKey({
@@ -386,7 +386,7 @@ test('TestRunEpisode_PartialBatch_Stopped_NoNextBatch', async () => {
       requestId: 'run1:0',
       translations: first.slice(1).map((id) => ({ id, text: '訳' })),
     },
-    batchReply('run1:0:f', []),
+    batchReply('run1:0:f1', []),
   );
   await runEpisode(longEpisode, harness.runDeps);
   const sent = harness.requests.filter((request) => request.type === 'translateBatch');
@@ -637,7 +637,7 @@ test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
 // TR-17: the follow-up appends the reply and requests only the missing ID.
 test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
   const harness = createHarness();
-  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f', ['202:1']));
+  harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f1', ['202:1']));
   await runEpisode(episode, harness.runDeps);
   const followUp = harness.requests[1];
   if (followUp?.type !== 'translateBatch') {
@@ -661,7 +661,7 @@ test('TestRunEpisode_UnknownIDReplied_NotCounted_NoStoredTranslation', async () 
         { id: '999:0', text: '余分' },
       ],
     },
-    batchReply('run1:0:f', []),
+    batchReply('run1:0:f1', []),
   );
   await runEpisode(episode, harness.runDeps);
   const translationKey = episodeRecordKey({

@@ -489,7 +489,8 @@ test('TestCreateOpenCodeProvider_StalledLookup_TimeoutAborted_RejectedAsTimeout'
 });
 
 const sessionCases: Array<[string, (fetch: Fetch) => Provider, string | null]> = [
-  ['Go', (fetch) => goProvider(fetch, { sessionId: '202:0:f' }), '202:0'],
+  ['Go', (fetch) => goProvider(fetch, { sessionId: '202:0:f1' }), '202:0'],
+  ['GoMultiDigitFollowUp', (fetch) => goProvider(fetch, { sessionId: '202:0:f12' }), '202:0'],
   ['Zen', (fetch) => zenProvider(fetch, { sessionId: '202:0' }), null],
 ];
 
@@ -711,6 +712,6 @@ test('TestProviderHandleCreateProvider_RequestID_Sent_SessionHeader', async () =
     sessions.push(new Headers(init?.headers).get('x-opencode-session'));
     return Promise.resolve(chatReply('{"translations":[]}'));
   };
-  await goHandle(fetch).createProvider({ apiKey, requestId: 'r1:f' }).translate(request);
+  await goHandle(fetch).createProvider({ apiKey, requestId: 'r1:f1' }).translate(request);
   expect(sessions).toEqual(['r1']);
 });

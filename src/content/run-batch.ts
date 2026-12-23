@@ -74,7 +74,7 @@ export type BatchOutcome = { kind: 'complete'; translations: TranslatedParagraph
 /** The rounds of one batch: the first request and one follow-up (TR-17). */
 const BATCH_ROUNDS = 2;
 
-/** The request-ID suffix of the follow-up (TR-17). */
+/** The request-ID prefix of a follow-up round (TR-17). */
 const FOLLOW_UP_SUFFIX = ':f';
 
 /**
@@ -95,7 +95,7 @@ export async function translateBatchWithFollowUp(
   for (let round = 0; round < BATCH_ROUNDS; round += 1) {
     const reply = await sendBatch(
       deps,
-      round === 0 ? requestId : `${requestId}${FOLLOW_UP_SUFFIX}`,
+      round === 0 ? requestId : `${requestId}${FOLLOW_UP_SUFFIX}${round}`,
       model,
       current,
     );

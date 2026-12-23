@@ -52,19 +52,19 @@ test('TestTranslateBatchWithFollowUp_UnknownID_Replied_Dropped', async () => {
 test('TestTranslateBatchWithFollowUp_EmptyFirstRound_FollowedUp_Accepted', async () => {
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '']]),
-    batchReply('r:0:f', [['1:0', '訳']]),
+    batchReply('r:0:f1', [['1:0', '訳']]),
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
   ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
-  expect(requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'r:0:f' });
+  expect(requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'r:0:f1' });
 });
 
 // TR-16: the result keeps batch order when a later round fills an earlier ID.
 test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch', async () => {
   const { deps } = harness([
     batchReply('r:0', [['1:1', '二']]),
-    batchReply('r:0:f', [['1:0', '一']]),
+    batchReply('r:0:f1', [['1:0', '一']]),
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0'), paragraph('1:1')], messages),
@@ -81,7 +81,7 @@ test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch
 test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted', async () => {
   const { deps } = harness([
     batchReply('r:0', [['1:0', '第一']]),
-    batchReply('r:0:f', [
+    batchReply('r:0:f1', [
       ['1:0', ''],
       ['1:1', '第二'],
     ]),
@@ -101,7 +101,7 @@ test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted',
 test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', async () => {
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '   ']]),
-    batchReply('r:0:f', [['1:0', '訳']]),
+    batchReply('r:0:f1', [['1:0', '訳']]),
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
@@ -129,7 +129,7 @@ test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmp
 
 // TR-17: a batch that still misses an ID after its follow-up is incomplete.
 test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async () => {
-  const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f', [])]);
+  const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f1', [])]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
   ).resolves.toEqual({ kind: 'incomplete', translations: [], missingIds: ['1:0'] });
@@ -140,11 +140,40 @@ test('TestTranslateBatchWithFollowUp_RubySource_EmptyReplied_FollowedUp', async 
   const ruby: Paragraph = { id: '1:0', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] };
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '']]),
-    batchReply('r:0:f', [['1:0', '勁敵（好友）']]),
+    batchReply('r:0:f1', [['1:0', '勁敵（好友）']]),
   ]);
   await expect(translateBatchWithFollowUp(deps, 'r:0', model, [ruby], messages)).resolves.toEqual({
     kind: 'complete',
     translations: [{ id: '1:0', text: '勁敵（好友）' }],
   });
   expect(requests).toHaveLength(2);
+});
+
+// TR-07, TR-17: cancelling a follow-up sends the cancel with its round-numbered ID.
+test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUpID', async () => {
+  const controller = new AbortController();
+  const requests: WorkerRequest[] = [];
+  let batchCalls = 0;
+  const deps: BatchDeps = {
+    signal: controller.signal,
+    send(request) {
+      requests.push(request);
+      if (request.type === 'cancel') {
+        return Promise.resolve({ type: 'cancelled', requestId: request.requestId });
+      }
+      if (request.type !== 'translateBatch') {
+        return Promise.reject(new Error(`unexpected request ${request.type}`));
+      }
+      batchCalls += 1;
+      if (batchCalls === 1) {
+        return Promise.resolve(batchReply('r:0', []));
+      }
+      controller.abort();
+      return Promise.resolve(batchReply('r:0:f1', [['1:0', '訳']]));
+    },
+  };
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'cancelled' });
+  expect(requests).toContainEqual({ type: 'cancel', requestId: 'r:0:f1' });
 });

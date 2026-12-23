@@ -113,7 +113,7 @@ function familyModel(provider: OpenCodeProvider, family: ApiFamily, model: strin
   }
 }
 
-/** The Go session option: one conversation per request, a follow-up sharing its batch. */
+/** The Go session option: one conversation per batch, a follow-up sharing its batch's session. */
 function sessionOptions(
   profile: ProviderProfile,
   requestId: string | undefined,
@@ -121,7 +121,7 @@ function sessionOptions(
   if (profile.id !== 'opencode-go' || requestId === undefined) {
     return undefined;
   }
-  return { opencode: { sessionId: requestId.replace(/:f$/, '') } };
+  return { opencode: { sessionId: requestId.replace(/:f\d+$/, '') } };
 }
 
 /** Sends one translation request through the AI SDK and reads the reply (TR-19, TR-20). */
