@@ -128,9 +128,9 @@ test('TestThemeCss_PopupAndOptions_Compared_SharedTokensAndType', async ({ exten
   }
 });
 
-// NFR-UI-01, TR-48: the in-page block takes the shared palette and spacing, and its
-// source's font size, staying on the light scheme under a dark preference.
-test('TestThemeCss_InPageBlocks_Compared_SharedPaletteAndSourceSize', async ({
+// NFR-UI-01, TR-48: the in-page block takes the shared spacing and its source's
+// font size, and its rule follows the host page's colour.
+test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
   extensionContext,
 }) => {
   await seedStorage(extensionContext, {
@@ -166,24 +166,38 @@ test('TestThemeCss_InPageBlocks_Compared_SharedPaletteAndSourceSize', async ({
   const lightBorder = await resolvedColor(options, '--bd-border');
   const spaceXs = await resolvedSpace(options, '--bd-space-xs');
   const spaceSm = await resolvedSpace(options, '--bd-space-sm');
-  await options.emulateMedia({ colorScheme: 'dark' });
-  const darkBorder = await resolvedColor(options, '--bd-border');
-  expect(darkBorder).not.toBe(lightBorder);
 
   const block = page.locator('.bunkodeck-translation').first();
   const source = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)').first();
-  const blockBorder = await block.evaluate(
-    (element) => getComputedStyle(element).borderInlineStartColor,
-  );
-  expect(blockBorder).toBe(lightBorder);
-  expect(blockBorder).not.toBe(darkBorder);
-  // The block stays on the light scheme even when the episode page prefers dark.
-  await page.emulateMedia({ colorScheme: 'dark' });
-  const blockBorderUnderDark = await block.evaluate(
-    (element) => getComputedStyle(element).borderInlineStartColor,
-  );
-  expect(blockBorderUnderDark).toBe(lightBorder);
-  expect(blockBorderUnderDark).not.toBe(darkBorder);
+  const setHostColour = (colour: string) =>
+    page.evaluate((value) => {
+      const body = document.querySelector('.widget-episodeBody');
+      if (body === null) {
+        throw new Error('missing body');
+      }
+      (body as HTMLElement).style.color = value;
+    }, colour);
+  const borderColour = () =>
+    block.evaluate((element) => getComputedStyle(element).borderInlineStartColor);
+  // The rule colour follows the host's colour, not the extension's palette.
+  await setHostColour('rgb(200, 30, 30)');
+  const firstBorder = await borderColour();
+  expect(firstBorder).not.toBe(lightBorder);
+  await setHostColour('rgb(30, 30, 200)');
+  expect(await borderColour()).not.toBe(firstBorder);
+
+  // A host rule of the same shape does not override the in-page rule.
+  await page.addStyleTag({
+    content: `.widget-episodeBody p {
+      border-inline-start: 3px solid rgb(1, 2, 3);
+      margin-block: 3rem;
+      padding-inline-start: 3rem;
+    }`,
+  });
+  expect(
+    await block.evaluate((element) => getComputedStyle(element).borderInlineStartWidth),
+  ).toBe('2px');
+  expect(await borderColour()).not.toBe('rgb(1, 2, 3)');
   expect(await block.evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe(
     spaceXs,
   );

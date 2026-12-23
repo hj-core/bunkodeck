@@ -1,0 +1,20 @@
+/*
+ * The in-page translation style (TR-48, NFR-UI-01). It ships in the content
+ * script's manifest CSS, so the host page's CSP does not apply to it.
+ *
+ * The colours derive from the host page's `currentColor` so they follow its
+ * theme. The spacing repeats the shared scale because the host page has no
+ * BunkoDeck custom properties. The `[lang]` attribute every block carries
+ * raises the selectors above the host's own paragraph rules.
+ */
+
+p.bunkodeck-translation[lang],
+p.bunkodeck-refused[lang] {
+  border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  margin-block: 0.25rem;
+  padding-inline-start: 0.5rem;
+}
+
+p.bunkodeck-refused[lang] {
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}

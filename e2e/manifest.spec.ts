@@ -11,6 +11,7 @@ interface BuiltManifest {
   optional_permissions?: string[];
   optional_host_permissions?: string[];
   content_security_policy?: { extension_pages?: string };
+  content_scripts?: Array<{ css?: string[]; js?: string[] }>;
 }
 
 const manifestPath = fileURLToPath(new URL('../.output/chrome-mv3/manifest.json', import.meta.url));
@@ -47,6 +48,13 @@ test('TestManifest_Built_Permissions_Excluded_BroadAccessAbsent', async () => {
   for (const host of ['<all_urls>', 'http://*/*', 'https://*/*', '*://*/*']) {
     expect(manifest.host_permissions ?? []).not.toContain(host);
   }
+});
+
+// m-12, TR-48: the in-page rules ship as content-script CSS in the manifest.
+test('TestManifest_ContentScripts_Declared_BundledCss', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  const css = (manifest.content_scripts ?? []).flatMap((entry) => entry.css ?? []);
+  expect(css).toContain('content-scripts/content.css');
 });
 
 // TR-04, TR-34: every built script is local and the CSP allows no remote or evaluated code.

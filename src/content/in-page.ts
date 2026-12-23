@@ -1,7 +1,6 @@
 import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
 import { copy } from '@/ui/copy';
-import { lightScheme, space } from '@/ui/theme';
 
 /** What the in-page surface shows. */
 export interface InPageView {
@@ -28,11 +27,6 @@ export interface InPageTranslation extends InPageView {
   setView(view: ViewMode): void;
 }
 
-/** Copies the host's writing mode onto the injected block (TR-41). */
-export function applyWritingMode(host: HTMLElement, block: HTMLElement): void {
-  block.style.writingMode = getComputedStyle(host).writingMode;
-}
-
 /** The prior inline display of each element a view hid. */
 type Displays = Map<HTMLElement, string>;
 
@@ -49,20 +43,6 @@ function setHidden(element: HTMLElement, hidden: boolean, displays: Displays): v
   }
 }
 
-/** The in-page style: a quiet rule, a small margin and the source's size (TR-48, NFR-UI-01). */
-const STYLE = `
-.bunkodeck-translation, .bunkodeck-refused {
-  border-inline-start: 2px solid ${lightScheme.border};
-  margin-block: ${space.xs};
-  padding-inline-start: ${space.sm};
-}
-
-.bunkodeck-refused {
-  border-inline-start-color: ${lightScheme.muted};
-  color: ${lightScheme.muted};
-}
-`;
-
 /** Builds one injected block with its class, paragraph ID and language. */
 function injectedBlock(id: string, text: string, className: string): HTMLElement {
   const block = document.createElement('p');
@@ -71,6 +51,12 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
   block.lang = 'zh-Hant';
   block.textContent = text;
   return block;
+}
+
+/** One injected element: a translation or a refusal marker (TR-48). */
+interface Injected {
+  element: HTMLElement;
+  kind: 'translation' | 'refused';
 }
 
 /**
@@ -84,11 +70,7 @@ export function createInPageTranslation({
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
-  const style = document.createElement('style');
-  style.textContent = STYLE;
-  element.append(style);
-  const blocks = new Map<string, HTMLElement>();
-  const markers: HTMLElement[] = [];
+  const injected = new Map<string, Injected>();
   const sources = new Set<HTMLElement>();
   const displays: Displays = new Map();
   let view: ViewMode = initialView;
@@ -96,7 +78,7 @@ export function createInPageTranslation({
   function setView(next: ViewMode): void {
     view = next;
     element.dataset.view = next;
-    for (const block of [...blocks.values(), ...markers]) {
+    for (const { element: block } of injected.values()) {
       setHidden(block, next === 'original', displays);
     }
     for (const source of sources) {
@@ -110,13 +92,22 @@ export function createInPageTranslation({
     if (source !== null) {
       source.after(block);
       sources.add(source);
-      applyWritingMode(source, block);
       setHidden(source, view === 'translation', displays);
     } else if (body !== null) {
       body.append(block);
-      applyWritingMode(body, block);
     }
     setHidden(block, view === 'original', displays);
+  }
+
+  /** Removes one paragraph's injected element and its view record. */
+  function remove(id: string): void {
+    const entry = injected.get(id);
+    if (entry === undefined) {
+      return;
+    }
+    displays.delete(entry.element);
+    entry.element.remove();
+    injected.delete(id);
   }
 
   setView(initialView);
@@ -127,21 +118,24 @@ export function createInPageTranslation({
       if (translation.text === '') {
         return;
       }
-      const existing = blocks.get(translation.id);
-      if (existing !== undefined) {
-        existing.textContent = translation.text;
+      const entry = injected.get(translation.id);
+      if (entry?.kind === 'translation') {
+        entry.element.textContent = translation.text;
         return;
       }
+      remove(translation.id);
       const block = injectedBlock(translation.id, translation.text, 'bunkodeck-translation');
-      blocks.set(translation.id, block);
+      injected.set(translation.id, { element: block, kind: 'translation' });
       insert(translation.id, block);
     },
     showRefused(id) {
-      if (markers.some((marker) => marker.dataset.id === id)) {
+      const entry = injected.get(id);
+      if (entry?.kind === 'refused') {
         return;
       }
+      remove(id);
       const block = injectedBlock(id, copy.refused, 'bunkodeck-refused');
-      markers.push(block);
+      injected.set(id, { element: block, kind: 'refused' });
       insert(id, block);
     },
   };

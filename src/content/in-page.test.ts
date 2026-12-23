@@ -2,7 +2,6 @@
 import { expect, test } from 'vitest';
 import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
-import { lightScheme } from '@/ui/theme';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
 /** The in-page translation over two source paragraphs. */
@@ -68,12 +67,13 @@ test('TestCreateInPageTranslation_ShowParagraphEmpty_Injected_NoBlock', () => {
   expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
 
-// TR-41: the block copies its source paragraph's writing mode.
-test('TestCreateInPageTranslation_ShowParagraph_Copied_WritingMode', () => {
+// TR-41: the block carries no frozen writing mode, so it inherits its source's.
+test('TestCreateInPageTranslation_ShowParagraph_Injected_NoInlineWritingMode', () => {
   const { inPage, first } = setup();
   first.style.writingMode = 'vertical-rl';
   inPage.showParagraph(translated);
-  expect((first.nextElementSibling as HTMLElement | null)?.style.writingMode).toBe('vertical-rl');
+  const block = first.nextElementSibling as HTMLElement | null;
+  expect(block?.style.writingMode).toBe('');
 });
 
 // TR-40: original-only hides the translation, translation-only hides the source, bilingual shows both.
@@ -163,16 +163,28 @@ test('TestCreateInPageTranslation_ShowRefused_Appended_WithChineseLanguage', () 
   expect((second.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
 });
 
-// NFR-UI-01, TR-48: one style element carries the block rules.
-test('TestCreateInPageTranslation_Blocks_Styled_Once', () => {
+// NFR-UI-01, TR-48: the style is the bundled content-script CSS, not an injected element.
+test('TestCreateInPageTranslation_Element_Injected_NoStyle', () => {
   const { inPage } = setup();
   inPage.showParagraph(translated);
   inPage.showParagraph({ id: '202:1', text: '別' });
-  const styles = inPage.element.querySelectorAll('style');
-  expect(styles).toHaveLength(1);
-  const css = styles[0]?.textContent ?? '';
-  expect(css).toContain('.bunkodeck-translation');
-  expect(css).toContain('.bunkodeck-refused');
-  expect(css).toContain(`color: ${lightScheme.muted}`);
-  expect(css).not.toMatch(/box-shadow|text-shadow|gradient|background-image/);
+  expect(inPage.element.querySelector('style')).toBeNull();
+});
+
+// TR-48: a translation replaces its paragraph's refusal marker.
+test('TestCreateInPageTranslation_ShowParagraphAfterRefused_Replaced_OneTranslation', () => {
+  const { inPage, first } = setup();
+  inPage.showRefused('202:0');
+  inPage.showParagraph(translated);
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
+});
+
+// TR-48: a refusal replaces its paragraph's translation.
+test('TestCreateInPageTranslation_ShowRefusedAfterParagraph_Replaced_OneMarker', () => {
+  const { inPage, first } = setup();
+  inPage.showParagraph(translated);
+  inPage.showRefused('202:0');
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 });

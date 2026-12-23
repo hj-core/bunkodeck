@@ -132,9 +132,9 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '雙語', true, true, 3);
 });
 
-// FR-VIEW-02, TR-41, TR-48: the injected block copies the writing mode, stays clear
+// FR-VIEW-02, TR-41, TR-48: the injected block inherits the writing mode, stays clear
 // of its source, is selectable and carries its language and sibling place.
-test('TestApplyWritingMode_VerticalEpisode_Injected_CopiedNonOverlappingSelectable', async ({
+test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable', async ({
   extensionContext,
 }) => {
   const html = kakuyomuEpisodeHtml(['一番目', '二番目']).replace(
@@ -148,14 +148,15 @@ test('TestApplyWritingMode_VerticalEpisode_Injected_CopiedNonOverlappingSelectab
   expect(await source.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
     'vertical-rl',
   );
-  expect(await block.evaluate((element) => (element as HTMLElement).style.writingMode)).toBe(
+  expect(await block.evaluate((element) => (element as HTMLElement).style.writingMode)).toBe('');
+  expect(await block.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
     'vertical-rl',
   );
   await expect(block).toHaveAttribute('lang', 'zh-Hant');
   expect(await source.evaluate((element) => element.nextElementSibling?.className)).toBe(
     'bunkodeck-translation',
   );
-  await expect(page.locator('.bunkodeck style')).toHaveCount(1);
+  await expect(page.locator('.bunkodeck style')).toHaveCount(0);
   await expect(
     page.locator(
       '.bunkodeck button, .bunkodeck input, .bunkodeck select, .bunkodeck textarea, .bunkodeck a',
@@ -178,4 +179,16 @@ test('TestApplyWritingMode_VerticalEpisode_Injected_CopiedNonOverlappingSelectab
     return selection?.toString() ?? '';
   });
   expect(selected).toBe('譯文：4:0');
+
+  // A host toggle after injection is followed, because the mode is inherited.
+  await page.evaluate(() => {
+    const body = document.querySelector('.widget-episodeBody');
+    if (body === null) {
+      throw new Error('missing body');
+    }
+    (body as HTMLElement).style.writingMode = 'horizontal-tb';
+  });
+  expect(await block.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
+    'horizontal-tb',
+  );
 });

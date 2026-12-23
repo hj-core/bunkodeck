@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { findSiteAdapterEntry } from '@/adapters/registry';
+import '@/content/in-page.css';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
 import { touchesWatchedKey } from '@/content/session-context';
