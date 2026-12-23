@@ -27,20 +27,37 @@ export interface InPageTranslation extends InPageView {
   setView(view: ViewMode): void;
 }
 
-/** The prior inline display of each element a view hid. */
-type Displays = Map<HTMLElement, string>;
+/** One injected element: a translation or a refusal marker (TR-48). */
+interface Injected {
+  element: HTMLElement;
+  kind: 'translation' | 'refused';
+}
 
-/** Hides or shows one element, keeping its prior display. */
-function setHidden(element: HTMLElement, hidden: boolean, displays: Displays): void {
+/**
+ * One paragraph's in-page state: its source, then its injected element, each
+ * with the inline display saved when a view hid it (null when it is shown).
+ */
+interface ParagraphState {
+  source: HTMLElement | null;
+  sourceDisplay: string | null;
+  injected: Injected | null;
+  injectedDisplay: string | null;
+}
+
+/**
+ * Hides or shows one element and returns the saved display to keep: the prior
+ * value while hidden, null once it is shown again.
+ */
+function setHidden(element: HTMLElement, hidden: boolean, saved: string | null): string | null {
   if (hidden) {
-    if (!displays.has(element)) {
-      displays.set(element, element.style.display);
-    }
+    const prior = saved ?? element.style.display;
     element.style.display = 'none';
-  } else if (displays.has(element)) {
-    element.style.display = displays.get(element) ?? '';
-    displays.delete(element);
+    return prior;
   }
+  if (saved !== null) {
+    element.style.display = saved;
+  }
+  return null;
 }
 
 /** Builds one injected block with its class, paragraph ID and language. */
@@ -51,12 +68,6 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
   block.lang = 'zh-Hant';
   block.textContent = text;
   return block;
-}
-
-/** One injected element: a translation or a refusal marker (TR-48). */
-interface Injected {
-  element: HTMLElement;
-  kind: 'translation' | 'refused';
 }
 
 /**
@@ -70,44 +81,65 @@ export function createInPageTranslation({
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
-  const injected = new Map<string, Injected>();
-  const sources = new Set<HTMLElement>();
-  const displays: Displays = new Map();
+  const paragraphs = new Map<string, ParagraphState>();
   let view: ViewMode = initialView;
+
+  /** One paragraph's state, created on first use. */
+  function paragraphOf(id: string): ParagraphState {
+    const existing = paragraphs.get(id);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created: ParagraphState = {
+      source: null,
+      sourceDisplay: null,
+      injected: null,
+      injectedDisplay: null,
+    };
+    paragraphs.set(id, created);
+    return created;
+  }
 
   function setView(next: ViewMode): void {
     view = next;
     element.dataset.view = next;
-    for (const { element: block } of injected.values()) {
-      setHidden(block, next === 'original', displays);
-    }
-    for (const source of sources) {
-      setHidden(source, next === 'translation', displays);
+    for (const state of paragraphs.values()) {
+      if (state.injected !== null) {
+        state.injectedDisplay = setHidden(
+          state.injected.element,
+          next === 'original',
+          state.injectedDisplay,
+        );
+      }
+      if (state.source !== null) {
+        state.sourceDisplay = setHidden(state.source, next === 'translation', state.sourceDisplay);
+      }
     }
   }
 
   /** Inserts one block after its source, or into the body, and applies the view to it. */
   function insert(id: string, block: HTMLElement): void {
+    const state = paragraphOf(id);
     const source = host(id);
     if (source !== null) {
       source.after(block);
-      sources.add(source);
-      setHidden(source, view === 'translation', displays);
+      state.source = source;
+      state.sourceDisplay = setHidden(source, view === 'translation', state.sourceDisplay);
     } else if (body !== null) {
       body.append(block);
     }
-    setHidden(block, view === 'original', displays);
+    state.injectedDisplay = setHidden(block, view === 'original', state.injectedDisplay);
   }
 
-  /** Removes one paragraph's injected element and its view record. */
+  /** Removes one paragraph's injected element and its saved display. */
   function remove(id: string): void {
-    const entry = injected.get(id);
-    if (entry === undefined) {
+    const state = paragraphs.get(id);
+    if (state === undefined || state.injected === null) {
       return;
     }
-    displays.delete(entry.element);
-    entry.element.remove();
-    injected.delete(id);
+    state.injected.element.remove();
+    state.injected = null;
+    state.injectedDisplay = null;
   }
 
   setView(initialView);
@@ -118,24 +150,24 @@ export function createInPageTranslation({
       if (translation.text === '') {
         return;
       }
-      const entry = injected.get(translation.id);
-      if (entry?.kind === 'translation') {
-        entry.element.textContent = translation.text;
+      const state = paragraphOf(translation.id);
+      if (state.injected?.kind === 'translation') {
+        state.injected.element.textContent = translation.text;
         return;
       }
       remove(translation.id);
       const block = injectedBlock(translation.id, translation.text, 'bunkodeck-translation');
-      injected.set(translation.id, { element: block, kind: 'translation' });
+      state.injected = { element: block, kind: 'translation' };
       insert(translation.id, block);
     },
     showRefused(id) {
-      const entry = injected.get(id);
-      if (entry?.kind === 'refused') {
+      const state = paragraphOf(id);
+      if (state.injected?.kind === 'refused') {
         return;
       }
       remove(id);
       const block = injectedBlock(id, copy.refused, 'bunkodeck-refused');
-      injected.set(id, { element: block, kind: 'refused' });
+      state.injected = { element: block, kind: 'refused' };
       insert(id, block);
     },
   };

@@ -194,9 +194,9 @@ test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
       padding-inline-start: 3rem;
     }`,
   });
-  expect(
-    await block.evaluate((element) => getComputedStyle(element).borderInlineStartWidth),
-  ).toBe('2px');
+  expect(await block.evaluate((element) => getComputedStyle(element).borderInlineStartWidth)).toBe(
+    '2px',
+  );
   expect(await borderColour()).not.toBe('rgb(1, 2, 3)');
   expect(await block.evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe(
     spaceXs,
