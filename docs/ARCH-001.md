@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.19 |
+| Version | 1.20 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -49,7 +49,7 @@ src/
 | `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
 | `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation and source fingerprinting. |
-| `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. |
+| `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping. |
 | `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
@@ -65,7 +65,7 @@ Dependencies point toward `domain/`, never away from it.
 1. `domain/` imports no browser API, no Svelte and no provider module.
 2. `pipeline/` imports `domain/` only.
 3. `schemas/` imports `domain/` and Zod only.
-4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. `export/` imports `domain/`, `pipeline/`, `schemas/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
+4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. The adapters extract raw parts and do not import `pipeline/`; `entrypoints/content.ts` applies the pipeline shaping to the parsed episode before the session. `export/` imports `domain/`, `pipeline/`, `schemas/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
 5. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
 6. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
 
@@ -88,7 +88,7 @@ The AI SDK provider owns the request shape and the authentication header; the ad
 
 A translation of an open episode:
 
-1. `content.ts` matches the URL through `SiteAdapter` and reads the site, the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
+1. `content.ts` matches the URL through `SiteAdapter` and parses the episode: the adapter extracts the site, the work ID, the episode ID, the title and the raw paragraph parts from the document. `content.ts` shapes the parts through the pipeline; each paragraph keeps a stable ID and its ruby structure.
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
 4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
