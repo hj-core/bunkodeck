@@ -219,7 +219,22 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(record);
 
   await dialog.getByRole('button', { name: '刪除' }).click();
-  await dialog.getByRole('button', { name: '刪除' }).click();
+  const confirm = dialog.getByRole('button', { name: '刪除' });
+  const cancel = dialog.getByRole('button', { name: '取消' });
+  const confirmBox = await confirm.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  if (confirmBox === null || cancelBox === null) {
+    throw new Error('missing bounding box');
+  }
+  // Cancel keeps its right-hand place, and the confirming delete reads as dangerous.
+  expect(cancelBox.x).toBeGreaterThan(confirmBox.x);
+  const exportColour = await dialog
+    .getByRole('button', { name: '匯出譯文規則' })
+    .evaluate((element) => getComputedStyle(element).color);
+  expect(await confirm.evaluate((element) => getComputedStyle(element).color)).not.toBe(
+    exportColour,
+  );
+  await confirm.click();
   await expect(dialog).toBeHidden();
   await expect
     .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
@@ -265,6 +280,58 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await dialog.getByLabel('原文 1').fill('勇者');
   await dialog.getByLabel('譯文 1').fill('勇士');
   await expect(save).toBeEnabled();
+});
+
+// m-22, TR-46, TR-51: a removed term shifts its marks, and the other marks and
+// the message stay.
+test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify(
+        catalogRecord({
+          workId: '104',
+          name: '',
+          terms: [
+            ['勇者', '勇士'],
+            ['魔王', 7],
+          ],
+        }),
+      ),
+    ),
+  });
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText('譯文規則檔案已損毀');
+  await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('譯文 2')).toHaveAttribute('aria-invalid', 'true');
+
+  await dialog.getByRole('button', { name: '刪除 1' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
+});
+
+// N-04, TR-51: a catalog file time of 0 survives a save.
+test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext }) => {
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '105', updatedAtMs: 0 }))),
+  });
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(dialog).toBeHidden();
+  const stored = (await readStorage(extensionContext))['catalog:kakuyomu:105'] as
+    | { updatedAtMs?: number }
+    | undefined;
+  expect(stored?.updatedAtMs).toBe(0);
 });
 
 // M-10, NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both

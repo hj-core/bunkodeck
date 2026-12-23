@@ -197,7 +197,7 @@
     if (draft === null || !isCatalogValid(draft)) {
       return;
     }
-    const record = { ...draft, updatedAtMs: draft.updatedAtMs || Date.now() };
+    const record = { ...draft, updatedAtMs: draft.updatedAtMs ?? Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
     if (reply.type === 'storageError') {
       message = failureMessage(reply.failure);
@@ -247,11 +247,22 @@
     draft = withTermReplaced(draft, index, next, Date.now());
   }
 
+  /** Remaps the term marks; a null index drops the mark, the other marks stay (TR-46, TR-51). */
+  function remapTermIssues(shift: (index: number) => number | null): void {
+    issues = issues.flatMap((issue) => {
+      const match = /^terms\.(\d+)(\..*)$/.exec(issue);
+      if (match === null) {
+        return [issue];
+      }
+      const next = shift(Number(match[1]));
+      return next === null ? [] : [`terms.${next}${match[2]}`];
+    });
+  }
+
   function removeTerm(index: number): void {
     if (draft !== null) {
-      // A structural change shifts the issue paths, so every mark is cleared (TR-46, TR-51).
-      issues = [];
-      message = null;
+      // The term marks follow the shift; the other marks and the message stay (TR-46, TR-51).
+      remapTermIssues((at) => (at === index ? null : at > index ? at - 1 : at));
       draft = withTermRemoved(draft, index, Date.now());
     }
   }
@@ -262,9 +273,8 @@
       if (target < 0 || target >= draft.terms.length) {
         return;
       }
-      // A structural change shifts the issue paths, so every mark is cleared (TR-46, TR-51).
-      issues = [];
-      message = null;
+      // The 2 moved rows swap their term marks; the other marks and the message stay.
+      remapTermIssues((at) => (at === index ? target : at === target ? index : at));
       draft = withTermMoved(draft, index, move, Date.now());
     }
   }
@@ -299,10 +309,9 @@
     <label class="field">
       {copy.catalogName}
       <input
-        aria-label={copy.catalogName}
         aria-invalid={hasIssue('name') || draft.name.trim() === ''}
         aria-describedby={message === null ? undefined : 'catalog-message'}
-        class:invalid={hasIssue('name') || draft.name.trim() === ''}
+        class={{ invalid: hasIssue('name') || draft.name.trim() === '' }}
         required
         value={draft.name}
         oninput={(event) => editName((event.currentTarget as HTMLInputElement).value)}
@@ -312,10 +321,9 @@
     <label class="field">
       {copy.style}
       <textarea
-        aria-label={copy.style}
         aria-invalid={hasIssue('style')}
         aria-describedby={message === null ? undefined : 'catalog-message'}
-        class:invalid={hasIssue('style')}
+        class={{ invalid: hasIssue('style') }}
         rows={6}
         value={draft.style ?? ''}
         oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}
@@ -336,7 +344,7 @@
             aria-label={`${copy.sourceTerm} ${index + 1}`}
             aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
             aria-describedby={message === null ? undefined : 'catalog-message'}
-            class:invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
+            class={{ invalid: hasIssue(`terms.${index}.0`) || pair[0].trim() === '' }}
             required
             value={pair[0]}
             oninput={(event) =>
@@ -346,27 +354,29 @@
             aria-label={`${copy.targetTerm} ${index + 1}`}
             aria-invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
             aria-describedby={message === null ? undefined : 'catalog-message'}
-            class:invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
+            class={{ invalid: hasIssue(`terms.${index}.1`) || pair[1].trim() === '' }}
             required
             value={pair[1]}
             oninput={(event) =>
               editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
           />
           <button
-            aria-label={copy.moveUp}
+            aria-label={`${copy.moveUp} ${index + 1}`}
             disabled={index === 0}
             onclick={() => moveTerm(index, -1)}
           >
             ↑
           </button>
           <button
-            aria-label={copy.moveDown}
+            aria-label={`${copy.moveDown} ${index + 1}`}
             disabled={index === draft.terms.length - 1}
             onclick={() => moveTerm(index, 1)}
           >
             ↓
           </button>
-          <button aria-label={copy.delete} onclick={() => removeTerm(index)}>✕</button>
+          <button aria-label={`${copy.delete} ${index + 1}`} onclick={() => removeTerm(index)}>
+            ✕
+          </button>
         </div>
       {/each}
     </div>
@@ -391,10 +401,9 @@
     <label class="field">
       {copy.notes}
       <textarea
-        aria-label={copy.notes}
         aria-invalid={hasIssue('notes')}
         aria-describedby={message === null ? undefined : 'catalog-message'}
-        class:invalid={hasIssue('notes')}
+        class={{ invalid: hasIssue('notes') }}
         rows={4}
         value={draft.notes ?? ''}
         oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}
@@ -411,19 +420,19 @@
           </button>
         {/if}
         {#if needConfirmDelete}
-          <button onclick={() => void runReporting(removeDraft, (text) => (message = text))}>
+          <button
+            class="danger"
+            onclick={() => void runReporting(removeDraft, (text) => (message = text))}
+          >
             {copy.delete}
           </button>
-          <button onclick={() => (needConfirmDelete = false)}>{copy.cancel}</button>
         {:else}
           <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
         {/if}
       {/if}
     </div>
     <div>
-      {#if !needConfirmDelete}
-        <button onclick={closeEditor}>{copy.cancel}</button>
-      {/if}
+      <button onclick={closeEditor}>{copy.cancel}</button>
       {#if !discardOnly}
         <button
           onclick={() => void runReporting(saveDraft, (text) => (message = text))}
@@ -481,10 +490,6 @@
     outline-color: var(--bd-danger);
   }
 
-  .hint {
-    color: var(--bd-muted);
-  }
-
   .field {
     display: grid;
     gap: var(--bd-space-xs);
@@ -496,9 +501,5 @@
 
   .head span {
     flex: 1;
-  }
-
-  .error {
-    color: var(--bd-danger);
   }
 </style>
