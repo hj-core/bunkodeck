@@ -6,6 +6,7 @@
   import {
     type CatalogAnchor,
     type CatalogEditorHandle,
+    canReadCatalogFile,
     catalogFileName,
     isReplacementReply,
   } from '@/ui/catalog-state';
@@ -83,6 +84,10 @@
     if (file === undefined) {
       return;
     }
+    if (!canReadCatalogFile(file.size)) {
+      message = fill(copy.catalogFileUnreadable, { detail: 'file: too_large' });
+      return;
+    }
     const read = parseFile(await file.text());
     if (read.kind === 'unreadable') {
       message = fill(copy.catalogFileUnreadable, { detail: read.detail });
@@ -119,12 +124,12 @@
 
 <section>
   <h2>{copy.catalog}</h2>
-  <div class="list">
+  <ul class="list">
     {#each catalogs as catalog (`${catalog.site}:${catalog.workId}`)}
-      <div class="row">
+      <li class="row">
         <span class="name">{catalog.name}</span>
         <button
-          aria-label={copy.edit}
+          aria-label={`${copy.edit} ${catalog.name}`}
           onclick={() =>
             void runReporting(
               () => editWork(catalog.site, catalog.workId),
@@ -133,9 +138,15 @@
         >
           {copy.edit}
         </button>
-        <button onclick={() => exportCatalog(catalog)}>{copy.exportCatalog}</button>
+        <button
+          aria-label={`${copy.exportCatalog} ${catalog.name}`}
+          onclick={() => exportCatalog(catalog)}
+        >
+          {copy.exportCatalog}
+        </button>
         {#if isSameWork(deletionTarget, catalog)}
           <button
+            aria-label={`${copy.delete} ${catalog.name}`}
             onclick={() =>
               void runReporting(
                 () => removeWork(catalog.site, catalog.workId),
@@ -144,18 +155,26 @@
           >
             {copy.delete}
           </button>
-          <button onclick={() => (deletionTarget = null)}>{copy.cancel}</button>
+          <button
+            aria-label={`${copy.cancel} ${catalog.name}`}
+            onclick={() => (deletionTarget = null)}
+          >
+            {copy.cancel}
+          </button>
         {:else}
-          <button aria-label={copy.delete} onclick={() => (deletionTarget = catalog)}>
+          <button
+            aria-label={`${copy.delete} ${catalog.name}`}
+            onclick={() => (deletionTarget = catalog)}
+          >
             {copy.delete}
           </button>
         {/if}
-      </div>
+      </li>
     {/each}
-    {#if catalogs.length === 0 && !listFailed}
-      <p class="hint" role="status">{copy.noCatalogs}</p>
-    {/if}
-  </div>
+  </ul>
+  {#if catalogs.length === 0 && !listFailed}
+    <p class="hint" role="status">{copy.noCatalogs}</p>
+  {/if}
   {#if message !== null && !editorOpen}
     <p class="error" role="alert">{message}</p>
   {/if}
@@ -199,11 +218,39 @@
   }
 
   .list {
+    list-style: none;
+    margin: 0;
     max-height: 16rem;
     overflow-y: auto;
+    padding: 0;
   }
 
-  .error {
-    color: var(--bd-danger);
+  .import {
+    align-items: center;
+    background: var(--bd-surface);
+    border: 1px solid var(--bd-border);
+    border-radius: var(--bd-radius);
+    cursor: pointer;
+    display: inline-flex;
+    min-height: var(--bd-control-height);
+    padding: 0 var(--bd-space-md);
+  }
+
+  .import:focus-within {
+    outline: 2px solid var(--bd-accent);
+    outline-offset: 2px;
+  }
+
+  /* Visually hidden but focusable: the label is the only visible trigger. */
+  .import input {
+    block-size: 1px;
+    border: 0;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
   }
 </style>

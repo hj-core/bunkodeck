@@ -3,9 +3,11 @@ import type { Catalog } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
 import type { WorkerReply } from '@/messaging/protocol';
 import {
+  canReadCatalogFile,
   catalogAnchor,
   catalogFileName,
   isReplacementReply,
+  MAX_CATALOG_FILE_BYTES,
   parseCatalogAnchor,
   repairDetail,
   saveControlCopy,
@@ -128,4 +130,11 @@ test('TestRepairDetail_NoIssuesAndNoDetail_Read_Code', () => {
   expect(
     repairDetail([], { code: 'corrupt', recordKey: 'catalog:kakuyomu:101', detail: null }),
   ).toBe('corrupt');
+});
+
+// TR-51: a file at the limit is read and one byte more is not.
+test('TestCanReadCatalogFile_Size_Checked_Limit', () => {
+  expect(canReadCatalogFile(0)).toBe(true);
+  expect(canReadCatalogFile(MAX_CATALOG_FILE_BYTES)).toBe(true);
+  expect(canReadCatalogFile(MAX_CATALOG_FILE_BYTES + 1)).toBe(false);
 });

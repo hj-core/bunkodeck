@@ -1,5 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, optionsPage, test } from './fixtures';
+import { seedStorage } from './harness';
 
 /** The catalog file the test imports. */
 const catalogFile = {
@@ -12,6 +15,9 @@ const catalogFile = {
   notes: null,
   updatedAtMs: 1,
 };
+
+/** One byte past the 64 MiB import limit (TR-51). */
+const overLimitBytes = 64 * 1024 * 1024 + 1;
 
 // FR-CAT-07: a catalog file imports, saves and exports on the options page.
 test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext }) => {
@@ -34,4 +40,66 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
   expect(download.suggestedFilename()).toBe('catalog-kakuyomu-101.json');
   const path = await download.path();
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(catalogFile);
+});
+
+// m-24, N-08, NFR-UI-01: the catalog rows are a list whose controls name their
+// catalog, and the file input is hidden behind a focusable C-55 trigger.
+test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogFile });
+  const page = await optionsPage(extensionContext);
+  const list = page.locator('ul.list');
+  await expect(list.locator('li')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '編輯 作品' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '匯出譯文規則 作品' })).toBeVisible();
+
+  await page.getByRole('button', { name: '刪除 作品' }).click();
+  await expect(page.getByRole('button', { name: '刪除 作品' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '取消 作品' })).toBeVisible();
+  await page.getByRole('button', { name: '取消 作品' }).click();
+
+  // The input is visually hidden but focusable, and the label shows the focus ring.
+  const file = page.locator('input[type=file]');
+  await expect(file).toHaveCSS('position', 'absolute');
+  const box = await file.boundingBox();
+  expect(box?.width).toBeLessThanOrEqual(1);
+  expect(box?.height).toBeLessThanOrEqual(1);
+  await file.focus();
+  await expect(file).toBeFocused();
+  await expect(page.locator('label.import')).toHaveCSS('outline-style', 'solid');
+
+  // The visible C-55 label opens the file picker.
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByText('匯入譯文規則').click();
+  await chooser;
+});
+
+// m-14, TR-51: there is no term-count cap, so a 1001-term catalog still imports.
+test('TestOptionsCatalog_ManyTerms_Imported_AllRows', async ({ extensionContext }) => {
+  const page = await optionsPage(extensionContext);
+  const terms = Array.from({ length: 1001 }, (_, index) => [`原文${index}`, `譯文${index}`]);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...catalogFile, workId: '102', terms })),
+  });
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('原文 1001')).toHaveValue('原文1000');
+});
+
+// m-14, TR-51: an oversized catalog file is refused before it is read.
+test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionContext }) => {
+  const page = await optionsPage(extensionContext);
+  // Playwright caps an inline buffer at 50 MB, below the 64 MiB limit, so the file is on disk.
+  const directory = mkdtempSync(join(tmpdir(), 'bunkodeck-'));
+  const file = join(directory, 'catalog.json');
+  writeFileSync(file, Buffer.alloc(overLimitBytes));
+  try {
+    await page.locator('input[type=file]').setInputFiles(file);
+    await expect(page.getByRole('alert')).toContainText('譯文規則檔案無法讀取');
+    await expect(page.getByRole('alert')).toContainText('file: too_large');
+    await expect(page.locator('dialog')).toBeHidden();
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
 });

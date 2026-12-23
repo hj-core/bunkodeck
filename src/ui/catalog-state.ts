@@ -30,6 +30,17 @@ export function isReplacementReply(reply: WorkerReply): boolean {
 /** The longest download name, extension included. */
 const MAX_FILE_NAME = 120;
 
+/**
+ * The largest catalog file the import reads: 64 MiB, above any catalog
+ * exported from the storage quota (TR-51).
+ */
+export const MAX_CATALOG_FILE_BYTES = 64 * 1024 * 1024;
+
+/** Whether a catalog file is small enough to read (TR-51). */
+export function canReadCatalogFile(size: number): boolean {
+  return size <= MAX_CATALOG_FILE_BYTES;
+}
+
 /** The download name of one catalog's file, with the raw suffix for a rescue copy (TR-52). */
 export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
   const prefix = `catalog-${site}-`;
