@@ -4,15 +4,18 @@ import type { StorageArea } from './area';
 export interface MemoryArea extends StorageArea {
   values: Map<string, unknown>;
   reads: Array<string | string[] | null>;
+  removes: string[][];
 }
 
 /** Creates an in-memory storage area, optionally seeded with values. */
 export function memoryArea(initial: Record<string, unknown> = {}): MemoryArea {
   const values = new Map(Object.entries(initial));
   const reads: Array<string | string[] | null> = [];
+  const removes: string[][] = [];
   return {
     values,
     reads,
+    removes,
     get(keys) {
       reads.push(keys);
       const names = keys === null ? [...values.keys()] : Array.isArray(keys) ? keys : [keys];
@@ -29,6 +32,7 @@ export function memoryArea(initial: Record<string, unknown> = {}): MemoryArea {
       return Promise.resolve();
     },
     remove(keys) {
+      removes.push(keys);
       for (const name of keys) {
         values.delete(name);
       }

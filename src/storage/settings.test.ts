@@ -204,3 +204,20 @@ test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
+
+// TR-24: a key shorter than the minimum is corrupt for its length.
+test('TestReadAPIKey_ShortValue_Read_ThrowsCorruptTooSmall', async () => {
+  const failure: unknown = await readApiKey(
+    memoryArea({ 'key:opencode-zen': 'abc' }),
+    'opencode-zen',
+  ).catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).detail).toBe('value: too_small');
+});
+
+// TR-24: a key of the minimum length reads.
+test('TestReadAPIKey_MinimumLength_Read_Key', async () => {
+  await expect(
+    readApiKey(memoryArea({ 'key:opencode-zen': 'abcd' }), 'opencode-zen'),
+  ).resolves.toBe('abcd');
+});

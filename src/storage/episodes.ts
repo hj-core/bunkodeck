@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StorageError } from '@/domain/storage';
 import {
   type EpisodeRecordKind,
   type EpisodeStore,
@@ -29,15 +30,43 @@ async function writeRecord(
 }
 
 /**
+ * Reads one episode record and checks that it names its key (TR-26). A record
+ * under another key is corrupt, and is not deleted.
+ */
+async function readEpisodeRecord<T extends StoredTranslation>(
+  area: StorageArea,
+  key: string,
+  kind: EpisodeRecordKind,
+  schema: z.ZodType<T>,
+): Promise<T | null> {
+  const record = await readRecord(area, key, schema);
+  if (record === null) {
+    return null;
+  }
+  const recordKey = episodeRecordKey({
+    kind,
+    site: record.site,
+    workId: record.workId,
+    episodeId: record.episodeId,
+  });
+  if (recordKey !== key) {
+    throw new StorageError('corrupt', key, 'corrupt stored value', {
+      detail: 'key: invalid_value',
+    });
+  }
+  return record;
+}
+
+/**
  * Creates the EpisodeStore over a StorageArea. A record that fails its schema
  * is a corrupt StorageError; no earlier episode-record version was released,
  * so it has no migration (TR-23).
  */
 export function createEpisodeStore(area: StorageArea): EpisodeStore {
   return {
-    readTranslation: (key) => readRecord(area, key, StoredTranslationSchema),
+    readTranslation: (key) => readEpisodeRecord(area, key, 'translation', StoredTranslationSchema),
     writeTranslation: (record) => writeRecord(area, 'translation', record),
-    readCheckpoint: (key) => readRecord(area, key, CheckpointSchema),
+    readCheckpoint: (key) => readEpisodeRecord(area, key, 'checkpoint', CheckpointSchema),
     writeCheckpoint: (record) => writeRecord(area, 'checkpoint', record),
     deleteCheckpoint: (key) => area.remove([key]),
     async clear(cutoffMs) {
@@ -45,6 +74,9 @@ export function createEpisodeStore(area: StorageArea): EpisodeStore {
       const keys = (await area.keys()).filter((key) =>
         prefixes.some((prefix) => key.startsWith(prefix)),
       );
+      if (keys.length === 0) {
+        return;
+      }
       if (cutoffMs === undefined) {
         await area.remove(keys);
         return;
@@ -54,6 +86,9 @@ export function createEpisodeStore(area: StorageArea): EpisodeStore {
         const dated = DatedRecordSchema.safeParse(values[key]);
         return dated.success && dated.data.updatedAtMs < cutoffMs;
       });
+      if (older.length === 0) {
+        return;
+      }
       await area.remove(older);
     },
   };

@@ -1,5 +1,6 @@
 import type { ProviderId } from '@/domain/provider';
 import {
+  API_KEY_MIN_LENGTH,
   apiKeyRecordKey,
   isValidKeyHint,
   keyHintOf,
@@ -74,7 +75,7 @@ export async function readApiKey(area: StorageArea, provider: ProviderId): Promi
   if (typeof value !== 'string') {
     throw corruptStored(key, 'value: invalid_type');
   }
-  if (value === '') {
+  if (value.length < API_KEY_MIN_LENGTH) {
     throw corruptStored(key, 'value: too_small');
   }
   return value;

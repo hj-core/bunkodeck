@@ -79,6 +79,19 @@ test('TestEpisodeStoreRead_AbsentKey_Read_Null', async () => {
   await expect(store.readCheckpoint('checkpoint:kakuyomu:101:202')).resolves.toBeNull();
 });
 
+// TR-26: a record under another key is corrupt, and it stays stored.
+test('TestEpisodeStoreRead_MismatchedIdentity_Read_ThrowsCorrupt', async () => {
+  const key = 'translation:kakuyomu:101:202';
+  const area = memoryArea({ [key]: { ...storedTranslation, episodeId: '999' } });
+  const failure: unknown = await createEpisodeStore(area)
+    .readTranslation(key)
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).detail).toBe('key: invalid_value');
+  expect(area.values.has(key)).toBe(true);
+});
+
 // TR-23, TR-35: a record that fails its schema is corrupt, and the message hides its text.
 test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const novelText = 'これは壊れた記録です。';
@@ -175,6 +188,16 @@ test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
     'translation:kakuyomu:101:208',
     'translation:kakuyomu:101:209',
   ]);
+});
+
+// TR-47: a clear with no episode keys makes no get or remove call.
+test('TestEpisodeStoreClear_NoEpisodeKeys_Cleared_NoStorageCall', async () => {
+  const area = memoryArea({ 'catalog:kakuyomu:101': { version: 1 } });
+  const store = createEpisodeStore(area);
+  await store.clear();
+  await store.clear(100);
+  expect(area.reads).toEqual([]);
+  expect(area.removes).toEqual([]);
 });
 
 // TR-44: a storage rejection propagates from the store.

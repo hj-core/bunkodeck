@@ -54,6 +54,13 @@ test('TestCatalogStoreList_MixedKeys_Listed_OnlyCatalogs', async () => {
   ]);
 });
 
+// TR-25: an empty catalog list makes no storage read.
+test('TestCatalogStoreList_NoCatalogKeys_Listed_NoStorageRead', async () => {
+  const area = memoryArea({ settings: { version: 2 } });
+  await expect(createCatalogStore(area).list()).resolves.toEqual([]);
+  expect(area.reads).toEqual([]);
+});
+
 // TR-25: a corrupt or mismatched record is skipped by the list, not fatal.
 test('TestCatalogStoreList_CorruptRecord_Listed_ReadableOnly', async () => {
   const area = memoryArea({

@@ -140,6 +140,9 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
     },
     async list() {
       const keys = (await area.keys()).filter((key) => key.startsWith(CATALOG_RECORD_PREFIX));
+      if (keys.length === 0) {
+        return [];
+      }
       const values = await area.get(keys);
       return keys.flatMap((key) => {
         const value = values[key];
