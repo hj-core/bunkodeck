@@ -6,7 +6,6 @@ import {
   type EpisodeStore,
   type ExportFormat,
   episodeRecordKey,
-  type TranslationErrorCode,
 } from '@/domain/translation';
 import { exportEpisode } from '@/export/episode-file';
 import type {
@@ -19,9 +18,8 @@ import type {
 } from '@/messaging/protocol';
 import { SessionRequestSchema } from '@/messaging/protocol';
 import type { InPageTranslation } from './in-page';
-import { injectStored, type RunView } from './run';
+import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 import { createSessionContext, type WatchStorage } from './session-context';
-import { createSessionRunner } from './session-run';
 
 export type { WatchStorage };
 
@@ -95,6 +93,10 @@ export function createSession({
   let hasStoredTranslation = false;
   /** The context's last storage failure; the run's is in the progress (TR-44). */
   let lastContextStorageError: StorageFailure | null = null;
+  /** The in-flight run's controller, null when no run is in flight. */
+  let running: AbortController | null = null;
+  /** Whether a finished run is still writing its result, which blocks a new start. */
+  let finishing = false;
   const progress: SessionProgress = {
     done: 0,
     total: episode.paragraphs.length,
@@ -113,9 +115,14 @@ export function createSession({
     send({ type: 'setBadge', state }).catch(() => undefined);
   }
 
+  /** Whether a run is in flight. */
+  function isRunning(): boolean {
+    return running !== null;
+  }
+
   /** Shows the badge of the current state: running wins, then stale, then idle (TR-45). */
   function syncBadge(): void {
-    setBadge(runner.isRunning() ? 'running' : progress.storedTranslationIsStale ? 'stale' : 'idle');
+    setBadge(isRunning() ? 'running' : progress.storedTranslationIsStale ? 'stale' : 'idle');
   }
 
   /** Records or clears the context's storage failure (TR-44). */
@@ -171,31 +178,87 @@ export function createSession({
     episodes: stores.episodes,
     send,
     watch,
-    isRunning: () => runner.isRunning(),
+    isRunning,
     reportStorageError: reportContextStorageError,
     reportStored,
   });
 
-  const runner = createSessionRunner({
-    episode,
-    catalogs: stores.catalogs,
-    episodes: stores.episodes,
-    send,
-    view: runView,
-    activeModel: () => context.activeModel(),
-    keyPresent: () => context.keyPresent(),
-    refreshContext: () => context.refreshContext(),
-    defaultStyle: () => context.defaultStyle(),
-    syncStale: () => context.syncStale(),
-    syncBadge,
-    reportStorageError: reportRunStorageError,
-    reportContextError: reportContextStorageError,
-    reportError: (code: TranslationErrorCode) => {
-      progress.error = code;
-    },
-    resetRun,
-    now,
-  });
+  /** Runs the episode, or asks for a key first (TR-38). */
+  async function startRun(mode: RunMode): Promise<void> {
+    if (running !== null || finishing) {
+      return;
+    }
+    const controller = new AbortController();
+    running = controller;
+    resetRun();
+    /** Whether the pre-run reads are done, so a failure belongs to the run. */
+    let inRun = false;
+    try {
+      await context.refreshContext();
+      if (controller.signal.aborted) {
+        return;
+      }
+      const active = await context.activeModel();
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (active === null || !context.keyPresent()) {
+        await send({ type: 'openOptions' });
+        return;
+      }
+      const defaultStyle = await context.defaultStyle();
+      if (controller.signal.aborted) {
+        return;
+      }
+      syncBadge();
+      inRun = true;
+      await runEpisode(episode, {
+        catalogs: stores.catalogs,
+        episodes: stores.episodes,
+        send,
+        activeModel: active,
+        defaultStyle,
+        view: runView,
+        now,
+        signal: controller.signal,
+        mode,
+      });
+    } catch (error) {
+      if (error instanceof StorageError) {
+        if (inRun) {
+          reportRunStorageError(error.failure);
+        } else {
+          reportContextStorageError(error.failure);
+        }
+      } else {
+        progress.error = 'provider';
+      }
+    } finally {
+      await finishRun();
+    }
+  }
+
+  /** Finishes a run: the stored decision, the context, the badge, and the cleared running state. */
+  async function finishRun(): Promise<void> {
+    finishing = true;
+    running = null;
+    try {
+      await context.syncStale().catch((error: unknown) => {
+        if (error instanceof StorageError) {
+          reportContextStorageError(error.failure);
+        }
+      });
+      await context.refreshContext().catch(() => undefined);
+    } finally {
+      finishing = false;
+      syncBadge();
+    }
+  }
+
+  /** Aborts the in-flight run. */
+  function stopRun(): void {
+    running?.abort();
+  }
 
   /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<SessionState> {
@@ -205,7 +268,7 @@ export function createSession({
     return {
       site: episode.site,
       workId: episode.workId,
-      running: runner.isRunning(),
+      running: isRunning(),
       done: progress.done,
       total: progress.total,
       error: progress.error,
@@ -248,13 +311,13 @@ export function createSession({
       const request: SessionRequest = parsed.data;
       switch (request.type) {
         case 'startRun':
-          void runner.startRun('run');
+          void startRun('run');
           return { type: 'ack' };
         case 'stopRun':
-          runner.stop();
+          stopRun();
           return { type: 'ack' };
         case 'refreshRun':
-          void runner.startRun('refresh');
+          void startRun('refresh');
           return { type: 'ack' };
         case 'setView':
           view = request.view;

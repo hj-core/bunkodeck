@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import type { ModelChoice } from '@/domain/provider';
 import { DEFAULT_TRANSLATION_STYLE, type SettingsStore } from '@/domain/settings';
+import { StorageError } from '@/domain/storage';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { KeyHintSchema } from '@/schemas/records';
@@ -747,4 +748,75 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { runStorageError: null } });
+});
+
+// TR-45: a start while the finished run is still writing is ignored.
+test('TestSessionHandle_StartRunWhileFinishing_Second_Ignored', async () => {
+  const area = memoryArea();
+  const baseStores = stores(area);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let gated = false;
+  const episodes = {
+    ...baseStores.episodes,
+    async readTranslation(key: string): Promise<StoredTranslation | null> {
+      if (!gated) {
+        gated = true;
+        await gate;
+      }
+      return baseStores.episodes.readTranslation(key);
+    },
+  };
+  const sent: WorkerRequest[] = [];
+  const session = createSession({
+    episode,
+    stores: { ...baseStores, episodes },
+    initialView: 'bilingual',
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    send(request) {
+      sent.push(request);
+      return Promise.resolve({ type: 'ack' });
+    },
+  });
+  await session.handle({ type: 'startRun' });
+  await flush();
+  await session.handle({ type: 'startRun' });
+  release();
+  await flush();
+  await flush();
+  expect(sent.filter((request) => request.type === 'openOptions')).toHaveLength(1);
+});
+
+// TR-44: a stored-translation read failure at finish is caught and never reported on the run line.
+test('TestSessionHandle_StoredReadFailsAtFinish_Finished_RunErrorStaysNull', async () => {
+  const area = memoryArea();
+  const baseStores = stores(area);
+  let readCalled = false;
+  const episodes = {
+    ...baseStores.episodes,
+    readTranslation: () => {
+      readCalled = true;
+      return Promise.reject(new StorageError('corrupt', 'translation:kakuyomu:101:202', 'bad'));
+    },
+  };
+  const session = createSession({
+    episode,
+    stores: { ...baseStores, episodes },
+    initialView: 'bilingual',
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    send: () => Promise.resolve({ type: 'ack' }),
+  });
+  await session.handle({ type: 'startRun' });
+  await flush();
+  const reply = await session.handle({ type: 'readSessionState' });
+  expect(readCalled).toBe(true);
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: {
+      running: false,
+      runStorageError: null,
+    },
+  });
 });
