@@ -486,7 +486,95 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
     'key:opencode-go': 42,
     'keyHint:opencode-go': 42,
   });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
 
   await expect(page.getByRole('alert')).toContainText('key:opencode-go');
+
+  // A successful save clears the earlier message.
+  await page.locator('input[type=password]').fill('sk-test-0123456789');
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+// m-23, FR-KEY-03: a key delete confirms first, and 編輯 focuses the key field.
+test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openOptions(extensionContext);
+  const keyInput = page.locator('input[type=password]');
+  await expect(page.getByText('••••••••6789')).toBeVisible();
+  // The password field is guarded against the password manager and spell check.
+  await expect(keyInput).toHaveAttribute('autocomplete', 'off');
+  await expect(keyInput).toHaveAttribute('spellcheck', 'false');
+
+  await page.getByRole('button', { name: '編輯' }).click();
+  await expect(keyInput).toBeFocused();
+
+  await page.getByRole('button', { name: '刪除' }).click();
+  await page.getByRole('button', { name: '取消' }).click();
+  expect((await readStorage(extensionContext))['key:opencode-go']).toBeDefined();
+
+  await page.getByRole('button', { name: '刪除' }).click();
+  await page.getByRole('button', { name: '刪除' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
+    .toBeUndefined();
+});
+
+// M-10, FR-KEY-05: 未選擇 restores the stored default model.
+test('TestOptionsPage_ModelUnset_Chosen_Restored', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openOptions(extensionContext);
+  const model = page.getByLabel('預設模型');
+  await expect(model).toHaveValue('opencode-go/mock-model');
+
+  await model.selectOption('');
+  await expect(model).toHaveValue('opencode-go/mock-model');
+});
+
+// M-10, TR-21, m-23: one provider's list failure survives another's success,
+// and a later successful read clears it.
+test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode-zen': 'sk-test-9876543210',
+    'keyHint:opencode-zen': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    modelsFailFor: ['/inference/go/v1/models'],
+  });
+  const page = await openOptions(extensionContext);
+  // The go list fails, the zen list succeeds, and the failure is still reported.
+  await expect(page.getByRole('alert')).toContainText('翻譯失敗');
+
+  // A delete re-reads the lists; with only zen left, the message clears.
+  const goRow = page.locator('.row').filter({ hasText: '••••••••6789' });
+  await goRow.getByRole('button', { name: '刪除' }).click();
+  await goRow.getByRole('button', { name: '刪除' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });

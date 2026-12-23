@@ -25,6 +25,8 @@ export interface ProviderMockPlan {
   replies: ProviderReply[];
   /** The models the model list returns. */
   models?: MockModel[];
+  /** URL parts whose model list fails with a server error. */
+  modelsFailFor?: string[];
   /** A delay before every translation reply, in milliseconds. */
   delayMs?: number;
 }
@@ -247,6 +249,9 @@ export async function installProviderMock(
         throw new Error(`unexpected request: ${url}`);
       }
       if (url.endsWith('/v1/models')) {
+        if ((config.modelsFailFor ?? []).some((part) => url.includes(part))) {
+          return json({}, 500);
+        }
         return json({
           data: (config.models ?? ['mock-model']).map((model) =>
             typeof model === 'string' ? { id: model } : model,

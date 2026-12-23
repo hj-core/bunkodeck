@@ -27,6 +27,7 @@
     modelKey,
     modelOptions,
     parseModelKey,
+    settingsOutcome,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { failureMessage } from '@/ui/storage-section';
@@ -42,6 +43,8 @@
   let keyMessage = $state<string | null>(null);
   let pageMessage = $state<string | null>(null);
   let modelMessage = $state<string | null>(null);
+  let keyInput: HTMLInputElement | undefined = $state();
+  let keyDeleteTarget = $state<ProviderId | null>(null);
   let loaded = $state(false);
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
@@ -96,6 +99,7 @@
 
   /** Reads the models of every provider that has a saved key. */
   async function readAllModels(): Promise<void> {
+    modelMessage = null;
     const next: Partial<Record<ProviderId, string[]>> = {};
     for (const id of providers) {
       if (hints[id]?.present === true) {
@@ -124,11 +128,15 @@
   function editKey(id: ProviderId): void {
     provider = id;
     keyDraft = '';
+    keyInput?.focus();
   }
 
   function selectModel(event: Event): void {
-    const choice = parseModelKey((event.currentTarget as HTMLSelectElement).value);
+    const select = event.currentTarget as HTMLSelectElement;
+    const choice = parseModelKey(select.value);
     if (choice === null) {
+      // 未選擇 is a display, not an action: restore the stored model at once.
+      select.value = activeModelValue;
       return;
     }
     void report(async () =>
@@ -156,6 +164,7 @@
     if (provider === null || !isKeyDraftValid(keyDraft)) {
       return;
     }
+    keyMessage = null;
     const reply = await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
     if (reply.type === 'storageError') {
       keyMessage = failureMessage(reply.failure);
@@ -167,6 +176,8 @@
   }
 
   async function deleteKey(id: ProviderId): Promise<void> {
+    keyDeleteTarget = null;
+    keyMessage = null;
     const reply = await requestWorker({ type: 'deleteKey', provider: id });
     if (reply.type === 'storageError') {
       pageMessage = failureMessage(reply.failure);
@@ -185,10 +196,14 @@
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
-      if (stored.type === 'storageError' && stored.failure.code === 'corrupt') {
+      const outcome = settingsOutcome(stored);
+      if (outcome.kind === 'corrupt') {
         await writeSettings(DEFAULT_SETTINGS);
       } else {
-        settings = (stored.type === 'settings' ? stored.settings : null) ?? DEFAULT_SETTINGS;
+        settings = outcome.kind === 'stored' ? outcome.settings : DEFAULT_SETTINGS;
+        if (outcome.kind === 'failed') {
+          pageMessage = outcome.message;
+        }
       }
       styleDraft = settings.defaultStyle ?? '';
       await readHints();
@@ -249,9 +264,14 @@
             <span>{id}</span>
             <code>{maskedKeyHint(hints[id])}</code>
             <button onclick={() => editKey(id)}>{copy.edit}</button>
-            <button onclick={() => void report(() => deleteKey(id))}>
-              {copy.delete}
-            </button>
+            {#if keyDeleteTarget === id}
+              <button class="danger" onclick={() => void report(() => deleteKey(id))}>
+                {copy.delete}
+              </button>
+              <button onclick={() => (keyDeleteTarget = null)}>{copy.cancel}</button>
+            {:else}
+              <button onclick={() => (keyDeleteTarget = id)}>{copy.delete}</button>
+            {/if}
           </div>
         {/if}
       {/each}
@@ -266,7 +286,13 @@
         </label>
         <label>
           {copy.apiKey}
-          <input type="password" bind:value={keyDraft} />
+          <input
+            bind:this={keyInput}
+            bind:value={keyDraft}
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </label>
         <button
           onclick={() => void report(saveKey)}
@@ -318,9 +344,5 @@
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
-  }
-
-  .error {
-    color: var(--bd-danger);
   }
 </style>

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import type { KeyHint } from '@/domain/settings';
+import { DEFAULT_SETTINGS, type KeyHint } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
+import type { WorkerReply } from '@/messaging/protocol';
 import {
   isKeyDraftValid,
   maskedKeyHint,
@@ -9,6 +10,7 @@ import {
   modelOptions,
   parseModelKey,
   runReporting,
+  settingsOutcome,
   trimmedKey,
 } from './options-state';
 
@@ -113,4 +115,38 @@ test('TestRunReporting_StorageError_Reported_StorageMessage', async () => {
 // TR-06: the key is written without surrounding whitespace.
 test('TestTrimmedKey_Draft_Read_Trimmed', () => {
   expect(trimmedKey('  sk-secret-1234  ')).toBe('sk-secret-1234');
+});
+
+const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutcome>]> = [
+  [
+    'Stored',
+    { type: 'settings', settings: { ...DEFAULT_SETTINGS, view: 'translation' } },
+    { kind: 'stored', settings: { ...DEFAULT_SETTINGS, view: 'translation' } },
+  ],
+  [
+    'NullDefaults',
+    { type: 'settings', settings: null },
+    { kind: 'stored', settings: DEFAULT_SETTINGS },
+  ],
+  [
+    'Corrupt',
+    {
+      type: 'storageError',
+      failure: { code: 'corrupt', recordKey: 'settings', detail: 'version: bad' },
+    },
+    { kind: 'corrupt' },
+  ],
+  [
+    'Unavailable',
+    {
+      type: 'storageError',
+      failure: { code: 'unavailable', recordKey: 'settings', detail: null },
+    },
+    { kind: 'failed', message: '翻譯失敗，請稍後再試。' },
+  ],
+];
+
+// TR-44: a settings reply reads as stored, corrupt or failed.
+test.each(settingsCases)('TestSettingsOutcome_%s_Read_Outcome', (_case, reply, expected) => {
+  expect(settingsOutcome(reply)).toEqual(expected);
 });

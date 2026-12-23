@@ -1,6 +1,12 @@
 import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
-import { API_KEY_MIN_LENGTH, type KeyHint } from '@/domain/settings';
+import {
+  API_KEY_MIN_LENGTH,
+  DEFAULT_SETTINGS,
+  type KeyHint,
+  type Settings,
+} from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
+import type { WorkerReply } from '@/messaging/protocol';
 import { copy } from './copy';
 import { failureMessage } from './storage-section';
 
@@ -14,6 +20,29 @@ export async function runReporting(
   } catch (error) {
     report(error instanceof StorageError ? failureMessage(error.failure) : copy.translationFailed);
   }
+}
+
+/** What a settings read yields: the stored settings, a corrupt record, or another failure. */
+export type SettingsOutcome =
+  | { kind: 'stored'; settings: Settings }
+  | { kind: 'corrupt' }
+  | { kind: 'failed'; message: string };
+
+/**
+ * Reads a settings reply into its outcome (TR-44): a corrupt record falls back
+ * to the defaults, another storage failure is reported, and a missing record
+ * reads as the defaults.
+ */
+export function settingsOutcome(reply: WorkerReply): SettingsOutcome {
+  if (reply.type === 'storageError') {
+    return reply.failure.code === 'corrupt'
+      ? { kind: 'corrupt' }
+      : { kind: 'failed', message: failureMessage(reply.failure) };
+  }
+  return {
+    kind: 'stored',
+    settings: (reply.type === 'settings' ? reply.settings : null) ?? DEFAULT_SETTINGS,
+  };
 }
 
 // API keys
