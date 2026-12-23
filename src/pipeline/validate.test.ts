@@ -51,6 +51,18 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
     { translations: [translation('1:1', '')], missingIds: [] },
   ],
   [
+    'InventedTextForBlankSource',
+    [{ id: '1:7', parts: [{ kind: 'text', text: '   ' }] }],
+    { translations: [translation('1:7', '捏造')] },
+    { translations: [translation('1:7', '')], missingIds: [] },
+  ],
+  [
+    'MissingBlankSourceReported',
+    [empty('1:8')],
+    { translations: [] },
+    { translations: [], missingIds: ['1:8'] },
+  ],
+  [
     'EmptyTextForEmptyTextParts',
     [{ id: '1:2', parts: [{ kind: 'text', text: '' }] }],
     { translations: [translation('1:2', '')] },
@@ -72,7 +84,7 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
     'BlankTextForBlankSource',
     [empty('1:5')],
     { translations: [translation('1:5', '   ')] },
-    { translations: [translation('1:5', '   ')], missingIds: [] },
+    { translations: [translation('1:5', '')], missingIds: [] },
   ],
   [
     'EmptyTextForNewlineSource',

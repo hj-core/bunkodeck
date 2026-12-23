@@ -18,7 +18,8 @@ function isBlankSource(paragraph: Paragraph): boolean {
 /**
  * Keeps the entries of the requested paragraphs, in request order, and
  * reports the missing IDs. An unknown ID is dropped, a repeated ID keeps its
- * first entry, and a blank text is missing unless the source is blank
+ * first entry, and a blank text is missing unless the source is blank; an
+ * accepted translation of a blank source has empty text whatever was returned
  * (TR-16).
  */
 export function validateReply(
@@ -35,10 +36,11 @@ export function validateReply(
   const missingIds: string[] = [];
   for (const paragraph of requestedParagraphs) {
     const translation = byId.get(paragraph.id);
-    if (translation === undefined || (isBlankText(translation.text) && !isBlankSource(paragraph))) {
+    const blankSource = isBlankSource(paragraph);
+    if (translation === undefined || (isBlankText(translation.text) && !blankSource)) {
       missingIds.push(paragraph.id);
     } else {
-      translations.push(translation);
+      translations.push(blankSource ? { id: paragraph.id, text: '' } : translation);
     }
   }
   return { translations, missingIds };

@@ -118,6 +118,15 @@ test('TestTranslateBatchWithFollowUp_NewlineSource_Replied_Accepted', async () =
   expect(requests).toHaveLength(1);
 });
 
+// TR-16: a blank source's invented translation is accepted as empty text.
+test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmpty', async () => {
+  const { deps, requests } = harness([batchReply('r:0', [['1:0', '捏造']])]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '   ')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
+  expect(requests).toHaveLength(1);
+});
+
 // TR-17: a batch that still misses an ID after its follow-up is incomplete.
 test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async () => {
   const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f', [])]);
