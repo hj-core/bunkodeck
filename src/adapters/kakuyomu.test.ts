@@ -151,7 +151,7 @@ const partCases: Array<[string, string, ParagraphPart[]]> = [
   [
     'WhitespaceBetweenInline',
     body('<span>前</span>\n<span>後</span>'),
-    [{ kind: 'text', text: '前後' }],
+    [{ kind: 'text', text: '前\n後' }],
   ],
   ['Br', body('一<br>二'), [{ kind: 'text', text: '一\n二' }]],
   ['FormattingWhitespace', body('\n  文章\n'), [{ kind: 'text', text: '文章' }]],

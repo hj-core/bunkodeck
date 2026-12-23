@@ -48,23 +48,64 @@ function* collectElementParts(element: Element): Generator<ParagraphPart> {
 function* collectNodeParts(node: Node): Generator<ParagraphPart> {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
-      const text = child.textContent ?? '';
-      if (text.trim() !== '') {
-        yield { kind: 'text', text };
-      }
+      yield { kind: 'text', text: child.textContent ?? '' };
     } else if (child instanceof Element) {
       yield* collectElementParts(child);
     }
   }
 }
 
-/** Merges adjacent text runs, trims each run and drops empty runs. */
+/**
+ * Returns a new parts list with the leading edge of a first text part and the
+ * trailing edge of a last one trimmed, and with edge parts that become empty
+ * dropped. `parts` is never mutated.
+ */
+function withEdgesTrimmed(parts: ParagraphPart[]): ParagraphPart[] {
+  let start = 0;
+  let end = parts.length;
+  while (start < end) {
+    const part = parts[start];
+    if (part?.kind !== 'text' || part.text.trim() !== '') {
+      break;
+    }
+    start += 1;
+  }
+  while (end > start) {
+    const part = parts[end - 1];
+    if (part?.kind !== 'text' || part.text.trim() !== '') {
+      break;
+    }
+    end -= 1;
+  }
+  const trimmed = parts.slice(start, end);
+  const head = trimmed[0];
+  if (head?.kind === 'text') {
+    const text = head.text.trimStart();
+    if (text !== head.text) {
+      trimmed[0] = { kind: 'text', text };
+    }
+  }
+  const tail = trimmed.at(-1);
+  if (tail?.kind === 'text') {
+    const text = tail.text.trimEnd();
+    if (text !== tail.text) {
+      trimmed[trimmed.length - 1] = { kind: 'text', text };
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Merges adjacent text runs without trimming them, drops empty runs, and
+ * trims only the paragraph's outer edges, so internal spaces and newlines
+ * survive.
+ */
 function mergeTextRuns(parts: Iterable<ParagraphPart>): ParagraphPart[] {
   const merged: ParagraphPart[] = [];
   const run: string[] = [];
 
   const flush = () => {
-    const text = run.join('').trim();
+    const text = run.join('');
     if (text !== '') {
       merged.push({ kind: 'text', text });
     }
@@ -80,12 +121,12 @@ function mergeTextRuns(parts: Iterable<ParagraphPart>): ParagraphPart[] {
     }
   }
   flush();
-  return merged;
+  return withEdgesTrimmed(merged);
 }
 
 /**
- * Reads the parts of one paragraph element: its text runs merged and trimmed,
- * with each ruby pair kept as its base and reading, in document order
+ * Reads the parts of one paragraph element: its text runs merged and trimmed at
+ * the edges, with each ruby pair kept as its base and reading, in document order
  * (TR-11, TR-12).
  */
 export function readParagraphParts(node: Node): ParagraphPart[] {
