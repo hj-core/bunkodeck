@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.10 |
+| Version | 1.11 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, ARCH-001 |
-| Last Updated | 2026-12-22 |
+| Last Updated | 2026-12-23 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -86,6 +86,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Biome | `@biomejs/biome` | Lint and format |
 | Vitest | `vitest` | Unit tests |
 | Playwright | `@playwright/test` | Extension end-to-end tests |
+| Happy DOM | `happy-dom` | The document in unit tests |
 | Svelte check | `svelte-check` | Type checking of Svelte files |
 | Prettier | `prettier` | Formatting of Svelte files |
 | Prettier plugin | `prettier-plugin-svelte` | Svelte parser for Prettier |
@@ -93,6 +94,6 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 Biome covers TypeScript, JSON, CSS and HTML; Prettier covers `.svelte` only.
 
-When a dependency is added, removed or upgraded, `pnpm notices` (`scripts/notices.mjs`) regenerates `public/THIRD-PARTY-NOTICES.md` from the installed production tree. It ships with the extension, as does `public/LICENSE.md`.
+When a dependency is added, removed or upgraded, `pnpm notices` (`scripts/notices.mjs`) regenerates `public/THIRD-PARTY-NOTICES.md` from the installed dependency tree, including the runtime packages from the development tree (`wxt` and its transitive `@wxt-dev/browser`). It ships with the extension, as does `public/LICENSE.md`.
 
 No ESLint is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.

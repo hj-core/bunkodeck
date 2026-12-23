@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.18 |
+| Version | 1.19 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -47,7 +47,7 @@ src/
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
 | `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
-| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/` and `providers/`. It imports `domain/` and Zod only. |
+| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. |
 | `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
@@ -65,7 +65,7 @@ Dependencies point toward `domain/`, never away from it.
 1. `domain/` imports no browser API, no Svelte and no provider module.
 2. `pipeline/` imports `domain/` only.
 3. `schemas/` imports `domain/` and Zod only.
-4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. `export/` imports `domain/`, `pipeline/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
+4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. `export/` imports `domain/`, `pipeline/`, `schemas/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
 5. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
 6. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
 
