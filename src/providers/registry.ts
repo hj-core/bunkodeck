@@ -1,8 +1,8 @@
 import type { ModelChoice, ProviderId, ProviderMessage, ProviderReply } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
-import { withRetry } from '@/pipeline/retry';
 import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
+import { withRetry } from './retry';
 import type { Fetch, ProviderEntry, ProviderHandle, ProviderProfile } from './types';
 
 /** The implemented provider entries, in FR-KEY-01 order. */

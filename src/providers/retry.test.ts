@@ -111,7 +111,7 @@ test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
 });
 
 // TR-07: a cancel during the backoff stops the next attempt.
-test('TestWithRetry_CancelDuringSleep_Rejected_NotRetried', async () => {
+test('TestWithRetry_CancelDuringSleep_Rejected_EndsWait', async () => {
   const controller = new AbortController();
   let calls = 0;
   const sleep = () => {
@@ -122,10 +122,30 @@ test('TestWithRetry_CancelDuringSleep_Rejected_NotRetried', async () => {
     calls += 1;
     return Promise.reject(new TranslationError('provider', 'x'));
   };
-  await expect(withRetry(attempt, { sleep, signal: controller.signal })).rejects.toMatchObject({
-    code: 'provider',
-  });
+  const rejection = await withRetry(attempt, { sleep, signal: controller.signal }).catch(
+    (error: unknown) => error,
+  );
+  expect(rejection).toBe(controller.signal.reason);
   expect(calls).toBe(1);
+});
+
+// TR-07: an abort settles the wait without waiting for the delay.
+test('TestWithRetry_AbortDuringWait_Rejected_DoesNotWait', async () => {
+  const controller = new AbortController();
+  let started: () => void = () => undefined;
+  const waiting = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const sleep = () => {
+    started();
+    return new Promise<void>(() => undefined);
+  };
+  const attempt = () => Promise.reject(new TranslationError('provider', 'x'));
+  const running = withRetry(attempt, { sleep, signal: controller.signal });
+  await waiting;
+  controller.abort();
+  const rejection = await running.catch((error: unknown) => error);
+  expect(rejection).toBe(controller.signal.reason);
 });
 
 // TR-18: an attempt that exceeds its timeout is aborted with a TimeoutError reason.

@@ -40,17 +40,22 @@ export function codeForStatus(status: number): TranslationErrorCode {
   }
 }
 
-/** Parses Retry-After (seconds or an HTTP date) as milliseconds, or undefined when invalid. */
+/** The longest Retry-After honoured, 5 minutes (TR-18). */
+export const MAX_RETRY_AFTER_MS = 5 * 60_000;
+
+/** Parses Retry-After (seconds or an HTTP date) as milliseconds, or undefined when blank or invalid. */
 export function parseRetryAfterMs(value: string | null): number | undefined {
-  if (value === null) {
+  if (value === null || value.trim() === '') {
     return undefined;
   }
   const seconds = Number(value);
   if (Number.isFinite(seconds)) {
-    return Math.max(0, seconds * 1000);
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, seconds * 1000));
   }
   const date = Date.parse(value);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+  return Number.isNaN(date)
+    ? undefined
+    : Math.min(MAX_RETRY_AFTER_MS, Math.max(0, date - Date.now()));
 }
 
 /** Reads Retry-After from a response, as milliseconds. */

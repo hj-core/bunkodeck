@@ -48,6 +48,9 @@ test('TestReadRetryAfterMs_Header_Mapped_Milliseconds', () => {
       ['2', 2000],
       ['Mon, 21 Dec 2026 00:00:05 GMT', 5000],
       ['Wed, 21 Oct 2015 07:28:00 GMT', 0],
+      ['9999', 300000],
+      ['', undefined],
+      ['   ', undefined],
       ['soon', undefined],
       [null, undefined],
     ];

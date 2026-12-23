@@ -52,10 +52,38 @@ async function runAttempt<T>(
   }
 }
 
+/** Waits for the delay, or rejects with the signal's reason when it aborts first. */
+function waitForRetry(
+  sleep: (ms: number) => Promise<void>,
+  ms: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (signal === undefined) {
+    return sleep(ms);
+  }
+  if (signal.aborted) {
+    return Promise.reject(signal.reason);
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    sleep(ms).then(
+      () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 /**
  * Runs an attempt up to `attempts` times, retrying only the retryable errors
  * of TR-18: 1 s then 2 s of backoff, or the provider's Retry-After. A user
- * cancel through the external signal stops the retries.
+ * cancel through the external signal stops the retries, and ends the wait.
  */
 export async function withRetry<T>(
   attempt: (signal: AbortSignal) => Promise<T>,
@@ -70,9 +98,9 @@ export async function withRetry<T>(
       if (cancelled() || attemptNumber >= attempts || !isRetryable(error)) {
         throw error;
       }
-      await sleep(retryDelayMs(attemptNumber, error));
+      await waitForRetry(sleep, retryDelayMs(attemptNumber, error), signal);
       if (cancelled()) {
-        throw error;
+        throw signal?.reason ?? error;
       }
       attemptNumber += 1;
     }
