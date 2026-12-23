@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, optionsPage, releaseWorkerReplies, test, workerOf } from './fixtures';
-import { installProviderMock, readStorage, seedStorage } from './harness';
+import {
+  installProviderMock,
+  kakuyomuEpisodeHtml,
+  openEpisode,
+  providerCalls,
+  readStorage,
+  seedStorage,
+  sendToTab,
+  tabIdOf,
+} from './harness';
 
 const translationKey = 'translation:kakuyomu:101:7';
 const checkpointKey = 'checkpoint:kakuyomu:101:7';
@@ -578,4 +587,170 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
   await goRow.getByRole('button', { name: '刪除' }).click();
   await goRow.getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+// FR-KEY-01, FR-KEY-03, TR-24: a replaced key is the one the next request uses.
+test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) => {
+  const url = 'https://kakuyomu.jp/works/1/episodes/2';
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openOptions(extensionContext);
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+
+  await page.getByRole('button', { name: '編輯' }).click();
+  await page.locator('input[type=password]').fill('sk-replaced-9876543210');
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
+    .toBe('sk-replaced-9876543210');
+
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const episode = await openEpisode(extensionContext, {
+    url,
+    html: kakuyomuEpisodeHtml(['段落一']),
+  });
+  const tabId = await tabIdOf(extensionContext, url);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(episode.locator('.bunkodeck-translation').first()).toBeVisible();
+  const call = (await providerCalls(extensionContext)).find((entry) => entry.method === 'POST');
+  expect(call?.headers.authorization).toBe('Bearer sk-replaced-9876543210');
+});
+
+// FR-CAT-01..03, TR-49: a new catalog is created through the editor and reopened with its
+// values.
+test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ extensionContext }) => {
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel('名稱').fill('作品一');
+  await dialog.getByLabel('翻譯風格').fill('風格一');
+  await dialog.getByLabel('原文', { exact: true }).fill('勇者');
+  await dialog.getByLabel('譯文', { exact: true }).fill('勇士');
+  await dialog.getByRole('button', { name: '新增詞彙' }).click();
+  await dialog.getByLabel('備註').fill('語調冷靜');
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(dialog).toBeHidden();
+
+  expect((await readStorage(extensionContext))['catalog:kakuyomu:101']).toMatchObject({
+    name: '作品一',
+    style: '風格一',
+    notes: '語調冷靜',
+    terms: [['勇者', '勇士']],
+  });
+
+  const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const reopenedDialog = reopened.locator('dialog');
+  await expect(reopenedDialog.getByLabel('名稱')).toHaveValue('作品一');
+  await expect(reopenedDialog.getByLabel('翻譯風格')).toHaveValue('風格一');
+  await expect(reopenedDialog.getByLabel('原文 1')).toHaveValue('勇者');
+  await expect(reopenedDialog.getByLabel('譯文 1')).toHaveValue('勇士');
+  await expect(reopenedDialog.getByLabel('備註')).toHaveValue('語調冷靜');
+});
+
+// FR-CAT-05, TR-46: a moved term keeps its new order after the save and the reopen.
+test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({
+      terms: [
+        ['一', '壹'],
+        ['二', '貳'],
+      ],
+    }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await dialog.getByRole('button', { name: '下移 1' }).click();
+  await expect(dialog.getByLabel('原文 1')).toHaveValue('二');
+  await dialog.getByRole('button', { name: '取代' }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        ((await readStorage(extensionContext))['catalog:kakuyomu:101'] as { terms: unknown }).terms,
+    )
+    .toEqual([
+      ['二', '貳'],
+      ['一', '壹'],
+    ]);
+
+  const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  await expect(reopened.locator('dialog').getByLabel('原文 1')).toHaveValue('二');
+});
+
+// FR-CAT-01, FR-CAT-08: a stored catalog is renamed and deleted through the editor.
+test('TestCatalogEditor_RenamedAndDeleted_ReplacedAndRemoved', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+
+  await dialog.getByLabel('名稱').fill('作品二');
+  await dialog.getByRole('button', { name: '取代' }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        ((await readStorage(extensionContext))['catalog:kakuyomu:101'] as { name: string }).name,
+    )
+    .toBe('作品二');
+
+  const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const reopenedDialog = reopened.locator('dialog');
+  await expect(reopenedDialog.getByLabel('名稱')).toHaveValue('作品二');
+  await reopenedDialog.getByRole('button', { name: '刪除', exact: true }).click();
+  await reopenedDialog.getByRole('button', { name: '刪除', exact: true }).click();
+  await expect(reopenedDialog).toBeHidden();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
+    .toBeUndefined();
+});
+
+// FR-VIEW-03: the initial view chosen in Options is the view of a new tab.
+test('TestOptionsPage_InitialView_Saved_NewTabStartsInIt', async ({ extensionContext }) => {
+  const page = await openOptions(extensionContext);
+  await page.getByRole('button', { name: '僅譯文' }).click();
+  await expect
+    .poll(async () => ((await readStorage(extensionContext)).settings as { view: string }).view)
+    .toBe('translation');
+
+  const episode = await openEpisode(extensionContext, {
+    url: 'https://kakuyomu.jp/works/1/episodes/2',
+    html: kakuyomuEpisodeHtml(['段落一']),
+  });
+  await expect(episode.locator('.bunkodeck')).toHaveAttribute('data-view', 'translation');
+});
+
+// FR-CACHE-03, TR-47: a time-range clear removes the old record and keeps the new one.
+test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensionContext }) => {
+  const now = Date.now();
+  const record = (episodeId: string, updatedAtMs: number): Record<string, unknown> => ({
+    ...storedTranslation,
+    episodeId,
+    updatedAtMs,
+  });
+  await seedStorage(extensionContext, {
+    'translation:kakuyomu:101:1': record('1', now - 2 * 60 * 60 * 1000),
+    'translation:kakuyomu:101:2': record('2', now),
+  });
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+
+  await storage.getByLabel('清除範圍').selectOption({ label: '1 小時' });
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['translation:kakuyomu:101:1'])
+    .toBeUndefined();
+  expect((await readStorage(extensionContext))['translation:kakuyomu:101:2']).toBeDefined();
 });

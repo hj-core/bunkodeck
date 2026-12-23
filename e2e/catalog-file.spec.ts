@@ -87,6 +87,19 @@ test('TestOptionsCatalog_ManyTerms_Imported_AllRows', async ({ extensionContext 
   await expect(dialog.getByLabel('原文 1001')).toHaveValue('原文1000');
 });
 
+// FR-CAT-07, TR-51: an unreadable catalog file shows C-56 and opens no editor.
+test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionContext }) => {
+  const page = await optionsPage(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{ not json'),
+  });
+  await expect(page.getByRole('alert')).toContainText('譯文規則檔案無法讀取');
+  await expect(page.getByRole('alert')).toContainText('file: invalid_json');
+  await expect(page.locator('dialog')).toBeHidden();
+});
+
 // m-14, TR-51: an oversized catalog file is refused before it is read.
 test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext);
