@@ -245,6 +245,9 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
   const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
+  // A disabled control reads as disabled.
+  await expect(save).toHaveCSS('cursor', 'not-allowed');
+  await expect(save).toHaveCSS('opacity', '0.5');
 
   await dialog.getByLabel('名稱').fill('作品');
   await dialog.getByLabel('原文 1').fill('勇者');
@@ -264,7 +267,14 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   const page = await openOptions(extensionContext);
   const storage = storageSection(page);
 
-  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  const clear = storage.getByRole('button', { name: '清除翻譯' });
+  const idleColour = await clear.evaluate((element) => getComputedStyle(element).color);
+  await clear.click();
+  // The confirming control reads as dangerous.
+  const armedColour = await storage
+    .getByRole('button', { name: '清除翻譯' })
+    .evaluate((element) => getComputedStyle(element).color);
+  expect(armedColour).not.toBe(idleColour);
   await storage.getByRole('button', { name: '取消' }).click();
   expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
   expect((await readStorage(extensionContext))[checkpointKey]).toBeDefined();

@@ -82,7 +82,7 @@
         {/each}
       </select>
       {#if clearArmed}
-        <button onclick={() => void clearSafely()}>{copy.clearTranslations}</button>
+        <button class="danger" onclick={() => void clearSafely()}>{copy.clearTranslations}</button>
         <button onclick={() => (clearArmed = false)}>{copy.cancel}</button>
       {:else}
         <button onclick={() => (clearArmed = true)}>{copy.clearTranslations}</button>

@@ -27,5 +27,16 @@ test('TestThemeCss_Shared_Read_NoDecoration', () => {
 test('TestThemeCss_States_Read_Themed', () => {
   expect(themeCss).toMatch(/\[aria-pressed="true"\]/);
   expect(themeCss).toMatch(/\.error\s*\{\s*color: var\(--bd-danger\);/);
+  expect(themeCss).toMatch(/\.danger\s*\{\s*color: var\(--bd-danger\);/);
   expect(themeCss).toMatch(/\.hint, \.muted\s*\{\s*color: var\(--bd-muted\);/);
+});
+
+// NFR-UI-01: the base styles size every box, reset the page margins and give a
+// disabled control and a textarea their own state.
+test('TestThemeCss_Base_Styled_BoxSizedResetAndDisabled', () => {
+  expect(themeCss).toMatch(/\*, \*::before, \*::after\s*\{\s*box-sizing: border-box;/);
+  expect(themeCss).toMatch(/body\s*\{[^}]*margin: 0;/);
+  expect(themeCss).toMatch(/\bp\s*\{\s*margin: 0;/);
+  expect(themeCss).toMatch(/textarea\s*\{\s*padding-block: var\(--bd-space-xs\);/);
+  expect(themeCss).toMatch(/:disabled\s*\{\s*cursor: not-allowed;\s*opacity: 0\.5;/);
 });

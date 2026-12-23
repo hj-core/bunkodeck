@@ -78,12 +78,21 @@ export const themeCss = `:root {
     }
   }
 
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
   body {
     background: var(--bd-background);
     color: var(--bd-text);
     font-family: ${font};
     font-size: ${fontSize};
     line-height: ${lineHeight};
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
   }
 
   button, input, select, textarea {
@@ -100,6 +109,15 @@ export const themeCss = `:root {
     padding: 0 var(--bd-space-md);
   }
 
+  textarea {
+    padding-block: var(--bd-space-xs);
+  }
+
+  button:disabled, input:disabled, select:disabled, textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   button[aria-pressed="true"] {
     background: var(--bd-accent);
     border-color: var(--bd-accent);
@@ -112,6 +130,10 @@ export const themeCss = `:root {
   }
 
   .error {
+    color: var(--bd-danger);
+  }
+
+  .danger {
     color: var(--bd-danger);
   }
 
