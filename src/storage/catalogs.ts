@@ -1,63 +1,14 @@
 import {
   CATALOG_RECORD_PREFIX,
-  CATALOG_RECORD_VERSION,
   type CatalogRepair,
   type CatalogStore,
   catalogRecordKey,
-  type TermPair,
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
-import { isRecordKeyPart, issueCode, issueText, StorageError } from '@/domain/storage';
-import { isContainer, textOf } from '@/domain/text';
-import { CatalogSchema, NonBlankTextSchema } from '@/schemas/records';
+import { StorageError } from '@/domain/storage';
+import { CatalogSchema, salvageCatalogRecord } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
-
-/**
- * Repairs one text slot: coerces its value to text and records its issue. A
- * container returns null, which makes the catalog unreadable.
- */
-function repairText(value: unknown, path: string, issues: string[]): string | null {
-  if (isContainer(value)) {
-    return null;
-  }
-  const parsed = NonBlankTextSchema.safeParse(value);
-  if (parsed.success) {
-    return parsed.data;
-  }
-  const issue = parsed.error.issues[0];
-  const code = issue === undefined ? 'invalid_type' : issueCode(issue);
-  issues.push(issueText({ path: path.split('.'), code }));
-  return textOf(value);
-}
-
-/** Coerces the term list, or returns null when an entry is not a 2-element list. */
-function repairTerms(value: unknown, issues: string[]): TermPair[] | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const pairs: TermPair[] = [];
-  for (const [index, entry] of value.entries()) {
-    if (!Array.isArray(entry) || entry.length !== 2) {
-      return null;
-    }
-    const source = repairText(entry[0], `terms.${index}.0`, issues);
-    const target = repairText(entry[1], `terms.${index}.1`, issues);
-    if (source === null || target === null) {
-      return null;
-    }
-    pairs.push([source, target]);
-  }
-  return pairs;
-}
-
-/**
- * A stored modification time, or 0 when it is invalid. It is metadata that a
- * save always refreshes, so it is not part of the repair.
- */
-function storedTime(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
-}
 
 /**
  * Opens a stored catalog that failed its schema for repair (TR-25, TR-46): the
@@ -65,54 +16,11 @@ function storedTime(value: unknown): number {
  * A record that is not a trustworthy catalog returns null.
  */
 export function repairCatalog(site: SiteId, workId: string, value: unknown): CatalogRepair | null {
-  if (!isContainer(value) || Array.isArray(value)) {
+  const salvaged = salvageCatalogRecord(value, { identity: { site, workId }, fallbackTime: 0 });
+  if (salvaged === null || salvaged.kind === 'unreadable') {
     return null;
   }
-  const raw = value as Record<string, unknown>;
-  if (
-    raw.version !== CATALOG_RECORD_VERSION ||
-    raw.site !== site ||
-    raw.workId !== workId ||
-    !isRecordKeyPart(workId)
-  ) {
-    return null;
-  }
-  const parsed = CatalogSchema.safeParse(value);
-  if (parsed.success) {
-    return { catalog: parsed.data, issues: [] };
-  }
-  const issues: string[] = [];
-  const name = repairText(raw.name, 'name', issues);
-  let style: string | null = null;
-  if (raw.style !== null) {
-    style = repairText(raw.style, 'style', issues);
-  }
-  const terms = repairTerms(raw.terms, issues);
-  let notes: string | null = null;
-  if (raw.notes !== null) {
-    notes = repairText(raw.notes, 'notes', issues);
-  }
-  if (
-    name === null ||
-    (style === null && raw.style !== null) ||
-    (notes === null && raw.notes !== null) ||
-    terms === null
-  ) {
-    return null;
-  }
-  return {
-    catalog: {
-      version: CATALOG_RECORD_VERSION,
-      site,
-      workId,
-      name,
-      style,
-      terms,
-      notes,
-      updatedAtMs: storedTime(raw.updatedAtMs),
-    },
-    issues,
-  };
+  return { catalog: salvaged.catalog, issues: salvaged.issues };
 }
 
 /** Creates the CatalogStore over a StorageArea (TR-25). */

@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import {
+  type CatalogSalvageOptions,
   CatalogSchema,
   CheckpointSchema,
   KeyHintSchema,
   SettingsSchema,
   StoredTranslationSchema,
+  salvageCatalogRecord,
   TermPairSchema,
   TranslatedParagraphSchema,
 } from './records';
@@ -224,3 +226,48 @@ const invalidHints: Array<[string, unknown]> = [
 test.each(invalidHints)('TestKeyHintSchema_%s_Parsed_Rejected', (_case, value) => {
   expect(KeyHintSchema.safeParse(value).success).toBe(false);
 });
+
+/** One salvage's result as one comparable line. */
+function salvageSummary(value: unknown, options: CatalogSalvageOptions): string {
+  const result = salvageCatalogRecord(value, options);
+  if (result === null) {
+    return 'null';
+  }
+  if (result.kind === 'unreadable') {
+    return ['unreadable', ...result.issues].join(' ');
+  }
+  return ['salvaged', String(result.catalog.updatedAtMs), ...result.issues].join(' ');
+}
+
+const salvageCases: Array<[string, unknown, CatalogSalvageOptions, string]> = [
+  ['Valid', catalog, { identity: null, fallbackTime: 7 }, 'salvaged 1'],
+  ['BadTime', { ...catalog, updatedAtMs: -1 }, { identity: null, fallbackTime: 7 }, 'salvaged 7'],
+  [
+    'BlankName',
+    { ...catalog, name: ' ' },
+    { identity: null, fallbackTime: 7 },
+    'salvaged 1 name: blank',
+  ],
+  [
+    'ContainerStyle',
+    { ...catalog, style: {} },
+    { identity: null, fallbackTime: 7 },
+    'unreadable style: invalid_type',
+  ],
+  [
+    'OtherWork',
+    catalog,
+    { identity: { site: 'kakuyomu', workId: 'w2' }, fallbackTime: 7 },
+    'unreadable',
+  ],
+  ['NoObject', 42, { identity: null, fallbackTime: 7 }, 'null'],
+];
+
+// TR-46, TR-51: the shared salvage keeps the time as metadata, repairs a scalar
+// leaf, and splits an unreadable record from a repairable one.
+test.each(salvageCases)(
+  'TestSalvageCatalogRecord_%s_Read_Expected',
+  (_case, value, options, expected) => {
+    expect(salvageSummary(value, options)).toBe(expected);
+  },
+);
