@@ -12,18 +12,18 @@ export type TermPair = [string, string];
 
 /** The catalog of one novel. */
 export interface Catalog {
-  version: CatalogRecordVersion;
+  readonly version: CatalogRecordVersion;
   /** The site of the work, which with its work ID identifies the catalog. */
-  site: SiteId;
-  workId: string;
-  name: string;
+  readonly site: SiteId;
+  readonly workId: string;
+  readonly name: string;
   /** The overall style instruction for the translation, or null. */
-  style: string | null;
-  terms: TermPair[];
+  readonly style: string | null;
+  readonly terms: TermPair[];
   /** Specific translation guidance in one text, which may hold several notes, or null. */
-  notes: string | null;
+  readonly notes: string | null;
   /** Epoch milliseconds. */
-  updatedAtMs: number;
+  readonly updatedAtMs: number;
 }
 
 // The catalog record
@@ -146,9 +146,9 @@ export function effectiveStyle(style: string | null, defaultStyle: string | null
 
 /** A catalog opened for repair: the editable draft and the paths that failed. */
 export interface CatalogRepair {
-  catalog: Catalog;
+  readonly catalog: Catalog;
   /** The sanitized issue paths, never a stored value. */
-  issues: string[];
+  readonly issues: string[];
 }
 
 /**

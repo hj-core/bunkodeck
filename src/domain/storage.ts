@@ -17,10 +17,10 @@ export const ISSUE_CODE_PARAM = 'code';
 
 /** One issue as its path, code and structured params, never a message or a value (TR-44). */
 export interface IssueDetail {
-  path: readonly PropertyKey[];
-  code: string;
+  readonly path: readonly PropertyKey[];
+  readonly code: string;
   /** The structured marker of a custom issue, which may name its code. */
-  params?: Record<string, unknown>;
+  readonly params?: Record<string, unknown>;
 }
 
 /** One issue's code: the code its params names for a custom issue, otherwise its Zod code (TR-44). */
@@ -36,15 +36,15 @@ export function issueText({ path, code }: IssueDetail, root = ''): string {
 
 /** The serializable fields of a storage failure, for a message reply. */
 export interface StorageFailure {
-  code: StorageErrorCode;
-  recordKey: string;
-  detail: string | null;
+  readonly code: StorageErrorCode;
+  readonly recordKey: string;
+  readonly detail: string | null;
 }
 
 /** The options of a StorageError: the cause and the sanitized issue detail. */
 export interface StorageErrorOptions extends ErrorOptions {
   /** The Zod issue paths and codes, never a message or a received value. */
-  detail?: string;
+  readonly detail?: string;
 }
 
 /** A storage failure with a stable code and the record it concerns. */
@@ -80,8 +80,8 @@ export class StorageError extends Error {
 
 /** The local storage usage in bytes. */
 export interface StorageUsage {
-  usedBytes: number;
-  allowedBytes: number;
+  readonly usedBytes: number;
+  readonly allowedBytes: number;
 }
 
 /** Reads the local storage usage for the storage section (TR-49). */

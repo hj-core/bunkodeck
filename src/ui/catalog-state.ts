@@ -65,8 +65,8 @@ export interface CatalogEditorHandle {
 
 /** One work's catalog identity: its site and work ID. */
 export interface CatalogAnchor {
-  site: SiteId;
-  workId: string;
+  readonly site: SiteId;
+  readonly workId: string;
 }
 
 /** The options anchor that opens one work's catalog (TR-31). */

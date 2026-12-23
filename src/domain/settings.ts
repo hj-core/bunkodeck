@@ -18,11 +18,11 @@ export type ViewMode = (typeof VIEW_MODES)[number];
  * or null, and the default translation style.
  */
 export interface Settings {
-  version: SettingsRecordVersion;
-  view: ViewMode;
-  activeModel: ModelChoice | null;
+  readonly version: SettingsRecordVersion;
+  readonly view: ViewMode;
+  readonly activeModel: ModelChoice | null;
   /** The style a catalog with none inherits, or null (FR-CAT-06). */
-  defaultStyle: string | null;
+  readonly defaultStyle: string | null;
 }
 
 // Settings record operations
@@ -87,9 +87,9 @@ export type KeyHintRecordVersion = typeof KEY_HINT_RECORD_VERSION;
 
 /** The non-secret summary of a saved API key. */
 export interface KeyHint {
-  version: KeyHintRecordVersion;
-  present: boolean;
-  last4: string;
+  readonly version: KeyHintRecordVersion;
+  readonly present: boolean;
+  readonly last4: string;
 }
 
 /** The number of trailing key characters a hint keeps. */

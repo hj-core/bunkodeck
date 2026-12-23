@@ -3,15 +3,15 @@ import type { SiteId } from './site';
 
 /** A run of plain text in a paragraph. */
 export interface TextPart {
-  kind: 'text';
-  text: string;
+  readonly kind: 'text';
+  readonly text: string;
 }
 
 /** A ruby base with its reading. */
 export interface RubyPart {
-  kind: 'ruby';
-  base: string;
-  reading: string;
+  readonly kind: 'ruby';
+  readonly base: string;
+  readonly reading: string;
 }
 
 /** One piece of a paragraph: plain text, or a base with its ruby reading. */
@@ -23,29 +23,29 @@ export interface Paragraph {
    * The episode ID, a separator and the 0-based document index. A divider is an
    * ordinary paragraph and keeps its ID.
    */
-  id: string;
+  readonly id: string;
   /** The Japanese source, kept as parts so a ruby pair survives to prompt assembly. */
-  parts: ParagraphPart[];
+  readonly parts: ParagraphPart[];
 }
 
 /** The identity of an episode from its URL: its site, work and episode IDs. */
 export interface EpisodeUrl {
   /** The site the episode was read from. */
-  site: SiteId;
-  workId: string;
-  episodeId: string;
+  readonly site: SiteId;
+  readonly workId: string;
+  readonly episodeId: string;
 }
 
 /** An episode read from a supported page. */
 export interface Episode extends EpisodeUrl {
-  title: string;
-  paragraphs: Paragraph[];
+  readonly title: string;
+  readonly paragraphs: Paragraph[];
 }
 
 /** One translated paragraph. */
 export interface TranslatedParagraph {
-  id: string;
-  text: string;
+  readonly id: string;
+  readonly text: string;
 }
 
 /** The schema version of the episode records: the translation and the checkpoint. */
@@ -56,18 +56,18 @@ export type EpisodeRecordVersion = typeof EPISODE_RECORD_VERSION;
 
 /** A completed translation of one episode. */
 export interface StoredTranslation {
-  version: EpisodeRecordVersion;
+  readonly version: EpisodeRecordVersion;
   /** The site of the episode, which with its work and episode ID identifies the record. */
-  site: SiteId;
-  workId: string;
-  episodeId: string;
+  readonly site: SiteId;
+  readonly workId: string;
+  readonly episodeId: string;
   /** The provider and model that produced the translation. */
-  translatedBy: ModelChoice;
-  paragraphs: TranslatedParagraph[];
+  readonly translatedBy: ModelChoice;
+  readonly paragraphs: TranslatedParagraph[];
   /** The fingerprint of the source this translation was made from, or null when unknown. */
-  sourceFingerprint: string | null;
+  readonly sourceFingerprint: string | null;
   /** Epoch milliseconds. */
-  updatedAtMs: number;
+  readonly updatedAtMs: number;
 }
 
 /**
@@ -90,10 +90,10 @@ export type EpisodeRecordKind = 'translation' | 'checkpoint';
 
 /** The fields that identify one stored record of an episode. */
 export interface EpisodeRecordKeyInput {
-  kind: EpisodeRecordKind;
-  site: SiteId;
-  workId: string;
-  episodeId: string;
+  readonly kind: EpisodeRecordKind;
+  readonly site: SiteId;
+  readonly workId: string;
+  readonly episodeId: string;
 }
 
 /** Derives the storage key of an episode record. */
@@ -144,7 +144,7 @@ export type TranslationErrorCode = (typeof TRANSLATION_ERROR_CODES)[number];
 /** The options of a TranslationError: the cause and the provider's retry delay. */
 export interface TranslationErrorOptions extends ErrorOptions {
   /** The delay the provider asked for, in milliseconds. */
-  retryAfterMs?: number;
+  readonly retryAfterMs?: number;
 }
 
 /** A translation failure with a stable code. */

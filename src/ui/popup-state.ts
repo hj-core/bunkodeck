@@ -4,7 +4,8 @@ import { copy, fill } from './copy';
 import { failureMessage } from './storage-section';
 
 /** What the popup shows for the active tab. */
-export type PopupState = { kind: 'unsupported' } | { kind: 'episode'; session: SessionState };
+export type PopupState =
+  { readonly kind: 'unsupported' } | { readonly kind: 'episode'; readonly session: SessionState };
 
 /** The copy of each failure code. */
 const ERROR_COPY: Record<TranslationErrorCode, string> = {
@@ -81,9 +82,9 @@ export function canExport(session: SessionState): boolean {
 
 /** What the popup does with an export reply. */
 export type ExportOutcome =
-  | { kind: 'download'; name: string; text: string }
-  | { kind: 'reread' }
-  | { kind: 'error'; message: string };
+  | { readonly kind: 'download'; readonly name: string; readonly text: string }
+  | { readonly kind: 'reread' }
+  | { readonly kind: 'error'; readonly message: string };
 
 /** Maps an export reply to the popup's action: download, refresh, or show the failure. */
 export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {

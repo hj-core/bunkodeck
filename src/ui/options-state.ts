@@ -24,9 +24,9 @@ export async function runReporting(
 
 /** What a settings read yields: the stored settings, a corrupt record, or another failure. */
 export type SettingsOutcome =
-  | { kind: 'stored'; settings: Settings }
-  | { kind: 'corrupt' }
-  | { kind: 'failed'; message: string };
+  | { readonly kind: 'stored'; readonly settings: Settings }
+  | { readonly kind: 'corrupt' }
+  | { readonly kind: 'failed'; readonly message: string };
 
 /**
  * Reads a settings reply into its outcome (TR-44): a corrupt record falls back
@@ -66,8 +66,8 @@ export function maskedKeyHint(hint: KeyHint | undefined): string {
 
 /** One provider's models in the model dropdown. */
 export interface ModelGroup {
-  provider: ProviderId;
-  models: string[];
+  readonly provider: ProviderId;
+  readonly models: string[];
 }
 
 /** A model option's value: the provider and the model joined by a slash. */

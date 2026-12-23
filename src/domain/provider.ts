@@ -13,8 +13,8 @@ export function isProviderId(value: string): value is ProviderId {
 
 /** One provider's selected model. */
 export interface ModelChoice {
-  provider: ProviderId;
-  model: string;
+  readonly provider: ProviderId;
+  readonly model: string;
 }
 
 /** Whether 2 model choices name the same provider and model. */
@@ -24,20 +24,20 @@ export function matchesModelChoice(left: ModelChoice, right: ModelChoice): boole
 
 /** One message of a provider conversation. */
 export interface ProviderMessage {
-  role: 'user' | 'assistant';
-  content: string;
+  readonly role: 'user' | 'assistant';
+  readonly content: string;
 }
 
 /** One provider request: the model, the conversation and an optional abort signal. */
 export interface ProviderRequest {
-  model: string;
-  messages: ProviderMessage[];
-  signal?: AbortSignal;
+  readonly model: string;
+  readonly messages: ProviderMessage[];
+  readonly signal?: AbortSignal;
 }
 
 /** A provider reply carrying one entry per translated paragraph. */
 export interface ProviderReply {
-  translations: TranslatedParagraph[];
+  readonly translations: TranslatedParagraph[];
 }
 
 /**

@@ -4,8 +4,8 @@ import { copy, fill } from './copy';
 /** One choice of the storage range select. */
 export interface RangeOption {
   /** The cutoff in epoch milliseconds, or undefined for everything. */
-  cutoffMs?: number;
-  label: string;
+  readonly cutoffMs?: number;
+  readonly label: string;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
