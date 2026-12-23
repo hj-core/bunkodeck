@@ -6,6 +6,7 @@
   import {
     type SessionReply,
     type SessionRequest,
+    type SessionState,
     SessionReplySchema,
     type WorkerReply,
     WorkerReplySchema,
@@ -115,30 +116,26 @@
   async function chooseProvider(event: Event): Promise<void> {
     const value = (event.currentTarget as HTMLSelectElement).value;
     const provider = value === '' ? null : (value as ProviderId);
+    if (provider === null) {
+      // 未選擇 is a display, not an action: restore the tab's provider at once.
+      (event.currentTarget as HTMLSelectElement).value = currentProvider ?? '';
+      selectedProvider = currentProvider;
+      await syncModels(currentProvider);
+      return;
+    }
     selectedProvider = provider;
     modelsProvider = null;
     models = [];
-    if (provider === null) {
-      return;
-    }
     await syncModels(provider);
     if (selectedProvider !== provider) {
       return;
     }
     const first = models[0];
     if (first === undefined) {
-      const fallback = currentProvider;
-      selectedProvider = fallback;
-      if (fallback !== null && fallback !== modelsProvider) {
-        const list = await readModels(fallback).catch(() => {
-          requestError = copy.translationFailed;
-          return [];
-        });
-        if (selectedProvider === fallback && list.length > 0) {
-          models = list;
-          modelsProvider = fallback;
-        }
-      }
+      // No models: restore the tab's provider and say so instead of snapping back silently.
+      requestError = copy.translationFailed;
+      selectedProvider = currentProvider;
+      await syncModels(currentProvider);
       return;
     }
     await applyAction({ type: 'setModel', model: { provider, model: first } });
@@ -216,6 +213,17 @@
   let tabSupported = $state(false);
   let notEpisode = $state(false);
 
+  /** The episode session of a popup state, or null. */
+  function sessionOf(state: PopupState): SessionState | null {
+    return state.kind === 'episode' ? state.session : null;
+  }
+
+  /** The episode session, or null when the popup is not on an episode. */
+  let session = $derived(sessionOf(popup));
+
+  /** Whether the unsupported state is really an unresponsive episode page (C-12, not C-15). */
+  let unreachableError = $derived(tabSupported && !notEpisode);
+
   /** Exports the stored translation and downloads it, or reports why it cannot. */
   async function exportEpisode(format: 'html' | 'markdown'): Promise<void> {
     exportError = null;
@@ -268,10 +276,11 @@
   {#if !loaded}
     <p class="muted" aria-hidden="true">…</p>
   {:else if popup.kind === 'unsupported'}
-    <p role="status">{unreachableText(tabSupported, notEpisode)}</p>
+    <p class={unreachableError ? 'error' : undefined} role={unreachableError ? 'alert' : 'status'}>
+      {unreachableText(tabSupported, notEpisode)}
+    </p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
-  {:else}
-    {@const session = popup.session}
+  {:else if session !== null}
     <p role="status">{progressText(session)}</p>
     {#if runStorageHint(session) !== null}
       <p class="error" role="alert">{runStorageHint(session)}</p>
@@ -297,7 +306,9 @@
       <button onclick={() => applyAction({ type: session.running ? 'stopRun' : 'startRun' })}>
         {startLabel(session.running)}
       </button>
-      <button onclick={() => applyAction({ type: 'refreshRun' })}>{copy.refresh}</button>
+      <button disabled={session.running} onclick={() => applyAction({ type: 'refreshRun' })}>
+        {copy.refresh}
+      </button>
     </div>
     <div class="row" role="group" aria-label={copy.viewMode}>
       {#each VIEW_OPTIONS as [view, label]}
@@ -375,11 +386,24 @@
   main {
     display: grid;
     gap: var(--bd-space-sm);
+    max-width: 24rem;
     min-width: 20rem;
     padding: var(--bd-space-lg);
   }
 
+  label {
+    align-items: center;
+    display: flex;
+    gap: var(--bd-space-sm);
+  }
+
+  label select {
+    flex: 1;
+    min-width: 0;
+  }
+
   .row {
+    align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
   }

@@ -31,15 +31,15 @@ export function startLabel(running: boolean): string {
   return running ? copy.stop : copy.translate;
 }
 
-/** The one hint the popup shows, in priority order: error, stale, key prompt. */
+/** The one hint the popup shows, in priority order: error, key prompt, stale. */
 export function hintOf(session: SessionState): string | null {
   if (session.error !== null) {
     return errorCopy(session.error);
   }
-  if (session.storedTranslationIsStale && !session.running) {
-    return copy.sourceChanged;
+  if (!session.keyPresent) {
+    return copy.keyPrompt;
   }
-  return session.keyPresent ? null : copy.keyPrompt;
+  return session.storedTranslationIsStale && !session.running ? copy.sourceChanged : null;
 }
 
 /**

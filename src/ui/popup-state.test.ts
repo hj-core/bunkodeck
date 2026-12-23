@@ -47,12 +47,16 @@ test('TestStartLabel_Idle_Running_ReadsLabel', () => {
   expect(startLabel(true)).toBe('停止翻譯');
 });
 
-// TR-45: the hint is the error, then the stale hint, then the key prompt.
+// TR-45: the hint is the error, then the key prompt, then the stale hint.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
   expect(hintOf({ ...idle, storedTranslationIsStale: true, running: true })).toBeNull();
+  // The key prompt is actionable, so it is not masked by the stale hint.
+  expect(hintOf({ ...idle, storedTranslationIsStale: true, keyPresent: false })).toBe(
+    '請先設定 API 金鑰。',
+  );
   expect(hintOf({ ...idle, storedTranslationIsStale: true, error: 'provider' })).toBe(
     '翻譯失敗，請稍後再試。',
   );

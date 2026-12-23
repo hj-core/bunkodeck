@@ -85,6 +85,10 @@ test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionCon
   await expect(group).toBeVisible();
   await expect(group.getByRole('button')).toHaveCount(3);
   await expect(popup.getByText(/翻譯進度/)).toHaveAttribute('role', 'status');
+  // The body is capped, its labels are flex rows and its rows are centred.
+  await expect(popup.locator('main')).toHaveCSS('max-width', '384px');
+  await expect(popup.locator('label').first()).toHaveCSS('display', 'flex');
+  await expect(popup.locator('.row').first()).toHaveCSS('align-items', 'center');
 });
 
 // FR-SITE-01, TR-31: another page shows C-15.
@@ -99,7 +103,7 @@ test('TestPopup_UnsupportedPage_Opened_ShowsC15', async ({ extensionContext }) =
   await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
 });
 
-// FR-SITE-01, TR-31: a supported page whose content script does not answer shows C-12.
+// FR-SITE-01, TR-31: a supported page whose content script does not answer shows C-12 as an alert.
 test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionContext }) => {
   const page = await openPage(
     extensionContext,
@@ -108,7 +112,8 @@ test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionC
   );
   const popup = await openPopup(extensionContext, { target: page });
 
-  await expect(popup.getByRole('status')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(popup.getByRole('alert')).toHaveClass(/error/);
 });
 
 // FR-SITE-01, TR-06, TR-31: a matched work TOC page shows C-15, not C-12.
@@ -145,6 +150,57 @@ test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
   // Chromium opens the options entry either as options.html or as the extensions page's options view.
   await expect(options).toHaveURL(/(options\.html|options=)/);
   expect(await providerCalls(extensionContext)).toHaveLength(0);
+});
+
+// M-10, FR-KEY-05: 未選擇 restores the tab's provider at once.
+test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+
+  await provider.selectOption('');
+  await expect(provider).toHaveValue('opencode-go');
+});
+
+// M-10, FR-KEY-05: a provider with no models restores the tab's provider and reports C-12.
+test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], models: [] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+
+  await provider.selectOption('gemini');
+  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(provider).toHaveValue('opencode-go');
+});
+
+// m-22, TR-31: 重新翻譯 is disabled while a run is in flight.
+test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 5000 });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  const popup = await openPopup(extensionContext, { target: page });
+  const refresh = popup.getByRole('button', { name: '重新翻譯' });
+  await expect(refresh).toBeDisabled();
+
+  await popup.getByRole('button', { name: '停止翻譯' }).click();
+  await expect(refresh).toBeEnabled();
 });
 
 // FR-UI-01, FR-UI-02, TR-31: a failed popup action reports C-12 in an alert.
