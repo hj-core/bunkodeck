@@ -62,7 +62,7 @@ const cases: FileCase[] = [
     expected: {
       kind: 'repair',
       catalog: withCatalog({ name: '' }),
-      issues: ['name: too_small'],
+      issues: ['name: blank'],
     },
   },
   {
@@ -71,7 +71,7 @@ const cases: FileCase[] = [
     expected: {
       kind: 'repair',
       catalog: withCatalog({ name: '', updatedAtMs: now }),
-      issues: ['name: too_small'],
+      issues: ['name: blank'],
     },
   },
   {
@@ -80,7 +80,52 @@ const cases: FileCase[] = [
     expected: {
       kind: 'repair',
       catalog: withCatalog({ terms: [['a', '']] }),
-      issues: ['terms.0.1: too_small'],
+      issues: ['terms.0.1: blank'],
+    },
+  },
+  {
+    name: 'WhitespaceName',
+    text: JSON.stringify({ ...file, name: '   ' }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ name: '   ' }),
+      issues: ['name: blank'],
+    },
+  },
+  {
+    name: 'WhitespaceTermValue',
+    text: JSON.stringify({ ...file, terms: [['   ', 'b']] }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ terms: [['   ', 'b']] }),
+      issues: ['terms.0.0: blank'],
+    },
+  },
+  {
+    name: 'WhitespaceTermTarget',
+    text: JSON.stringify({ ...file, terms: [['a', '   ']] }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ terms: [['a', '   ']] }),
+      issues: ['terms.0.1: blank'],
+    },
+  },
+  {
+    name: 'WhitespaceStyle',
+    text: JSON.stringify({ ...file, style: '   ' }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ style: '   ' }),
+      issues: ['style: blank'],
+    },
+  },
+  {
+    name: 'WhitespaceNotes',
+    text: JSON.stringify({ ...file, notes: '   ' }),
+    expected: {
+      kind: 'repair',
+      catalog: withCatalog({ notes: '   ' }),
+      issues: ['notes: blank'],
     },
   },
   {

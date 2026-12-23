@@ -12,10 +12,21 @@ export function isRecordKeyPart(value: string): boolean {
   return RECORD_KEY_PART_PATTERN.test(value);
 }
 
-/** One issue as its path and code, never a message or a value (TR-44). */
+/** The issue `params` key that names a detail code, such as `blank` (TR-44). */
+export const ISSUE_CODE_PARAM = 'code';
+
+/** One issue as its path, code and structured params, never a message or a value (TR-44). */
 export interface IssueDetail {
   path: readonly PropertyKey[];
   code: string;
+  /** The structured marker of a custom issue, which may name its code. */
+  params?: Record<string, unknown>;
+}
+
+/** One issue's code: the code its params names for a custom issue, otherwise its Zod code (TR-44). */
+export function issueCode({ code, params }: IssueDetail): string {
+  const named = params?.[ISSUE_CODE_PARAM];
+  return code === 'custom' && typeof named === 'string' ? named : code;
 }
 
 /** Formats one issue as its path and code, with `root` for an empty path (TR-44). */

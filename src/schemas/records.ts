@@ -10,7 +10,8 @@ import {
   VIEW_MODES,
 } from '@/domain/settings';
 import { SITE_IDS } from '@/domain/site';
-import { RECORD_KEY_PART_PATTERN } from '@/domain/storage';
+import { ISSUE_CODE_PARAM, RECORD_KEY_PART_PATTERN } from '@/domain/storage';
+import { isBlankText } from '@/domain/text';
 import {
   type Checkpoint,
   EPISODE_RECORD_VERSION,
@@ -48,8 +49,25 @@ export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({
   model: z.string().min(1),
 });
 
+/**
+ * A text that is not blank after trimming, the rule `isCatalogValid` applies.
+ * The issue keeps Zod's `custom` code and names `blank` in its params (TR-44).
+ */
+export const NonBlankTextSchema = z.string().superRefine((text, ctx) => {
+  if (isBlankText(text)) {
+    ctx.addIssue({
+      code: 'custom',
+      params: { [ISSUE_CODE_PARAM]: 'blank' },
+      message: 'text must not be blank',
+    });
+  }
+});
+
 /** Validates a term pair as its source and target. */
-export const TermPairSchema: z.ZodType<TermPair> = z.tuple([z.string().min(1), z.string().min(1)]);
+export const TermPairSchema: z.ZodType<TermPair> = z.tuple([
+  NonBlankTextSchema,
+  NonBlankTextSchema,
+]);
 
 /** Validates the record stored under the `settings` key. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
@@ -64,10 +82,10 @@ export const CatalogRecordSchema = z.object({
   version: CatalogVersionSchema,
   site: SiteSchema,
   workId: IdentifierSchema,
-  name: z.string().min(1),
-  style: z.string().min(1).nullable(),
+  name: NonBlankTextSchema,
+  style: NonBlankTextSchema.nullable(),
   terms: z.array(TermPairSchema),
-  notes: z.string().min(1).nullable(),
+  notes: NonBlankTextSchema.nullable(),
   updatedAtMs: TimestampSchema,
 });
 

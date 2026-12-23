@@ -1,10 +1,12 @@
 import type { ZodError, ZodType } from 'zod';
-import { issueText, StorageError } from '@/domain/storage';
+import { issueCode, issueText, StorageError } from '@/domain/storage';
 import type { StorageArea } from './area';
 
 /** The issue paths and codes of a failed parse, joined; it drops every received value. */
 export function issueDetail(error: ZodError, root = ''): string {
-  return error.issues.map((issue) => issueText(issue, root)).join('; ');
+  return error.issues
+    .map((issue) => issueText({ path: issue.path, code: issueCode(issue) }, root))
+    .join('; ');
 }
 
 /** Parses a stored value, or throws a corrupt StorageError naming its record. */

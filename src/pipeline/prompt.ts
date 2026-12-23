@@ -1,5 +1,6 @@
 import type { Catalog } from '@/domain/catalog';
 import type { ProviderReply, ProviderRequest } from '@/domain/provider';
+import { isBlankText } from '@/domain/text';
 import type { Paragraph } from '@/domain/translation';
 import { renderParagraph } from './paragraph';
 
@@ -11,7 +12,7 @@ import { renderParagraph } from './paragraph';
  */
 export function serializeCatalog(catalog: Catalog): string {
   const sections: string[] = [];
-  if (catalog.style !== null) {
+  if (catalog.style !== null && !isBlankText(catalog.style)) {
     sections.push(['### Style', catalog.style].join('\n'));
   }
   if (catalog.terms.length > 0) {
@@ -19,7 +20,7 @@ export function serializeCatalog(catalog: Catalog): string {
       ['### Terms', ...catalog.terms.map((term) => `${term[0]} → ${term[1]}`)].join('\n'),
     );
   }
-  if (catalog.notes !== null) {
+  if (catalog.notes !== null && !isBlankText(catalog.notes)) {
     sections.push(['### Notes', catalog.notes].join('\n'));
   }
   if (sections.length === 0) {

@@ -299,7 +299,7 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
     ),
   ).resolves.toEqual({
     type: 'salvagedCatalog',
-    repair: { catalog: damaged, issues: ['name: too_small'] },
+    repair: { catalog: damaged, issues: ['name: blank'] },
   });
 });
 

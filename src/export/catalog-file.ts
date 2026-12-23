@@ -6,11 +6,25 @@ import {
   type TermPair,
 } from '@/domain/catalog';
 import { SITE_IDS, type SiteId } from '@/domain/site';
-import { issueText, RECORD_KEY_PART_PATTERN } from '@/domain/storage';
-import { isContainer, textOf } from '@/domain/text';
+import { ISSUE_CODE_PARAM, issueCode, issueText, RECORD_KEY_PART_PATTERN } from '@/domain/storage';
+import { isBlankText, isContainer, textOf } from '@/domain/text';
 
 /** A file time: a non-negative integer, or nothing when it is absent or invalid. */
 const FileTimeSchema = z.number().int().nonnegative().optional().catch(undefined);
+
+/**
+ * A text that is not blank after trimming, the catalog rule. The issue keeps
+ * Zod's `custom` code and names `blank` in its params (TR-44).
+ */
+const FileTextSchema = z.string().superRefine((text, ctx) => {
+  if (isBlankText(text)) {
+    ctx.addIssue({
+      code: 'custom',
+      params: { [ISSUE_CODE_PARAM]: 'blank' },
+      message: 'text must not be blank',
+    });
+  }
+});
 
 /**
  * The catalog file of TR-51: the stored record's fields, its time included.
@@ -20,10 +34,10 @@ const CatalogFileSchema = z.object({
   version: z.literal(CATALOG_RECORD_VERSION),
   site: z.enum(SITE_IDS),
   workId: z.string().min(1).regex(RECORD_KEY_PART_PATTERN),
-  name: z.string().min(1),
-  style: z.string().min(1).nullable(),
-  terms: z.array(z.tuple([z.string().min(1), z.string().min(1)])),
-  notes: z.string().min(1).nullable(),
+  name: FileTextSchema,
+  style: FileTextSchema.nullable(),
+  terms: z.array(z.tuple([FileTextSchema, FileTextSchema])),
+  notes: FileTextSchema.nullable(),
   updatedAtMs: FileTimeSchema,
 });
 
@@ -126,7 +140,9 @@ export function parseCatalogFile(text: string, now: number): CatalogFileRead {
       catalog: { ...parsed.data, updatedAtMs: parsed.data.updatedAtMs ?? now },
     };
   }
-  const issues = parsed.error.issues.map((issue) => issueText(issue, 'file'));
+  const issues = parsed.error.issues.map((issue) =>
+    issueText({ path: issue.path, code: issueCode(issue) }, 'file'),
+  );
   if (parsed.error.issues.some((issue) => isFatal(raw, issue))) {
     return { kind: 'unreadable', detail: issues.join('; ') };
   }

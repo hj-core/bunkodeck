@@ -67,6 +67,12 @@ const catalogCases: Array<[string, Partial<Catalog>, string]> = [
     { terms: [['魔法', '魔術']] },
     ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
   ],
+  ['BlankStyleAndNotes', { style: '   ', notes: ' \n ' }, ''],
+  [
+    'BlankStyleAndNotesWithTerms',
+    { style: '   ', notes: ' \n ', terms: [['魔法', '魔術']] },
+    ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
+  ],
   ['EmptyCatalog', {}, ''],
 ];
 

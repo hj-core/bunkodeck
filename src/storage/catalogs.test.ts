@@ -178,7 +178,7 @@ test('TestCatalogStoreReadForRepair_EmptyName_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, name: '' } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.name).toBe('');
-  expect(repair?.issues).toEqual(['name: too_small']);
+  expect(repair?.issues).toEqual(['name: blank']);
 });
 
 // TR-46: an empty note is kept and marked, not refused.
@@ -186,8 +186,32 @@ test('TestCatalogStoreReadForRepair_EmptyNote_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: '' } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
   expect(repair?.catalog.notes).toBe('');
-  expect(repair?.issues).toEqual(['notes: too_small']);
+  expect(repair?.issues).toEqual(['notes: blank']);
 });
+
+const whitespaceRepairs: Array<[string, Partial<Catalog>, string[]]> = [
+  ['Name', { name: '   ' }, ['name: blank']],
+  ['Style', { style: '   ' }, ['style: blank']],
+  ['Notes', { notes: '   ' }, ['notes: blank']],
+  ['TermSource', { terms: [['   ', 'b']] }, ['terms.0.0: blank']],
+  ['TermTarget', { terms: [['a', '   ']] }, ['terms.0.1: blank']],
+];
+
+// TR-46: every whitespace-only text slot is corrupt to read and kept with a mark by repair.
+test.each(whitespaceRepairs)(
+  'TestCatalogStoreReadForRepair_%sWhitespace_Read_Marked',
+  async (_case, fields, issues) => {
+    const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, ...fields } });
+    const store = createCatalogStore(area);
+    await expect(store.read('kakuyomu', '101')).rejects.toMatchObject({
+      code: 'corrupt',
+      failure: { detail: issues.join('; ') },
+    });
+    const repair = await store.readForRepair('kakuyomu', '101');
+    expect(repair?.catalog).toMatchObject(fields);
+    expect(repair?.issues).toEqual(issues);
+  },
+);
 
 // TR-46: a null note stays null while another field is repaired.
 test('TestCatalogStoreReadForRepair_NullNote_Read_Kept', async () => {

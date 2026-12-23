@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   CATALOG_RECORD_PREFIX,
   CATALOG_RECORD_VERSION,
@@ -8,14 +7,11 @@ import {
   type TermPair,
 } from '@/domain/catalog';
 import type { SiteId } from '@/domain/site';
-import { isRecordKeyPart, issueText, StorageError } from '@/domain/storage';
+import { isRecordKeyPart, issueCode, issueText, StorageError } from '@/domain/storage';
 import { isContainer, textOf } from '@/domain/text';
-import { CatalogSchema } from '@/schemas/records';
+import { CatalogSchema, NonBlankTextSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
-
-/** A non-empty text value, for the per-leaf repair checks. */
-const TextSchema = z.string().min(1);
 
 /**
  * Repairs one text slot: coerces its value to text and records its issue. A
@@ -25,11 +21,12 @@ function repairText(value: unknown, path: string, issues: string[]): string | nu
   if (isContainer(value)) {
     return null;
   }
-  const parsed = TextSchema.safeParse(value);
+  const parsed = NonBlankTextSchema.safeParse(value);
   if (parsed.success) {
     return parsed.data;
   }
-  const code = parsed.error.issues[0]?.code ?? 'invalid_type';
+  const issue = parsed.error.issues[0];
+  const code = issue === undefined ? 'invalid_type' : issueCode(issue);
   issues.push(issueText({ path: path.split('.'), code }));
   return textOf(value);
 }
