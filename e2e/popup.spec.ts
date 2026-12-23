@@ -7,10 +7,13 @@ import {
   openEpisode,
   openPopup,
   providerCalls,
+  readStorage,
+  releaseProviderGate,
   releaseTabMessages,
   seedStorage,
   sendToTab,
   tabIdOf,
+  waitForProviderCalls,
 } from './harness';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
@@ -303,4 +306,67 @@ test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionCon
   await page.close();
   await popup.getByRole('button', { name: '匯出 HTML' }).click();
   await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+});
+
+// FR-TRANS-04, TR-08, TR-31: the popup's Translate starts the run, the popup polls its
+// progress, and Stop ends it with the shown paragraphs kept.
+test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map((index) => `段落${index}：${'あ'.repeat(495)}`)),
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const status = popup.getByRole('status');
+
+  await popup.getByRole('button', { name: '翻譯此章節' }).click();
+  await expect(status).toHaveText('翻譯進度 0/5');
+  await waitForProviderCalls(extensionContext, 1);
+
+  await releaseProviderGate(extensionContext);
+  await expect(status).toHaveText('翻譯進度 3/5');
+
+  await popup.getByRole('button', { name: '停止翻譯' }).click();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
+  await expect(status).toHaveText('翻譯進度 3/5');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+});
+
+// FR-KEY-05, TR-21: a provider chosen in the popup applies to the next run of the tab,
+// and the stored default is unchanged.
+test('TestPopupModel_ProviderChosen_Run_UsesItAndKeepsDefault', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: ['mock-model', 'second-model'],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+  await provider.selectOption('gemini');
+  await expect(provider).toHaveValue('gemini');
+  const model = popup.getByLabel('模型');
+  await model.selectOption('second-model');
+  await expect(model).toHaveValue('second-model');
+
+  await popup.getByRole('button', { name: '翻譯此章節' }).click();
+  await expect(page.locator('.bunkodeck-translation').first()).toBeVisible();
+  const posts = (await providerCalls(extensionContext)).filter((call) => call.method === 'POST');
+  expect(posts.length).toBeGreaterThan(0);
+  expect(posts.every((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+  expect(posts.some((call) => call.url.includes('models/second-model'))).toBe(true);
+  const { settings: stored } = (await readStorage(extensionContext)) as {
+    settings: { activeModel: unknown };
+  };
+  expect(stored.activeModel).toEqual({ provider: 'opencode-go', model: 'mock-model' });
 });

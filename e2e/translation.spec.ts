@@ -128,6 +128,33 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
 });
 
+// FR-TRANS-01, FR-CACHE-01, FR-SITE-01: a serialized Narou episode translates and stores
+// its record under the work and episode IDs.
+test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
+  extensionContext,
+}) => {
+  const episodeUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode-go': apiKey,
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openEpisode(extensionContext, {
+    url: episodeUrl,
+    fixture: fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url)),
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const tabId = await tabIdOf(extensionContext, episodeUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.running)
+    .toBe(false);
+  const stored = await readStorage(extensionContext);
+  expect(stored['translation:narou:n1234ab:1']).toBeDefined();
+});
+
 // FR-TRANS-04, TR-07, TR-08, TR-26, TR-45: Stop ends the run and keeps the shown paragraphs.
 test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);

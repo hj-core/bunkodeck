@@ -170,7 +170,7 @@ export async function installProviderMock(
     const lastUserText = (url: string, body: Record<string, unknown>): string => {
       const items = url.includes('/openai/v1/responses')
         ? body.input
-        : url.includes('/google/v1beta/')
+        : url.includes('/google/v1beta/') || url.includes('generativelanguage.googleapis.com')
           ? body.contents
           : body.messages;
       const last = (Array.isArray(items) ? [...items] : [])
@@ -190,6 +190,14 @@ export async function installProviderMock(
       translations: Array<{ id: string; text: string }>,
     ): unknown => {
       const content = JSON.stringify({ translations });
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return {
+          candidates: [
+            { content: { parts: [{ text: content }], role: 'model' }, finishReason: 'STOP' },
+          ],
+          usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+        };
+      }
       if (url.includes('/openai/v1/responses')) {
         return {
           id: 'resp_mock',
@@ -234,6 +242,12 @@ export async function installProviderMock(
 
     /** The refusal envelope of the family the URL names. */
     const refusalEnvelope = (url: string): unknown => {
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return {
+          candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }],
+          promptFeedback: { blockReason: 'SAFETY' },
+        };
+      }
       if (url.includes('/openai/v1/responses')) {
         return {
           id: 'resp_mock',
@@ -289,6 +303,17 @@ export async function installProviderMock(
           data: (config.models ?? ['mock-model']).map((model) =>
             typeof model === 'string' ? { id: model } : model,
           ),
+        });
+      }
+      if (new URL(url).pathname.endsWith('/models')) {
+        if ((config.modelsFailFor ?? []).some((part) => url.includes(part))) {
+          return json({}, 500);
+        }
+        return json({
+          models: (config.models ?? ['mock-model']).map((model) => ({
+            name: `models/${typeof model === 'string' ? model : model.id}`,
+            supportedGenerationMethods: ['generateContent'],
+          })),
         });
       }
       const reply = nextReply();
