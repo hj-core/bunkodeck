@@ -102,17 +102,17 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
 });
 
 // FR-ERR-02, TR-18, TR-20: a refused batch is marked paragraph by paragraph,
-// the run continues, and the popup summarises the refusal.
-test('TestTranslateBatch_FirstBatchRefused_Continued_MarkedAndSummarized', async ({
+// the run stops, and the popup summarises the refusal.
+test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
 }) => {
   const { page, tabId } = await startEpisode(extensionContext, {
     html: longEpisodeHtml,
-    replies: [{ kind: 'refuse' }, { kind: 'translate' }],
+    replies: [{ kind: 'refuse' }],
   });
 
   await expect(page.locator('.bunkodeck-refused')).toHaveCount(3);
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   await settled(extensionContext, tabId);
   const popup = await openPopup(extensionContext, { target: page });
   await expect(popup.getByText('此段無法翻譯。')).toBeVisible();

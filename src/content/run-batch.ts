@@ -60,13 +60,16 @@ async function sendBatch(
   }
 }
 
-/** The outcome of one batch, follow-up included. */
-export type BatchOutcome =
-  | { kind: 'ok'; translations: TranslatedParagraph[] }
+/** A batch that did not complete, with the translations it did produce. */
+export type BatchFailure =
+  | { kind: 'incomplete'; translations: TranslatedParagraph[]; missingIds: string[] }
   | { kind: 'refused' }
   | { kind: 'error'; code: TranslationErrorCode }
   | { kind: 'storage'; failure: StorageFailure }
   | { kind: 'cancelled' };
+
+/** The outcome of one batch, follow-up included. */
+export type BatchOutcome = { kind: 'complete'; translations: TranslatedParagraph[] } | BatchFailure;
 
 /** The rounds of one batch: the first request and one follow-up (TR-17). */
 const BATCH_ROUNDS = 2;
@@ -121,29 +124,35 @@ export async function translateBatchWithFollowUp(
       validated.missingIds,
     ).messages;
   }
-  return {
-    kind: 'ok',
-    translations: batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []),
-  };
+  const translations = batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []);
+  const missingIds = batch
+    .filter((paragraph) => !accepted.has(paragraph.id))
+    .map((paragraph) => paragraph.id);
+  return missingIds.length === 0
+    ? { kind: 'complete', translations }
+    : { kind: 'incomplete', translations, missingIds };
 }
 
 /** What one batch reports back to the run. */
-export type BatchControl = 'continue' | 'stop';
+export type BatchControl = 'complete' | 'stop';
 
 /** Reports a failed batch outcome and returns its control. */
 export function reportFailure(
-  outcome: Exclude<BatchOutcome, { kind: 'ok' }>,
+  outcome: BatchFailure,
   batch: Paragraph[],
   view: BatchView,
 ): BatchControl {
   switch (outcome.kind) {
     case 'cancelled':
       return 'stop';
+    case 'incomplete':
+      view.showError('provider');
+      return 'stop';
     case 'refused':
       for (const paragraph of batch) {
         view.showRefused(paragraph.id);
       }
-      return 'continue';
+      return 'stop';
     case 'error':
       view.showError(outcome.code);
       return 'stop';

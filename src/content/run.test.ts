@@ -223,18 +223,21 @@ test('TestRunEpisode_SecondRun_Started_UsesDistinctRequestID', async () => {
   expect(ids).toEqual(['run-a:0', 'run-b:0']);
 });
 
-// FR-ERR-02: a refused batch is marked and the next batch still runs.
-test('TestRunEpisode_RefusedBatch_Marked_NextBatchRuns', async () => {
+// FR-ERR-02: a refused batch is marked and the run stops.
+test('TestRunEpisode_RefusedBatch_Marked_Stopped', async () => {
   const harness = createHarness();
-  harness.replies.push(
-    { type: 'batchError', requestId: 'run1:0', code: 'refused', message: 'refused' },
-    batchReply('run1:1', ['202:20']),
-  );
+  harness.replies.push({
+    type: 'batchError',
+    requestId: 'run1:0',
+    code: 'refused',
+    message: 'refused',
+  });
   await runEpisode(longEpisode, harness.runDeps);
   expect(harness.view.refusedIds).toEqual(
     longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
   );
-  expect(harness.view.shown).toEqual(['202:20']);
+  expect(harness.view.shown).toEqual([]);
+  expect(harness.requests).toHaveLength(1);
 });
 
 // TR-08: a checkpoint is written after each batch.
@@ -303,6 +306,106 @@ test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('一段落目。');
   expect(prompt).not.toContain('[202:0]');
+});
+
+// TR-26: a checkpoint with a hole resumes only its prefix, and the rest stays the suffix.
+test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
+  const harness = createHarness();
+  const four: Episode = {
+    ...episode,
+    paragraphs: Array.from({ length: 4 }, (_, index) => ({
+      id: `202:${index}`,
+      parts: [{ kind: 'text' as const, text: `段落${index}。` }],
+    })),
+  };
+  await harness.runDeps.episodes.writeCheckpoint({
+    ...storedTranslation(['202:0', '202:2'], sourceFingerprint(four)),
+    paragraphs: [
+      { id: '202:0', text: '訳-202:0' },
+      { id: '202:2', text: '訳-202:2' },
+    ],
+  });
+  harness.replies.push(batchReply('run1:0', ['202:1', '202:2', '202:3']));
+  await runEpisode(four, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1', '202:2', '202:3']);
+  const prompt = promptOf(harness.requests[0]);
+  expect(prompt).toContain('[202:1]');
+  expect(prompt).toContain('[202:2]');
+  expect(prompt).toContain('[202:3]');
+  expect(prompt).toContain('段落0。');
+  expect(prompt).not.toContain('[202:0]');
+});
+
+// TR-26: a checkpoint never holds a hole, so a refused prefix stores nothing.
+test('TestRunEpisode_RefusedFirstBatch_Checkpoint_HoldsNoHole', async () => {
+  const harness = createHarness();
+  harness.replies.push(
+    { type: 'batchError', requestId: 'run1:0', code: 'refused', message: 'refused' },
+    batchReply('run1:1', ['202:20']),
+  );
+  await runEpisode(longEpisode, harness.runDeps);
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+});
+
+// TR-26: an incomplete batch leaves the earlier complete-batch checkpoint intact.
+test('TestRunEpisode_IncompleteSecondBatch_Checkpoint_KeepsLeadingBatches', async () => {
+  const harness = createHarness();
+  harness.replies.push(
+    batchReply(
+      'run1:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+    batchReply('run1:1', []),
+    batchReply('run1:1:f', []),
+  );
+  await runEpisode(longEpisode, harness.runDeps);
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  const checkpoint = await harness.runDeps.episodes.readCheckpoint(checkpointKey);
+  expect(checkpoint?.paragraphs).toHaveLength(20);
+  expect(checkpoint?.paragraphs.at(-1)?.id).toBe('202:19');
+});
+
+// TR-17: an incomplete batch reports the error and stops before the next batch.
+test('TestRunEpisode_PartialBatch_Stopped_NoNextBatch', async () => {
+  const harness = createHarness();
+  const first = longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id);
+  harness.replies.push(
+    {
+      type: 'batch',
+      requestId: 'run1:0',
+      translations: first.slice(1).map((id) => ({ id, text: '訳' })),
+    },
+    batchReply('run1:0:f', []),
+  );
+  await runEpisode(longEpisode, harness.runDeps);
+  const sent = harness.requests.filter((request) => request.type === 'translateBatch');
+  expect(sent).toHaveLength(2);
+  expect(harness.view.errors).toEqual(['provider']);
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
 });
 
 // TR-26: a checkpoint of another site is not resumed, because its key misses.
@@ -574,11 +677,10 @@ test('TestRunEpisode_UnknownIDReplied_NotCounted_NoStoredTranslation', async () 
     episodeId: '202',
   });
   await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
-  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toMatchObject({
-    paragraphs: [{ id: '202:0' }],
-  });
-  expect(harness.view.shown).toEqual(['202:0']);
-  expect(harness.view.progressLog).toEqual(['0/2', '1/2']);
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+  expect(harness.view.shown).toEqual([]);
+  expect(harness.view.progressLog).toEqual(['0/2']);
+  expect(harness.view.errors).toEqual(['provider']);
 });
 
 // FR-ERR-02: an incomplete run stores no translation and keeps its checkpoint.

@@ -107,12 +107,13 @@ interface EpisodeRun {
   catalog: Catalog;
   model: ModelChoice;
   sourceFingerprint: string;
-  translated: Map<string, TranslatedParagraph>;
+  /** The leading translated paragraphs, in episode order. */
+  translated: TranslatedParagraph[];
 }
 
 /**
- * Translates one batch, reports it and checkpoints it. It returns stop after
- * a cancel or a provider error, and continue otherwise (a refusal included).
+ * Translates one batch and reports it. It returns stop after a cancel, a
+ * provider error, an incomplete batch or a refusal, and complete otherwise.
  */
 async function runBatch(
   deps: RunDeps,
@@ -128,24 +129,15 @@ async function runBatch(
   const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch.paragraphs, [
     { role: 'user', content: prompt },
   ]);
-  if (outcome.kind !== 'ok') {
+  if (outcome.kind !== 'complete') {
     return reportFailure(outcome, batch.paragraphs, deps.view);
   }
   for (const translation of outcome.translations) {
-    state.translated.set(translation.id, translation);
+    state.translated.push(translation);
     deps.view.showParagraph(translation);
   }
-  await deps.episodes.writeCheckpoint(
-    storedEpisodeRecord(
-      state.episode,
-      state.sourceFingerprint,
-      [...state.translated.values()],
-      state.model,
-      deps.now(),
-    ),
-  );
-  deps.view.showProgress(state.translated.size, state.episode.paragraphs.length);
-  return 'continue';
+  deps.view.showProgress(state.translated.length, state.episode.paragraphs.length);
+  return 'complete';
 }
 
 /**
@@ -190,8 +182,14 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   };
   const translated =
     deps.mode === 'refresh'
-      ? new Map<string, TranslatedParagraph>()
-      : await resumeFromCheckpoint(deps, checkpointKey, deps.activeModel, sourceFingerprint);
+      ? []
+      : await resumeFromCheckpoint(
+          deps,
+          episode,
+          checkpointKey,
+          deps.activeModel,
+          sourceFingerprint,
+        );
 
   const state: EpisodeRun = {
     episode,
@@ -201,37 +199,43 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     translated,
   };
   const total = episode.paragraphs.length;
-  deps.view.showProgress(translated.size, total);
+  deps.view.showProgress(translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
-  const remaining = episode.paragraphs.filter((paragraph) => !translated.has(paragraph.id));
+  // The translated list is a prefix, so the remaining paragraphs are the episode's suffix.
+  const remaining = episode.paragraphs.slice(translated.length);
   const batches = splitBatches(remaining);
-  const firstRemaining = episode.paragraphs.findIndex((paragraph) => !translated.has(paragraph.id));
   const firstBatch = batches[0];
-  if (firstBatch !== undefined && firstRemaining >= 0) {
+  if (firstBatch !== undefined) {
     batches[0] = {
       ...firstBatch,
-      context: contextBefore(episode.paragraphs, firstRemaining),
+      context: contextBefore(episode.paragraphs, translated.length),
     };
   }
   for (const [index, batch] of batches.entries()) {
     if (isAborted(deps.signal)) {
       return;
     }
-    if ((await runBatch(deps, state, batch, `${runToken}:${index}`)) === 'stop') {
+    const control = await runBatch(deps, state, batch, `${runToken}:${index}`);
+    if (control === 'stop') {
       return;
     }
+    if (control === 'complete') {
+      await deps.episodes.writeCheckpoint(
+        storedEpisodeRecord(
+          state.episode,
+          state.sourceFingerprint,
+          state.translated,
+          state.model,
+          deps.now(),
+        ),
+      );
+    }
   }
-  if (isAborted(deps.signal) || translated.size < total) {
+  if (isAborted(deps.signal) || translated.length < total) {
     return;
   }
   await deps.episodes.writeTranslation(
-    storedEpisodeRecord(
-      episode,
-      sourceFingerprint,
-      [...translated.values()],
-      deps.activeModel,
-      deps.now(),
-    ),
+    storedEpisodeRecord(episode, sourceFingerprint, translated, deps.activeModel, deps.now()),
   );
   await deps.episodes.deleteCheckpoint(checkpointKey);
 }

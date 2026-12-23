@@ -45,7 +45,7 @@ test('TestTranslateBatchWithFollowUp_UnknownID_Replied_Dropped', async () => {
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
-  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
 });
 
 // TR-17: a follow-up fills an ID whose first reply was empty.
@@ -56,7 +56,7 @@ test('TestTranslateBatchWithFollowUp_EmptyFirstRound_FollowedUp_Accepted', async
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
-  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
   expect(requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'r:0:f' });
 });
 
@@ -69,7 +69,7 @@ test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0'), paragraph('1:1')], messages),
   ).resolves.toEqual({
-    kind: 'ok',
+    kind: 'complete',
     translations: [
       { id: '1:0', text: '一' },
       { id: '1:1', text: '二' },
@@ -89,7 +89,7 @@ test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted',
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0'), paragraph('1:1')], messages),
   ).resolves.toEqual({
-    kind: 'ok',
+    kind: 'complete',
     translations: [
       { id: '1:0', text: '第一' },
       { id: '1:1', text: '第二' },
@@ -105,7 +105,7 @@ test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', asyn
   ]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
-  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
   expect(requests).toHaveLength(2);
 });
 
@@ -114,8 +114,16 @@ test('TestTranslateBatchWithFollowUp_NewlineSource_Replied_Accepted', async () =
   const { deps, requests } = harness([batchReply('r:0', [['1:0', '']])]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '\n')], messages),
-  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '' }] });
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
   expect(requests).toHaveLength(1);
+});
+
+// TR-17: a batch that still misses an ID after its follow-up is incomplete.
+test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async () => {
+  const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f', [])]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'incomplete', translations: [], missingIds: ['1:0'] });
 });
 
 // TR-16: a ruby-only source is not blank, so an empty translation is a miss.
@@ -126,7 +134,7 @@ test('TestTranslateBatchWithFollowUp_RubySource_EmptyReplied_FollowedUp', async 
     batchReply('r:0:f', [['1:0', '勁敵（好友）']]),
   ]);
   await expect(translateBatchWithFollowUp(deps, 'r:0', model, [ruby], messages)).resolves.toEqual({
-    kind: 'ok',
+    kind: 'complete',
     translations: [{ id: '1:0', text: '勁敵（好友）' }],
   });
   expect(requests).toHaveLength(2);

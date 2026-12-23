@@ -70,22 +70,34 @@ export interface ResumeDeps {
   view: StoredView;
 }
 
-/** The paragraphs a matching checkpoint already holds, injected again after a reload. */
+/**
+ * The translated prefix a matching checkpoint already holds, injected again
+ * after a reload. A checkpoint that is not a prefix of the episode is
+ * truncated to one (TR-26).
+ */
 export async function resumeFromCheckpoint(
   deps: ResumeDeps,
+  episode: Episode,
   key: string,
   model: ModelChoice,
   sourceFingerprint: string,
-): Promise<Map<string, TranslatedParagraph>> {
+): Promise<TranslatedParagraph[]> {
   const checkpoint = await deps.episodes.readCheckpoint(key);
   const resumedCheckpoint = decideCheckpointResume({
     checkpoint,
     activeModel: model,
     currentSourceFingerprint: sourceFingerprint,
   });
-  const translated = new Map<string, TranslatedParagraph>();
-  for (const translation of resumedCheckpoint?.paragraphs ?? []) {
-    translated.set(translation.id, translation);
+  const byId = new Map(
+    (resumedCheckpoint?.paragraphs ?? []).map((translation) => [translation.id, translation]),
+  );
+  const translated: TranslatedParagraph[] = [];
+  for (const paragraph of episode.paragraphs) {
+    const translation = byId.get(paragraph.id);
+    if (translation === undefined) {
+      break;
+    }
+    translated.push(translation);
     deps.view.showParagraph(translation);
   }
   return translated;

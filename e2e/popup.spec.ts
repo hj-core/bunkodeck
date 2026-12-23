@@ -181,16 +181,14 @@ test('TestPopup_FailedAction_Clicked_ShowsRequestError', async ({ extensionConte
 // FR-ERR-02, FR-UI-02: the refusal summary is a status line.
 test('TestPopup_RefusedRun_Opened_ShowsRefusalStatus', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
-  await installProviderMock(extensionContext, {
-    replies: [{ kind: 'refuse' }, { kind: 'translate' }],
-  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'refuse' }] });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
     html: kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map(() => 'あ'.repeat(500))),
   });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   await expect
     .poll(async () => {
       const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
