@@ -16,7 +16,7 @@ const cases: Array<[string, string, boolean]> = [
 ];
 
 // TR-22: a provider is one of the supported IDs.
-test.each(cases)('TestIsProviderId_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
+test.each(cases)('TestIsProviderID_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
   expect(isProviderId(value)).toBe(expected);
 });
 

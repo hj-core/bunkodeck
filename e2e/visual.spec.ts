@@ -106,7 +106,7 @@ async function resolvedSpace(page: Page, token: string): Promise<string> {
 
 // NFR-UI-01: the popup and the options page share the token set, the type scale in
 // both colour schemes, and no decoration.
-test('TestThemeCss_PopupAndOptions_Compared_SharedTokensAndType', async ({ extensionContext }) => {
+test('TestThemeCSS_PopupAndOptions_Compared_SharedTokensAndType', async ({ extensionContext }) => {
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
     html: kakuyomuEpisodeHtml(['一番目']),

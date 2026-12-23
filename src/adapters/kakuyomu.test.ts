@@ -36,12 +36,12 @@ const matchCases: Array<[string, string, boolean]> = [
 const pageAt = createPageBuilder(validUrl);
 
 // TR-10: an episode URL is accepted with a trailing slash, a query or a fragment.
-test.each(accepted)('TestParseEpisodeUrl_%s_Parsed_Accepted', (_case, url) => {
+test.each(accepted)('TestParseEpisodeURL_%s_Parsed_Accepted', (_case, url) => {
   expect(parseEpisodeUrl(url)).toEqual({ site: 'kakuyomu', workId: '101', episodeId: '202' });
 });
 
 // TR-10: another host, port, path or ID is rejected.
-test.each(rejected)('TestParseEpisodeUrl_%s_Parsed_Rejected', (_case, url) => {
+test.each(rejected)('TestParseEpisodeURL_%s_Parsed_Rejected', (_case, url) => {
   expect(parseEpisodeUrl(url)).toBeNull();
 });
 
@@ -56,7 +56,7 @@ test('TestKakuyomuPageKind_AnyPage_Read_Episode', () => {
 });
 
 // TR-09: parse reads the IDs from the document URL.
-test('TestKakuyomuAdapterParse_EpisodeUrl_Loaded_ReturnsIds', () => {
+test('TestKakuyomuAdapterParse_EpisodeURL_Loaded_ReturnsIDs', () => {
   expect(kakuyomuAdapter.parse(pageAt(''))).toMatchObject({
     site: 'kakuyomu',
     workId: '101',
@@ -65,7 +65,7 @@ test('TestKakuyomuAdapterParse_EpisodeUrl_Loaded_ReturnsIds', () => {
 });
 
 // TR-09: parse throws when the document URL is not an episode.
-test('TestKakuyomuAdapterParse_NonEpisodeUrl_Parsed_Throws', () => {
+test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow(
     'not an episode URL',
   );

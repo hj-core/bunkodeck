@@ -504,7 +504,7 @@ test.each(sessionCases)(
 );
 
 // TR-19: one adapter reuses its SDK client across translate calls.
-test('TestCreateOpenCodeProvider_TranslatedTwice_CreatesClientOnce', async () => {
+test('TestCreateOpenCodeProvider_TranslatedTwice_Client_CreatedOnce', async () => {
   vi.mocked(createOpenCode).mockClear();
   const fetch: Fetch = () => Promise.resolve(chatReply('{"translations":[]}'));
   const provider = goProvider(fetch);
@@ -533,7 +533,7 @@ const apiCases: Array<[string, unknown, string]> = [
 ];
 
 // TR-19, TR-21: the cached list's family decides the endpoint, tolerated per item.
-test.each(apiCases)('TestOpenCodeEntry_%sApi_Translated_UsesFamily', async (_case, api, family) => {
+test.each(apiCases)('TestOpenCodeEntry_%sAPI_Translated_UsesFamily', async (_case, api, family) => {
   const familyCase = familyCases.find(([name]) => name === family);
   if (familyCase === undefined) {
     throw new Error('missing family case');
@@ -702,7 +702,7 @@ test('TestOpenCodeHandleTranslate_FirstLookupCancelled_Second_KeptFamily', async
 });
 
 // TR-19: the handle maps the request ID to the Go session header, a follow-up sharing it.
-test('TestProviderHandleCreateProvider_RequestId_Sent_SessionHeader', async () => {
+test('TestProviderHandleCreateProvider_RequestID_Sent_SessionHeader', async () => {
   const sessions: Array<string | null> = [];
   const fetch: Fetch = (input, init) => {
     if (String(input).endsWith('/v1/models')) {

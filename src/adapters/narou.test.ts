@@ -44,12 +44,12 @@ const matchCases: Array<[string, string, boolean]> = [
 const pageAt = createPageBuilder(validUrl);
 
 // TR-10: a Narou episode URL is accepted, on both hosts and for a short story.
-test.each(accepted)('TestParseEpisodeUrl_%s_Parsed_Accepted', (_case, url, ids) => {
+test.each(accepted)('TestParseEpisodeURL_%s_Parsed_Accepted', (_case, url, ids) => {
   expect(parseEpisodeUrl(url)).toEqual({ site: 'narou', ...ids });
 });
 
 // TR-10: another host, port, path or ID is rejected.
-test.each(rejected)('TestParseEpisodeUrl_%s_Parsed_Rejected', (_case, url) => {
+test.each(rejected)('TestParseEpisodeURL_%s_Parsed_Rejected', (_case, url) => {
   expect(parseEpisodeUrl(url)).toBeNull();
 });
 
@@ -59,7 +59,7 @@ test.each(matchCases)('TestNarouAdapterMatch_%s_Checked_Matched', (_case, url, m
 });
 
 // TR-10: a work URL without an episode body is a table of contents, not a short story.
-test('TestNarouPageKind_WorkUrlWithoutBody_Read_Work', () => {
+test('TestNarouPageKind_WorkURLWithoutBody_Read_Work', () => {
   const page = createPageBuilder('https://ncode.syosetu.com/n1234ab/')(
     '<h1 class="p-novel__title">作品名</h1>',
   );
@@ -67,19 +67,19 @@ test('TestNarouPageKind_WorkUrlWithoutBody_Read_Work', () => {
 });
 
 // TR-10: a work URL with an episode body is a short story.
-test('TestNarouPageKind_WorkUrlWithBody_Read_Episode', () => {
+test('TestNarouPageKind_WorkURLWithBody_Read_Episode', () => {
   const page = createPageBuilder('https://ncode.syosetu.com/n1234ab/')(shortFixture);
   expect(narouPageKind(page)).toBe('episode');
 });
 
 // TR-10: an episode URL without a body is still an episode page.
-test('TestNarouPageKind_EpisodeUrlWithoutBody_Read_Episode', () => {
+test('TestNarouPageKind_EpisodeURLWithoutBody_Read_Episode', () => {
   const page = createPageBuilder(validUrl)('<p>no body</p>');
   expect(narouPageKind(page)).toBe('episode');
 });
 
 // TR-09: parse reads the IDs from the document URL and stamps the site.
-test('TestNarouAdapterParse_EpisodeUrl_Loaded_ReturnsIdsAndSite', () => {
+test('TestNarouAdapterParse_EpisodeURL_Loaded_ReturnsIDsAndSite', () => {
   expect(narouAdapter.parse(pageAt(''))).toMatchObject({
     site: 'narou',
     workId: 'n1234ab',
@@ -88,7 +88,7 @@ test('TestNarouAdapterParse_EpisodeUrl_Loaded_ReturnsIdsAndSite', () => {
 });
 
 // TR-09: parse throws when the document URL is not an episode.
-test('TestNarouAdapterParse_NonEpisodeUrl_Parsed_Throws', () => {
+test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow(
     'not an episode URL',
   );

@@ -41,7 +41,7 @@ test('TestManifest_Built_Permissions_OnlyStorageAndSupportedHosts', async () => 
 });
 
 // NFR-PERM-01, TR-33: no broad host access and no tab, scripting or cookie permission.
-test('TestManifest_Built_Permissions_Excluded_BroadAccessAbsent', async () => {
+test('TestManifest_Permissions_Excluded_BroadAccessAbsent', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   for (const permission of ['tabs', 'activeTab', 'scripting', 'webRequest', 'cookies']) {
     expect(manifest.permissions ?? []).not.toContain(permission);
@@ -58,7 +58,7 @@ test('TestManifest_OptionsUi_Declared_OpenInTab', async () => {
 });
 
 // m-12, TR-48: the in-page rules ship as content-script CSS in the manifest.
-test('TestManifest_ContentScripts_Declared_BundledCss', async () => {
+test('TestManifest_ContentScripts_Declared_BundledCSS', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   const css = (manifest.content_scripts ?? []).flatMap((entry) => entry.css ?? []);
   expect(css).toContain('content-scripts/content.css');

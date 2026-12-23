@@ -91,7 +91,7 @@ test('TestCreateCachedPromise_ConcurrentReads_Read_OneLoad', async () => {
 });
 
 // TR-21: a rejected pending load does not remove a newer cached one.
-test('TestCreateCachedPromise_ClearPending_Rejected_Newer_Kept', async () => {
+test('TestCreateCachedPromise_ClearPendingRejected_NewerPromise_Kept', async () => {
   const cached = createCachedPromise<number>();
   let reject: (reason: Error) => void = () => {};
   const older = cached.read(

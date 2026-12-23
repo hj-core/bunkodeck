@@ -304,7 +304,7 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
 });
 
 // TR-06, TR-52: a raw catalog read routes to the store and returns its JSON text.
-test('TestHandleMessage_ReadCatalogRaw_Routed_JsonText', async () => {
+test('TestHandleMessage_ReadCatalogRaw_Routed_JSONText', async () => {
   const damaged = { version: 2, name: '作品' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
   await expect(

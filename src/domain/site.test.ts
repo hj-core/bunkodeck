@@ -10,6 +10,6 @@ const cases: Array<[string, string, boolean]> = [
 ];
 
 // TR-22: the site is `kakuyomu` or `narou`, in lowercase.
-test.each(cases)('TestIsSiteId_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
+test.each(cases)('TestIsSiteID_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
   expect(isSiteId(value)).toBe(expected);
 });

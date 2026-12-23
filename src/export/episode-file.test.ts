@@ -34,7 +34,7 @@ const translation: StoredTranslation = {
 const formats: ExportFormat[] = ['html', 'markdown'];
 
 // FR-EXPORT-01, FR-EXPORT-03, TR-29, TR-39: both formats hold the title, the URL, the text and the notice.
-test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleUrlTextNotice', (format) => {
+test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (format) => {
   const file = exportEpisode(episode, translation, format, url);
   expect(file).toContain('第一話');
   expect(file.match(/kakuyomu\.jp/g)).toHaveLength(1);
@@ -56,7 +56,7 @@ test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
 });
 
 // FR-EXPORT-02, TR-30: the HTML escapes every text node, the URL included.
-test('TestExportEpisode_HtmlMetacharacters_Exported_Escaped', () => {
+test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
   const marked: Episode = { ...episode, title: '<第一話>' };
   const markedTranslation: StoredTranslation = {
     ...translation,
@@ -70,7 +70,7 @@ test('TestExportEpisode_HtmlMetacharacters_Exported_Escaped', () => {
 });
 
 // FR-EXPORT-02, TR-29, TR-30: the URL is text, and the export embeds no resource and no control.
-test.each(formats)('TestExportEpisode_%s_Exported_UrlAsTextNoControlOrResource', (format) => {
+test.each(formats)('TestExportEpisode_%s_Exported_URLAsTextNoControlOrResource', (format) => {
   const file = exportEpisode(episode, translation, format, url);
   expect(file).not.toMatch(/<(img|script|link|iframe)/i);
   expect(file).not.toMatch(/src=/);
@@ -82,7 +82,7 @@ test.each(formats)('TestExportEpisode_%s_Exported_UrlAsTextNoControlOrResource',
 });
 
 // FR-EXPORT-02, TR-29: the exported URL drops the query and the hash.
-test.each(formats)('TestExportEpisode_%s_Exported_UrlWithoutQueryOrHash', (format) => {
+test.each(formats)('TestExportEpisode_%s_Exported_URLWithoutQueryOrHash', (format) => {
   const file = exportEpisode(episode, translation, format, `${url}#section`);
   expect(file).toContain('https://kakuyomu.jp/works/101/episodes/202');
   expect(file).not.toContain('ref=a');
@@ -91,7 +91,7 @@ test.each(formats)('TestExportEpisode_%s_Exported_UrlWithoutQueryOrHash', (forma
 });
 
 // FR-EXPORT-02, TR-29: an unparsable URL still loses its query and hash.
-test('TestExportEpisode_MalformedUrl_Exported_WithoutQueryOrHash', () => {
+test('TestExportEpisode_MalformedURL_Exported_WithoutQueryOrHash', () => {
   const html = exportEpisode(episode, translation, 'html', 'not a url?token=x#section');
   expect(html).toContain('not a url');
   expect(html).not.toContain('token=x');
@@ -99,7 +99,7 @@ test('TestExportEpisode_MalformedUrl_Exported_WithoutQueryOrHash', () => {
 });
 
 // FR-EXPORT-02, TR-30: the canonical URL is still escaped as text.
-test('TestExportEpisode_UrlWithMetacharacter_Exported_Escaped', () => {
+test('TestExportEpisode_URLWithMetacharacter_Exported_Escaped', () => {
   const html = exportEpisode(
     episode,
     translation,

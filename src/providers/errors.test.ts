@@ -123,7 +123,7 @@ test('TestToTranslationError_CancelReason_Mapped_Rethrown', () => {
 });
 
 // TR-35, NFR-PRIV-02: the mapped message carries the status, never the key, the prompt or the body.
-test('TestToTranslationError_ApiFailure_Mapped_MessageLeaksNothing', () => {
+test('TestToTranslationError_APIFailure_Mapped_MessageLeaksNothing', () => {
   const error = apiError({ status: 500 });
   const mapped = toTranslationError(error);
   expect(mapped).toBeInstanceOf(TranslationError);

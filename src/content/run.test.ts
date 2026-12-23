@@ -473,7 +473,7 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
 });
 
 // TR-07: a cancelled run ignores the late reply and shows no error.
-test('TestRunEpisode_Cancel_LateReplyIgnored', async () => {
+test('TestRunEpisode_Cancel_LateReply_Ignored', async () => {
   const harness = createHarness();
   const controller = new AbortController();
   let complete: (reply: WorkerReply) => void = () => {};

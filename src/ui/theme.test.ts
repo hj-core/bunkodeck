@@ -7,7 +7,7 @@ function propertyNames(css: string): string[] {
 }
 
 // NFR-UI-01: each scheme declares every colour token exactly once.
-test('TestThemeCss_Schemes_Declared_CompleteTokenSets', () => {
+test('TestThemeCSS_Schemes_Declared_CompleteTokenSets', () => {
   const split = themeCss.indexOf('@media');
   const light = propertyNames(themeCss.slice(0, split));
   const dark = propertyNames(themeCss.slice(split));
@@ -19,12 +19,12 @@ test('TestThemeCss_Schemes_Declared_CompleteTokenSets', () => {
 });
 
 // NFR-UI-01: the shared style carries no decoration.
-test('TestThemeCss_Shared_Read_NoDecoration', () => {
+test('TestThemeCSS_Shared_Read_NoDecoration', () => {
   expect(themeCss).not.toMatch(/box-shadow|text-shadow|gradient|background-image/);
 });
 
 // NFR-UI-01: the pressed state and the message classes come from the tokens.
-test('TestThemeCss_States_Read_Themed', () => {
+test('TestThemeCSS_States_Read_Themed', () => {
   expect(themeCss).toMatch(/\[aria-pressed="true"\]/);
   expect(themeCss).toMatch(/\.error\s*\{\s*color: var\(--bd-danger\);/);
   expect(themeCss).toMatch(/\.danger\s*\{\s*color: var\(--bd-danger\);/);
@@ -33,7 +33,7 @@ test('TestThemeCss_States_Read_Themed', () => {
 
 // NFR-UI-01: the base styles size every box, reset the page margins and give a
 // disabled control and a textarea their own state.
-test('TestThemeCss_Base_Styled_BoxSizedResetAndDisabled', () => {
+test('TestThemeCSS_Base_Styled_BoxSizedResetAndDisabled', () => {
   expect(themeCss).toMatch(/\*, \*::before, \*::after\s*\{\s*box-sizing: border-box;/);
   expect(themeCss).toMatch(/body\s*\{[^}]*margin: 0;/);
   expect(themeCss).toMatch(/\bp\s*\{\s*margin: 0;/);

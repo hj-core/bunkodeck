@@ -4,7 +4,7 @@ import { narouAdapter } from './narou';
 import { findSiteAdapterEntry } from './registry';
 
 // TR-02, TR-10: each supported site URL resolves to its adapter.
-test('TestFindSiteAdapterEntry_SupportedUrl_Matched_ReturnsAdapter', () => {
+test('TestFindSiteAdapterEntry_SupportedURL_Matched_ReturnsAdapter', () => {
   expect(findSiteAdapterEntry('https://kakuyomu.jp/works/1/episodes/2')?.adapter).toBe(
     kakuyomuAdapter,
   );
@@ -13,6 +13,6 @@ test('TestFindSiteAdapterEntry_SupportedUrl_Matched_ReturnsAdapter', () => {
 });
 
 // TR-10: an unsupported URL matches no adapter.
-test('TestFindSiteAdapterEntry_UnsupportedUrl_Matched_Null', () => {
+test('TestFindSiteAdapterEntry_UnsupportedURL_Matched_Null', () => {
   expect(findSiteAdapterEntry('https://example.com/')).toBeNull();
 });

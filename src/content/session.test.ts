@@ -537,7 +537,7 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
 
 // FR-EXPORT-01, TR-29: the stored translation exports with the page URL in both formats.
 test.each(['html', 'markdown'] as const)(
-  'TestSessionHandle_%sExport_Stored_ServedWithUrl',
+  'TestSessionHandle_%sExport_Stored_ServedWithURL',
   async (format) => {
     const harness = createHarness(keyed());
     await harness.stores.episodes.writeTranslation(staleTranslation);
