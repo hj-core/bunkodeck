@@ -8,6 +8,16 @@ interface ExportParagraph {
   translation: string | null;
 }
 
+/** The page URL as its origin and pathname, without query or hash (TR-29). */
+function canonicalUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return url.split(/[?#]/)[0] ?? '';
+  }
+}
+
 /** Escapes a text node for HTML (TR-30). */
 function escapeHtml(text: string): string {
   return text
@@ -58,7 +68,8 @@ function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: 
     ...(translation === null ? [] : ['', translation]),
     '',
   ]);
-  return [`# ${episode.title}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
+  const title = episode.title.replace(/\s+/g, ' ').trim();
+  return [`# ${title}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
 }
 
 /**
@@ -74,7 +85,8 @@ export function exportEpisode(
   url: string,
 ): string {
   const paragraphs = pairParagraphs(episode, translation);
+  const sourceUrl = canonicalUrl(url);
   return format === 'html'
-    ? htmlDocument(episode, paragraphs, url)
-    : markdownDocument(episode, paragraphs, url);
+    ? htmlDocument(episode, paragraphs, sourceUrl)
+    : markdownDocument(episode, paragraphs, sourceUrl);
 }

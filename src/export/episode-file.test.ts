@@ -65,7 +65,7 @@ test('TestExportEpisode_HtmlMetacharacters_Exported_Escaped', () => {
   const html = exportEpisode(marked, markedTranslation, 'html', url);
   expect(html).toContain('&lt;第一話&gt;');
   expect(html).toContain('&lt;譯文&gt;&amp;&quot;');
-  expect(html).toContain('https://kakuyomu.jp/works/101/episodes/202?ref=a&amp;b=c');
+  expect(html).toContain('https://kakuyomu.jp/works/101/episodes/202');
   expect(html).not.toContain('<終わり>');
 });
 
@@ -79,6 +79,42 @@ test.each(formats)('TestExportEpisode_%s_Exported_UrlAsTextNoControlOrResource',
   expect(file).not.toMatch(/\]\(/);
   expect(file.toLowerCase()).not.toContain('cookie');
   expect(file.toLowerCase()).not.toContain('token');
+});
+
+// FR-EXPORT-02, TR-29: the exported URL drops the query and the hash.
+test.each(formats)('TestExportEpisode_%s_Exported_UrlWithoutQueryOrHash', (format) => {
+  const file = exportEpisode(episode, translation, format, `${url}#section`);
+  expect(file).toContain('https://kakuyomu.jp/works/101/episodes/202');
+  expect(file).not.toContain('ref=a');
+  expect(file).not.toContain('b=c');
+  expect(file).not.toContain('#section');
+});
+
+// FR-EXPORT-02, TR-29: an unparsable URL still loses its query and hash.
+test('TestExportEpisode_MalformedUrl_Exported_WithoutQueryOrHash', () => {
+  const html = exportEpisode(episode, translation, 'html', 'not a url?token=x#section');
+  expect(html).toContain('not a url');
+  expect(html).not.toContain('token=x');
+  expect(html).not.toContain('#section');
+});
+
+// FR-EXPORT-02, TR-30: the canonical URL is still escaped as text.
+test('TestExportEpisode_UrlWithMetacharacter_Exported_Escaped', () => {
+  const html = exportEpisode(
+    episode,
+    translation,
+    'html',
+    'https://kakuyomu.jp/works/101&2/episodes/202',
+  );
+  expect(html).toContain('https://kakuyomu.jp/works/101&amp;2/episodes/202');
+  expect(html).not.toContain('href=');
+});
+
+// TR-29: a title with a newline stays one Markdown heading.
+test('TestExportEpisode_TitleWithNewline_Exported_OneHeading', () => {
+  const wrapped: Episode = { ...episode, title: '第一話\n第二話' };
+  const markdown = exportEpisode(wrapped, translation, 'markdown', url);
+  expect(markdown.split('\n')[0]).toBe('# 第一話 第二話');
 });
 
 // TR-29: the paragraphs follow the episode order, each translation after its own source.

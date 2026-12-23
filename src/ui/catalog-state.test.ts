@@ -64,6 +64,13 @@ test.each(fileNameCases)(
   },
 );
 
+// TR-52: a long work ID is capped, keeping the extension and the rescue suffix.
+test('TestCatalogFileName_LongWorkID_Read_Capped', () => {
+  const name = catalogFileName('kakuyomu', 'a'.repeat(150), true);
+  expect(name.endsWith('-raw.json')).toBe(true);
+  expect(name.length).toBeLessThanOrEqual(120);
+});
+
 // TR-49: the catalog anchor yields a known site and work ID, and nothing for a malformed one.
 test('TestParseCatalogAnchor_Hash_Read_SiteAndWorkID', () => {
   expect(parseCatalogAnchor('#catalog/kakuyomu/101')).toEqual({ site: 'kakuyomu', workId: '101' });

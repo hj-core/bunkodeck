@@ -27,10 +27,16 @@ export function isReplacementReply(reply: WorkerReply): boolean {
   return reply.type !== 'catalog' || reply.catalog !== null;
 }
 
+/** The longest download name, extension included. */
+const MAX_FILE_NAME = 120;
+
 /** The download name of one catalog's file, with the raw suffix for a rescue copy (TR-52). */
 export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
+  const prefix = `catalog-${site}-`;
+  const suffix = `${isRescueCopy ? '-raw' : ''}.json`;
   const safeWorkId = workId.replace(/[^A-Za-z0-9._-]/g, '_');
-  return `catalog-${site}-${safeWorkId}${isRescueCopy ? '-raw' : ''}.json`;
+  const room = Math.max(1, MAX_FILE_NAME - prefix.length - suffix.length);
+  return `${prefix}${safeWorkId.slice(0, room)}${suffix}`;
 }
 
 /** A catalog file that can be shown in the editor: valid or repair (TR-51). */
