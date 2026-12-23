@@ -10,7 +10,7 @@ import type { WorkerReply } from '@/messaging/protocol';
 import { copy } from './copy';
 import { failureMessage } from './storage-section';
 
-/** Runs an action and reports its failure message: its storage message, or C-12 (D-5). */
+/** Runs an action and reports its failure message: its storage message, or C-12 (TR-44). */
 export async function runReporting(
   run: () => Promise<void>,
   report: (message: string) => void,

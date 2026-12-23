@@ -45,7 +45,7 @@
     await readUsage();
   }
 
-  /** Clears the chosen range, reporting a rejected request (D-5). */
+  /** Clears the chosen range, reporting a rejected request (TR-44, TR-47). */
   async function clearSafely(): Promise<void> {
     try {
       await clear();

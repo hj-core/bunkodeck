@@ -78,7 +78,7 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
   ]);
 });
 
-// D-5: a failed action reports its message and settles.
+// TR-44: a failed action reports its message and settles.
 test('TestRunReporting_Action_Reported_Settled', async () => {
   const messages: string[] = [];
   let ran = 0;
@@ -100,7 +100,7 @@ test('TestRunReporting_Action_Reported_Settled', async () => {
   expect(messages).toEqual(['翻譯失敗，請稍後再試。']);
 });
 
-// D-5: a storage failure reports its storage message, not the generic one.
+// TR-44: a storage failure reports its storage message, not the generic one.
 test('TestRunReporting_StorageError_Reported_StorageMessage', async () => {
   const messages: string[] = [];
   await runReporting(

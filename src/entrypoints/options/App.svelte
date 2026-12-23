@@ -61,7 +61,7 @@
     settings = next;
   }
 
-  /** Runs an action and shows its failure message (D-5). */
+  /** Runs an action and shows its failure message (TR-44). */
   async function report(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
     await runReporting(action, (message) => (pageMessage = message));
