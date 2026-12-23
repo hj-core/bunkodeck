@@ -1,17 +1,11 @@
 import { z } from 'zod';
 import type { ProviderReply } from '@/domain/provider';
-import type { TranslatedParagraph } from '@/domain/translation';
+import { TranslatedParagraphSchema } from '@/schemas/records';
 import { newMalformedReplyError, parseJsonText } from './http';
-
-/** One translated paragraph in the model's reply. */
-export const ReplyParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({
-  id: z.string().min(1),
-  text: z.string(),
-});
 
 /** The JSON content of the model's reply. */
 export const ReplyContentSchema: z.ZodType<ProviderReply> = z.object({
-  translations: z.array(ReplyParagraphSchema),
+  translations: z.array(TranslatedParagraphSchema),
 });
 
 /** The body of one surrounding Markdown code fence, or null when the text is not one. */

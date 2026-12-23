@@ -15,7 +15,7 @@ function retryAfterOf(headers: Record<string, string> | undefined): number | und
 }
 
 /** Whether one Gemini error body names an invalid API key (TR-20). */
-function hasInvalidKeyReason(data: unknown): boolean {
+export function hasInvalidKeyReason(data: unknown): boolean {
   if (typeof data !== 'object' || data === null) {
     return false;
   }

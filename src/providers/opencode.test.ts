@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest';
+import { createOpenCode } from '@opencode/ai-sdk-provider';
+import { expect, test, vi } from 'vitest';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
 import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
 import type { ApiFamily, OpenCodeProviderOptions } from './opencode';
@@ -9,6 +10,11 @@ import {
   OPENCODE_ZEN_PROFILE,
 } from './opencode';
 import type { Fetch, ProviderHandle, ProviderProfile } from './types';
+
+vi.mock('@opencode/ai-sdk-provider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@opencode/ai-sdk-provider')>();
+  return { ...actual, createOpenCode: vi.fn(actual.createOpenCode) };
+});
 
 const prompt = 'この段落を翻訳してください。';
 const request: ProviderRequest = {
@@ -496,6 +502,16 @@ test.each(sessionCases)(
     expect(new Headers(calls[0]?.init?.headers).get('x-opencode-session')).toBe(expected);
   },
 );
+
+// TR-19: one adapter reuses its SDK client across translate calls.
+test('TestCreateOpenCodeProvider_TranslatedTwice_CreatesClientOnce', async () => {
+  vi.mocked(createOpenCode).mockClear();
+  const fetch: Fetch = () => Promise.resolve(chatReply('{"translations":[]}'));
+  const provider = goProvider(fetch);
+  await provider.translate(request);
+  await provider.translate(request);
+  expect(createOpenCode).toHaveBeenCalledTimes(1);
+});
 
 // TR-19: a model the list names no family for uses Chat Completions.
 test('TestCreateOpenCodeProvider_NoFamily_Sent_UsesChatCompletions', async () => {

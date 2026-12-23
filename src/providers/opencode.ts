@@ -126,11 +126,11 @@ function sessionOptions(
 
 /** Sends one translation request through the AI SDK and reads the reply (TR-19, TR-20). */
 async function translateBatch(
+  opencode: OpenCodeProvider,
   options: OpenCodeProviderOptions,
   request: ProviderRequest,
 ): Promise<ProviderReply> {
-  const { profile, apiKey, fetch, resolveFamily, sessionId } = options;
-  const opencode = createOpenCode({ apiKey, baseURL: profile.baseUrl, fetch });
+  const { profile, resolveFamily, sessionId } = options;
   let family: ApiFamily | null = null;
   try {
     family = (await resolveFamily?.(request.model, request.signal)) ?? null;
@@ -151,8 +151,9 @@ async function translateBatch(
  */
 export function createOpenCodeProvider(options: OpenCodeProviderOptions): Provider {
   const { profile, apiKey, fetch } = options;
+  const opencode = createOpenCode({ apiKey, baseURL: profile.baseUrl, fetch });
   return {
-    translate: (request) => translateBatch(options, request),
+    translate: (request) => translateBatch(opencode, options, request),
     listModels: async () =>
       (await fetchModels({ profile, apiKey, fetch })).map((model) => model.id),
   };

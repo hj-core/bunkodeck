@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Provider } from '@/domain/provider';
 import { TranslationError } from '@/domain/translation';
 import { createCachedPromise } from './cached-promise';
+import { hasInvalidKeyReason } from './errors';
 import { generateTranslations } from './generate';
 import {
   newMalformedReplyError,
@@ -53,33 +54,13 @@ const ModelListPageSchema: z.ZodType<ModelListPage> = z.object({
   nextPageToken: z.string().optional(),
 });
 
-/** The native error body: the reason lives in the ErrorInfo details. */
-interface NativeError {
-  error?: { details?: Array<{ reason?: string }> };
-}
-
-const NativeErrorSchema: z.ZodType<NativeError> = z.object({
-  error: z
-    .object({ details: z.array(z.object({ reason: z.string().optional() })).optional() })
-    .optional(),
-});
-
-/** Whether a native error body names an invalid API key (TR-20). */
-async function namesInvalidKey(response: Response): Promise<boolean> {
-  const body = NativeErrorSchema.safeParse(await readJsonBody(response));
-  return (
-    body.success &&
-    body.data.error?.details?.some((detail) => detail.reason === 'API_KEY_INVALID') === true
-  );
-}
-
 /**
  * Throws the mapped error of the native API: a 400 whose reason is
  * API_KEY_INVALID is an invalid key, and every other status follows TR-20.
  */
 async function throwForNativeStatus(response: Response): Promise<never> {
   const retryAfterMs = readRetryAfterMs(response);
-  if (response.status === 400 && (await namesInvalidKey(response))) {
+  if (response.status === 400 && hasInvalidKeyReason(await readJsonBody(response))) {
     throw new TranslationError('invalid-key', `provider request failed: ${response.status}`, {
       retryAfterMs,
     });
