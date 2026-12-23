@@ -20,7 +20,7 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   title: '第一話',
-  paragraphs: [{ id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
+  paragraphs: [{ id: '202:0', text: '一段落目。' }],
 };
 
 const staleTranslation: StoredTranslation = {
@@ -364,7 +364,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     workId: 'n1234ab',
     episodeId: '1',
     title: '第一話',
-    paragraphs: [{ id: '1:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
+    paragraphs: [{ id: '1:0', text: '一段落目。' }],
   };
   const harness = createHarness({}, true, narou);
   const reply = await harness.session.handle({ type: 'readSessionState' });

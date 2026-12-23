@@ -6,10 +6,10 @@ import { validateReply } from './validate';
 
 const text = (id: string, source: string): Paragraph => ({
   id,
-  parts: [{ kind: 'text', text: source }],
+  text: source,
 });
 
-const empty = (id: string): Paragraph => ({ id, parts: [] });
+const empty = (id: string): Paragraph => ({ id, text: '' });
 
 const translation = (id: string, target: string): TranslatedParagraph => ({ id, text: target });
 
@@ -52,7 +52,7 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
   ],
   [
     'InventedTextForBlankSource',
-    [{ id: '1:7', parts: [{ kind: 'text', text: '   ' }] }],
+    [empty('1:7')],
     { translations: [translation('1:7', '捏造')] },
     { translations: [translation('1:7', '')], missingIds: [] },
   ],
@@ -63,14 +63,8 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
     { translations: [], missingIds: ['1:8'] },
   ],
   [
-    'EmptyTextForEmptyTextParts',
-    [{ id: '1:2', parts: [{ kind: 'text', text: '' }] }],
-    { translations: [translation('1:2', '')] },
-    { translations: [translation('1:2', '')], missingIds: [] },
-  ],
-  [
     'EmptyTextForRubySource',
-    [{ id: '1:3', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] }],
+    [text('1:3', '強敵（とも）')],
     { translations: [translation('1:3', '')] },
     { translations: [], missingIds: ['1:3'] },
   ],
@@ -85,12 +79,6 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
     [empty('1:5')],
     { translations: [translation('1:5', '   ')] },
     { translations: [translation('1:5', '')], missingIds: [] },
-  ],
-  [
-    'EmptyTextForNewlineSource',
-    [{ id: '1:6', parts: [{ kind: 'text', text: '\n' }] }],
-    { translations: [translation('1:6', '')] },
-    { translations: [translation('1:6', '')], missingIds: [] },
   ],
   [
     'ReplyOrderIgnored',

@@ -12,6 +12,7 @@ import {
   type WorkerRequest,
 } from '@/messaging/protocol';
 import { respondTo } from '@/messaging/respond';
+import { shapeEpisode } from '@/pipeline/paragraph';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
@@ -46,7 +47,7 @@ export default defineContentScript({
       }
       return;
     }
-    const episode = entry.adapter.parse(document);
+    const episode = shapeEpisode(entry.adapter.parse(document));
     const area = chromeStorageArea(browser.storage.local);
     const stores = {
       settings: createSettingsStore(area),

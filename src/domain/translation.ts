@@ -17,15 +17,23 @@ export interface RubyPart {
 /** One piece of a paragraph: plain text, or a base with its ruby reading. */
 export type ParagraphPart = TextPart | RubyPart;
 
-/** One body paragraph of an episode. */
-export interface Paragraph {
+/** One raw body paragraph as extracted from the page, before shaping. */
+export interface RawParagraph {
   /**
    * The episode ID, a separator and the 0-based document index. A divider is an
    * ordinary paragraph and keeps its ID.
    */
   readonly id: string;
-  /** The Japanese source, kept as parts so a ruby pair survives to prompt assembly. */
+  /** The Japanese source as raw parts, keeping each ruby pair as base and reading. */
   readonly parts: ParagraphPart[];
+}
+
+/** One body paragraph of a shaped episode: its ID and rendered Japanese source text. */
+export interface Paragraph {
+  /** The episode ID, a separator and the 0-based document index. */
+  readonly id: string;
+  /** The shaped source text, as the prompt and export render it. */
+  readonly text: string;
 }
 
 /** The identity of an episode from its URL: its site, work and episode IDs. */
@@ -36,7 +44,13 @@ export interface EpisodeUrl {
   readonly episodeId: string;
 }
 
-/** An episode read from a supported page. */
+/** A raw episode extracted from a supported page, before shaping. */
+export interface RawEpisode extends EpisodeUrl {
+  readonly title: string;
+  readonly paragraphs: RawParagraph[];
+}
+
+/** An episode read from a supported page and shaped into rendered source text. */
 export interface Episode extends EpisodeUrl {
   readonly title: string;
   readonly paragraphs: Paragraph[];

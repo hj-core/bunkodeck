@@ -94,7 +94,7 @@ test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   );
 });
 
-// TR-10, TR-11, TR-12: the title and the full body of the fixture, without the preface or afterword.
+// TR-10, TR-11, TR-12: the title and the raw body of the fixture, without the preface or afterword.
 test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
   expect(episode.title).toBe('第一話 テスト');
@@ -110,7 +110,14 @@ test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
       ],
     },
     { id: '1:3', parts: [] },
-    { id: '1:4', parts: [{ kind: 'text', text: '一\n二' }] },
+    {
+      id: '1:4',
+      parts: [
+        { kind: 'text', text: '一' },
+        { kind: 'text', text: '\n' },
+        { kind: 'text', text: '二' },
+      ],
+    },
     { id: '1:5', parts: [{ kind: 'text', text: '最後の段落です。' }] },
   ]);
 });
@@ -123,11 +130,11 @@ test('TestNarouAdapterParse_ShortStoryFixture_Loaded_ReturnsWorkAsEpisode', () =
   expect(episode.paragraphs).toHaveLength(2);
 });
 
-// TR-10: a text part is trimmed.
-test('TestNarouAdapterParse_PaddedText_Loaded_Trimmed', () => {
+// TR-10: a raw text part keeps its padding.
+test('TestNarouAdapterParse_PaddedText_Loaded_Untrimmed', () => {
   const html = '<div class="p-novel__body"><div class="p-novel__text"><p> 文章 </p></div></div>';
   expect(narouAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([
-    { kind: 'text', text: '文章' },
+    { kind: 'text', text: ' 文章 ' },
   ]);
 });
 

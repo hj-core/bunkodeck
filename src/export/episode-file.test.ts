@@ -11,9 +11,9 @@ const episode: Episode = {
   episodeId: '202',
   title: '第一話',
   paragraphs: [
-    { id: '202:0', parts: [{ kind: 'text', text: '太郎は扉を開けた。' }] },
-    { id: '202:1', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] },
-    { id: '202:2', parts: [{ kind: 'text', text: 'そして、<終わり>&"' }] },
+    { id: '202:0', text: '太郎は扉を開けた。' },
+    { id: '202:1', text: '強敵（とも）' },
+    { id: '202:2', text: 'そして、<終わり>&"' },
   ],
 };
 

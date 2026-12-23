@@ -10,7 +10,7 @@ const messages: ProviderMessage[] = [{ role: 'user', content: 'translate' }];
 
 const paragraph = (id: string, source = '原文'): Paragraph => ({
   id,
-  parts: [{ kind: 'text', text: source }],
+  text: source,
 });
 
 const batchReply = (requestId: string, translations: Array<[string, string]>): WorkerReply => ({
@@ -109,11 +109,11 @@ test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', asyn
   expect(requests).toHaveLength(2);
 });
 
-// TR-16: a newline-only source accepts a blank translation.
-test('TestTranslateBatchWithFollowUp_NewlineSource_Replied_Accepted', async () => {
+// TR-16: a blank shaped source accepts a blank translation.
+test('TestTranslateBatchWithFollowUp_BlankSourceEmptyText_Replied_Accepted', async () => {
   const { deps, requests } = harness([batchReply('r:0', [['1:0', '']])]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '\n')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '')], messages),
   ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
   expect(requests).toHaveLength(1);
 });
@@ -122,7 +122,7 @@ test('TestTranslateBatchWithFollowUp_NewlineSource_Replied_Accepted', async () =
 test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmpty', async () => {
   const { deps, requests } = harness([batchReply('r:0', [['1:0', '捏造']])]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '   ')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '')], messages),
   ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
   expect(requests).toHaveLength(1);
 });
@@ -135,9 +135,9 @@ test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async 
   ).resolves.toEqual({ kind: 'incomplete', translations: [], missingIds: ['1:0'] });
 });
 
-// TR-16: a ruby-only source is not blank, so an empty translation is a miss.
-test('TestTranslateBatchWithFollowUp_RubySource_EmptyReplied_FollowedUp', async () => {
-  const ruby: Paragraph = { id: '1:0', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] };
+// TR-16: a rendered ruby source is not blank, so an empty translation is a miss.
+test('TestTranslateBatchWithFollowUp_RenderedRubySource_EmptyReplied_FollowedUp', async () => {
+  const ruby: Paragraph = { id: '1:0', text: '強敵（とも）' };
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '']]),
     batchReply('r:0:f1', [['1:0', '勁敵（好友）']]),

@@ -2,7 +2,6 @@ import type { Catalog } from '@/domain/catalog';
 import type { ProviderReply, ProviderRequest } from '@/domain/provider';
 import { isBlankText } from '@/domain/text';
 import type { Paragraph } from '@/domain/translation';
-import { renderParagraph } from './paragraph';
 
 /**
  * Serializes the catalog for the prompt as the translation-rules section: the
@@ -92,7 +91,7 @@ export interface BuildPromptInput {
 
 /** Formats one batch paragraph as its ID followed by its text. */
 function formatBatchParagraph(paragraph: Paragraph): string {
-  return `[${paragraph.id}] ${renderParagraph(paragraph)}`.trimEnd();
+  return `[${paragraph.id}] ${paragraph.text}`.trimEnd();
 }
 
 /**
@@ -113,7 +112,7 @@ export function buildPrefix(catalog: Catalog): string {
 export function buildPrompt({ catalog, context, paragraphs }: BuildPromptInput): string {
   const sections = [buildPrefix(catalog)];
   if (context.length > 0) {
-    sections.push([CONTEXT_NOTE, ...context.map(renderParagraph)].join('\n\n'));
+    sections.push([CONTEXT_NOTE, ...context.map((paragraph) => paragraph.text)].join('\n\n'));
   }
   sections.push([BATCH_HEADING, ...paragraphs.map(formatBatchParagraph)].join('\n'));
   return sections.join('\n\n');

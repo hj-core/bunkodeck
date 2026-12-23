@@ -12,16 +12,24 @@ function partsOf(html: string): ParagraphPart[] {
 
 const cases: Array<[string, string, ParagraphPart[]]> = [
   ['PlainText', '文章', [{ kind: 'text', text: '文章' }]],
-  ['OuterWhitespace', ' 文章 ', [{ kind: 'text', text: '文章' }]],
+  ['OuterWhitespace', ' 文章 ', [{ kind: 'text', text: ' 文章 ' }]],
   [
     'WhitespaceBetweenInline',
     '<span>前</span>\n<span>後</span>',
-    [{ kind: 'text', text: '前\n後' }],
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'text', text: '\n' },
+      { kind: 'text', text: '後' },
+    ],
   ],
   [
     'SpaceBetweenInline',
     '<span>Hello</span> <span>world</span>',
-    [{ kind: 'text', text: 'Hello world' }],
+    [
+      { kind: 'text', text: 'Hello' },
+      { kind: 'text', text: ' ' },
+      { kind: 'text', text: 'world' },
+    ],
   ],
   [
     'FullWidthSpaceBeforeRuby',
@@ -35,7 +43,8 @@ const cases: Array<[string, string, ParagraphPart[]]> = [
     'BrBeforeRuby',
     '一<br><ruby>漢字<rt>かんじ</rt></ruby>',
     [
-      { kind: 'text', text: '一\n' },
+      { kind: 'text', text: '一' },
+      { kind: 'text', text: '\n' },
       { kind: 'ruby', base: '漢字', reading: 'かんじ' },
     ],
   ],
@@ -48,12 +57,30 @@ const cases: Array<[string, string, ParagraphPart[]]> = [
       { kind: 'ruby', base: '乙', reading: 'い' },
     ],
   ],
-  ['BlankLine', '<br>', []],
-  ['WhitespaceOnly', '   ', []],
-  ['RubyWithoutReading', '<ruby>漢字</ruby>', [{ kind: 'text', text: '漢字' }]],
+  ['BlankLine', '<br>', [{ kind: 'text', text: '\n' }]],
+  ['WhitespaceOnly', '   ', [{ kind: 'text', text: '   ' }]],
+  ['RubyWithoutReading', '<ruby>漢字</ruby>', [{ kind: 'ruby', base: '漢字', reading: '' }]],
+  [
+    'PaddedRuby',
+    '<ruby> 漢字 <rt> かんじ </rt></ruby>',
+    [{ kind: 'ruby', base: ' 漢字 ', reading: ' かんじ ' }],
+  ],
+  [
+    'WhitespaceOnlyReading',
+    '<ruby>漢字<rt>   </rt></ruby>',
+    [{ kind: 'ruby', base: '漢字', reading: '   ' }],
+  ],
+  [
+    'SkipsScriptAndStyle',
+    '前<script>消す</script><style>消す</style>後',
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'text', text: '後' },
+    ],
+  ],
 ];
 
-// TR-11, TR-12: the paragraph parts keep internal whitespace and trim only the edges.
+// TR-11, TR-12: the adapter reads raw parts without merging or trimming.
 test.each(cases)('TestReadParagraphParts_%s_Read_MatchesExpected', (_case, html, expected) => {
   expect(partsOf(html)).toEqual(expected);
 });

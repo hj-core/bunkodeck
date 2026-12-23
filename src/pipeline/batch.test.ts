@@ -4,7 +4,7 @@ import { contextBefore, splitBatches } from './batch';
 
 /** Builds one text paragraph. */
 function text(id: string, content: string): Paragraph {
-  return { id, parts: [{ kind: 'text', text: content }] };
+  return { id, text: content };
 }
 
 /** Builds `count` paragraphs of `length` characters each, with stable IDs. */
@@ -65,6 +65,18 @@ test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
     [episode[0], episode[1]],
     [episode[2]],
   ]);
+});
+
+// TR-13: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
+test('TestSplitBatches_AstralText_Counted_ByUTF16CodeUnits', () => {
+  const source = [text('202:0', '𠮷'), text('202:1', '𠮷'), text('202:2', '𠮷')];
+  expect(splitBatches(source, 4).map((batch) => batch.paragraphs.length)).toEqual([2, 1]);
+});
+
+// TR-13: the context budget counts the same UTF-16 length.
+test('TestContextBefore_AstralText_Counted_ByUTF16CodeUnits', () => {
+  const source = [text('202:0', '𠮷'), text('202:1', '𠮷'), text('202:2', '𠮷')];
+  expect(contextBefore(source, 3, 4).map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
 });
 
 // TR-13: a batch's context is the paragraphs before its first paragraph within

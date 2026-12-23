@@ -10,11 +10,6 @@ export interface ValidatedReply {
   missingIds: string[];
 }
 
-/** Returns whether the source of a paragraph is blank: no ruby part and every text part blank. */
-function isBlankSource(paragraph: Paragraph): boolean {
-  return paragraph.parts.every((part) => part.kind === 'text' && isBlankText(part.text));
-}
-
 /**
  * Keeps the entries of the requested paragraphs, in request order, and
  * reports the missing IDs. An unknown ID is dropped, a repeated ID keeps its
@@ -36,7 +31,7 @@ export function validateReply(
   const missingIds: string[] = [];
   for (const paragraph of requestedParagraphs) {
     const translation = byId.get(paragraph.id);
-    const blankSource = isBlankSource(paragraph);
+    const blankSource = isBlankText(paragraph.text);
     if (translation === undefined || (isBlankText(translation.text) && !blankSource)) {
       missingIds.push(paragraph.id);
     } else {

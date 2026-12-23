@@ -18,8 +18,8 @@ const episode: Episode = {
   episodeId: '202',
   title: '第一話',
   paragraphs: [
-    { id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] },
-    { id: '202:1', parts: [{ kind: 'text', text: '二段落目。' }] },
+    { id: '202:0', text: '一段落目。' },
+    { id: '202:1', text: '二段落目。' },
   ],
 };
 
@@ -30,7 +30,7 @@ const longEpisode: Episode = {
     const lead = `段落${index}。`;
     return {
       id: `202:${index}`,
-      parts: [{ kind: 'text' as const, text: lead + 'あ'.repeat(61 - lead.length) }],
+      text: lead + 'あ'.repeat(61 - lead.length),
     };
   }),
 };
@@ -315,7 +315,7 @@ test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
     ...episode,
     paragraphs: Array.from({ length: 4 }, (_, index) => ({
       id: `202:${index}`,
-      parts: [{ kind: 'text' as const, text: `段落${index}。` }],
+      text: `段落${index}。`,
     })),
   };
   await harness.runDeps.episodes.writeCheckpoint({

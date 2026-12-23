@@ -71,7 +71,7 @@ test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   );
 });
 
-// TR-10, TR-11, FR-TRANS-02: the title and the full paragraphs of the fixture, in order.
+// TR-10, TR-11, FR-TRANS-02: the title and the raw paragraphs of the fixture, in order.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
   expect(episode.title).toBe('第一話 テスト');
@@ -79,7 +79,7 @@ test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
     { id: '202:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
     { id: '202:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
     { id: '202:2', parts: [{ kind: 'text', text: '二番目の段落です。' }] },
-    { id: '202:3', parts: [] },
+    { id: '202:3', parts: [{ kind: 'text', text: '   ' }] },
     { id: '202:4', parts: [{ kind: 'text', text: '三番目の段落です。' }] },
   ]);
 });
@@ -91,20 +91,20 @@ test('TestKakuyomuAdapterParse_Divider_Loaded_KeptAsParagraph', () => {
   ]);
 });
 
-// TR-10: a text part is trimmed.
-test('TestKakuyomuAdapterParse_PaddedText_Loaded_Trimmed', () => {
+// TR-10: a raw text part keeps its padding.
+test('TestKakuyomuAdapterParse_PaddedText_Loaded_Untrimmed', () => {
   const html = '<div class="widget-episodeBody"><p> 文章 </p></div>';
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([
-    { kind: 'text', text: '文章' },
+    { kind: 'text', text: ' 文章 ' },
   ]);
 });
 
-// TR-11: an empty paragraph keeps its ID and has no parts.
-test('TestKakuyomuAdapterParse_EmptyParagraph_Loaded_KeptWithNoParts', () => {
+// TR-11: a whitespace-only paragraph keeps its ID and raw text part.
+test('TestKakuyomuAdapterParse_WhitespaceParagraph_Loaded_KeptUntrimmed', () => {
   const paragraph = kakuyomuAdapter
     .parse(pageAt(fixture))
     .paragraphs.find((candidate) => candidate.id === '202:3');
-  expect(paragraph?.parts).toEqual([]);
+  expect(paragraph?.parts).toEqual([{ kind: 'text', text: '   ' }]);
 });
 
 // TR-10: the title falls back to the header when the class is absent.
@@ -145,19 +145,55 @@ const partCases: Array<[string, string, ParagraphPart[]]> = [
     body('<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>'),
     [{ kind: 'ruby', base: '漢字', reading: 'かんじ' }],
   ],
-  ['RubyWithoutRt', body('<ruby>漢字</ruby>'), [{ kind: 'text', text: '漢字' }]],
-  ['TextAroundRubyWithoutRt', body('前<ruby>漢字</ruby>後'), [{ kind: 'text', text: '前漢字後' }]],
-  ['NestedInline', body('前<em>中</em>後'), [{ kind: 'text', text: '前中後' }]],
+  ['RubyWithoutRt', body('<ruby>漢字</ruby>'), [{ kind: 'ruby', base: '漢字', reading: '' }]],
+  [
+    'TextAroundRubyWithoutRt',
+    body('前<ruby>漢字</ruby>後'),
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'ruby', base: '漢字', reading: '' },
+      { kind: 'text', text: '後' },
+    ],
+  ],
+  [
+    'NestedInline',
+    body('前<em>中</em>後'),
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'text', text: '中' },
+      { kind: 'text', text: '後' },
+    ],
+  ],
   [
     'WhitespaceBetweenInline',
     body('<span>前</span>\n<span>後</span>'),
-    [{ kind: 'text', text: '前\n後' }],
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'text', text: '\n' },
+      { kind: 'text', text: '後' },
+    ],
   ],
-  ['Br', body('一<br>二'), [{ kind: 'text', text: '一\n二' }]],
-  ['FormattingWhitespace', body('\n  文章\n'), [{ kind: 'text', text: '文章' }]],
+  [
+    'Br',
+    body('一<br>二'),
+    [
+      { kind: 'text', text: '一' },
+      { kind: 'text', text: '\n' },
+      { kind: 'text', text: '二' },
+    ],
+  ],
+  ['FormattingWhitespace', body('\n  文章\n'), [{ kind: 'text', text: '\n  文章\n' }]],
+  [
+    'ScriptAndStyle',
+    body('前<script>消す</script><style>消す</style>後'),
+    [
+      { kind: 'text', text: '前' },
+      { kind: 'text', text: '後' },
+    ],
+  ],
 ];
 
-// TR-12: each case reads the expected parts.
+// TR-12: each case reads the expected raw parts.
 test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual(parts);
 });

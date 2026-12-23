@@ -12,7 +12,7 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   title: '第一話',
-  paragraphs: [{ id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] }],
+  paragraphs: [{ id: '202:0', text: '一段落目。' }],
 };
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };

@@ -1,5 +1,4 @@
 import type { Paragraph } from '@/domain/translation';
-import { paragraphLength } from './paragraph';
 
 /** The character budget of one batch (TR-13). */
 export const BATCH_BUDGET = 1200;
@@ -33,7 +32,7 @@ export function contextBefore(
     if (previous === undefined) {
       break;
     }
-    const length = paragraphLength(previous);
+    const length = previous.text.length;
     if (total + length > budget) {
       break;
     }
@@ -74,7 +73,7 @@ export function splitBatches(
       start = index;
       total = 0;
     }
-    total += paragraphLength(paragraph);
+    total += paragraph.text.length;
   }
   if (start < paragraphs.length) {
     batches.push({

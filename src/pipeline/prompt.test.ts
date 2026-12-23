@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Catalog, TermPair } from '@/domain/catalog';
 import type { ProviderReply, ProviderRequest } from '@/domain/provider';
-import type { Paragraph, ParagraphPart } from '@/domain/translation';
+import type { Paragraph } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
@@ -21,7 +21,7 @@ function catalog(overrides: Partial<Catalog> = {}): Catalog {
 
 /** Builds a paragraph of plain text. */
 function textParagraph(id: string, text: string): Paragraph {
-  return { id, parts: [{ kind: 'text', text }] };
+  return { id, text };
 }
 
 const catalogFixture = catalog({
@@ -118,25 +118,17 @@ test('TestBuildPrompt_DifferentBatches_Prompted_ShareExactPrefixWithDifferentSuf
   expect(first.slice(prefix.length)).not.toBe(second.slice(prefix.length));
 });
 
-const renderCases: Array<[string, ParagraphPart[], string]> = [
-  ['Ruby', [{ kind: 'ruby', base: '強敵', reading: 'とも' }], '強敵（とも）'],
-  [
-    'Mixed',
-    [
-      { kind: 'text', text: '前' },
-      { kind: 'ruby', base: '剣', reading: 'つるぎ' },
-      { kind: 'text', text: '後' },
-    ],
-    '前剣（つるぎ）後',
-  ],
+const renderCases: Array<[string, string]> = [
+  ['Ruby', '強敵（とも）'],
+  ['Mixed', '前剣（つるぎ）後'],
 ];
 
-// TR-12: a ruby part renders as base（reading）.
-test.each(renderCases)('TestBuildPrompt_%sParts_Prompted_Rendered', (_case, parts, expected) => {
+// TR-12: the prompt sends each shaped paragraph's rendered text after its ID.
+test.each(renderCases)('TestBuildPrompt_%sText_Prompted_Rendered', (_case, expected) => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    paragraphs: [{ id: '900:0', parts }],
+    paragraphs: [{ id: '900:0', text: expected }],
   });
   expect(prompt).toContain(`[900:0] ${expected}`);
 });
@@ -146,7 +138,7 @@ test('TestBuildPrompt_EmptyParagraph_Prompted_RendersIDWithoutText', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    paragraphs: [{ id: '900:0', parts: [] }],
+    paragraphs: [{ id: '900:0', text: '' }],
   });
   expect(prompt).toContain('[900:0]');
   expect(prompt).not.toContain('[900:0] ');

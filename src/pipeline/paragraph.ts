@@ -1,23 +1,33 @@
-import type { Paragraph } from '@/domain/translation';
+import type { Episode, ParagraphPart, RawEpisode } from '@/domain/translation';
 
-/** The two full-width parentheses that surround a ruby reading. */
-const RUBY_PARENTHESES_LENGTH = 2;
-
-/** Renders one paragraph as the prompt sends it, with a ruby part as `base（reading）` (TR-12). */
-export function renderParagraph(paragraph: Paragraph): string {
-  return paragraph.parts
-    .map((part) => (part.kind === 'ruby' ? `${part.base}（${part.reading}）` : part.text))
-    .join('');
+/** Renders one raw part: text as is; ruby with trimmed base and reading, or its base when blank. */
+function shapeRawPart(part: ParagraphPart): string {
+  if (part.kind === 'text') {
+    return part.text;
+  }
+  const base = part.base.trim();
+  const reading = part.reading.trim();
+  return reading === '' ? base : `${base}（${reading}）`;
 }
 
-/** The length of one paragraph as the prompt sends it (TR-13). */
-export function paragraphLength(paragraph: Paragraph): number {
-  let length = 0;
-  for (const part of paragraph.parts) {
-    length +=
-      part.kind === 'ruby'
-        ? part.base.length + part.reading.length + RUBY_PARENTHESES_LENGTH
-        : part.text.length;
-  }
-  return length;
+/** Renders one raw paragraph's parts into its trimmed source text (TR-11, TR-12). */
+function renderRawParts(parts: readonly ParagraphPart[]): string {
+  return parts.map(shapeRawPart).join('').trim();
+}
+
+/**
+ * Shapes a raw episode's paragraphs into rendered source text before the
+ * session reads it (TR-05, TR-11, TR-12).
+ */
+export function shapeEpisode(raw: RawEpisode): Episode {
+  return {
+    site: raw.site,
+    workId: raw.workId,
+    episodeId: raw.episodeId,
+    title: raw.title,
+    paragraphs: raw.paragraphs.map((paragraph) => ({
+      id: paragraph.id,
+      text: renderRawParts(paragraph.parts),
+    })),
+  };
 }

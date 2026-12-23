@@ -1,5 +1,5 @@
 import type { SiteAdapter } from '@/domain/site';
-import type { Episode, EpisodeUrl } from '@/domain/translation';
+import type { EpisodeUrl, RawEpisode } from '@/domain/translation';
 import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './reading';
 
 const EPISODE_PATH = /^\/works\/(\d+)\/episodes\/(\d+)\/?$/;
@@ -50,7 +50,7 @@ export const kakuyomuAdapter: SiteAdapter = {
     if (ids === null) {
       throw new Error('not an episode URL');
     }
-    const episode: Episode = {
+    const episode: RawEpisode = {
       ...ids,
       title: reading.readTitle(document),
       paragraphs: reading.readParagraphs(document, ids.episodeId),

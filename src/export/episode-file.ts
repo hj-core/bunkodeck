@@ -1,5 +1,4 @@
 import type { Episode, ExportFormat, StoredTranslation } from '@/domain/translation';
-import { renderParagraph } from '@/pipeline/paragraph';
 import { copy } from '@/ui/copy';
 
 /** One paragraph of the export: its Japanese text and its translation, or null. */
@@ -32,7 +31,7 @@ function escapeHtml(text: string): string {
 function pairParagraphs(episode: Episode, translation: StoredTranslation): ExportParagraph[] {
   const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
   return episode.paragraphs.map((paragraph) => ({
-    source: renderParagraph(paragraph),
+    source: paragraph.text,
     translation: byId.get(paragraph.id) ?? null,
   }));
 }

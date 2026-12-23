@@ -1,4 +1,4 @@
-import type { Episode } from './translation';
+import type { RawEpisode } from './translation';
 
 /** The novel sites the extension supports, in support order. */
 export const SITE_IDS = ['kakuyomu', 'narou'] as const;
@@ -14,5 +14,5 @@ export function isSiteId(value: string): value is SiteId {
 /** Reads one supported novel site into the domain model. */
 export interface SiteAdapter {
   match(url: string): boolean;
-  parse(document: Document): Episode;
+  parse(document: Document): RawEpisode;
 }
