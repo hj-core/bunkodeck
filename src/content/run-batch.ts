@@ -76,7 +76,8 @@ const FOLLOW_UP_SUFFIX = ':f';
 
 /**
  * Translates one batch and, when IDs are missing, follows up once with only
- * them (TR-17).
+ * them (TR-17). Only accepted entries are kept: a later round fills a missing
+ * ID and never replaces one already accepted (TR-16).
  */
 export async function translateBatchWithFollowUp(
   deps: BatchDeps,
@@ -85,8 +86,9 @@ export async function translateBatchWithFollowUp(
   batch: Paragraph[],
   messages: ProviderMessage[],
 ): Promise<BatchOutcome> {
-  const translations: TranslatedParagraph[] = [];
+  const accepted = new Map<string, TranslatedParagraph>();
   let current = messages;
+  let requested = batch;
   for (let round = 0; round < BATCH_ROUNDS; round += 1) {
     const reply = await sendBatch(
       deps,
@@ -103,18 +105,26 @@ export async function translateBatchWithFollowUp(
     if (reply.type === 'batchError') {
       return reply.code === 'refused' ? { kind: 'refused' } : { kind: 'error', code: reply.code };
     }
-    translations.push(...reply.translations);
-    const validated = validateReply(batch, { translations });
-    if (validated.missingIds.length === 0) {
-      return { kind: 'ok', translations };
+    const validated = validateReply(requested, { translations: reply.translations });
+    for (const translation of validated.translations) {
+      if (!accepted.has(translation.id)) {
+        accepted.set(translation.id, translation);
+      }
     }
+    if (validated.missingIds.length === 0) {
+      break;
+    }
+    requested = batch.filter((paragraph) => !accepted.has(paragraph.id));
     current = followUpMissing(
       { model: model.model, messages: current },
       { translations: reply.translations },
       validated.missingIds,
     ).messages;
   }
-  return { kind: 'ok', translations };
+  return {
+    kind: 'ok',
+    translations: batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []),
+  };
 }
 
 /** What one batch reports back to the run. */

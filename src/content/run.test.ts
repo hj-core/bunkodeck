@@ -546,6 +546,41 @@ test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
   expect(followUp.messages[2]?.content).not.toContain('202:0');
 });
 
+// TR-16: an unknown ID does not count toward completion or reach the view.
+test('TestRunEpisode_UnknownIDReplied_NotCounted_NoStoredTranslation', async () => {
+  const harness = createHarness();
+  harness.replies.push(
+    {
+      type: 'batch',
+      requestId: 'run1:0',
+      translations: [
+        { id: '202:0', text: '訳-202:0' },
+        { id: '999:0', text: '余分' },
+      ],
+    },
+    batchReply('run1:0:f', []),
+  );
+  await runEpisode(episode, harness.runDeps);
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toBeNull();
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toMatchObject({
+    paragraphs: [{ id: '202:0' }],
+  });
+  expect(harness.view.shown).toEqual(['202:0']);
+  expect(harness.view.progressLog).toEqual(['0/2', '1/2']);
+});
+
 // FR-ERR-02: an incomplete run stores no translation and keeps its checkpoint.
 test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
   const harness = createHarness();

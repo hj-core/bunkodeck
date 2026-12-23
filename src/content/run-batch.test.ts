@@ -1,0 +1,133 @@
+import { expect, test } from 'vitest';
+import type { ModelChoice, ProviderMessage } from '@/domain/provider';
+import type { Paragraph } from '@/domain/translation';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
+import { type BatchDeps, translateBatchWithFollowUp } from './run-batch';
+
+const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
+
+const messages: ProviderMessage[] = [{ role: 'user', content: 'translate' }];
+
+const paragraph = (id: string, source = '原文'): Paragraph => ({
+  id,
+  parts: [{ kind: 'text', text: source }],
+});
+
+const batchReply = (requestId: string, translations: Array<[string, string]>): WorkerReply => ({
+  type: 'batch',
+  requestId,
+  translations: translations.map(([id, text]) => ({ id, text })),
+});
+
+/** One run over a queue of replies, recording the requests it sends. */
+function harness(replies: WorkerReply[]): { deps: BatchDeps; requests: WorkerRequest[] } {
+  const queue = [...replies];
+  const requests: WorkerRequest[] = [];
+  return {
+    requests,
+    deps: {
+      send(request) {
+        requests.push(request);
+        const reply = queue.shift();
+        return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
+      },
+    },
+  };
+}
+
+// TR-16: an unknown ID never leaves the batch layer.
+test('TestTranslateBatchWithFollowUp_UnknownID_Replied_Dropped', async () => {
+  const { deps } = harness([
+    batchReply('r:0', [
+      ['1:0', '訳'],
+      ['9:9', '余分'],
+    ]),
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+});
+
+// TR-17: a follow-up fills an ID whose first reply was empty.
+test('TestTranslateBatchWithFollowUp_EmptyFirstRound_FollowedUp_Accepted', async () => {
+  const { deps, requests } = harness([
+    batchReply('r:0', [['1:0', '']]),
+    batchReply('r:0:f', [['1:0', '訳']]),
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+  expect(requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'r:0:f' });
+});
+
+// TR-16: the result keeps batch order when a later round fills an earlier ID.
+test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch', async () => {
+  const { deps } = harness([
+    batchReply('r:0', [['1:1', '二']]),
+    batchReply('r:0:f', [['1:0', '一']]),
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0'), paragraph('1:1')], messages),
+  ).resolves.toEqual({
+    kind: 'ok',
+    translations: [
+      { id: '1:0', text: '一' },
+      { id: '1:1', text: '二' },
+    ],
+  });
+});
+
+// TR-16: a later round never replaces an accepted entry.
+test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted', async () => {
+  const { deps } = harness([
+    batchReply('r:0', [['1:0', '第一']]),
+    batchReply('r:0:f', [
+      ['1:0', ''],
+      ['1:1', '第二'],
+    ]),
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0'), paragraph('1:1')], messages),
+  ).resolves.toEqual({
+    kind: 'ok',
+    translations: [
+      { id: '1:0', text: '第一' },
+      { id: '1:1', text: '第二' },
+    ],
+  });
+});
+
+// TR-16: a whitespace-only translation of a non-blank source is a miss.
+test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', async () => {
+  const { deps, requests } = harness([
+    batchReply('r:0', [['1:0', '   ']]),
+    batchReply('r:0:f', [['1:0', '訳']]),
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '訳' }] });
+  expect(requests).toHaveLength(2);
+});
+
+// TR-16: a newline-only source accepts a blank translation.
+test('TestTranslateBatchWithFollowUp_NewlineSource_Replied_Accepted', async () => {
+  const { deps, requests } = harness([batchReply('r:0', [['1:0', '']])]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0', '\n')], messages),
+  ).resolves.toEqual({ kind: 'ok', translations: [{ id: '1:0', text: '' }] });
+  expect(requests).toHaveLength(1);
+});
+
+// TR-16: a ruby-only source is not blank, so an empty translation is a miss.
+test('TestTranslateBatchWithFollowUp_RubySource_EmptyReplied_FollowedUp', async () => {
+  const ruby: Paragraph = { id: '1:0', parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }] };
+  const { deps, requests } = harness([
+    batchReply('r:0', [['1:0', '']]),
+    batchReply('r:0:f', [['1:0', '勁敵（好友）']]),
+  ]);
+  await expect(translateBatchWithFollowUp(deps, 'r:0', model, [ruby], messages)).resolves.toEqual({
+    kind: 'ok',
+    translations: [{ id: '1:0', text: '勁敵（好友）' }],
+  });
+  expect(requests).toHaveLength(2);
+});

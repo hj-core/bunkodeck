@@ -63,6 +63,24 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
     { translations: [], missingIds: ['1:3'] },
   ],
   [
+    'BlankTextForNonEmptySource',
+    [text('1:4', '原文')],
+    { translations: [translation('1:4', '   ')] },
+    { translations: [], missingIds: ['1:4'] },
+  ],
+  [
+    'BlankTextForBlankSource',
+    [empty('1:5')],
+    { translations: [translation('1:5', '   ')] },
+    { translations: [translation('1:5', '   ')], missingIds: [] },
+  ],
+  [
+    'EmptyTextForNewlineSource',
+    [{ id: '1:6', parts: [{ kind: 'text', text: '\n' }] }],
+    { translations: [translation('1:6', '')] },
+    { translations: [translation('1:6', '')], missingIds: [] },
+  ],
+  [
     'ReplyOrderIgnored',
     [text('1:0', '原文'), text('1:1', '原文')],
     { translations: [translation('1:1', '二'), translation('1:0', '一')] },
