@@ -46,6 +46,18 @@ function storageSection(page: Page) {
   return page.locator('section').filter({ has: page.getByRole('heading', { name: '儲存空間' }) });
 }
 
+/** A colour token of the options page, resolved to its computed form. */
+async function resolvedColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('div');
+    probe.style.color = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, token);
+}
+
 // FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
 test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext, { delayWorkerRepliesMs: 500 });
@@ -253,6 +265,44 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await dialog.getByLabel('原文 1').fill('勇者');
   await dialog.getByLabel('譯文 1').fill('勇士');
   await expect(save).toBeEnabled();
+});
+
+// M-10, NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both
+// schemes, its term inputs fit the dialog, and an empty term list shows one head.
+test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '103', terms: [] }))),
+  });
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  // One column header serves both the term list and the add row, outside the scroll area.
+  expect(await dialog.locator('.head').count()).toBe(1);
+  expect(await dialog.locator('.scroll .head').count()).toBe(0);
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect(dialog).toHaveCSS('background-color', await resolvedColour(page, '--bd-surface'));
+    await expect(dialog).toHaveCSS('color', await resolvedColour(page, '--bd-text'));
+  }
+
+  await dialog.getByLabel('原文', { exact: true }).fill('長'.repeat(200));
+  await dialog.getByLabel('譯文', { exact: true }).fill('譯');
+  await dialog.getByRole('button', { name: '新增詞彙' }).click();
+  expect(await dialog.locator('.head').count()).toBe(1);
+  expect(await dialog.locator('.scroll .head').count()).toBe(0);
+  const term = dialog.getByLabel('原文 1');
+  await term.fill('長'.repeat(200));
+  const dialogBox = await dialog.boundingBox();
+  const termBox = await term.boundingBox();
+  if (dialogBox === null || termBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(termBox.x + termBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
 });
 
 // FR-CACHE-03, TR-49: the clear confirms first, the cancel clears nothing, and the

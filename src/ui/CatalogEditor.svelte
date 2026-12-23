@@ -325,11 +325,11 @@
       <p class="hint" role="status">{copy.inheritDefaultStyle}</p>
     {/if}
 
+    <div class="row head">
+      <span>{copy.sourceTerm}</span>
+      <span>{copy.targetTerm}</span>
+    </div>
     <div class="scroll">
-      <div class="row head">
-        <span>{copy.sourceTerm}</span>
-        <span>{copy.targetTerm}</span>
-      </div>
       {#each draft.terms as pair, index}
         <div class="row">
           <input
@@ -369,10 +369,6 @@
           <button aria-label={copy.delete} onclick={() => removeTerm(index)}>✕</button>
         </div>
       {/each}
-    </div>
-    <div class="row head">
-      <span>{copy.sourceTerm}</span>
-      <span>{copy.targetTerm}</span>
     </div>
     <div class="row">
       <input
@@ -447,6 +443,11 @@
     gap: var(--bd-space-sm);
   }
 
+  .row input {
+    flex: 1;
+    min-width: 0;
+  }
+
   .scroll {
     max-height: 12rem;
     overflow-y: auto;
@@ -454,10 +455,15 @@
 
   /* The open dialog only: the user agent hides a closed one, and this rule must not override it. */
   dialog[open] {
+    background: var(--bd-surface);
     border: none;
     border-radius: var(--bd-radius);
+    color: var(--bd-text);
     display: grid;
     gap: var(--bd-space-sm);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: var(--bd-space-lg);
     width: min(40rem, 90vw);
   }
 
