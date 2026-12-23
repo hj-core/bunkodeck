@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.17 |
+| Version | 1.18 |
 | Status | Draft |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-22 |
+| Last Updated | 2026-12-23 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -46,14 +46,14 @@ src/
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
-| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. It also holds the storage record keys. It imports nothing from the rest of the project. |
-| `schemas/` | The Zod record schemas shared by `storage/` and `messaging/`. It imports `domain/` and Zod only. |
-| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation, append-only retry and source fingerprinting. |
+| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
+| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/` and `providers/`. It imports `domain/` and Zod only. |
+| `pipeline/` | Pure functions: extraction shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. |
-| `providers/` | Implementations of `Provider` behind one interface. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
+| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
-| `export/` | HTML and Markdown serialization of a translated episode. |
+| `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
 | `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation. |
 
 A checkpoint is a partial stored translation, written after each batch. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
@@ -65,11 +65,11 @@ Dependencies point toward `domain/`, never away from it.
 1. `domain/` imports no browser API, no Svelte and no provider module.
 2. `pipeline/` imports `domain/` only.
 3. `schemas/` imports `domain/` and Zod only.
-4. `adapters/`, `providers/`, `storage/`, `messaging/` and `export/` import `domain/` and may use browser APIs. They may also import `schemas/`.
+4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. `export/` imports `domain/`, `pipeline/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
 5. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
 6. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
 
-A module in an inner layer never imports an outer one.
+A module in an inner layer never imports an outer one, except the documented `export/` → `ui/copy` edge (TDD-001 TR-05).
 
 ## 4. Ports and adapters
 
@@ -80,6 +80,7 @@ A module in an inner layer never imports an outer one.
 | `SettingsStore` | Read and write provider, model and view settings; write API keys; read the key hint | `chrome.storage.local` |
 | `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
+| `StorageUsageStore` | Read the storage usage and the allowed bytes | `chrome.storage.local` |
 
 The AI SDK provider owns the request shape and the authentication header; the adapter owns its profile base, its family method, its descriptor and its error mapping. The pipeline never branches on a provider name.
 
@@ -90,7 +91,7 @@ A translation of an open episode:
 1. `content.ts` matches the URL through `SiteAdapter` and reads the site, the work ID, the episode ID, the title and the body paragraphs. Each paragraph keeps a stable ID and its ruby structure.
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
-4. On a miss, the popup's Translate batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
+4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
 5. It sends one typed message per batch to `background.ts`.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.
 7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.
