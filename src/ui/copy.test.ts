@@ -28,7 +28,6 @@ const cases: CopyCase[] = [
   { name: 'Save', actual: copy.save, expected: '儲存' },
   { name: 'Cancel', actual: copy.cancel, expected: '取消' },
   { name: 'Delete', actual: copy.delete, expected: '刪除' },
-  { name: 'Rename', actual: copy.rename, expected: '重新命名' },
   { name: 'AddTerm', actual: copy.addTerm, expected: '新增詞彙' },
   { name: 'Style', actual: copy.style, expected: '翻譯風格' },
   { name: 'KeyPrompt', actual: copy.keyPrompt, expected: '請先設定 API 金鑰。' },

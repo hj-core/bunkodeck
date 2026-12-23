@@ -46,8 +46,8 @@ pnpm zip      # a distributable archive
 Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select
 `.output/chrome-mv3`.
 
-Then open the extension's options page, save an API key for a provider, choose a default provider
-and a default model, open a supported episode and translate it from the popup.
+Then open the extension's options page, save an API key for a provider, choose a default model,
+open a supported episode and translate it from the popup.
 
 ## Development
 

@@ -22,7 +22,6 @@ export const copy = {
   save: '儲存', // C-18
   cancel: '取消', // C-19
   delete: '刪除', // C-20
-  rename: '重新命名', // C-21
   addTerm: '新增詞彙', // C-22
   style: '翻譯風格', // C-24
   keyPrompt: '請先設定 API 金鑰。', // C-27
