@@ -27,8 +27,8 @@ export interface ProviderMockPlan {
   models?: MockModel[];
   /** URL parts whose model list fails with a server error. */
   modelsFailFor?: string[];
-  /** A delay before every translation reply, in milliseconds. */
-  delayMs?: number;
+  /** Holds every translation reply until the test releases the gate. */
+  gate?: boolean;
 }
 
 /**
@@ -46,12 +46,23 @@ export async function installProviderMock(
       headers: Record<string, string>;
       body: string | null;
     }
+    interface Gate {
+      permits: number;
+      waiters: Array<() => void>;
+      acquired: number;
+    }
     interface State {
       calls: Call[];
       consoleLines: string[];
       replies: ProviderMockPlan['replies'];
+      gate: Gate;
     }
-    const state: State = { calls: [], consoleLines: [], replies: [...config.replies] };
+    const state: State = {
+      calls: [],
+      consoleLines: [],
+      replies: [...config.replies],
+      gate: { permits: 0, waiters: [], acquired: 0 },
+    };
     (globalThis as unknown as { __bunkodeckMock: State }).__bunkodeckMock = state;
 
     for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -106,6 +117,28 @@ export async function installProviderMock(
         }
       }
       return state.replies[0] ?? { kind: 'translate' };
+    };
+
+    /** Waits for a gate permit and counts the request as acquired. */
+    const acquire = async (signal?: AbortSignal | null): Promise<void> => {
+      if (signal?.aborted === true) {
+        throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+      }
+      if (state.gate.permits > 0) {
+        state.gate.permits -= 1;
+      } else {
+        await new Promise<void>((resolve, reject) => {
+          const onAbort = (): void => {
+            reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+          };
+          signal?.addEventListener('abort', onAbort, { once: true });
+          state.gate.waiters.push(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+          });
+        });
+      }
+      state.gate.acquired += 1;
     };
 
     const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
@@ -259,25 +292,8 @@ export async function installProviderMock(
         });
       }
       const reply = nextReply();
-      const signal = init?.signal;
-      if (signal?.aborted === true) {
-        throw signal.reason ?? new DOMException('Aborted', 'AbortError');
-      }
-      if (config.delayMs !== undefined) {
-        await new Promise<void>((resolve, reject) => {
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          const onAbort = (): void => {
-            if (timer !== undefined) {
-              clearTimeout(timer);
-            }
-            reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
-          };
-          timer = setTimeout(() => {
-            signal?.removeEventListener('abort', onAbort);
-            resolve();
-          }, config.delayMs);
-          signal?.addEventListener('abort', onAbort, { once: true });
-        });
+      if (config.gate === true) {
+        await acquire(init?.signal);
       }
       if (reply.kind === 'status') {
         return json(
@@ -343,6 +359,53 @@ export async function waitForProviderCalls(
       while (mock.calls.length < count) {
         if (Date.now() > deadline) {
           throw new Error(`timed out waiting for ${count} provider calls`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    },
+    { count, timeoutMs },
+  );
+}
+
+/** Releases requests held by the provider gate, one permit each. */
+export async function releaseProviderGate(context: BrowserContext, count = 1): Promise<void> {
+  await workerOf(context).evaluate((releases) => {
+    const mock = (
+      globalThis as unknown as {
+        __bunkodeckMock?: { gate?: { permits: number; waiters: Array<() => void> } };
+      }
+    ).__bunkodeckMock;
+    if (mock?.gate === undefined) {
+      throw new Error('provider gate is not installed');
+    }
+    for (let index = 0; index < releases; index += 1) {
+      const waiter = mock.gate.waiters.shift();
+      if (waiter === undefined) {
+        mock.gate.permits += 1;
+      } else {
+        waiter();
+      }
+    }
+  }, count);
+}
+
+/** Waits until the provider gate has let this many requests through. */
+export async function waitForGateAcquired(
+  context: BrowserContext,
+  count: number,
+  timeoutMs = 10_000,
+): Promise<void> {
+  await workerOf(context).evaluate(
+    async ({ count, timeoutMs }) => {
+      const mock = (globalThis as unknown as { __bunkodeckMock?: { gate?: { acquired: number } } })
+        .__bunkodeckMock;
+      if (mock?.gate === undefined) {
+        throw new Error('provider gate is not installed');
+      }
+      const deadline = Date.now() + timeoutMs;
+      while (mock.gate.acquired < count) {
+        if (Date.now() > deadline) {
+          throw new Error(`timed out waiting for ${count} gated requests`);
         }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
@@ -464,8 +527,8 @@ export interface PopupOptions {
   target?: Page;
   /** A tab descriptor the popup reads instead of the active tab. */
   tab?: { id: number; url?: string };
-  /** Delays every tab message, for the loading state. */
-  delayTabMessagesMs?: number;
+  /** Holds every tab message until the test releases it, for the loading state. */
+  gateTabMessages?: boolean;
   /** Rejects every tab message, for the unreachable state. */
   failTabMessages?: boolean;
 }
@@ -479,7 +542,7 @@ export async function openPopup(
   const page = await context.newPage();
   if (
     options.tab !== undefined ||
-    options.delayTabMessagesMs !== undefined ||
+    options.gateTabMessages === true ||
     options.failTabMessages === true
   ) {
     await page.addInitScript(
@@ -499,11 +562,21 @@ export async function openPopup(
         if (config.tab !== null) {
           tabs.query = async () => [config.tab];
         }
-        if (config.delayMs > 0 || config.fail) {
+        if (config.gated || config.fail) {
+          const gate = { open: false, waiters: [] as Array<() => void> };
+          (globalThis as unknown as { __releaseTabMessages: () => void }).__releaseTabMessages =
+            () => {
+              gate.open = true;
+              for (const waiter of gate.waiters.splice(0)) {
+                waiter();
+              }
+            };
           const original = tabs.sendMessage.bind(tabs);
           tabs.sendMessage = async (tabId: number, message: unknown) => {
-            if (config.delayMs > 0) {
-              await new Promise((resolve) => setTimeout(resolve, config.delayMs));
+            if (config.gated && !gate.open) {
+              await new Promise<void>((resolve) => {
+                gate.waiters.push(resolve);
+              });
             }
             if (config.fail) {
               throw new Error('no receiver');
@@ -514,7 +587,7 @@ export async function openPopup(
       },
       {
         tab: options.tab ?? null,
-        delayMs: options.delayTabMessagesMs ?? 0,
+        gated: options.gateTabMessages === true,
         fail: options.failTabMessages === true,
       },
     );
@@ -524,6 +597,18 @@ export async function openPopup(
   }
   await page.goto(`${extension.protocol}//${extension.host}/popup.html`);
   return page;
+}
+
+/** Releases the tab messages the popup holds, for the loading state. */
+export async function releaseTabMessages(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const release = (globalThis as unknown as { __releaseTabMessages?: () => void })
+      .__releaseTabMessages;
+    if (release === undefined) {
+      throw new Error('tab message gate is not installed');
+    }
+    release();
+  });
 }
 
 /** The requests the pages of a context made. */

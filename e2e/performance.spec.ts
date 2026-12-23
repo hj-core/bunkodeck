@@ -6,9 +6,12 @@ import {
   openEpisode,
   openPopup,
   providerCalls,
+  releaseProviderGate,
   seedStorage,
   sendToTab,
   tabIdOf,
+  waitForGateAcquired,
+  waitForProviderCalls,
 } from './harness';
 
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -36,7 +39,7 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, {
     replies: [{ kind: 'translate' }],
-    delayMs: 800,
+    gate: true,
   });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
@@ -44,6 +47,9 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
   });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await waitForProviderCalls(extensionContext, 1);
+  await releaseProviderGate(extensionContext);
+  await waitForGateAcquired(extensionContext, 1);
   await expect(page.locator('.bunkodeck-translation').first()).toBeVisible();
 
   /** Whether the run is still in flight. */
@@ -95,7 +101,7 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
   // The scroll: the longest animation-frame gap while the remaining batches arrive.
   const countBefore = await page.locator('.bunkodeck-translation').count();
   expect(await isRunning()).toBe(true);
-  const longestGapMs = await page.evaluate(async () => {
+  const measurement = page.evaluate(async () => {
     const gaps: number[] = [];
     let last = performance.now();
     const deadline = performance.now() + 1200;
@@ -114,6 +120,9 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
     });
     return Math.max(...gaps);
   });
+  // Let the remaining batches through while the window measures.
+  await releaseProviderGate(extensionContext, 1000);
+  const longestGapMs = await measurement;
   expect(longestGapMs).toBeLessThan(100);
   // A batch was injected during the measured window.
   expect(await page.locator('.bunkodeck-translation').count()).toBeGreaterThan(countBefore);

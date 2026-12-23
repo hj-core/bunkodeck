@@ -8,9 +8,12 @@ import {
   openEpisode,
   openPopup,
   readStorage,
+  releaseProviderGate,
   seedStorage,
   sendToTab,
   tabIdOf,
+  waitForGateAcquired,
+  waitForProviderCalls,
 } from './harness';
 
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -61,14 +64,18 @@ async function progress(context: BrowserContext, tabId: number): Promise<string>
 // through the provider, rises to 5 of 5, keeps the in-flight badge, then stores the record.
 test('TestRunEpisode_KakuyomuEpisode_Started_InjectedAndStored', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
-  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 1200 });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('...');
+  await waitForProviderCalls(extensionContext, 1);
 
-  // The first batch of 3 paragraphs arrives while the second of 2 is in flight.
+  // The first batch of 3 paragraphs arrives while the second of 2 is held.
+  await releaseProviderGate(extensionContext);
+  await waitForGateAcquired(extensionContext, 1);
   await expect.poll(() => progress(extensionContext, tabId)).toBe('3/5/true');
+  await releaseProviderGate(extensionContext);
   await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/false');
 
   const blocks = page.locator('.bunkodeck-translation');
@@ -124,11 +131,13 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
 // FR-TRANS-04, TR-07, TR-08, TR-26, TR-45: Stop ends the run and keeps the shown paragraphs.
 test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
-  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 1500 });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   const blocks = page.locator('.bunkodeck-translation');
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await waitForProviderCalls(extensionContext, 1);
+  await releaseProviderGate(extensionContext);
   await expect(blocks).toHaveCount(3);
   await sendToTab(extensionContext, tabId, { type: 'stopRun' });
 

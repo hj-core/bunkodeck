@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, optionsPage, test, workerOf } from './fixtures';
+import { expect, optionsPage, releaseWorkerReplies, test, workerOf } from './fixtures';
 import { installProviderMock, readStorage, seedStorage } from './harness';
 
 const translationKey = 'translation:kakuyomu:101:7';
@@ -60,10 +60,11 @@ async function resolvedColour(page: Page, token: string): Promise<string> {
 
 // FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
 test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
-  const page = await optionsPage(extensionContext, { delayWorkerRepliesMs: 500 });
+  const page = await optionsPage(extensionContext, { gateWorkerReplies: true });
 
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('main p[aria-hidden="true"]')).toHaveText('…');
+  await releaseWorkerReplies(page);
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', {
     timeout: 15_000,
   });

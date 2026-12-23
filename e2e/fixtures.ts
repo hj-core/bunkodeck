@@ -44,8 +44,8 @@ export function workerOf(context: BrowserContext): Worker {
 
 /** What the options page opener patches. */
 export interface OptionsPageOptions {
-  /** Delays every worker message, for the loading state. */
-  delayWorkerRepliesMs?: number;
+  /** Holds every worker message until the test releases it, for the loading state. */
+  gateWorkerReplies?: boolean;
 }
 
 /** Opens the options page of the loaded extension. */
@@ -55,8 +55,8 @@ export async function optionsPage(
 ): Promise<Page> {
   const url = new URL(workerOf(context).url());
   const page = await context.newPage();
-  if (options.delayWorkerRepliesMs !== undefined) {
-    await page.addInitScript((delay) => {
+  if (options.gateWorkerReplies === true) {
+    await page.addInitScript(() => {
       const { chrome } = globalThis as unknown as {
         chrome?: {
           runtime?: { sendMessage(message: unknown): Promise<unknown> };
@@ -66,13 +66,37 @@ export async function optionsPage(
         return;
       }
       const runtime = chrome.runtime;
+      const gate = { open: false, waiters: [] as Array<() => void> };
+      (globalThis as unknown as { __releaseWorkerReplies: () => void }).__releaseWorkerReplies =
+        () => {
+          gate.open = true;
+          for (const waiter of gate.waiters.splice(0)) {
+            waiter();
+          }
+        };
       const original = runtime.sendMessage.bind(runtime);
       runtime.sendMessage = async (message: unknown) => {
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (!gate.open) {
+          await new Promise<void>((resolve) => {
+            gate.waiters.push(resolve);
+          });
+        }
         return original(message);
       };
-    }, options.delayWorkerRepliesMs);
+    });
   }
   await page.goto(`${url.protocol}//${url.host}/options.html`);
   return page;
+}
+
+/** Releases the worker messages the options page holds, for the loading state. */
+export async function releaseWorkerReplies(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const release = (globalThis as unknown as { __releaseWorkerReplies?: () => void })
+      .__releaseWorkerReplies;
+    if (release === undefined) {
+      throw new Error('worker reply gate is not installed');
+    }
+    release();
+  });
 }

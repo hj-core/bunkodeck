@@ -7,6 +7,7 @@ import {
   openEpisode,
   openPopup,
   providerCalls,
+  releaseTabMessages,
   seedStorage,
   sendToTab,
   tabIdOf,
@@ -63,11 +64,12 @@ test('TestPopup_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   });
   const popup = await openPopup(extensionContext, {
     target: page,
-    delayTabMessagesMs: 1500,
+    gateTabMessages: true,
   });
 
   await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'true');
   await expect(popup.locator('main p[aria-hidden="true"]')).toHaveText('…');
+  await releaseTabMessages(popup);
   await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
   await expect(popup.locator('main p[aria-hidden="true"]')).toHaveCount(0);
 });
@@ -188,7 +190,7 @@ test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionCon
 // m-22, TR-31: 重新翻譯 is disabled while a run is in flight.
 test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
-  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], delayMs: 5000 });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
     fixture: kakuyomuFixture,
