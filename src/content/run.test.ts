@@ -179,7 +179,7 @@ test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
   expect(harness.requests).toEqual([]);
 });
 
-// TR-13: a long episode is sent one batch at a time.
+// TR-13, NFR-ETH-01: a long episode is sent one batch at a time.
 test('TestRunEpisode_LongEpisode_Sent_OneBatchAtATime', async () => {
   const harness = createHarness();
   harness.replies.push(

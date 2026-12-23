@@ -71,7 +71,7 @@ test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   );
 });
 
-// TR-10, TR-11: the title and the full paragraphs of the fixture.
+// TR-10, TR-11, FR-TRANS-02: the title and the full paragraphs of the fixture, in order.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
   expect(episode.title).toBe('第一話 テスト');

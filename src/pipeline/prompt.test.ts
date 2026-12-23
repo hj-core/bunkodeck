@@ -94,7 +94,8 @@ const instructionCases: Array<[string, string]> = [
   ['RubyDoubleMeaning', 'Keep both senses'],
 ];
 
-// TR-11, TR-12: the prefix carries the divider rule and the two-sense ruby rule.
+// TR-11, TR-12, FR-TRANS-02, FR-TRANS-03: the prefix carries the divider rule
+// and the two-sense ruby rule.
 test.each(instructionCases)('TestBuildPrefix_%sInstruction_Returned_Present', (_case, fragment) => {
   expect(buildPrefix(catalogFixture)).toContain(fragment);
 });

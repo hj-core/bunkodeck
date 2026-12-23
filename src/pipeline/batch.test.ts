@@ -58,7 +58,7 @@ test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
   expect(() => splitBatches(paragraphs(1), 10, 0)).toThrow(RangeError);
 });
 
-// TR-11, TR-13: a divider is an ordinary paragraph and stays in its batch.
+// TR-11, TR-13, FR-TRANS-02: a divider is an ordinary paragraph and stays in its batch.
 test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   const episode = [text('202:0', '前'), text('202:1', '＊＊＊'), text('202:2', '後')];
   expect(splitBatches(episode, 4).map((batch) => batch.paragraphs)).toEqual([

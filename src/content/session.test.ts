@@ -306,7 +306,7 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   });
 });
 
-// TR-43: a second Start while one runs is ignored.
+// TR-43, NFR-ETH-01: a second Start while one runs is ignored.
 test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
   const harness = createHarness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
