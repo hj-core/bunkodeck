@@ -9,6 +9,7 @@
     withDefaultModel,
     withDefaultStyle,
     withInitialView,
+    withoutDefaultModel,
     withoutModelOfDeletedKey,
     withoutModelWithoutKey,
   } from '@/domain/settings';
@@ -134,10 +135,12 @@
 
   function selectModel(event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
+    if (select.value === '') {
+      void report(async () => writeSettings(withoutDefaultModel(settings)));
+      return;
+    }
     const choice = parseModelKey(select.value);
     if (choice === null) {
-      // 未選擇 is a display, not an action: restore the stored model at once.
-      select.value = activeModelValue;
       return;
     }
     void report(async () =>

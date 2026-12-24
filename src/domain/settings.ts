@@ -46,6 +46,11 @@ export function withDefaultModel(
   return mergeSettings(settings, { activeModel: { provider, model } });
 }
 
+/** The settings with no default model (FR-KEY-01, FR-KEY-05). */
+export function withoutDefaultModel(settings: Settings): Settings {
+  return mergeSettings(settings, { activeModel: null });
+}
+
 /**
  * The settings without the default model of a deleted provider's key (FR-KEY-03).
  * It returns a copy even when the key was not active.

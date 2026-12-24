@@ -5,6 +5,7 @@ import {
   installProviderMock,
   kakuyomuEpisodeHtml,
   openEpisode,
+  openPopup,
   providerCalls,
   readStorage,
   seedStorage,
@@ -639,8 +640,8 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   await expect(page.locator('main > p.error')).toHaveCount(0);
 });
 
-// FR-KEY-05: 未選擇 restores the stored default model.
-test('TestOptionsPage_ModelUnset_Chosen_Restored', async ({ extensionContext }) => {
+// FR-KEY-01, FR-KEY-05: 未選擇 clears the stored default model.
+test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
       version: 2,
@@ -657,7 +658,25 @@ test('TestOptionsPage_ModelUnset_Chosen_Restored', async ({ extensionContext }) 
   await expect(model).toHaveValue('opencode-go/mock-model');
 
   await model.selectOption('');
-  await expect(model).toHaveValue('opencode-go/mock-model');
+  await expect(model).toHaveValue('');
+  await expect
+    .poll(async () => {
+      const stored = ((await readStorage(extensionContext)).settings ?? {}) as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toBeNull();
+
+  const callsBefore = await providerCalls(extensionContext);
+  const episode = await openEpisode(extensionContext, {
+    url: 'https://kakuyomu.jp/works/101/episodes/7',
+    html: kakuyomuEpisodeHtml(['これはテストの段落です。']),
+  });
+  const popup = await openPopup(extensionContext, { target: episode });
+  await expect(popup.getByLabel('模型')).toHaveValue('');
+  await expect(popup.getByLabel('模型')).toHaveText('未選擇');
+  expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
 // TR-21: one provider's list failure survives another's success,

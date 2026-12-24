@@ -13,6 +13,7 @@ import {
   withDefaultModel,
   withDefaultStyle,
   withInitialView,
+  withoutDefaultModel,
   withoutModelOfDeletedKey,
   withoutModelWithoutKey,
 } from './settings';
@@ -75,6 +76,18 @@ const defaultStyleCases: Array<[string, string | null, string | null]> = [
   ['Null', null, null],
   ['Text', '冷靜', '冷靜'],
 ];
+
+// FR-KEY-01, FR-KEY-05: clearing the default model writes null.
+test('TestWithoutDefaultModel_ActiveModel_Read_Null', () => {
+  const current: Settings = {
+    ...settings,
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+  };
+  const cleared = withoutDefaultModel(current);
+  expect(cleared).toEqual({ ...current, activeModel: null });
+  expect(cleared).not.toBe(current);
+  expect(withoutDefaultModel(cleared)).toEqual({ ...cleared, activeModel: null });
+});
 
 // FR-CAT-06: a blank default style is stored as null, and text is kept.
 test.each(defaultStyleCases)(

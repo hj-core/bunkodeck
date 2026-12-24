@@ -195,6 +195,20 @@ test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
   expect(types).not.toContain('translateBatch');
 });
 
+// TR-21, FR-KEY-01: with a key but no default model, Start sends the options open and no batch.
+test('TestSessionHandle_StartRunNoModel_Sent_OpenOptions', async () => {
+  const harness = createHarness({
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode-go': 'sk-secret-1234',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  const types = harness.sent.requests.map((request) => request.type);
+  expect(types).toContain('openOptions');
+  expect(types).not.toContain('translateBatch');
+});
+
 // FR-TRANS-01: with a key, Start runs and injects.
 test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   const harness = createHarness(keyed());
