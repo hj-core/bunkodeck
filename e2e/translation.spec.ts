@@ -60,16 +60,19 @@ async function progress(context: BrowserContext, tabId: number): Promise<string>
   return `${state.done}/${state.total}/${state.phase}`;
 }
 
-// FR-TRANS-01, FR-TRANS-04, TR-08, TR-26, TR-45, TR-48: a Kakuyomu episode translates
-// through the provider, rises to 5 of 5, keeps the in-flight badge, then stores the record.
-test('TestRunEpisode_KakuyomuEpisode_Started_InjectedAndStored', async ({ extensionContext }) => {
+// FR-TRANS-01, FR-TRANS-04, TR-08, TR-26, TR-43, TR-45, TR-48: a Kakuyomu episode translates
+// through the provider with two batches in flight, rises to 5 of 5, keeps the in-flight badge,
+// then stores the record.
+test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async ({
+  extensionContext,
+}) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('...');
-  await waitForProviderCalls(extensionContext, 1);
+  await waitForProviderCalls(extensionContext, 2);
 
   // The first batch of 3 paragraphs arrives while the second of 2 is held.
   await releaseProviderGate(extensionContext);
@@ -155,7 +158,8 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   expect(stored['translation:narou:n1234ab:1']).toBeDefined();
 });
 
-// FR-TRANS-04, TR-07, TR-08, TR-26, TR-45: Stop ends the run and keeps the shown paragraphs.
+// FR-TRANS-04, TR-07, TR-08, TR-26, TR-43, TR-45: Stop cancels the sibling batch and
+// keeps the shown paragraphs.
 test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
@@ -163,7 +167,7 @@ test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionCo
   const blocks = page.locator('.bunkodeck-translation');
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await waitForProviderCalls(extensionContext, 1);
+  await waitForProviderCalls(extensionContext, 2);
   await releaseProviderGate(extensionContext);
   await expect(blocks).toHaveCount(3);
   await sendToTab(extensionContext, tabId, { type: 'stopRun' });

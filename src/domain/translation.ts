@@ -97,10 +97,10 @@ export interface Checkpoint extends StoredTranslation {}
 
 /**
  * The two records kept per translated episode: the completed translation, and
- * the checkpoint written after each batch. A checkpoint resumes an interrupted
- * run only when its key, provider and model match and the source is unchanged;
- * it is discarded on a mismatch and deleted on completion or when stored
- * translations are cleared.
+ * the checkpoint written when the leading complete prefix advances. A
+ * checkpoint resumes an interrupted run only when its key, provider and model
+ * match and the source is unchanged; it is discarded on a mismatch and deleted
+ * on completion or when stored translations are cleared.
  */
 export type EpisodeRecordKind = 'translation' | 'checkpoint';
 

@@ -14,7 +14,8 @@ import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/b
 import type { StoredTranslationDecision } from '@/pipeline/lookup';
 import { buildPrompt } from '@/pipeline/prompt';
 import {
-  type BatchControl,
+  type BatchDeps,
+  type BatchOutcome,
   isAborted,
   reportFailure,
   translateBatchWithFollowUp,
@@ -100,50 +101,34 @@ export async function injectStored(
   return decision;
 }
 
-/** The state one run carries between batches. */
-interface EpisodeRun {
-  episode: Episode;
-  catalog: Catalog;
-  model: ModelChoice;
-  sourceFingerprint: string;
-  /** The leading translated paragraphs, in episode order. */
-  translated: TranslatedParagraph[];
-}
-
-/**
- * Translates one batch and reports it. It returns stop after a cancel, a
- * provider error, an incomplete batch or a refusal, and complete otherwise.
- */
+/** Runs one batch and returns its outcome (TR-17, TR-18, TR-43). */
 async function runBatch(
-  deps: RunDeps,
-  state: EpisodeRun,
+  batchDeps: BatchDeps,
+  catalog: Catalog,
+  model: ModelChoice,
   batch: TranslationBatch,
   requestId: string,
-): Promise<BatchControl> {
+): Promise<BatchOutcome> {
   const prompt = buildPrompt({
-    catalog: state.catalog,
+    catalog,
     context: batch.context,
     paragraphs: batch.paragraphs,
   });
-  const outcome = await translateBatchWithFollowUp(deps, requestId, state.model, batch.paragraphs, [
+  return translateBatchWithFollowUp(batchDeps, requestId, model, batch.paragraphs, [
     { role: 'user', content: prompt },
   ]);
-  if (outcome.kind !== 'complete') {
-    reportFailure(outcome, batch.paragraphs, deps.view);
-    return 'stop';
-  }
-  for (const translation of outcome.translations) {
-    state.translated.push(translation);
-    deps.view.showParagraph(translation);
-  }
-  deps.view.showProgress(state.translated.length, state.episode.paragraphs.length);
-  return 'complete';
 }
+
+/** One settled batch task of the window. */
+type FinishedBatch =
+  | { readonly index: number; readonly outcome: BatchOutcome }
+  | { readonly index: number; readonly error: unknown };
 
 /**
  * Runs one episode: a stored hit is injected, a checkpoint is resumed, and the
- * remaining paragraphs are translated batch by batch, checkpointed after each
- * one and stored when the run completes (TR-08, TR-26, TR-28, TR-43).
+ * remaining paragraphs are translated through the ordered two-batch window
+ * (TR-08, TR-26, TR-28, TR-43). Out-of-order results are buffered and a
+ * checkpoint is written only when the leading prefix advances.
  * @throws {StorageError} when a store fails; the caller reports it (TR-44).
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
@@ -191,13 +176,6 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
           sourceFingerprint,
         );
 
-  const state: EpisodeRun = {
-    episode,
-    catalog,
-    model: deps.activeModel,
-    sourceFingerprint,
-    translated,
-  };
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
@@ -211,31 +189,127 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
       context: contextBefore(episode.paragraphs, translated.length),
     };
   }
-  for (const [index, batch] of batches.entries()) {
-    if (isAborted(deps.signal)) {
-      return;
+
+  const stopController = new AbortController();
+  let stopped = false;
+  const stop = (): void => {
+    if (!stopped) {
+      stopped = true;
+      stopController.abort();
     }
-    const control = await runBatch(deps, state, batch, `${runToken}:${index}`);
-    if (control === 'stop') {
-      return;
-    }
-    if (control === 'complete') {
-      await deps.episodes.writeCheckpoint(
-        storedEpisodeRecord(
-          state.episode,
-          state.sourceFingerprint,
-          state.translated,
-          state.model,
-          deps.now(),
-        ),
-      );
+  };
+  const onExternalAbort = (): void => stop();
+  if (isAborted(deps.signal)) {
+    stop();
+  } else {
+    deps.signal?.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const active = new Map<number, Promise<FinishedBatch>>();
+  const completed = new Map<number, TranslatedParagraph[]>();
+  let nextIndex = 0;
+  let gap = 0;
+  let shown = translated.length;
+
+  /** Waits for the cancelled tasks still running to settle (TR-43). */
+  async function drainActive(): Promise<void> {
+    while (active.size > 0) {
+      const finished = await Promise.race(active.values());
+      active.delete(finished.index);
     }
   }
-  if (isAborted(deps.signal) || translated.length < total) {
+
+  try {
+    for (;;) {
+      if (!stopped) {
+        while (active.size < 2 && nextIndex < batches.length && nextIndex <= gap + 1) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const batch = batches[index];
+          if (batch === undefined) {
+            break;
+          }
+          const requestId = `${runToken}:${index}`;
+          const task = runBatch(
+            { send: deps.send, signal: stopController.signal },
+            catalog,
+            deps.activeModel,
+            batch,
+            requestId,
+          ).then(
+            (outcome): FinishedBatch => ({ index, outcome }),
+            (error: unknown): FinishedBatch => ({ index, error }),
+          );
+          active.set(index, task);
+        }
+      }
+      if (active.size === 0) {
+        break;
+      }
+      const finished = await Promise.race(active.values());
+      active.delete(finished.index);
+      if (stopped) {
+        continue;
+      }
+      if ('error' in finished) {
+        stop();
+        await drainActive();
+        throw finished.error;
+      }
+      const { index, outcome } = finished;
+      if (outcome.kind === 'complete') {
+        completed.set(index, outcome.translations);
+        for (const translation of outcome.translations) {
+          deps.view.showParagraph(translation);
+        }
+        shown += outcome.translations.length;
+        deps.view.showProgress(shown, total);
+        let advanced = false;
+        while (completed.has(gap)) {
+          const batchTranslations = completed.get(gap);
+          completed.delete(gap);
+          if (batchTranslations !== undefined) {
+            translated.push(...batchTranslations);
+          }
+          gap += 1;
+          advanced = true;
+        }
+        if (advanced) {
+          try {
+            await deps.episodes.writeCheckpoint(
+              storedEpisodeRecord(
+                episode,
+                sourceFingerprint,
+                [...translated],
+                deps.activeModel,
+                deps.now(),
+              ),
+            );
+          } catch (error) {
+            stop();
+            await drainActive();
+            throw error;
+          }
+        }
+      } else if (outcome.kind === 'cancelled') {
+        stop();
+      } else {
+        const batch = batches[index];
+        if (batch !== undefined) {
+          reportFailure(outcome, batch.paragraphs, deps.view);
+        }
+        stop();
+      }
+    }
+  } finally {
+    deps.signal?.removeEventListener('abort', onExternalAbort);
+  }
+
+  if (stopped || isAborted(deps.signal) || translated.length < total) {
     return;
   }
   await deps.episodes.writeTranslation(
-    storedEpisodeRecord(episode, sourceFingerprint, translated, deps.activeModel, deps.now()),
+    storedEpisodeRecord(episode, sourceFingerprint, [...translated], deps.activeModel, deps.now()),
   );
   await deps.episodes.deleteCheckpoint(checkpointKey);
 }

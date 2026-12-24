@@ -10,6 +10,7 @@ import {
   type ProviderCall,
   type ProviderReply,
   providerCalls,
+  releaseProviderGate,
   seedStorage,
   sendToTab,
   tabIdOf,
@@ -40,10 +41,13 @@ async function seedKeyAndModel(context: BrowserContext): Promise<void> {
 /** Opens the episode, starts a run with these replies, and returns the page and tab. */
 async function startEpisode(
   context: BrowserContext,
-  options: { replies: ProviderReply[]; html?: string },
+  options: { replies: ProviderReply[]; html?: string; gate?: boolean },
 ): Promise<{ page: Page; tabId: number }> {
   await seedKeyAndModel(context);
-  await installProviderMock(context, { replies: options.replies });
+  await installProviderMock(context, {
+    replies: options.replies,
+    gate: options.gate === true,
+  });
   const page = await openEpisode(context, {
     url: kakuyomuUrl,
     html: options.html ?? readFileSync(kakuyomuFixture, 'utf8'),
@@ -101,15 +105,18 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
   expect(followUp).not.toContain('2:2');
 });
 
-// FR-ERR-02, TR-18, TR-20: a refused batch is marked paragraph by paragraph,
-// the run stops, and the popup summarises the refusal.
+// FR-ERR-02, TR-18, TR-20, TR-43: a refused batch is marked paragraph by
+// paragraph, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
 }) => {
   const { page, tabId } = await startEpisode(extensionContext, {
     html: longEpisodeHtml,
     replies: [{ kind: 'refuse' }],
+    gate: true,
   });
+  await waitForProviderCalls(extensionContext, 2);
+  await releaseProviderGate(extensionContext);
 
   await expect(page.locator('.bunkodeck-refused')).toHaveCount(3);
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
