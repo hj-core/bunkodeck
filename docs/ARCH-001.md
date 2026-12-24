@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.25 |
+| Version | 1.26 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -56,7 +56,7 @@ src/
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
 | `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog and storage section. |
 
-A checkpoint is a partial stored translation, written after each batch. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
+A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
 ## 3. Dependency rule
 
@@ -93,17 +93,18 @@ A translation of an open episode:
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
 4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
-5. It sends one typed message per batch to `background.ts`.
+5. It sends one typed message per batch to `background.ts`, keeping at most 2 batches in flight.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.
 7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.
-8. It injects each returned paragraph next to its source, updates progress, and saves an episode checkpoint after each batch.
+8. It injects each returned paragraph next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
 9. The popup reaches the content script for the run controls and the run state, and reads the key hint and the model list from the service worker; the options page reaches the stores through `messaging/`.
 
 ## 6. Manifest V3 constraints
 
 - The service worker can be suspended between messages. It holds no translation state; the content script owns the episode state and persists it.
 - The popup closes whenever it loses focus, so the run state lives in the content script and the popup reads it by message.
-- A translation is chunked into batches, and one message carries one batch, so a suspension loses at most one batch.
+- A translation is chunked into batches, and one message carries one batch; at most 2 batches are in flight, so a suspension loses at most the in-flight batches.
+- While at least one translation provider request is pending, the service worker calls a trivial extension API every 20 s under a shared active counter and clears it when the last request settles; model-list requests are excluded. The worker still holds no translation state, and a suspension falls back to the checkpoint.
 - The full API key is read in the service worker only. The content script and the UI receive only a presence flag and the last 4 characters.
 - The extension ships all of its script. No remote code is loaded.
 - The content script is the only code that touches the novel page's DOM.
