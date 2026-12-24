@@ -14,25 +14,29 @@ const allowedImports: Record<string, string[]> = {
   domain: [],
   pipeline: ['domain'],
   schemas: ['domain'],
-  adapters: ['domain', 'schemas'],
+  adapters: ['domain'],
   providers: ['domain', 'schemas'],
   storage: ['domain', 'schemas'],
   messaging: ['domain', 'schemas'],
-  export: ['domain', 'pipeline', 'schemas', 'ui/copy'],
+  export: ['domain', 'schemas', 'ui/copy'],
   ui: ['domain', 'messaging'],
-  content: ['domain', 'messaging', 'pipeline', 'export', 'storage', 'adapters', 'ui'],
+  content: ['domain', 'messaging', 'pipeline', 'export', 'ui'],
   background: ['domain', 'messaging', 'providers'],
 };
 
-/**
- * The packages each layer may import (TR-05). A layer without an entry is not
- * restricted here, since the outer layers own their SDKs.
- */
+/** The packages each layer may import (TR-05). */
 const allowedPackages: Record<string, string[]> = {
   domain: [],
   pipeline: [],
   schemas: ['zod'],
+  adapters: [],
+  providers: ['@ai-sdk/google', '@opencode/ai-sdk-provider', 'ai', 'zod'],
+  storage: ['zod'],
+  messaging: ['zod'],
+  export: [],
   ui: ['svelte'],
+  content: [],
+  background: [],
 };
 
 /** A per-file limit tighter than its layer's: the badge imports messaging only (TR-05). */
@@ -65,6 +69,9 @@ function projectPath(file: string): string {
 /** The layer of a source path, or null when it is outside the layered modules. */
 function layerOf(path: string): string | null {
   const head = path.split('/')[0] ?? '';
+  if (head === 'entrypoints') {
+    return 'entrypoints';
+  }
   return head in allowedImports ? head : null;
 }
 
@@ -101,7 +108,7 @@ test('TestSourceImports_Layers_Read_FollowDependencyRule', () => {
       continue;
     }
     const layers = fileLayers[path] ?? allowedImports[layer] ?? [];
-    const packages = allowedPackages[layer];
+    const packages = allowedPackages[layer] ?? [];
     for (const specifier of importsOf(readFileSync(file, 'utf8'))) {
       if (layer === 'content' && specifier.endsWith('.svelte')) {
         violations.push(`${path} imports ${specifier}`);
@@ -109,7 +116,7 @@ test('TestSourceImports_Layers_Read_FollowDependencyRule', () => {
       }
       const target = importedPath(file, specifier);
       if (target === null) {
-        if (packages !== undefined && !isAllowed(packages, specifier)) {
+        if (!isAllowed(packages, specifier)) {
           violations.push(`${path} imports ${specifier}`);
         }
         continue;

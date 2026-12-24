@@ -5,7 +5,7 @@
 | Title | Chrome Web Store submission notes for BunkoDeck 0.1.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-23 |
+| Last Updated | 2026-12-24 |
 
 Working notes for the Chrome Web Store listing. They carry no rule; the privacy policy is
 `PRIVACY.md`.
@@ -44,8 +44,8 @@ on those episodes at all.
 
 Every script is bundled and no remote code is loaded or evaluated (TR-34). The built
 `background.js` carries URL string literals from bundled dependencies (`ai` and
-`@opencode/ai-sdk-provider`): `ai-gateway.vercel.sh`, `oidc.vercel.com`, `api.openai.com`,
-`api.anthropic.com` and `api.x.ai`. They are unreachable at runtime: no code path uses them, and
+`@opencode/ai-sdk-provider`): `ai-gateway.vercel.sh`, `oidc.vercel.com`, `api.vercel.com`,
+`api.openai.com`, `api.anthropic.com` and `api.x.ai`. They are unreachable at runtime: no code path uses them, and
 the extension contacts only the selected provider (NFR-PRIV-01, TR-36). They are recorded here for
 the automated static scanners, with no code change.
 

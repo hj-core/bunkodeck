@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.23 |
+| Version | 1.24 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -65,9 +65,10 @@ Dependencies point toward `domain/`, never away from it.
 1. `domain/` imports no browser API, no Svelte and no provider module.
 2. `pipeline/` imports `domain/` only.
 3. `schemas/` imports `domain/` and Zod only.
-4. `adapters/`, `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs. They may also import `schemas/`. The adapters extract raw parts and do not import `pipeline/`; `entrypoints/content.ts` shapes the raw episode into rendered source text through the pipeline before the session. `export/` imports `domain/`, `pipeline/`, `schemas/`, `zod` and the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
+4. `adapters/` imports `domain/` only and may use browser APIs. `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs; they may also import `schemas/`. The adapters extract raw parts and do not import `pipeline/`; `entrypoints/content.ts` shapes the raw episode into rendered source text through the pipeline before the session. `export/` imports `domain/` and `schemas/`, plus the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
 5. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
-6. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
+6. `content/` imports `domain/`, `messaging/`, `pipeline/`, `export/` and `ui/`, and no Svelte component. `background/` imports `domain/`, `messaging/` and `providers/`; the badge imports `messaging/` only, and the background imports no storage, since the stores are injected through domain ports.
+7. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
 
 A module in an inner layer never imports an outer one, except the documented `export/` → `ui/copy` edge (TDD-001 TR-05).
 
