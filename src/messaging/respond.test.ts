@@ -30,3 +30,17 @@ test('TestRespondTo_RejectedHandler_Settles_WithoutReplyValue', async () => {
   expect(listener({ type: 'ack' }, {}, send)).toBe(true);
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith(undefined));
 });
+
+// TR-06: a synchronous handler throw is claimed and settles with no value.
+test('TestRespondTo_ThrowingHandler_Settles_WithoutReplyValue', () => {
+  const listener = respondTo({
+    match: () => true,
+    handle: () => {
+      throw new Error('sync failed');
+    },
+  });
+  const send = vi.fn();
+  expect(listener({ type: 'ack' }, {}, send)).toBe(true);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(undefined);
+});

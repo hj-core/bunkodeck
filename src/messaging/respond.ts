@@ -32,10 +32,14 @@ export function respondTo({ match, handle }: RespondOptions): MessageListener {
     if (!match(message)) {
       return undefined;
     }
-    void handle(message, sender).then(
-      (reply) => sendResponse(reply),
-      () => sendResponse(undefined),
-    );
+    try {
+      void handle(message, sender).then(
+        (reply) => sendResponse(reply),
+        () => sendResponse(undefined),
+      );
+    } catch {
+      sendResponse(undefined);
+    }
     return true;
   };
 }
