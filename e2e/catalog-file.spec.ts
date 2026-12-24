@@ -42,7 +42,7 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(catalogFile);
 });
 
-// m-24, N-08, NFR-UI-01: the catalog rows are a list whose controls name their
+// NFR-UI-01: the catalog rows are a list whose controls name their
 // catalog, and the file input is hidden behind a focusable C-55 trigger.
 test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogFile });
@@ -73,7 +73,7 @@ test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionCont
   await chooser;
 });
 
-// m-14, TR-51: there is no term-count cap, so a 1001-term catalog still imports.
+// TR-51: there is no term-count cap, so a 1001-term catalog still imports.
 test('TestOptionsCatalog_ManyTerms_Imported_AllRows', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext);
   const terms = Array.from({ length: 1001 }, (_, index) => [`原文${index}`, `譯文${index}`]);
@@ -100,7 +100,7 @@ test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionCo
   await expect(page.locator('dialog')).toBeHidden();
 });
 
-// m-14, TR-51: an oversized catalog file is refused before it is read.
+// TR-51: an oversized catalog file is refused before it is read.
 test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext);
   // Playwright caps an inline buffer at 50 MB, below the 64 MiB limit, so the file is on disk.

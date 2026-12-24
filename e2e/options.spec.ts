@@ -67,7 +67,7 @@ async function resolvedColour(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-// NFR-UI-01, AUDIT-002 m2-06: the armed delete in a catalog row reads as dangerous.
+// NFR-UI-01: the armed delete in a catalog row reads as dangerous.
 test('TestCatalogSection_ArmedDelete_Shown_HasDangerClass', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext);
@@ -354,7 +354,7 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await expect(save).toBeEnabled();
 });
 
-// m-22, TR-46, TR-51: a removed term shifts its marks, and the other marks and
+// TR-46, TR-51: a removed term shifts its marks, and the other marks and
 // the message stay.
 test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   extensionContext,
@@ -388,7 +388,7 @@ test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
 });
 
-// N-04, TR-51: a catalog file time of 0 survives a save.
+// TR-51: a catalog file time of 0 survives a save.
 test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext }) => {
   const page = await openOptions(extensionContext);
   await page.locator('input[type=file]').setInputFiles({
@@ -406,7 +406,7 @@ test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext
   expect(stored?.updatedAtMs).toBe(0);
 });
 
-// M-10, NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both
+// NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both
 // schemes, its term inputs fit the dialog, and an empty term list shows one head.
 test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
   extensionContext,
@@ -572,7 +572,7 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-// m-23, FR-KEY-03: a key delete confirms first, and 編輯 focuses the key field.
+// FR-KEY-03: a key delete confirms first, and 編輯 focuses the key field.
 test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
@@ -639,7 +639,7 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   await expect(page.locator('main > p.error')).toHaveCount(0);
 });
 
-// M-10, FR-KEY-05: 未選擇 restores the stored default model.
+// FR-KEY-05: 未選擇 restores the stored default model.
 test('TestOptionsPage_ModelUnset_Chosen_Restored', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
@@ -660,7 +660,7 @@ test('TestOptionsPage_ModelUnset_Chosen_Restored', async ({ extensionContext }) 
   await expect(model).toHaveValue('opencode-go/mock-model');
 });
 
-// M-10, TR-21, m-23: one provider's list failure survives another's success,
+// TR-21: one provider's list failure survives another's success,
 // and a later successful read clears it.
 test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -791,7 +791,9 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
 });
 
 // FR-CAT-01, FR-CAT-08: a stored catalog is renamed and deleted through the editor.
-test('TestCatalogEditor_RenamedAndDeleted_ReplacedAndRemoved', async ({ extensionContext }) => {
+test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
+  extensionContext,
+}) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
   const dialog = page.locator('dialog');

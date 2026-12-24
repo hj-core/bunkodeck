@@ -210,9 +210,9 @@ test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
     '2px',
   );
   expect(await borderColour()).not.toBe('rgb(1, 2, 3)');
-  expect(await block.evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe(
-    spaceXs,
-  );
+  await expect
+    .poll(async () => block.evaluate((element) => getComputedStyle(element).marginBlockStart))
+    .toBe(spaceXs);
   expect(await block.evaluate((element) => getComputedStyle(element).paddingInlineStart)).toBe(
     spaceSm,
   );

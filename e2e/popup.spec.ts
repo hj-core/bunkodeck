@@ -122,7 +122,7 @@ test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionC
 });
 
 // FR-SITE-01, TR-06, TR-31: a matched work TOC page shows C-15, not C-12.
-test('TestPopup_NarouWorkTocPage_Opened_ShowsC15', async ({ extensionContext }) => {
+test('TestPopup_NarouWorkTOCPage_Opened_ShowsC15', async ({ extensionContext }) => {
   const page = await openPage(
     extensionContext,
     'https://ncode.syosetu.com/n1234ab/',
@@ -157,7 +157,7 @@ test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
   expect(await providerCalls(extensionContext)).toHaveLength(0);
 });
 
-// M-10, FR-KEY-05: 未選擇 restores the tab's provider at once.
+// FR-KEY-05: 未選擇 restores the tab's provider at once.
 test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -173,7 +173,7 @@ test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => 
   await expect(provider).toHaveValue('opencode-go');
 });
 
-// M-10, FR-KEY-05: a provider with no models restores the tab's provider and reports C-12.
+// FR-KEY-05: a provider with no models restores the tab's provider and reports C-12.
 test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], models: [] });
@@ -210,7 +210,7 @@ test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extens
   await expect(provider).toHaveValue('opencode-go');
 });
 
-// m-22, TR-31: 重新翻譯 is disabled while a run is in flight.
+// TR-31: 重新翻譯 is disabled while a run is in flight.
 test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });

@@ -51,13 +51,13 @@ test('TestManifest_Permissions_Excluded_BroadAccessAbsent', async () => {
   }
 });
 
-// m-11, TR-49: the options page opens as a full tab.
-test('TestManifest_OptionsUi_Declared_OpenInTab', async () => {
+// TR-49: the options page opens as a full tab.
+test('TestManifest_OptionsUI_Declared_OpenInTab', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   expect(manifest.options_ui?.open_in_tab).toBe(true);
 });
 
-// m-12, TR-48: the in-page rules ship as content-script CSS in the manifest.
+// TR-48: the in-page rules ship as content-script CSS in the manifest.
 test('TestManifest_ContentScripts_Declared_BundledCSS', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   const css = (manifest.content_scripts ?? []).flatMap((entry) => entry.css ?? []);
