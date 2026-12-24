@@ -148,6 +148,35 @@ test('TestWithRetry_AbortDuringWait_Rejected_DoesNotWait', async () => {
   expect(rejection).toBe(controller.signal.reason);
 });
 
+// FR-TRANS-06, TR-18: the default attempt timeout is 180 s; it does not abort at 60 s.
+test('TestWithRetry_DefaultTimeout_Advanced_AbortsAt180Seconds', async () => {
+  vi.useFakeTimers();
+  try {
+    let reason: unknown;
+    const attempt = (signal: AbortSignal) =>
+      new Promise<never>((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reason = signal.reason;
+          reject(signal.reason);
+        });
+      });
+    const run = withRetry(attempt, {
+      sleep: () => Promise.resolve(),
+      attempts: 1,
+    });
+    const settled = run.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reason).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(reason).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await settled;
+    expect(reason).toMatchObject({ name: 'TimeoutError' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 // TR-18: an attempt that exceeds its timeout is aborted with a TimeoutError reason.
 test('TestWithRetry_AttemptTimeout_Rejected_AbortsSignal', async () => {
   vi.useFakeTimers();

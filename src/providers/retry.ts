@@ -7,7 +7,7 @@ export interface RetryOptions {
   sleep: (ms: number) => Promise<void>;
   /** The total number of attempts, 3 by default. */
   attempts?: number;
-  /** The timeout of one attempt, 60 s by default. */
+  /** The timeout of one attempt, 180 s by default (TR-18). */
   timeoutMs?: number;
   /** Stops the retries when it aborts. */
   signal?: AbortSignal;
@@ -75,7 +75,7 @@ function waitForRetry(
  */
 export async function withRetry<T>(
   attempt: (signal: AbortSignal) => Promise<T>,
-  { attempts = 3, sleep, timeoutMs = 60_000, signal }: RetryOptions,
+  { attempts = 3, sleep, timeoutMs = 180_000, signal }: RetryOptions,
 ): Promise<T> {
   const cancelled = () => signal?.aborted === true;
   let attemptNumber = 1;
