@@ -3,7 +3,8 @@
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
-  import { failureMessage, storageRanges, usageText } from '@/ui/storage-section';
+  import { failureMessage } from '@/ui/error-copy';
+  import { storageRanges, usageText } from '@/ui/storage-section';
 
   interface Props {
     /** Sends one request to the service worker. */

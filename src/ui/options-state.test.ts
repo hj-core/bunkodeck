@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { DEFAULT_SETTINGS, type KeyHint } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
 import {
   isKeyDraftValid,
@@ -10,7 +9,6 @@ import {
   modelKey,
   modelOptions,
   parseModelKey,
-  runReporting,
   settingsOutcome,
   trimmedKey,
 } from './options-state';
@@ -102,40 +100,6 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
     ...groups,
     { provider: 'opencode-zen', models: ['g1'] },
   ]);
-});
-
-// TR-44: a failed action reports its message and settles.
-test('TestRunReporting_Action_Reported_Settled', async () => {
-  const messages: string[] = [];
-  let ran = 0;
-  await runReporting(
-    async () => {
-      ran += 1;
-    },
-    (message) => messages.push(message),
-  );
-  await expect(
-    runReporting(
-      async () => {
-        throw new Error('failed');
-      },
-      (message) => messages.push(message),
-    ),
-  ).resolves.toBeUndefined();
-  expect(ran).toBe(1);
-  expect(messages).toEqual(['翻譯失敗，請稍後再試。']);
-});
-
-// TR-44: a storage failure reports its storage message, not the generic one.
-test('TestRunReporting_StorageError_Reported_StorageMessage', async () => {
-  const messages: string[] = [];
-  await runReporting(
-    async () => {
-      throw new StorageError('quota', 'settings', 'full');
-    },
-    (message) => messages.push(message),
-  );
-  expect(messages).toEqual(['儲存空間已滿，無法儲存settings。']);
 });
 
 // TR-06: the key is written without surrounding whitespace.

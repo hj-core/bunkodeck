@@ -15,13 +15,13 @@
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
   import { download } from '@/ui/download';
+  import { failureMessage, modelListErrorCopy } from '@/ui/error-copy';
   import {
     canExport,
     contextStorageHint,
     exportOutcome,
     hintOf,
     keyPromptOf,
-    modelListErrorCopy,
     popupState,
     progressText,
     primaryLabel,
@@ -31,7 +31,6 @@
     unreachableText,
     type PopupState,
   } from '@/ui/popup-state';
-  import { failureMessage } from '@/ui/storage-section';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 

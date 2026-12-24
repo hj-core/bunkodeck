@@ -1,37 +1,10 @@
-import type { TranslationErrorCode } from '@/domain/translation';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
-import { failureMessage } from './storage-section';
+import { errorCopy, failureMessage } from './error-copy';
 
 /** What the popup shows for the active tab. */
 export type PopupState =
   { readonly kind: 'unsupported' } | { readonly kind: 'episode'; readonly session: SessionState };
-
-/** The copy of each failure code. */
-const ERROR_COPY: Record<TranslationErrorCode, string> = {
-  'invalid-key': copy.invalidKey,
-  'rate-limit': copy.requestLimit,
-  timeout: copy.translationFailed,
-  refused: copy.refused,
-  'bad-request': copy.translationFailed,
-  provider: copy.translationFailed,
-};
-
-/** The copy of one failure code. */
-export function errorCopy(code: TranslationErrorCode): string {
-  return ERROR_COPY[code];
-}
-
-/** The copy of a model-list failure: C-13 for an invalid key, C-14 for a rate limit, otherwise C-12. */
-export function modelListErrorCopy(code: TranslationErrorCode): string {
-  if (code === 'invalid-key') {
-    return copy.invalidKey;
-  }
-  if (code === 'rate-limit') {
-    return copy.requestLimit;
-  }
-  return copy.translationFailed;
-}
 
 /** Builds the popup state: unsupported when the tab has no session. */
 export function popupState(session: SessionState | null): PopupState {

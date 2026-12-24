@@ -24,17 +24,15 @@
     isKeyDraftValid,
     keyDeleteOutcome,
     maskedKeyHint,
-    runReporting,
-    trimmedKey,
     mergedModels,
     modelKey,
     modelOptions,
     parseModelKey,
     settingsOutcome,
+    trimmedKey,
   } from '@/ui/options-state';
-  import { modelListErrorCopy } from '@/ui/popup-state';
   import StorageSection from '@/ui/StorageSection.svelte';
-  import { failureMessage } from '@/ui/storage-section';
+  import { failureMessage, modelListErrorCopy, runReporting } from '@/ui/error-copy';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);

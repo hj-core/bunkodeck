@@ -5,22 +5,8 @@ import {
   type KeyHint,
   type Settings,
 } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
-import { copy } from './copy';
-import { failureMessage } from './storage-section';
-
-/** Runs an action and reports its failure message: its storage message, or C-12 (TR-44). */
-export async function runReporting(
-  run: () => Promise<void>,
-  report: (message: string) => void,
-): Promise<void> {
-  try {
-    await run();
-  } catch (error) {
-    report(error instanceof StorageError ? failureMessage(error.failure) : copy.translationFailed);
-  }
-}
+import { failureMessage } from './error-copy';
 
 /** What a settings read yields: the stored settings, a corrupt record, or another failure. */
 export type SettingsOutcome =

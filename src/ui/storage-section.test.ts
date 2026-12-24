@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
-import type { StorageFailure } from '@/domain/storage';
-import { failureMessage, formatBytes, storageRanges, usageText } from './storage-section';
+import { formatBytes, storageRanges, usageText } from './storage-section';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -51,33 +50,4 @@ const usageCases: Array<[number, number, string]> = [
 // FR-STOR-03: the usage line joins the figures and their share, which reads across units.
 test.each(usageCases)('TestUsageText_%iOf%i_Read_JoinedWithPercent', (used, allowed, expected) => {
   expect(usageText(used, allowed)).toBe(expected);
-});
-
-const failures: Array<[string, StorageFailure, string]> = [
-  [
-    'Corrupt',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
-    'catalog:101無法讀取（name: too_small），已略過。',
-  ],
-  [
-    'CorruptWithoutDetail',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: null },
-    '翻譯失敗，請稍後再試。',
-  ],
-  [
-    'Quota',
-    { code: 'quota', recordKey: 'settings', detail: null },
-    '儲存空間已滿，無法儲存settings。',
-  ],
-  [
-    'Unavailable',
-    { code: 'unavailable', recordKey: 'storage', detail: null },
-    '翻譯失敗，請稍後再試。',
-  ],
-  ['Unknown', { code: 'unknown', recordKey: 'storage', detail: null }, '翻譯失敗，請稍後再試。'],
-];
-
-// FR-STOR-01, FR-STOR-02: each failure maps to its message, and C-43 needs a detail.
-test.each(failures)('TestFailureMessage_%s_Read_Message', (_case, failure, expected) => {
-  expect(failureMessage(failure)).toBe(expected);
 });

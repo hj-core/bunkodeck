@@ -133,6 +133,60 @@ test('TestSourceImports_Layers_Read_FollowDependencyRule', () => {
   expect(violations).toEqual([]);
 });
 
+/** The surface that owns a state or entry module, or null for a neutral module (TR-05). */
+function surfaceOwner(path: string): string | null {
+  const normalized = path.replace(/\.(ts|svelte)$/, '');
+  if (normalized === 'ui/popup-state' || normalized === 'entrypoints/popup/App') {
+    return 'popup';
+  }
+  if (normalized === 'ui/options-state' || normalized === 'entrypoints/options/App') {
+    return 'options';
+  }
+  if (normalized === 'content/in-page') {
+    return 'content';
+  }
+  return null;
+}
+
+/** The surface of a source file that must not import another surface's module, or null (TR-05). */
+function surfaceOf(path: string): string | null {
+  if (path.startsWith('entrypoints/options/') || path === 'ui/options-state.ts') {
+    return 'options';
+  }
+  if (path.startsWith('entrypoints/popup/') || path === 'ui/popup-state.ts') {
+    return 'popup';
+  }
+  if (path.startsWith('content/') || path === 'entrypoints/content.ts') {
+    return 'content';
+  }
+  if (path.startsWith('ui/')) {
+    return 'ui';
+  }
+  return null;
+}
+
+/** The cross-surface imports of the given source entries (TR-05). */
+function crossSurfaceViolations(entries: Array<{ path: string; text: string }>): string[] {
+  const violations: string[] = [];
+  for (const { path, text } of entries) {
+    const surface = surfaceOf(path);
+    if (surface === null) {
+      continue;
+    }
+    for (const specifier of importsOf(text)) {
+      const target = importedPath(join(sourceRoot, path), specifier);
+      if (target === null) {
+        continue;
+      }
+      const owner = surfaceOwner(target);
+      if (owner !== null && owner !== surface) {
+        violations.push(`${path} imports ${specifier}`);
+      }
+    }
+  }
+  return violations;
+}
+
 // TR-05: the content and background entrypoints import no Svelte.
 test('TestEntrypoints_ContentAndBackground_Read_NoSvelte', () => {
   const files = ['entrypoints/content.ts', 'entrypoints/background.ts'];
@@ -142,3 +196,31 @@ test('TestEntrypoints_ContentAndBackground_Read_NoSvelte', () => {
   });
   expect(offenders).toEqual([]);
 });
+
+// TR-05: options, popup, content and neutral ui modules import no other surface's state or entry module.
+test('TestSourceImports_CrossSurfaceModules_Read_NoCrossSurfaceImport', () => {
+  const entries = [...sourceFiles(sourceRoot)].map((file) => ({
+    path: projectPath(file),
+    text: readFileSync(file, 'utf8'),
+  }));
+  expect(crossSurfaceViolations(entries)).toEqual([]);
+});
+
+const crossSurfaceCases: Array<[string, string, string]> = [
+  ['OptionsImportsPopupState', 'entrypoints/options/App.svelte', '@/ui/popup-state'],
+  ['PopupImportsOptionsState', 'entrypoints/popup/App.svelte', '@/ui/options-state'],
+  ['ContentImportsPopupState', 'content/in-page.ts', '@/ui/popup-state'],
+  ['ContentImportsOptionsState', 'content/in-page.ts', '@/ui/options-state'],
+  ['PopupImportsOptionsEntry', 'entrypoints/popup/App.svelte', '@/entrypoints/options/App.svelte'],
+  ['UiImportsOptionsState', 'ui/CatalogSection.svelte', '@/ui/options-state'],
+  ['UiImportsPopupState', 'ui/StorageSection.svelte', '@/ui/popup-state'],
+];
+
+// TR-05: the cross-surface guard reports an import of another surface's module.
+test.each(crossSurfaceCases)(
+  'TestCrossSurfaceViolations_%s_Read_Violation',
+  (_case, path, specifier) => {
+    const text = `import value from '${specifier}';`;
+    expect(crossSurfaceViolations([{ path, text }])).toEqual([`${path} imports ${specifier}`]);
+  },
+);

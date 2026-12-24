@@ -14,8 +14,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { runReporting } from '@/ui/options-state';
-  import { failureMessage } from '@/ui/storage-section';
+  import { failureMessage, runReporting } from '@/ui/error-copy';
 
   interface Props {
     /** Sends one request to the service worker. */

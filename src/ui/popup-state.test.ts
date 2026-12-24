@@ -6,7 +6,6 @@ import {
   exportOutcome,
   hintOf,
   keyPromptOf,
-  modelListErrorCopy,
   popupState,
   primaryLabel,
   progressText,
@@ -64,20 +63,6 @@ test('TestStartDisabled_Finishing_Read_Disabled', () => {
   expect(startDisabled({ ...idle, phase: 'running' })).toBe(false);
   expect(startDisabled({ ...idle, phase: 'finishing' })).toBe(true);
   expect(startDisabled({ ...idle, phase: 'finishing', hasStoredTranslation: true })).toBe(true);
-});
-
-const modelListErrors: Array<[string, Parameters<typeof modelListErrorCopy>[0], string]> = [
-  ['InvalidKey', 'invalid-key', 'API 金鑰無效。'],
-  ['RateLimit', 'rate-limit', '已達請求上限，請稍後再試。'],
-  ['Timeout', 'timeout', '翻譯失敗，請稍後再試。'],
-  ['Provider', 'provider', '翻譯失敗，請稍後再試。'],
-  ['BadRequest', 'bad-request', '翻譯失敗，請稍後再試。'],
-  ['Refused', 'refused', '翻譯失敗，請稍後再試。'],
-];
-
-// TR-21: a model-list failure maps C-13/C-14/C-12 and never C-28.
-test.each(modelListErrors)('TestModelListErrorCopy_%s_Read_Message', (_case, code, expected) => {
-  expect(modelListErrorCopy(code)).toBe(expected);
 });
 
 // TR-45: the translation hint is the error, then the stale hint while no run is in flight.

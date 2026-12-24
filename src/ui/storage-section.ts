@@ -1,5 +1,4 @@
-import type { StorageFailure } from '@/domain/storage';
-import { copy, fill } from './copy';
+import { copy } from './copy';
 
 /** One choice of the storage range select. */
 export interface RangeOption {
@@ -46,17 +45,4 @@ export function usagePercent(usedBytes: number, allowedBytes: number): number {
 /** The used and allowed bytes with their share; the figures are data, the heading is C-50. */
 export function usageText(usedBytes: number, allowedBytes: number): string {
   return `${formatBytes(usedBytes)} / ${formatBytes(allowedBytes)} (${usagePercent(usedBytes, allowedBytes)}%)`;
-}
-
-/** The message of a storage failure; C-43 needs a detail, C-44 needs none. */
-export function failureMessage(failure: StorageFailure): string {
-  if (failure.code === 'corrupt') {
-    return failure.detail === null
-      ? copy.translationFailed
-      : fill(copy.storageUnreadable, { record: failure.recordKey, detail: failure.detail });
-  }
-  if (failure.code === 'quota') {
-    return fill(copy.storageFull, { record: failure.recordKey });
-  }
-  return copy.translationFailed;
 }
