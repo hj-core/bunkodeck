@@ -192,7 +192,7 @@ Use Conventional Commits: `type(scope): summary`.
 - Scope names the area touched, in lowercase letters, digits, dot, underscore or hyphen — for example `content`, `background`, `popup`, `storage`, `prompt`, `cache`, `export`, `adapter`, or `docs`.
 - Summary: imperative, lowercase initial, no trailing period. The subject line, `type(scope): summary`, is 72 characters or fewer.
 
-The body explains what changed and why, not how. Cite the rule identifiers the commit implements, one per line when there are several.
+The body explains what changed and why, not how. When a change has a clear before and after, the body starts with two paragraphs: the first begins `Before:` and describes the previous behaviour or state; the second begins `After:` and describes the resulting behaviour or state. Omit the pair when the contrast adds nothing or there is no previous state to describe. Cite the rule identifiers the commit implements, one per line when there are several.
 
 When the repository provides a `.githooks/commit-msg` hook, enable it once per clone with `git config --local include.path ../.gitconfig`.
 
