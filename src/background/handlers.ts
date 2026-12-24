@@ -53,6 +53,24 @@ async function readOrDeriveHint(settings: SettingsStore, provider: ProviderId): 
   }
 }
 
+/** Turns a model-list failure into its typed reply, preserving the storage error (TR-06, TR-21). */
+async function handleListModels(
+  provider: ProviderId,
+  providers: ProviderGateway,
+): Promise<WorkerReply> {
+  try {
+    return { type: 'models', models: await providers.listModels(provider) };
+  } catch (error) {
+    if (error instanceof StorageError) {
+      throw error;
+    }
+    if (error instanceof TranslationError) {
+      return { type: 'modelsError', code: error.code };
+    }
+    return { type: 'modelsError', code: 'provider' };
+  }
+}
+
 /**
  * Routes one message to its store or service and returns the reply, or
  * undefined when the message is not a valid request (TR-06, TR-32).
@@ -138,7 +156,7 @@ async function route(
     case 'listProviders':
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':
-      return { type: 'models', models: await deps.providers.listModels(request.provider) };
+      return handleListModels(request.provider, deps.providers);
     case 'openOptions':
       await deps.openOptions();
       return { type: 'ack' };

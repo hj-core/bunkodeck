@@ -198,6 +198,11 @@ const ListModelsReplySchema = z.object({
   models: z.array(z.string().min(1)),
 });
 
+const ModelsErrorReplySchema = z.object({
+  type: z.literal('modelsError'),
+  code: TranslationErrorCodeSchema,
+});
+
 /** A request that opens the options page from a context that cannot. */
 const OpenOptionsRequestSchema = z.object({ type: z.literal('openOptions') });
 
@@ -256,6 +261,7 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   ReadStorageUsageReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
+  ModelsErrorReplySchema,
   AckReplySchema,
 ]);
 

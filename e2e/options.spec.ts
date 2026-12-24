@@ -553,6 +553,35 @@ test('TestOptionsPage_ModelListFailed_Opened_ShowsModelAlert', async ({ extensio
   await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
 });
 
+// FR-ERR-01, TR-21: an invalid key list failure shows C-13 and keeps the selection.
+test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  await workerOf(extensionContext).evaluate(() => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/v1/models')) {
+        return new Response('{}', { status: 401 });
+      }
+      return original(input, init);
+    };
+  });
+
+  const page = await openOptions(extensionContext);
+  await expect(page.getByRole('alert')).toHaveText('API 金鑰無效。');
+  await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
+});
+
 // FR-UI-02, TR-24, TR-49: an unreadable key hint shows the key alert.
 test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {

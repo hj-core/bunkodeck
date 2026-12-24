@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import type { Settings } from '@/domain/settings';
 import { StorageError } from '@/domain/storage';
-import type { StoredTranslation } from '@/domain/translation';
+import type { StoredTranslation, TranslationErrorCode } from '@/domain/translation';
 import { TranslationError } from '@/domain/translation';
 import { OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from '@/providers/opencode';
 import type { ProviderGateway } from '@/providers/registry';
@@ -406,6 +406,28 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   ).resolves.toEqual({ type: 'models', models: ['m1', 'm2'] });
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
+
+const listModelErrors: Array<[string, unknown, TranslationErrorCode]> = [
+  ['InvalidKey', new TranslationError('invalid-key', 'x'), 'invalid-key'],
+  ['RateLimit', new TranslationError('rate-limit', 'x'), 'rate-limit'],
+  ['Refused', new TranslationError('refused', 'x'), 'refused'],
+  ['Unexpected', new Error('boom'), 'provider'],
+];
+
+// TR-06, TR-21: a model-list failure replies with its mapped code only.
+test.each(listModelErrors)(
+  'TestHandleMessage_ListModelsError%s_Rejected_ModelsError',
+  async (_case, error, code) => {
+    const messageDeps = createMessageDeps();
+    messageDeps.providers = {
+      ...messageDeps.providers,
+      listModels: () => Promise.reject(error),
+    };
+    await expect(
+      handleMessage({ type: 'listModels', provider: 'opencode-zen' }, messageDeps),
+    ).resolves.toEqual({ type: 'modelsError', code });
+  },
+);
 
 // TR-38: opening the options page routes to the worker.
 test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {

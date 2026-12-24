@@ -22,6 +22,17 @@ export function errorCopy(code: TranslationErrorCode): string {
   return ERROR_COPY[code];
 }
 
+/** The copy of a model-list failure: C-13 for an invalid key, C-14 for a rate limit, otherwise C-12. */
+export function modelListErrorCopy(code: TranslationErrorCode): string {
+  if (code === 'invalid-key') {
+    return copy.invalidKey;
+  }
+  if (code === 'rate-limit') {
+    return copy.requestLimit;
+  }
+  return copy.translationFailed;
+}
+
 /** Builds the popup state: unsupported when the tab has no session. */
 export function popupState(session: SessionState | null): PopupState {
   return session === null ? { kind: 'unsupported' } : { kind: 'episode', session };

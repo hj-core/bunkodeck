@@ -31,6 +31,7 @@
     parseModelKey,
     settingsOutcome,
   } from '@/ui/options-state';
+  import { modelListErrorCopy } from '@/ui/popup-state';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { failureMessage } from '@/ui/storage-section';
   import { VIEW_OPTIONS } from '@/ui/view-options';
@@ -89,6 +90,9 @@
       const reply = await requestWorker({ type: 'listModels', provider: id });
       if (reply.type === 'models') {
         return reply.models;
+      }
+      if (reply.type === 'modelsError') {
+        modelMessage = modelListErrorCopy(reply.code);
       }
       if (reply.type === 'storageError') {
         modelMessage = failureMessage(reply.failure);

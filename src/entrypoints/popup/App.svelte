@@ -20,6 +20,7 @@
     contextStorageHint,
     exportOutcome,
     hintOf,
+    modelListErrorCopy,
     popupState,
     progressText,
     refreshDisabled,
@@ -84,6 +85,9 @@
     const reply = await requestWorker({ type: 'listModels', provider });
     if (reply.type === 'models') {
       return reply.models;
+    }
+    if (reply.type === 'modelsError') {
+      requestError = modelListErrorCopy(reply.code);
     }
     if (reply.type === 'storageError') {
       requestError = failureMessage(reply.failure);

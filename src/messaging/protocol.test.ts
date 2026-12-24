@@ -115,6 +115,7 @@ const replies: Array<[string, unknown]> = [
   ['StorageUsage', { type: 'storageUsage', usedBytes: 0, allowedBytes: 10485760 }],
   ['Providers', { type: 'providers', providers: ['opencode-zen'] }],
   ['Models', { type: 'models', models: ['m1'] }],
+  ['ModelsError', { type: 'modelsError', code: 'invalid-key' }],
   ['Ack', { type: 'ack' }],
 ];
 

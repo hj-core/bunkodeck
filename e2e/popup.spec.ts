@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, workerOf } from './fixtures';
 import {
   installProviderMock,
   kakuyomuEpisodeHtml,
@@ -208,6 +208,29 @@ test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extens
     'key:gemini無法讀取（value: invalid_type），已略過。',
   );
   await expect(provider).toHaveValue('opencode-go');
+});
+
+// FR-ERR-01, TR-21: an invalid key list failure shows C-13 in the popup.
+test('TestPopup_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  await workerOf(extensionContext).evaluate(() => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/v1/models')) {
+        return new Response('{}', { status: 401 });
+      }
+      return original(input, init);
+    };
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('alert')).toHaveText('API 金鑰無效。');
+  await expect(popup.getByLabel('服務提供者')).toHaveValue('opencode-go');
 });
 
 // TR-31: 重新翻譯 is disabled while a run is in flight.
