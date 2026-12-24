@@ -1,5 +1,13 @@
+import { isBlankText } from '@/domain/text';
 import type { Episode, ExportFormat, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
+
+/** The inline-start rule for an exported translation paragraph (TR-29). */
+const translationStyle = `p.translation {
+  border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  margin-block: 0.25rem;
+  padding-inline-start: 0.5rem;
+}`;
 
 /** One paragraph of the export: its Japanese text and its translation, or null. */
 interface ExportParagraph {
@@ -27,13 +35,24 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** Pairs each episode paragraph, in order, with its stored translation by ID. */
+/** Pairs each episode paragraph, in order, with its stored translation by ID; a blank source has none (TR-29). */
 function pairParagraphs(episode: Episode, translation: StoredTranslation): ExportParagraph[] {
   const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
-  return episode.paragraphs.map((paragraph) => ({
-    source: paragraph.text,
-    translation: byId.get(paragraph.id) ?? null,
-  }));
+  return episode.paragraphs.map((paragraph) => {
+    const source = paragraph.text;
+    return {
+      source,
+      translation: isBlankText(source) ? null : (byId.get(paragraph.id) ?? null),
+    };
+  });
+}
+
+/** One Markdown blockquote whose every line carries the prefix (TR-29). */
+function markdownBlockquote(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
 }
 
 /** One standalone HTML document: the title, the URL, the paragraphs and the notice (TR-29, TR-30). */
@@ -48,6 +67,9 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
     '<head>',
     '<meta charset="utf-8">',
     `<title>${escapeHtml(episode.title)}</title>`,
+    '<style>',
+    translationStyle,
+    '</style>',
     '</head>',
     '<body>',
     `<h1>${escapeHtml(episode.title)}</h1>`,
@@ -64,7 +86,7 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
 function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
   const body = paragraphs.flatMap(({ source, translation }) => [
     source,
-    ...(translation === null ? [] : ['', translation]),
+    ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
     '',
   ]);
   const title = episode.title.replace(/\s+/g, ' ').trim();

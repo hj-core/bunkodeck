@@ -70,6 +70,50 @@ test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
   expect(html).not.toContain('<終わり>');
 });
 
+// FR-EXPORT-01, TR-29: the HTML embeds the in-page muted inline-start rule for translations.
+test('TestExportEpisode_HTML_Exported_TranslationStyleEmbedded', () => {
+  const html = exportEpisode(episode, translation, 'html', url);
+  expect(html).toContain('<style>');
+  expect(html).toContain('p.translation {');
+  expect(html).toContain(
+    'border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);',
+  );
+  expect(html).toContain('margin-block: 0.25rem;');
+  expect(html).toContain('padding-inline-start: 0.5rem;');
+  expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('</head>'));
+});
+
+// FR-EXPORT-01, TR-29: Markdown writes each translation as a blockquote with every line prefixed.
+test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
+  const multiline: StoredTranslation = {
+    ...translation,
+    paragraphs: [{ id: '202:0', text: '一行目\n二行目' }],
+  };
+  const markdown = exportEpisode(episode, multiline, 'markdown', url);
+  expect(markdown).toContain('\n> 一行目\n> 二行目\n');
+  expect(markdown).not.toContain('\n一行目\n二行目\n');
+});
+
+// FR-EXPORT-01, TR-29: a blank source paragraph exports no translation, and its source stays.
+test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
+  const withBlank: Episode = {
+    ...episode,
+    paragraphs: [...episode.paragraphs, { id: '202:3', text: '   ' }],
+  };
+  const blankTranslation: StoredTranslation = {
+    ...translation,
+    paragraphs: [...translation.paragraphs, { id: '202:3', text: '空白的譯文' }],
+  };
+  const html = exportEpisode(withBlank, blankTranslation, 'html', url);
+  expect(html).toContain('<p class="source">   </p>');
+  expect(html).not.toContain('空白的譯文');
+  expect(html.match(/<p class="translation">/g)).toHaveLength(2);
+  const markdown = exportEpisode(withBlank, blankTranslation, 'markdown', url);
+  expect(markdown).toContain('\n\n   \n\n---');
+  expect(markdown).not.toContain('空白的譯文');
+  expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
+});
+
 // FR-EXPORT-02, TR-29, TR-30: the URL is text, and the export embeds no resource and no control.
 test.each(formats)('TestExportEpisode_%s_Exported_URLAsTextNoControlOrResource', (format) => {
   const file = exportEpisode(episode, translation, format, url);

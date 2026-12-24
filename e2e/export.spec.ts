@@ -83,6 +83,46 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(html?.text).not.toMatch(/<(img|script|link|iframe)/i);
   expect(html?.text).not.toMatch(/<(a\s|button|input)/i);
   expect(html?.text).not.toMatch(/src=|href=/);
+  // FR-EXPORT-01, TR-29: the HTML embeds the translation rule and Markdown uses blockquotes.
+  expect(html?.text).toContain('<style>');
+  expect(html?.text).toContain('p.translation {');
+  expect(html?.text).toContain(
+    'border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);',
+  );
+  expect(html?.text).toContain('margin-block: 0.25rem;');
+  expect(html?.text).toContain('padding-inline-start: 0.5rem;');
+  expect(markdown?.text).toContain('> これは測試訳です。');
+  expect(markdown?.text).toContain('> 二番目の訳です。');
+});
+
+// FR-EXPORT-01, TR-29: a blank source paragraph exports no translation in either format.
+test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensionContext }) => {
+  const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
+    '<p id="p3">＊＊＊</p>',
+    '<p id="p3">＊＊＊</p>\n        <p id="p4">   </p>',
+  );
+  await seedStorage(extensionContext, {
+    [translationKey]: {
+      ...storedTranslation,
+      paragraphs: [...storedTranslation.paragraphs, { id: '2:3', text: '空白的段落譯文。' }],
+    },
+    'key:opencode-go': apiKey,
+  });
+  const page = await extensionContext.newPage();
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ body: fixture, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const html = await exportTab(extensionContext, 'html');
+  const markdown = await exportTab(extensionContext, 'markdown');
+
+  expect(html?.text.match(/<p class="source">/g)).toHaveLength(4);
+  expect(html?.text.match(/<p class="translation">/g)).toHaveLength(2);
+  expect(html?.text).not.toContain('空白的段落譯文。');
+  expect(markdown?.text).not.toContain('空白的段落譯文。');
+  expect(markdown?.text.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
 });
 
 /** Opens the episode page from the fixture. */
