@@ -14,7 +14,7 @@ export interface InPageView {
 export interface InPageOptions {
   /** The page element of one paragraph, by paragraph ID. */
   host: (id: string) => HTMLElement | null;
-  /** The episode body: the writing-mode source and the fallback host. */
+  /** The episode body element, the fallback host when a paragraph has no source. */
   body: HTMLElement | null;
   initialView: ViewMode;
 }

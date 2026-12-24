@@ -20,6 +20,7 @@
   import { copy } from '@/ui/copy';
   import {
     isKeyDraftValid,
+    keyDeleteOutcome,
     maskedKeyHint,
     runReporting,
     trimmedKey,
@@ -179,8 +180,9 @@
     keyDeleteTarget = null;
     keyMessage = null;
     const reply = await requestWorker({ type: 'deleteKey', provider: id });
-    if (reply.type === 'storageError') {
-      pageMessage = failureMessage(reply.failure);
+    const failure = keyDeleteOutcome(reply);
+    if (failure !== null) {
+      keyMessage = failure;
       return;
     }
     await readHints();
@@ -263,14 +265,24 @@
           <div class="row">
             <span>{id}</span>
             <code>{maskedKeyHint(hints[id])}</code>
-            <button onclick={() => editKey(id)}>{copy.edit}</button>
+            <button aria-label={`${copy.edit} ${id}`} onclick={() => editKey(id)}>
+              {copy.edit}
+            </button>
             {#if keyDeleteTarget === id}
-              <button class="danger" onclick={() => void report(() => deleteKey(id))}>
+              <button
+                class="danger"
+                aria-label={`${copy.delete} ${id}`}
+                onclick={() => void report(() => deleteKey(id))}
+              >
                 {copy.delete}
               </button>
-              <button onclick={() => (keyDeleteTarget = null)}>{copy.cancel}</button>
+              <button aria-label={`${copy.cancel} ${id}`} onclick={() => (keyDeleteTarget = null)}>
+                {copy.cancel}
+              </button>
             {:else}
-              <button onclick={() => (keyDeleteTarget = id)}>{copy.delete}</button>
+              <button aria-label={`${copy.delete} ${id}`} onclick={() => (keyDeleteTarget = id)}>
+                {copy.delete}
+              </button>
             {/if}
           </div>
         {/if}

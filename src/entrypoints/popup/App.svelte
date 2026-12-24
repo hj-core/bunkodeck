@@ -39,6 +39,11 @@
   let loaded = $state(false);
   let destroyed = false;
 
+  let exportError = $state<string | null>(null);
+  let requestError = $state<string | null>(null);
+  let tabSupported = $state(false);
+  let notEpisode = $state(false);
+
   // The active tab, its poll timer, and the one refresh that runs at a time.
   let tabId: number | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -135,7 +140,7 @@
     const first = models[0];
     if (first === undefined) {
       // No models: restore the tab's provider and say so instead of snapping back silently.
-      requestError = copy.translationFailed;
+      requestError ??= copy.translationFailed;
       selectedProvider = currentProvider;
       await syncModels(currentProvider);
       return;
@@ -209,11 +214,6 @@
     }
     await refreshState();
   }
-
-  let exportError = $state<string | null>(null);
-  let requestError = $state<string | null>(null);
-  let tabSupported = $state(false);
-  let notEpisode = $state(false);
 
   /** The episode session of a popup state, or null. */
   function sessionOf(state: PopupState): SessionState | null {

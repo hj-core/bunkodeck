@@ -62,6 +62,11 @@ export function maskedKeyHint(hint: KeyHint | undefined): string {
   return hint?.present === true ? `${'•'.repeat(8)}${hint.last4}` : '';
 }
 
+/** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44). */
+export function keyDeleteOutcome(reply: WorkerReply): string | null {
+  return reply.type === 'storageError' ? failureMessage(reply.failure) : null;
+}
+
 // The model dropdown
 
 /** One provider's models in the model dropdown. */

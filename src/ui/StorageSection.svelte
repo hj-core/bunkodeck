@@ -104,8 +104,4 @@
     display: flex;
     gap: var(--bd-space-sm);
   }
-
-  .error {
-    color: var(--bd-danger);
-  }
 </style>

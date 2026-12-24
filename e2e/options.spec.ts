@@ -67,6 +67,15 @@ async function resolvedColour(page: Page, token: string): Promise<string> {
   }, token);
 }
 
+// NFR-UI-01, AUDIT-002 m2-06: the armed delete in a catalog row reads as dangerous.
+test('TestCatalogSection_ArmedDelete_Shown_HasDangerClass', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  const row = page.locator('li.row').filter({ hasText: '作品一' });
+  await row.getByRole('button', { name: '刪除 作品一' }).click();
+  await expect(row.getByRole('button', { name: '刪除 作品一' })).toHaveClass(/danger/);
+});
+
 // FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
 test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext, { gateWorkerReplies: true });
@@ -573,22 +582,61 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
   const page = await openOptions(extensionContext);
   const keyInput = page.locator('input[type=password]');
   await expect(page.getByText('••••••••6789')).toBeVisible();
+  await expect(page.getByRole('button', { name: '編輯 opencode-go' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '刪除 opencode-go' })).toBeVisible();
   // The password field is guarded against the password manager and spell check.
   await expect(keyInput).toHaveAttribute('autocomplete', 'off');
   await expect(keyInput).toHaveAttribute('spellcheck', 'false');
 
-  await page.getByRole('button', { name: '編輯' }).click();
+  await page.getByRole('button', { name: '編輯 opencode-go' }).click();
   await expect(keyInput).toBeFocused();
 
-  await page.getByRole('button', { name: '刪除' }).click();
-  await page.getByRole('button', { name: '取消' }).click();
+  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await expect(page.getByRole('button', { name: '取消 opencode-go' })).toBeVisible();
+  await page.getByRole('button', { name: '取消 opencode-go' }).click();
   expect((await readStorage(extensionContext))['key:opencode-go']).toBeDefined();
 
-  await page.getByRole('button', { name: '刪除' }).click();
-  await page.getByRole('button', { name: '刪除' }).click();
+  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
   await expect
     .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
     .toBeUndefined();
+});
+
+// FR-KEY-03, FR-STOR-01, TR-44: a failed key delete is reported in the API key section.
+test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openOptions(extensionContext);
+  await expect(page.getByText('••••••••6789')).toBeVisible();
+  await page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        runtime: { sendMessage(message: unknown): Promise<unknown> };
+      };
+    };
+    const runtime = chrome.runtime;
+    const original = runtime.sendMessage.bind(runtime);
+    runtime.sendMessage = async (message) => {
+      if ((message as { type?: string }).type === 'deleteKey') {
+        return {
+          type: 'storageError',
+          failure: { code: 'unavailable', recordKey: 'key:opencode-go', detail: null },
+        };
+      }
+      return original(message);
+    };
+  });
+  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  await expect(keySection.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(page.locator('main > p.error')).toHaveCount(0);
 });
 
 // M-10, FR-KEY-05: 未選擇 restores the stored default model.

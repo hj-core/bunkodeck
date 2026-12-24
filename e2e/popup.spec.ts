@@ -190,6 +190,26 @@ test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionCon
   await expect(provider).toHaveValue('opencode-go');
 });
 
+// TR-44: a specific model-list storage failure survives an empty model list when a provider is chosen.
+test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, { 'key:gemini': 42 });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+
+  await provider.selectOption('gemini');
+  await expect(popup.getByRole('alert')).toHaveText(
+    'key:gemini無法讀取（value: invalid_type），已略過。',
+  );
+  await expect(provider).toHaveValue('opencode-go');
+});
+
 // m-22, TR-31: 重新翻譯 is disabled while a run is in flight.
 test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);

@@ -146,6 +146,7 @@
         </button>
         {#if isSameWork(deletionTarget, catalog)}
           <button
+            class="danger"
             aria-label={`${copy.delete} ${catalog.name}`}
             onclick={() =>
               void runReporting(

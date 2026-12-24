@@ -4,6 +4,7 @@ import { StorageError } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
 import {
   isKeyDraftValid,
+  keyDeleteOutcome,
   maskedKeyHint,
   mergedModels,
   modelKey,
@@ -41,6 +42,31 @@ test('TestMaskedKeyHint_HintCarryingKey_Masked_KeyNotShown', () => {
   const masked = maskedKeyHint(leaky);
   expect(masked).toBe('••••••••1234');
   expect(masked).not.toContain('sk-secret');
+});
+
+const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
+  ['Ack', { type: 'ack' }, null],
+  [
+    'Corrupt',
+    {
+      type: 'storageError',
+      failure: { code: 'corrupt', recordKey: 'key:opencode-go', detail: 'value: invalid_type' },
+    },
+    'key:opencode-go無法讀取（value: invalid_type），已略過。',
+  ],
+  [
+    'Unavailable',
+    {
+      type: 'storageError',
+      failure: { code: 'unavailable', recordKey: 'key:opencode-go', detail: null },
+    },
+    '翻譯失敗，請稍後再試。',
+  ],
+];
+
+// TR-44: a key delete reply maps its storage failure to the key section message.
+test.each(keyDeleteCases)('TestKeyDeleteOutcome_%s_Read_Message', (_case, reply, expected) => {
+  expect(keyDeleteOutcome(reply)).toBe(expected);
 });
 
 // TR-21: an option value round-trips the provider and the model.

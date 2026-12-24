@@ -426,7 +426,7 @@
   {/if}
 
   <footer>
-    <div>
+    <div class="row">
       {#if discardOnly || replacesStoredCatalog}
         {#if discardOnly}
           <button onclick={() => void runReporting(exportCatalogRaw, (text) => (message = text))}>
@@ -445,7 +445,7 @@
         {/if}
       {/if}
     </div>
-    <div>
+    <div class="row">
       <button onclick={closeEditor}>{copy.cancel}</button>
       {#if !discardOnly}
         <button

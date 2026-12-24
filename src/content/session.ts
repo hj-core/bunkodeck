@@ -21,6 +21,7 @@ import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 import { createSessionContext, type WatchStorage } from './session-context';
 
+/** The storage subscription the session accepts; re-exported for the entrypoint. */
 export type { WatchStorage };
 
 /** The stores a session reads and writes. */
