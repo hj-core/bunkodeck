@@ -9,9 +9,9 @@ export const CONTEXT_BUDGET = 400;
 /** One batch to translate and the context before it (TR-13). */
 export interface TranslationBatch {
   /** The paragraphs to translate, in document order. */
-  paragraphs: Paragraph[];
+  readonly paragraphs: Paragraph[];
   /** The preceding paragraphs within the context budget, in document order. */
-  context: Paragraph[];
+  readonly context: Paragraph[];
 }
 
 /**

@@ -5,9 +5,9 @@ import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
 /** The result of checking a provider reply against the requested paragraphs. */
 export interface ValidatedReply {
   /** The accepted translations, in request order. */
-  translations: TranslatedParagraph[];
+  readonly translations: TranslatedParagraph[];
   /** The requested IDs without an accepted translation. */
-  missingIds: string[];
+  readonly missingIds: string[];
 }
 
 /**

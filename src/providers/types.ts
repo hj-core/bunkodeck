@@ -5,8 +5,8 @@ export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Re
 
 /** One provider: its ID and its base URL. */
 export interface ProviderProfile {
-  id: ProviderId;
-  baseUrl: string;
+  readonly id: ProviderId;
+  readonly baseUrl: string;
 }
 
 /**
@@ -19,11 +19,11 @@ export interface ProviderHandle {
   /** Drops the cached list, so the next call fetches again. */
   clearModels(): void;
   /** Creates the adapter for one request, identified for cancel (TR-07). */
-  createProvider(options: { apiKey: string; requestId: string }): Provider;
+  createProvider(options: { readonly apiKey: string; readonly requestId: string }): Provider;
 }
 
 /** One provider entry: its profile and the factory of its handle. */
 export interface ProviderEntry {
-  profile: ProviderProfile;
-  createHandle(options: { fetch: Fetch }): ProviderHandle;
+  readonly profile: ProviderProfile;
+  createHandle(options: { readonly fetch: Fetch }): ProviderHandle;
 }

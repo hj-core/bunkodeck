@@ -37,14 +37,14 @@ export type ApiFamily = (typeof API_FAMILIES)[number];
 
 /** One model of the inference list, with the API family its requests use. */
 export interface ListedModel {
-  id: string;
+  readonly id: string;
   /** Null when the list names no text family, so the adapter falls back to chat. */
-  family: ApiFamily | null;
+  readonly family: ApiFamily | null;
 }
 
 /** The model list body: the OpenAI list shape, with each model's API metadata. */
 interface ModelListResponse {
-  data: Array<{ id: string; api?: unknown }>;
+  readonly data: ReadonlyArray<{ readonly id: string; readonly api?: unknown }>;
 }
 
 const ModelListResponseSchema: z.ZodType<ModelListResponse> = z.object({
@@ -71,9 +71,9 @@ async function fetchModels({
   apiKey,
   fetch,
 }: {
-  profile: ProviderProfile;
-  apiKey: string;
-  fetch: Fetch;
+  readonly profile: ProviderProfile;
+  readonly apiKey: string;
+  readonly fetch: Fetch;
 }): Promise<ListedModel[]> {
   const response = await sendListRequest(fetch, `${profile.baseUrl}/v1/models`, {
     method: 'GET',
@@ -91,13 +91,13 @@ async function fetchModels({
 
 /** The options of an OpenCode provider. */
 export interface OpenCodeProviderOptions {
-  profile: ProviderProfile;
-  apiKey: string;
-  fetch: Fetch;
+  readonly profile: ProviderProfile;
+  readonly apiKey: string;
+  readonly fetch: Fetch;
   /** Resolves the family of one model from the cached list (TR-19). */
-  resolveFamily?: (model: string, signal?: AbortSignal) => Promise<ApiFamily | null>;
+  readonly resolveFamily?: (model: string, signal?: AbortSignal) => Promise<ApiFamily | null>;
   /** The conversation ID, which Go requires per request. */
-  sessionId?: string;
+  readonly sessionId?: string;
 }
 
 /** The AI SDK model of one API family (TR-19). */

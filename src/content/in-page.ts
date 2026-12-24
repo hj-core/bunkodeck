@@ -13,10 +13,10 @@ export interface InPageView {
 /** What the in-page translation is given. */
 export interface InPageOptions {
   /** The page element of one paragraph, by paragraph ID. */
-  host: (id: string) => HTMLElement | null;
+  readonly host: (id: string) => HTMLElement | null;
   /** The episode body element, the fallback host when a paragraph has no source. */
-  body: HTMLElement | null;
-  initialView: ViewMode;
+  readonly body: HTMLElement | null;
+  readonly initialView: ViewMode;
 }
 
 /** The in-page translation: the injected blocks only (TR-40, TR-41). */
@@ -29,8 +29,8 @@ export interface InPageTranslation extends InPageView {
 
 /** One injected element: a translation or a refusal marker (TR-48). */
 interface Injected {
-  element: HTMLElement;
-  kind: 'translation' | 'refused';
+  readonly element: HTMLElement;
+  readonly kind: 'translation' | 'refused';
 }
 
 /**

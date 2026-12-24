@@ -9,6 +9,9 @@ import { pathToFileURL } from 'node:url';
 /** The runtime packages that ship from the development tree, with no production entry. */
 const BUNDLED_DEV_PACKAGES = new Set(['wxt', '@wxt-dev/browser']);
 
+/** The companion notice file name variants. */
+const NOTICE_FILES = ['NOTICE', 'NOTICE.md', 'NOTICE.txt', 'notice', 'notice.md', 'notice.txt'];
+
 /** The file names a package may keep its license text under. */
 const LICENSE_FILES = [
   'LICENSE',
@@ -20,7 +23,7 @@ const LICENSE_FILES = [
   'LICENCE',
   'COPYING',
   'COPYING.md',
-  'NOTICE',
+  ...NOTICE_FILES,
 ];
 
 /** Compares two strings by code unit, so the order does not depend on the runtime locale. */
@@ -57,8 +60,10 @@ export function licenseTextOf(path) {
     return null;
   }
   const text = readFileSync(file, 'utf8').trim();
-  const notice = join(path, 'NOTICE');
-  if (!file.endsWith('NOTICE') && existsSync(notice)) {
+  const notice = NOTICE_FILES.map((name) => join(path, name)).find((candidate) =>
+    existsSync(candidate),
+  );
+  if (notice !== undefined && notice !== file) {
     return `${text}\n\n${readFileSync(notice, 'utf8').trim()}`;
   }
   return text;

@@ -3,13 +3,18 @@ import type { Checkpoint, StoredTranslation } from '@/domain/translation';
 
 /** The result of deciding on a stored translation for an episode. */
 export type StoredTranslationDecision =
-  { kind: 'miss' } | { kind: 'hit'; storedTranslation: StoredTranslation; stale: boolean };
+  | { readonly kind: 'miss' }
+  | {
+      readonly kind: 'hit';
+      readonly storedTranslation: StoredTranslation;
+      readonly stale: boolean;
+    };
 
 /** The stored record and the page's source fingerprint of one decision. */
 export interface StoredTranslationDecisionInput {
-  storedTranslation: StoredTranslation | null;
+  readonly storedTranslation: StoredTranslation | null;
   /** The fingerprint of the page now open, or null when it is unknown. */
-  currentSourceFingerprint: string | null;
+  readonly currentSourceFingerprint: string | null;
 }
 
 /**
@@ -33,10 +38,10 @@ export function decideStoredTranslation({
 
 /** The checkpoint, the active model and the page's source fingerprint of one decision. */
 export interface CheckpointResumeDecisionInput {
-  checkpoint: Checkpoint | null;
-  activeModel: ModelChoice | null;
+  readonly checkpoint: Checkpoint | null;
+  readonly activeModel: ModelChoice | null;
   /** The fingerprint of the page now open, or null when it is unknown. */
-  currentSourceFingerprint: string | null;
+  readonly currentSourceFingerprint: string | null;
 }
 
 /**

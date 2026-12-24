@@ -84,9 +84,9 @@ const BATCH_HEADING = '## Paragraphs to translate';
 
 /** The input of one prompt: the catalog, the rolling context and the batch. */
 export interface BuildPromptInput {
-  catalog: Catalog;
-  context: Paragraph[];
-  paragraphs: Paragraph[];
+  readonly catalog: Catalog;
+  readonly context: Paragraph[];
+  readonly paragraphs: Paragraph[];
 }
 
 /** Formats one batch paragraph as its ID followed by its text. */
