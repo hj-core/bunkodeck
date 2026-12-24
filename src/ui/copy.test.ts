@@ -123,6 +123,7 @@ const cases: CopyCase[] = [
     expected: '3 天以前',
   },
   { name: 'TermsHeader', actual: copy.termsHeader, expected: '詞彙表' },
+  { name: 'Translation', actual: copy.translation, expected: '翻譯' },
   { name: 'ActionHeader', actual: copy.actionHeader, expected: '動作' },
 ];
 

@@ -96,6 +96,41 @@ test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionCon
   await expect(popup.locator('.row').first()).toHaveCSS('align-items', 'center');
 });
 
+// FR-UI-01, FR-UI-02, TR-31: popup sections are in order, select starts align, and full-width controls span their sections.
+test('TestPopup_Episode_Opened_SectionsAlignedAndFullWidth', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  await expect(popup.locator('main h2')).toHaveText([
+    '顯示模式',
+    '模型',
+    '翻譯',
+    '譯文規則',
+    '設定',
+  ]);
+
+  const section = (name: string) =>
+    popup.locator('section').filter({ has: popup.getByRole('heading', { name }) });
+  const [providerBox, modelBox] = await Promise.all([
+    section('模型').getByLabel('服務提供者').boundingBox(),
+    section('模型').getByLabel('模型').boundingBox(),
+  ]);
+  expect(providerBox?.x).toBe(modelBox?.x);
+
+  const primaryBox = await popup.getByRole('button', { name: '翻譯此章節' }).boundingBox();
+  const translationBox = await section('翻譯').boundingBox();
+  expect(Math.abs((primaryBox?.width ?? 0) - (translationBox?.width ?? 0))).toBeLessThan(1);
+  const catalogBox = await section('譯文規則')
+    .getByRole('button', { name: '建立譯文規則' })
+    .boundingBox();
+  const catalogSectionBox = await section('譯文規則').boundingBox();
+  expect(Math.abs((catalogBox?.width ?? 0) - (catalogSectionBox?.width ?? 0))).toBeLessThan(1);
+});
+
 // FR-SITE-01, TR-31: another page shows C-15.
 test('TestPopup_UnsupportedPage_Opened_ShowsC15', async ({ extensionContext }) => {
   const page = await openPage(
@@ -145,7 +180,15 @@ test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
     fixture: kakuyomuFixture,
   });
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('請先設定 API 金鑰。')).toHaveAttribute('role', 'status');
+  const modelSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '模型' }) });
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(modelSection.getByText('請先設定 API 金鑰。')).toHaveAttribute('role', 'status');
+  await expect(modelSection.locator(':scope > *').last()).toHaveText('請先設定 API 金鑰。');
+  await expect(translationSection.getByText('請先設定 API 金鑰。')).toHaveCount(0);
 
   const [options] = await Promise.all([
     extensionContext.waitForEvent('page'),
@@ -229,12 +272,15 @@ test('TestPopup_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext 
     fixture: kakuyomuFixture,
   });
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByRole('alert')).toHaveText('API 金鑰無效。');
+  const modelSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '模型' }) });
+  await expect(modelSection.getByRole('alert')).toHaveText('API 金鑰無效。');
   await expect(popup.getByLabel('服務提供者')).toHaveValue('opencode-go');
 });
 
-// TR-31: 重新翻譯 is disabled while a run is in flight.
-test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }) => {
+// TR-31: the primary control shows Stop while a run is in flight and Translate once it stops.
+test('TestPopup_RunInFlight_Opened_StopPrimary', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const page = await openEpisode(extensionContext, {
@@ -244,15 +290,18 @@ test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const popup = await openPopup(extensionContext, { target: page });
-  const refresh = popup.getByRole('button', { name: '重新翻譯' });
-  await expect(refresh).toBeDisabled();
+  const stop = popup.getByRole('button', { name: '停止翻譯' });
+  await expect(stop).toBeVisible();
+  await expect(stop).toBeEnabled();
+  await expect(popup.getByRole('button', { name: '重新翻譯' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toHaveCount(0);
 
-  await popup.getByRole('button', { name: '停止翻譯' }).click();
-  await expect(refresh).toBeEnabled();
+  await stop.click();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
 });
 
-// TR-31: while a finished run still writes, Translate and Refresh are disabled and Stop is not shown.
-test('TestPopup_FinishingState_Opened_StartAndRefreshDisabled', async ({ extensionContext }) => {
+// TR-31: while a finished run still writes, the primary control is disabled and Stop is not shown.
+test('TestPopup_FinishingState_Opened_PrimaryDisabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
@@ -288,8 +337,50 @@ test('TestPopup_FinishingState_Opened_StartAndRefreshDisabled', async ({ extensi
   });
   await popup.getByRole('button', { name: '僅原文' }).click();
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
-  await expect(popup.getByRole('button', { name: '重新翻譯' })).toBeDisabled();
   await expect(popup.getByRole('button', { name: '停止翻譯' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: '重新翻譯' })).toHaveCount(0);
+});
+
+// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, TR-31: with a stored translation the primary
+// control is Refresh, the export row and C-16 sit in the translation section, and a
+// catalog shows its name with an edit button.
+test('TestPopup_StoredTranslation_Opened_RefreshExportAndCatalog', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'catalog:kakuyomu:1': {
+      version: 3,
+      site: 'kakuyomu',
+      workId: '1',
+      name: '作品',
+      style: null,
+      terms: [],
+      notes: null,
+      updatedAtMs: 1,
+    },
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('button', { name: '重新翻譯' })).toBeEnabled();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: '停止翻譯' })).toHaveCount(0);
+
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('button', { name: '匯出 HTML' })).toBeEnabled();
+  await expect(translationSection.getByRole('button', { name: '匯出 Markdown' })).toBeEnabled();
+  await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+
+  const catalogSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '譯文規則' }) });
+  await expect(catalogSection.getByText('作品')).toBeVisible();
+  await expect(catalogSection.getByRole('button', { name: '編輯' })).toBeVisible();
+  await expect(catalogSection.getByRole('button', { name: '建立譯文規則' })).toHaveCount(0);
 });
 
 // FR-UI-01, FR-UI-02, TR-31: a failed popup action reports C-12 in an alert.
@@ -344,7 +435,10 @@ test('TestPopup_RefusedRun_Opened_ShowsRefusalStatus', async ({ extensionContext
     .toBe('idle');
 
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('此段無法翻譯。')).toHaveAttribute('role', 'status');
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByText('此段無法翻譯。')).toHaveAttribute('role', 'status');
 });
 
 // FR-STOR-01, TR-31, TR-44: an unreadable stored record is reported in an alert.
@@ -356,8 +450,11 @@ test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extension
   });
   const popup = await openPopup(extensionContext, { target: page });
 
-  await expect(popup.getByRole('alert')).toContainText(translationKey);
-  await expect(popup.getByRole('alert')).toContainText('無法讀取');
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toContainText(translationKey);
+  await expect(translationSection.getByRole('alert')).toContainText('無法讀取');
 });
 
 // FR-STOR-01, TR-31, TR-44: a corrupt settings record does not stop the episode tab.
@@ -389,7 +486,10 @@ test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionCon
 
   await page.close();
   await popup.getByRole('button', { name: '匯出 HTML' }).click();
-  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
 });
 
 // FR-TRANS-04, TR-08, TR-31: the popup's Translate starts the run, the popup polls its

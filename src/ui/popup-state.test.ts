@@ -5,14 +5,14 @@ import {
   contextStorageHint,
   exportOutcome,
   hintOf,
+  keyPromptOf,
   modelListErrorCopy,
   popupState,
+  primaryLabel,
   progressText,
-  refreshDisabled,
   refusalText,
   runStorageHint,
   startDisabled,
-  startLabel,
   unreachableText,
 } from './popup-state';
 
@@ -44,25 +44,26 @@ test('TestPopupState_Session_Read_Episode', () => {
   expect(popupState(idle)).toEqual({ kind: 'episode', session: idle });
 });
 
-// TR-31: the start control reads Translate unless running, then Stop.
-test('TestStartLabel_Idle_Running_ReadsLabel', () => {
-  expect(startLabel('idle')).toBe('翻譯此章節');
-  expect(startLabel('finishing')).toBe('翻譯此章節');
-  expect(startLabel('running')).toBe('停止翻譯');
+const labelCases: Array<[string, SessionState, string]> = [
+  ['IdleNoStored', idle, '翻譯此章節'],
+  ['IdleStored', { ...idle, hasStoredTranslation: true }, '重新翻譯'],
+  ['FinishingNoStored', { ...idle, phase: 'finishing' }, '翻譯此章節'],
+  ['FinishingStored', { ...idle, phase: 'finishing', hasStoredTranslation: true }, '重新翻譯'],
+  ['RunningNoStored', { ...idle, phase: 'running' }, '停止翻譯'],
+  ['RunningStored', { ...idle, phase: 'running', hasStoredTranslation: true }, '停止翻譯'],
+];
+
+// TR-31: the primary control shows Stop while running, Refresh with a stored translation, else Translate.
+test.each(labelCases)('TestPrimaryLabel_%s_Read_Label', (_case, session, expected) => {
+  expect(primaryLabel(session)).toBe(expected);
 });
 
-// TR-31: Translate is disabled while a finished run is still writing.
+// TR-31: the primary control is disabled while a finished run is still writing.
 test('TestStartDisabled_Finishing_Read_Disabled', () => {
   expect(startDisabled(idle)).toBe(false);
   expect(startDisabled({ ...idle, phase: 'running' })).toBe(false);
   expect(startDisabled({ ...idle, phase: 'finishing' })).toBe(true);
-});
-
-// TR-31: Refresh is disabled while a run is in flight or a finished run still writes.
-test('TestRefreshDisabled_RunningOrFinishing_Read_Disabled', () => {
-  expect(refreshDisabled(idle)).toBe(false);
-  expect(refreshDisabled({ ...idle, phase: 'running' })).toBe(true);
-  expect(refreshDisabled({ ...idle, phase: 'finishing' })).toBe(true);
+  expect(startDisabled({ ...idle, phase: 'finishing', hasStoredTranslation: true })).toBe(true);
 });
 
 const modelListErrors: Array<[string, Parameters<typeof modelListErrorCopy>[0], string]> = [
@@ -79,19 +80,20 @@ test.each(modelListErrors)('TestModelListErrorCopy_%s_Read_Message', (_case, cod
   expect(modelListErrorCopy(code)).toBe(expected);
 });
 
-// TR-45: the hint is the error, then the key prompt, then the stale hint.
+// TR-45: the translation hint is the error, then the stale hint while no run is in flight.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
-  expect(hintOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
   expect(hintOf({ ...idle, storedTranslationIsStale: true, phase: 'running' })).toBeNull();
-  // The key prompt is actionable, so it is not masked by the stale hint.
-  expect(hintOf({ ...idle, storedTranslationIsStale: true, keyPresent: false })).toBe(
-    '請先設定 API 金鑰。',
-  );
   expect(hintOf({ ...idle, storedTranslationIsStale: true, error: 'provider' })).toBe(
     '翻譯失敗，請稍後再試。',
   );
+});
+
+// FR-KEY-04, TR-38: the key prompt shows only when no key is set.
+test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
+  expect(keyPromptOf(idle)).toBeNull();
+  expect(keyPromptOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
 });
 
 const storageCases: Array<[string, SessionState['runStorageError'], string | null]> = [

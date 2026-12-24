@@ -69,6 +69,7 @@ export const copy = {
   rangeTwelveHours: '12 小時以前', // C-67
   rangeThreeDays: '3 天以前', // C-68
   termsHeader: '詞彙表', // C-69
+  translation: '翻譯', // C-70
   actionHeader: '動作', // C-75
 } as const;
 

@@ -20,13 +20,13 @@
     contextStorageHint,
     exportOutcome,
     hintOf,
+    keyPromptOf,
     modelListErrorCopy,
     popupState,
     progressText,
-    refreshDisabled,
+    primaryLabel,
     refusalText,
     startDisabled,
-    startLabel,
     runStorageHint,
     unreachableText,
     type PopupState,
@@ -41,7 +41,8 @@
   let destroyed = false;
 
   let exportError = $state<string | null>(null);
-  let requestError = $state<string | null>(null);
+  let actionError = $state<string | null>(null);
+  let modelError = $state<string | null>(null);
   let tabSupported = $state(false);
   let notEpisode = $state(false);
 
@@ -87,10 +88,10 @@
       return reply.models;
     }
     if (reply.type === 'modelsError') {
-      requestError = modelListErrorCopy(reply.code);
+      modelError = modelListErrorCopy(reply.code);
     }
     if (reply.type === 'storageError') {
-      requestError = failureMessage(reply.failure);
+      modelError = failureMessage(reply.failure);
     }
     return [];
   }
@@ -116,7 +117,7 @@
       }
     } catch {
       if (selectedProvider === provider) {
-        requestError = copy.translationFailed;
+        modelError = copy.translationFailed;
         models = [];
         modelsProvider = provider;
       }
@@ -144,7 +145,7 @@
     const first = models[0];
     if (first === undefined) {
       // No models: restore the tab's provider and say so instead of snapping back silently.
-      requestError ??= copy.translationFailed;
+      modelError ??= copy.translationFailed;
       selectedProvider = currentProvider;
       await syncModels(currentProvider);
       return;
@@ -184,7 +185,7 @@
           providersLoaded = true;
         } catch {
           providers = [];
-          requestError = copy.translationFailed;
+          modelError = copy.translationFailed;
         }
       }
       const session = popup.session;
@@ -207,14 +208,15 @@
 
   /** Sends one action and re-reads the state it changed. */
   async function applyAction(request: SessionRequest): Promise<void> {
-    requestError = null;
+    actionError = null;
+    modelError = null;
     try {
       const reply = await requestTab(request);
       if (reply.type === 'storageError') {
-        requestError = failureMessage(reply.failure);
+        actionError = failureMessage(reply.failure);
       }
     } catch {
-      requestError = copy.translationFailed;
+      actionError = copy.translationFailed;
     }
     await refreshState();
   }
@@ -287,126 +289,159 @@
     </p>
     <button onclick={() => openOptions()}>{copy.settings}</button>
   {:else if session !== null}
-    <p role="status">{progressText(session)}</p>
-    {#if runStorageHint(session) !== null}
-      <p class="error" role="alert">{runStorageHint(session)}</p>
-    {/if}
-    {#if contextStorageHint(session) !== null}
-      <p class="error" role="alert">{contextStorageHint(session)}</p>
-    {/if}
-    {#if hintOf(session) !== null}
-      <p
-        class={session.error === null ? 'muted' : 'error'}
-        role={session.error === null ? 'status' : 'alert'}
-      >
-        {hintOf(session)}
-      </p>
-    {/if}
-    {#if refusalText(session) !== null}
-      <p role="status">{refusalText(session)}</p>
-    {/if}
-    {#if requestError !== null}
-      <p class="error" role="alert">{requestError}</p>
-    {/if}
-    <div class="row">
-      <button
-        disabled={startDisabled(session)}
-        onclick={() => applyAction({ type: session.phase === 'running' ? 'stopRun' : 'startRun' })}
-      >
-        {startLabel(session.phase)}
-      </button>
-      <button
-        disabled={refreshDisabled(session)}
-        onclick={() => applyAction({ type: 'refreshRun' })}
-      >
-        {copy.refresh}
-      </button>
-    </div>
-    <div class="row" role="group" aria-label={copy.viewMode}>
-      {#each VIEW_OPTIONS as [view, label]}
-        <button
-          aria-pressed={session.view === view}
-          onclick={() => applyAction({ type: 'setView', view })}
-        >
-          {label}
-        </button>
-      {/each}
-    </div>
-    <div class="row">
-      <button disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
-        {copy.exportHtml}
-      </button>
-      <button disabled={!canExport(session)} onclick={() => exportEpisode('markdown')}>
-        {copy.exportMarkdown}
-      </button>
-    </div>
-    {#if canExport(session)}
-      <p class="muted">{copy.personalUse}</p>
-    {/if}
-    {#if exportError !== null}
-      <p class="error" role="alert">{exportError}</p>
-    {/if}
-    <label>
-      {copy.provider}
-      <select value={selectedProvider ?? ''} onchange={chooseProvider}>
-        <option value="">{copy.unset}</option>
-        {#each providers as provider}
-          <option value={provider}>{provider}</option>
+    <section>
+      <h2>{copy.viewMode}</h2>
+      <div class="row" role="group" aria-label={copy.viewMode}>
+        {#each VIEW_OPTIONS as [view, label]}
+          <button
+            aria-pressed={session.view === view}
+            onclick={() => applyAction({ type: 'setView', view })}
+          >
+            {label}
+          </button>
         {/each}
-      </select>
-    </label>
-    <label>
-      {copy.model}
-      <select
-        value={session.activeModel === null ? '' : session.activeModel.model}
-        disabled={selectedProvider === null || models.length === 0}
-        onchange={(event) => {
-          const model = (event.currentTarget as HTMLSelectElement).value;
-          if (selectedProvider === null || model === '') {
-            return;
-          }
-          void applyAction({
-            type: 'setModel',
-            model: { provider: selectedProvider, model },
-          });
-        }}
-      >
-        {#if session.activeModel === null}
+      </div>
+    </section>
+
+    <section>
+      <h2>{copy.model}</h2>
+      <label>
+        <span class="field-label">{copy.provider}</span>
+        <select value={selectedProvider ?? ''} onchange={chooseProvider}>
           <option value="">{copy.unset}</option>
-        {/if}
-        {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
-          <option value={session.activeModel.model}>{session.activeModel.model}</option>
-        {/if}
-        {#each models as name}
-          <option value={name}>{name}</option>
-        {/each}
-      </select>
-    </label>
-    <div class="row">
-      <button onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
-        {session.catalogName === null ? copy.createCatalog : copy.catalog}
-      </button>
-      {#if session.catalogName !== null}
-        <span class="muted">{session.catalogName}</span>
+          {#each providers as provider}
+            <option value={provider}>{provider}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        <span class="field-label">{copy.model}</span>
+        <select
+          value={session.activeModel === null ? '' : session.activeModel.model}
+          disabled={selectedProvider === null || models.length === 0}
+          onchange={(event) => {
+            const model = (event.currentTarget as HTMLSelectElement).value;
+            if (selectedProvider === null || model === '') {
+              return;
+            }
+            void applyAction({
+              type: 'setModel',
+              model: { provider: selectedProvider, model },
+            });
+          }}
+        >
+          {#if session.activeModel === null}
+            <option value="">{copy.unset}</option>
+          {/if}
+          {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
+            <option value={session.activeModel.model}>{session.activeModel.model}</option>
+          {/if}
+          {#each models as name}
+            <option value={name}>{name}</option>
+          {/each}
+        </select>
+      </label>
+      {#if modelError !== null}
+        <p class="error" role="alert">{modelError}</p>
       {/if}
-    </div>
-    <button onclick={() => openOptions()}>{copy.settings}</button>
+      {#if keyPromptOf(session) !== null}
+        <p class="muted" role="status">{keyPromptOf(session)}</p>
+      {/if}
+    </section>
+
+    <section>
+      <h2>{copy.translation}</h2>
+      <p role="status">{progressText(session)}</p>
+      {#if hintOf(session) !== null}
+        <p
+          class={session.error === null ? 'muted' : 'error'}
+          role={session.error === null ? 'status' : 'alert'}
+        >
+          {hintOf(session)}
+        </p>
+      {/if}
+      {#if refusalText(session) !== null}
+        <p role="status">{refusalText(session)}</p>
+      {/if}
+      {#if runStorageHint(session) !== null}
+        <p class="error" role="alert">{runStorageHint(session)}</p>
+      {/if}
+      {#if contextStorageHint(session) !== null}
+        <p class="error" role="alert">{contextStorageHint(session)}</p>
+      {/if}
+      {#if actionError !== null}
+        <p class="error" role="alert">{actionError}</p>
+      {/if}
+      <button
+        class="full"
+        disabled={startDisabled(session)}
+        onclick={() =>
+          applyAction({
+            type:
+              session.phase === 'running'
+                ? 'stopRun'
+                : session.hasStoredTranslation
+                  ? 'refreshRun'
+                  : 'startRun',
+          })}
+      >
+        {primaryLabel(session)}
+      </button>
+      <div class="row">
+        <button disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
+          {copy.exportHtml}
+        </button>
+        <button disabled={!canExport(session)} onclick={() => exportEpisode('markdown')}>
+          {copy.exportMarkdown}
+        </button>
+      </div>
+      {#if canExport(session)}
+        <p class="muted">{copy.personalUse}</p>
+      {/if}
+      {#if exportError !== null}
+        <p class="error" role="alert">{exportError}</p>
+      {/if}
+    </section>
+
+    <section>
+      <h2>{copy.catalog}</h2>
+      {#if session.catalogName !== null}
+        <p class="muted">{session.catalogName}</p>
+      {/if}
+      <button class="full" onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
+        {session.catalogName === null ? copy.createCatalog : copy.edit}
+      </button>
+    </section>
+
+    <section>
+      <h2>{copy.settings}</h2>
+      <button onclick={() => openOptions()}>{copy.settings}</button>
+    </section>
   {/if}
 </main>
 
 <style>
   main {
     display: grid;
-    gap: var(--bd-space-sm);
+    gap: var(--bd-space-md);
     max-width: 24rem;
     min-width: 20rem;
     padding: var(--bd-space-lg);
+  }
+
+  section {
+    display: grid;
+    gap: var(--bd-space-sm);
   }
 
   label {
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
+  }
+
+  .field-label {
+    flex: 0 0 5.5rem;
   }
 
   label select {
@@ -418,5 +453,9 @@
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
+  }
+
+  .full {
+    width: 100%;
   }
 </style>
