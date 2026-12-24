@@ -59,7 +59,7 @@ test('TestCreateInPageTranslation_ShowParagraphWithoutHost_Appended_ToBody', () 
   expect(body.lastElementChild?.textContent).toBe('孤立');
 });
 
-// TR-16, TR-48: an empty translation injects no block.
+// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
 test('TestCreateInPageTranslation_ShowParagraphEmpty_Injected_NoBlock', () => {
   const { inPage, second } = setup();
   inPage.showParagraph({ id: '202:1', text: '' });
@@ -187,4 +187,35 @@ test('TestCreateInPageTranslation_ShowRefusedAfterParagraph_Replaced_OneMarker',
   inPage.showRefused('202:0');
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
+});
+
+// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal removes the marker and keeps the view.
+test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemovedAndSourceShown', () => {
+  const { inPage, first } = setup('bilingual');
+  inPage.showRefused('202:0');
+  inPage.showParagraph({ id: '202:0', text: '' });
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+  expect(first.style.display).toBe('');
+});
+
+// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal shows the source in original-only.
+test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedAndSourceShown', () => {
+  const { inPage, first } = setup('original');
+  inPage.showRefused('202:0');
+  inPage.showParagraph({ id: '202:0', text: '' });
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+  expect(first.style.display).toBe('');
+});
+
+// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal keeps the source hidden in translation-only and shows it on view switch.
+test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceStaysHiddenThenShown', () => {
+  const { inPage, first } = setup('translation');
+  inPage.showRefused('202:0');
+  inPage.showParagraph({ id: '202:0', text: '' });
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  expect(first.style.display).toBe('none');
+  inPage.setView('bilingual');
+  expect(first.style.display).toBe('');
 });

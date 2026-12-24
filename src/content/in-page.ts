@@ -147,10 +147,20 @@ export function createInPageTranslation({
     element,
     setView,
     showParagraph(translation) {
+      const state = paragraphOf(translation.id);
       if (translation.text === '') {
+        // An empty translation injects no block; remove a stale marker and
+        // keep the source governed by the current view (TR-16, TR-40, TR-48).
+        remove(translation.id);
+        if (state.source !== null) {
+          state.sourceDisplay = setHidden(
+            state.source,
+            view === 'translation',
+            state.sourceDisplay,
+          );
+        }
         return;
       }
-      const state = paragraphOf(translation.id);
       if (state.injected?.kind === 'translation') {
         state.injected.element.textContent = translation.text;
         return;
