@@ -78,6 +78,11 @@ const cases: Array<[string, string, ParagraphPart[]]> = [
       { kind: 'text', text: '後' },
     ],
   ],
+  [
+    'SkipsScriptAndStyleInRuby',
+    '<ruby>漢<script>消す</script><style>消す</style>字<rt>かんじ</rt></ruby>',
+    [{ kind: 'ruby', base: '漢字', reading: 'かんじ' }],
+  ],
 ];
 
 // TR-11, TR-12: the adapter reads raw parts without merging or trimming.

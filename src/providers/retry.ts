@@ -1,4 +1,5 @@
 import { TranslationError } from '@/domain/translation';
+import { abortable } from './abortable';
 
 /** The options of one retried operation. */
 export interface RetryOptions {
@@ -64,20 +65,7 @@ function waitForRetry(
   if (signal.aborted) {
     return Promise.reject(signal.reason);
   }
-  return new Promise<void>((resolve, reject) => {
-    const onAbort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    sleep(ms).then(
-      () => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
+  return abortable(sleep(ms), signal);
 }
 
 /**

@@ -130,7 +130,8 @@ async function runBatch(
     { role: 'user', content: prompt },
   ]);
   if (outcome.kind !== 'complete') {
-    return reportFailure(outcome, batch.paragraphs, deps.view);
+    reportFailure(outcome, batch.paragraphs, deps.view);
+    return 'stop';
   }
   for (const translation of outcome.translations) {
     state.translated.push(translation);

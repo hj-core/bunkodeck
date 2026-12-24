@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import type { Paragraph } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { type BatchDeps, translateBatchWithFollowUp } from './run-batch';
+import { type BatchDeps, reportFailure, translateBatchWithFollowUp } from './run-batch';
 
 const model: ModelChoice = { provider: 'opencode-go', model: 'm1' };
 
@@ -176,4 +176,16 @@ test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUp
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
   ).resolves.toEqual({ kind: 'cancelled' });
   expect(requests).toContainEqual({ type: 'cancel', requestId: 'r:0:f1' });
+});
+
+// FR-ERR-02, TR-18: a refused outcome marks every paragraph and returns nothing.
+test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
+  const refused: string[] = [];
+  const result = reportFailure({ kind: 'refused' }, [paragraph('1:0'), paragraph('1:1')], {
+    showRefused: (id) => refused.push(id),
+    showError: () => undefined,
+    showStorageError: () => undefined,
+  });
+  expect(result).toBeUndefined();
+  expect(refused).toEqual(['1:0', '1:1']);
 });

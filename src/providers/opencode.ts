@@ -1,6 +1,7 @@
 import { createOpenCode, type OpenCodeProvider } from '@opencode/ai-sdk-provider';
 import { z } from 'zod';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
+import { abortable } from './abortable';
 import { createCachedPromise } from './cached-promise';
 import { toTranslationError } from './errors';
 import { generateTranslations } from './generate';
@@ -162,27 +163,6 @@ export function createOpenCodeProvider(options: OpenCodeProviderOptions): Provid
 /** Whether the signal has aborted, read afresh after an await. */
 function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
-}
-
-/** Resolves with the promise, or rejects with the signal's reason when it aborts first. */
-function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) {
-    return Promise.reject(signal.reason);
-  }
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 /** Builds an entry for one profile, so its handle always uses its own profile. */

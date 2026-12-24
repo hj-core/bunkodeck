@@ -136,28 +136,24 @@ export async function translateBatchWithFollowUp(
 /** What one batch reports back to the run. */
 export type BatchControl = 'complete' | 'stop';
 
-/** Reports a failed batch outcome and returns its control. */
-export function reportFailure(
-  outcome: BatchFailure,
-  batch: Paragraph[],
-  view: BatchView,
-): BatchControl {
+/** Reports a failed batch outcome. */
+export function reportFailure(outcome: BatchFailure, batch: Paragraph[], view: BatchView): void {
   switch (outcome.kind) {
     case 'cancelled':
-      return 'stop';
+      return;
     case 'incomplete':
       view.showError('provider');
-      return 'stop';
+      return;
     case 'refused':
       for (const paragraph of batch) {
         view.showRefused(paragraph.id);
       }
-      return 'stop';
+      return;
     case 'error':
       view.showError(outcome.code);
-      return 'stop';
+      return;
     case 'storage':
       view.showStorageError(outcome.failure);
-      return 'stop';
+      return;
   }
 }

@@ -2,13 +2,21 @@ import type { ParagraphPart, RawParagraph } from '@/domain/translation';
 
 // Paragraph parts
 
-/** Reads the base text of a ruby element, outside rt and rp. */
+/** The elements whose content is never paragraph text (TR-11). */
+const SKIPPED_TAGS: ReadonlySet<string> = new Set(['RT', 'RP', 'SCRIPT', 'STYLE']);
+
+/** Whether an element's content is skipped when reading paragraph parts (TR-11). */
+function isSkippedElement(element: Element): boolean {
+  return SKIPPED_TAGS.has(element.tagName);
+}
+
+/** Reads the base text of a ruby element, outside the skipped elements. */
 function rubyBaseText(node: Node): string {
   let text = '';
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       text += child.textContent ?? '';
-    } else if (child instanceof Element && child.tagName !== 'RT' && child.tagName !== 'RP') {
+    } else if (child instanceof Element && !isSkippedElement(child)) {
       text += rubyBaseText(child);
     }
   }
@@ -24,12 +32,10 @@ function readRubyPart(element: Element): ParagraphPart {
 
 /** Yields the parts of one element. */
 function* collectElementParts(element: Element): Generator<ParagraphPart> {
+  if (isSkippedElement(element)) {
+    return;
+  }
   switch (element.tagName) {
-    case 'RT':
-    case 'RP':
-    case 'SCRIPT':
-    case 'STYLE':
-      return;
     case 'BR':
       yield { kind: 'text', text: '\n' };
       return;
