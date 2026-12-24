@@ -16,7 +16,7 @@ test.each(typeCases)('TestDownloadType_%s_Read_Type', (_case, name, expected) =>
   expect(downloadType(name)).toBe(expected);
 });
 
-// FR-EXPORT-01, TR-31: a download makes a Blob URL, clicks the named link, and revokes it.
+// FR-EXPORT-01, TR-31: a download makes a Blob URL, clicks the named link, and revokes it after a tick.
 test('TestDownload_File_Downloaded_NamedBlobClicked', async () => {
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -34,20 +34,24 @@ test('TestDownload_File_Downloaded_NamedBlobClicked', async () => {
   expect(anchor?.getAttribute('href')).toBe('blob:test');
   expect(document.querySelector('a')).toBeNull();
   expect(click).toHaveBeenCalledOnce();
+  expect(revoke).not.toHaveBeenCalled();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(revoke).toHaveBeenCalledWith('blob:test');
   create.mockRestore();
   revoke.mockRestore();
   click.mockRestore();
 });
 
-// FR-EXPORT-01: the object URL is revoked even when the click throws.
-test('TestDownload_ClickThrows_Downloaded_Revoked', () => {
+// FR-EXPORT-01: the object URL is revoked after a tick even when the click throws.
+test('TestDownload_ClickThrows_Downloaded_Revoked', async () => {
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
     throw new Error('blocked');
   });
   expect(() => download('file.html', 'x')).toThrow('blocked');
+  expect(revoke).not.toHaveBeenCalled();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(revoke).toHaveBeenCalledWith('blob:test');
   create.mockRestore();
   revoke.mockRestore();

@@ -69,10 +69,16 @@ interface SessionProgress {
   runStorageError: StorageFailure | null;
 }
 
-/** The download name of an episode export: its site, work and episode IDs, sanitized. */
+/** The longest episode download name, extension included. */
+const MAX_EPISODE_FILE_NAME = 120;
+
+/** The download name of an episode export: its site, work and episode IDs, sanitized and capped. */
 function episodeFileName(episode: Episode, format: ExportFormat): string {
-  const base = `episode-${episode.site}-${episode.workId}-${episode.episodeId}`;
-  return `${base.replace(/[^A-Za-z0-9._-]/g, '_')}.${format === 'html' ? 'html' : 'md'}`;
+  const prefix = `episode-${episode.site}-`;
+  const suffix = `.${format === 'html' ? 'html' : 'md'}`;
+  const ids = `${episode.workId}-${episode.episodeId}`.replace(/[^A-Za-z0-9._-]/g, '_');
+  const room = Math.max(1, MAX_EPISODE_FILE_NAME - prefix.length - suffix.length);
+  return `${prefix}${ids.slice(0, room)}${suffix}`;
 }
 
 /**

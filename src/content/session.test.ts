@@ -562,6 +562,33 @@ test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
   });
 });
 
+// FR-EXPORT-01: a long episode export name is capped like a catalog file name.
+test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
+  const longEpisode: Episode = {
+    site: 'kakuyomu',
+    workId: '1'.repeat(80),
+    episodeId: '2'.repeat(80),
+    title: '第一話',
+    paragraphs: [{ id: `${'2'.repeat(80)}:0`, text: '一段落目。' }],
+  };
+  const harness = createHarness({}, true, longEpisode);
+  await harness.stores.episodes.writeTranslation({
+    version: 3,
+    site: longEpisode.site,
+    workId: longEpisode.workId,
+    episodeId: longEpisode.episodeId,
+    sourceFingerprint: null,
+    paragraphs: [{ id: longEpisode.paragraphs[0]?.id ?? '', text: '訳' }],
+    translatedBy: model,
+    updatedAtMs: 1,
+  });
+  const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
+  const file = reply?.type === 'export' ? reply.file : null;
+  expect(file?.name.startsWith('episode-kakuyomu-')).toBe(true);
+  expect(file?.name.endsWith('.html')).toBe(true);
+  expect(file?.name.length).toBeLessThanOrEqual(120);
+});
+
 // TR-44: a corrupt stored translation rejects the export with its storage failure.
 test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });

@@ -10,7 +10,7 @@ export function downloadType(name: string): string {
   }
 }
 
-/** Downloads text as a file under the given name, revoking its URL afterwards. */
+/** Downloads text as a file under the given name, revoking its URL after a tick. */
 export function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: downloadType(name) }));
   try {
@@ -21,6 +21,6 @@ export function download(name: string, text: string): void {
     link.click();
     link.remove();
   } finally {
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 }

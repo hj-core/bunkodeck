@@ -15,8 +15,16 @@ import { readRecord } from './record';
  * draft holds every scalar leaf as text and the issue paths name what failed.
  * A record that is not a trustworthy catalog returns null.
  */
-export function repairCatalog(site: SiteId, workId: string, value: unknown): CatalogRepair | null {
-  const salvaged = salvageCatalogRecord(value, { identity: { site, workId }, fallbackTime: 0 });
+export function repairCatalog(
+  site: SiteId,
+  workId: string,
+  value: unknown,
+  fallbackTime: number = Date.now(),
+): CatalogRepair | null {
+  const salvaged = salvageCatalogRecord(value, {
+    identity: { site, workId },
+    fallbackTime,
+  });
   if (salvaged === null || salvaged.kind === 'unreadable') {
     return null;
   }
@@ -24,7 +32,7 @@ export function repairCatalog(site: SiteId, workId: string, value: unknown): Cat
 }
 
 /** Creates the CatalogStore over a StorageArea (TR-25). */
-export function createCatalogStore(area: StorageArea): CatalogStore {
+export function createCatalogStore(area: StorageArea, now: () => number = Date.now): CatalogStore {
   return {
     async read(site, workId) {
       const key = catalogRecordKey(site, workId);
@@ -39,7 +47,7 @@ export function createCatalogStore(area: StorageArea): CatalogStore {
       const key = catalogRecordKey(site, workId);
       const values = await area.get([key]);
       const value = values[key];
-      return value === undefined ? null : repairCatalog(site, workId, value);
+      return value === undefined ? null : repairCatalog(site, workId, value, now());
     },
     async readRaw(site, workId) {
       const key = catalogRecordKey(site, workId);

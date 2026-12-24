@@ -123,6 +123,19 @@ test('TestCatalogStoreReadForRepair_AbsentKey_Read_Null', async () => {
   ).resolves.toBeNull();
 });
 
+// TR-46: a metadata-only repair saves the clock fallback, not epoch 0.
+test('TestCatalogStoreReadForRepair_InvalidTime_Saved_KeepsClock', async () => {
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, updatedAtMs: -1 } });
+  const store = createCatalogStore(area, () => 1234);
+  const repair = await store.readForRepair('kakuyomu', '101');
+  expect(repair?.catalog.updatedAtMs).toBe(1234);
+  if (repair === null) {
+    throw new Error('expected a repair draft');
+  }
+  await store.write(repair.catalog);
+  await expect(store.read('kakuyomu', '101')).resolves.toMatchObject({ updatedAtMs: 1234 });
+});
+
 // TR-52: the raw read returns an unreadable record unchanged, and undefined when absent.
 test('TestCatalogStoreReadRaw_CorruptRecord_Read_RawValue', async () => {
   const corrupt = { version: 2, name: '作品' };
