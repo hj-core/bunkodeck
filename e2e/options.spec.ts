@@ -337,7 +337,7 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   await expect(dialog.getByRole('alert')).toContainText('無法讀取');
 
   const started = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: '匯出譯文規則' }).click();
+  await dialog.getByRole('button', { name: '匯出' }).click();
   const download = await started;
   expect(download.suggestedFilename()).toBe('catalog-kakuyomu-101-raw.json');
   expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(record);
@@ -388,7 +388,7 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   const dialog = page.locator('dialog');
 
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toContainText('譯文規則檔案已損毀');
+  await expect(dialog.getByRole('alert')).toContainText('譯文規則已損毀');
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByLabel('原文 1')).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
@@ -428,7 +428,7 @@ test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   });
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toContainText('譯文規則檔案已損毀');
+  await expect(dialog.getByRole('alert')).toContainText('譯文規則已損毀');
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByLabel('譯文 2')).toHaveAttribute('aria-invalid', 'true');
 
@@ -961,7 +961,7 @@ test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensio
   const page = await openOptions(extensionContext);
   const storage = storageSection(page);
 
-  await storage.getByLabel('清除範圍').selectOption({ label: '1 小時' });
+  await storage.getByLabel('清除範圍').selectOption({ label: '1 小時以前' });
   await storage.getByRole('button', { name: '清除翻譯' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
   await expect

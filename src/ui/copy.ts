@@ -41,18 +41,18 @@ export const copy = {
   storageUnreadable: '{record}無法讀取（{detail}），已略過。', // C-43
   storageFull: '儲存空間已滿，無法儲存{record}。', // C-44
   catalogDamaged: '{record}已損毀（{detail}），請修正標示的內容後儲存。', // C-45
-  rangeHour: '1 小時', // C-46
-  rangeDay: '24 小時', // C-47
-  rangeWeek: '7 天', // C-48
+  rangeHour: '1 小時以前', // C-46
+  rangeDay: '1 天以前', // C-47
+  rangeWeek: '7 天以前', // C-48
   rangeAll: '全部', // C-49
   storage: '儲存空間', // C-50
   defaultStyle: '預設翻譯風格', // C-51
   resetDefaultStyle: '重設為預設', // C-52
   inheritDefaultStyle: '未設定時，將沿用預設翻譯風格。', // C-53
-  exportCatalog: '匯出譯文規則', // C-54
-  importCatalog: '匯入譯文規則', // C-55
-  catalogFileUnreadable: '譯文規則檔案無法讀取（{detail}）。', // C-56
-  catalogFileDamaged: '譯文規則檔案已損毀（{detail}），請修正標示的內容後儲存。', // C-57
+  exportCatalog: '匯出', // C-54
+  importCatalog: '匯入', // C-55
+  catalogFileUnreadable: '無法讀取譯文規則（{detail}）。', // C-56
+  catalogFileDamaged: '譯文規則已損毀（{detail}），請修正標示的內容後儲存。', // C-57
   replace: '取代', // C-58
   catalogName: '名稱', // C-59
   sourceTerm: '原文', // C-60
@@ -65,6 +65,9 @@ export const copy = {
   deleteCatalogOnlyQuestion: '確定刪除這筆譯文規則？', // C-72
   deleteKeyQuestion: '確定刪除 {provider} 的 API 金鑰？', // C-73
   clearScopeQuestion: '確定清除所選範圍（{range}）的翻譯？', // C-74
+  rangeThreeHours: '3 小時以前', // C-66
+  rangeTwelveHours: '12 小時以前', // C-67
+  rangeThreeDays: '3 天以前', // C-68
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

@@ -4,15 +4,26 @@ import { failureMessage, formatBytes, storageRanges, usageText } from './storage
 
 const HOUR = 60 * 60 * 1000;
 
-// FR-CACHE-03: the ranges are 1 hour, 24 hours, 7 days and all, counted back from now.
+// FR-CACHE-03: the ranges are 1 hour, 3 hours, 12 hours, 1 day, 3 days, 7 days and all.
 test('TestStorageRanges_Now_Read_CutoffPerRange', () => {
   const now = 1_800_000_000_000;
   const ranges = storageRanges(now);
   expect(ranges[0]?.cutoffMs).toBe(now - HOUR);
-  expect(ranges[1]?.cutoffMs).toBe(now - 24 * HOUR);
-  expect(ranges[2]?.cutoffMs).toBe(now - 7 * 24 * HOUR);
-  expect(ranges[3]?.cutoffMs).toBeUndefined();
-  expect(ranges.map((range) => range.label)).toEqual(['1 小時', '24 小時', '7 天', '全部']);
+  expect(ranges[1]?.cutoffMs).toBe(now - 3 * HOUR);
+  expect(ranges[2]?.cutoffMs).toBe(now - 12 * HOUR);
+  expect(ranges[3]?.cutoffMs).toBe(now - 24 * HOUR);
+  expect(ranges[4]?.cutoffMs).toBe(now - 3 * 24 * HOUR);
+  expect(ranges[5]?.cutoffMs).toBe(now - 7 * 24 * HOUR);
+  expect(ranges[6]?.cutoffMs).toBeUndefined();
+  expect(ranges.map((range) => range.label)).toEqual([
+    '1 小時以前',
+    '3 小時以前',
+    '12 小時以前',
+    '1 天以前',
+    '3 天以前',
+    '7 天以前',
+    '全部',
+  ]);
 });
 
 const byteCases: Array<[number, string]> = [

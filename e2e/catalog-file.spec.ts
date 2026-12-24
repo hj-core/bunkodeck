@@ -35,7 +35,7 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
   await expect(page.getByText('作品')).toBeVisible();
   const downloadStarted = page.waitForEvent('download');
   // C-54: the export control of a catalog row.
-  await page.getByRole('button', { name: '匯出譯文規則' }).click();
+  await page.getByRole('button', { name: '匯出' }).click();
   const download = await downloadStarted;
   expect(download.suggestedFilename()).toBe('catalog-kakuyomu-101.json');
   const path = await download.path();
@@ -50,7 +50,7 @@ test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionCont
   const list = page.locator('ul.list');
   await expect(list.locator('li')).toHaveCount(1);
   await expect(page.getByRole('button', { name: '編輯 作品' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '匯出譯文規則 作品' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '匯出 作品' })).toBeVisible();
 
   await page.getByRole('button', { name: '刪除 作品' }).click();
   const confirmDialog = page.getByRole('dialog');
@@ -70,7 +70,7 @@ test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionCont
 
   // The visible C-55 label opens the file picker.
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('匯入譯文規則').click();
+  await page.getByText('匯入').click();
   await chooser;
 });
 
@@ -96,7 +96,7 @@ test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionCo
     mimeType: 'application/json',
     buffer: Buffer.from('{ not json'),
   });
-  await expect(page.getByRole('alert')).toContainText('譯文規則檔案無法讀取');
+  await expect(page.getByRole('alert')).toContainText('無法讀取譯文規則');
   await expect(page.getByRole('alert')).toContainText('file: invalid_json');
   await expect(page.locator('dialog')).toBeHidden();
 });
@@ -110,7 +110,7 @@ test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionCon
   writeFileSync(file, Buffer.alloc(overLimitBytes));
   try {
     await page.locator('input[type=file]').setInputFiles(file);
-    await expect(page.getByRole('alert')).toContainText('譯文規則檔案無法讀取');
+    await expect(page.getByRole('alert')).toContainText('無法讀取譯文規則');
     await expect(page.getByRole('alert')).toContainText('file: too_large');
     await expect(page.locator('dialog')).toBeHidden();
   } finally {

@@ -9,13 +9,17 @@ export interface RangeOption {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 /** The range choices with their cutoff computed from now (FR-CACHE-03). */
 export function storageRanges(now: number): RangeOption[] {
   return [
     { cutoffMs: now - HOUR_MS, label: copy.rangeHour },
-    { cutoffMs: now - 24 * HOUR_MS, label: copy.rangeDay },
-    { cutoffMs: now - 7 * 24 * HOUR_MS, label: copy.rangeWeek },
+    { cutoffMs: now - 3 * HOUR_MS, label: copy.rangeThreeHours },
+    { cutoffMs: now - 12 * HOUR_MS, label: copy.rangeTwelveHours },
+    { cutoffMs: now - DAY_MS, label: copy.rangeDay },
+    { cutoffMs: now - 3 * DAY_MS, label: copy.rangeThreeDays },
+    { cutoffMs: now - 7 * DAY_MS, label: copy.rangeWeek },
     { label: copy.rangeAll },
   ];
 }
