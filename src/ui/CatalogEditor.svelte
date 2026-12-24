@@ -221,6 +221,13 @@
     }
   }
 
+  /** Clears a blank optional style on blur and drops its mark (FR-STOR-04, TR-46). */
+  function clearBlankStyle(): void {
+    if (draft !== null && draft.style !== null && draft.style.trim() === '') {
+      editStyle('');
+    }
+  }
+
   function addTerm(): void {
     if (draft !== null) {
       draft = withTermAdded(draft, newTerm, Date.now());
@@ -285,6 +292,13 @@
       draft = withNotes(draft, text, Date.now());
     }
   }
+
+  /** Clears blank optional notes on blur and drops their mark (FR-STOR-04, TR-46). */
+  function clearBlankNotes(): void {
+    if (draft !== null && draft.notes !== null && draft.notes.trim() === '') {
+      editNote('');
+    }
+  }
 </script>
 
 <dialog
@@ -327,7 +341,7 @@
         rows={6}
         value={draft.style ?? ''}
         oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}
-      ></textarea>
+        onblur={() => clearBlankStyle()}></textarea>
     </label>
     {#if isCatalogStyleBlank(draft.style)}
       <p class="hint" role="status">{copy.inheritDefaultStyle}</p>
@@ -407,7 +421,7 @@
         rows={4}
         value={draft.notes ?? ''}
         oninput={(event) => editNote((event.currentTarget as HTMLTextAreaElement).value)}
-      ></textarea>
+        onblur={() => clearBlankNotes()}></textarea>
     </label>
   {/if}
 

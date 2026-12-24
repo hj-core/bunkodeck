@@ -191,6 +191,59 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   await expect(save).toBeEnabled();
 });
 
+// FR-STOR-04, FR-CAT-06, TR-46: leaving empty optional fields clears their marks without typing.
+test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ style: '', notes: '' }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  const save = dialog.getByRole('button', { name: '取代' });
+  await expect(save).toBeDisabled();
+  await expect(dialog.getByLabel('翻譯風格')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('備註')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toBeVisible();
+
+  await dialog.getByLabel('翻譯風格').focus();
+  await dialog.getByLabel('翻譯風格').blur();
+  await expect(dialog.getByLabel('翻譯風格')).toHaveAttribute('aria-invalid', 'false');
+  await expect(save).toBeDisabled();
+
+  await dialog.getByLabel('備註').focus();
+  await dialog.getByLabel('備註').blur();
+  await expect(dialog.getByLabel('備註')).toHaveAttribute('aria-invalid', 'false');
+  await expect(save).toBeEnabled();
+
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const stored = await readStorage(extensionContext);
+  expect(stored['catalog:kakuyomu:101']).toMatchObject({ style: null, notes: null });
+});
+
+// FR-CAT-06, FR-STOR-04, TR-46: a blank note does not show C-53 while the style is set.
+test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ style: '風格一', notes: '' }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+  const save = dialog.getByRole('button', { name: '取代' });
+  await expect(save).toBeDisabled();
+
+  await dialog.getByLabel('備註').focus();
+  await dialog.getByLabel('備註').blur();
+  await expect(dialog.getByLabel('備註')).toHaveAttribute('aria-invalid', 'false');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+  await expect(save).toBeEnabled();
+});
+
 // FR-STOR-04, TR-46: a catalog whose only corrupt field is unmarked metadata still
 // shows C-45 with a detail, not empty parentheses.
 test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', async ({
