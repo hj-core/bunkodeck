@@ -208,6 +208,47 @@ test('TestPopup_RunInFlight_Opened_RefreshDisabled', async ({ extensionContext }
   await expect(refresh).toBeEnabled();
 });
 
+// TR-31: while a finished run still writes, Translate and Refresh are disabled and Stop is not shown.
+test('TestPopup_FinishingState_Opened_StartAndRefreshDisabled', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeEnabled();
+
+  await popup.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        tabs: {
+          sendMessage(tabId: number, message: { type?: string }): Promise<unknown>;
+        };
+      };
+    };
+    const tabs = chrome.tabs;
+    const original = tabs.sendMessage.bind(tabs);
+    tabs.sendMessage = async (tabId, message) => {
+      const reply = await original(tabId, message);
+      if (message.type === 'readSessionState') {
+        const state = reply as {
+          type: string;
+          state: { phase: string };
+        };
+        return {
+          ...state,
+          state: { ...state.state, phase: 'finishing' },
+        };
+      }
+      return reply;
+    };
+  });
+  await popup.getByRole('button', { name: '僅原文' }).click();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '重新翻譯' })).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '停止翻譯' })).toHaveCount(0);
+});
+
 // FR-UI-01, FR-UI-02, TR-31: a failed popup action reports C-12 in an alert.
 test('TestPopup_FailedAction_Clicked_ShowsRequestError', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
@@ -253,11 +294,11 @@ test('TestPopup_RefusedRun_Opened_ShowsRefusalStatus', async ({ extensionContext
   await expect
     .poll(async () => {
       const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
-        state: { running: boolean };
+        state: { phase: string };
       };
-      return state.state.running;
+      return state.state.phase;
     })
-    .toBe(false);
+    .toBe('idle');
 
   const popup = await openPopup(extensionContext, { target: page });
   await expect(popup.getByText('此段無法翻譯。')).toHaveAttribute('role', 'status');

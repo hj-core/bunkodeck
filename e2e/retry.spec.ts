@@ -55,7 +55,7 @@ async function startEpisode(
 
 /** The part of a session-state reply this spec reads. */
 interface SessionStateReply {
-  state: { running: boolean };
+  state: { phase: string };
 }
 
 /** Reads the session state of the episode tab. */
@@ -65,7 +65,7 @@ async function sessionState(context: BrowserContext, tabId: number): Promise<Ses
 
 /** Waits until the run is no longer in flight, so the popup reads the final state. */
 async function settled(context: BrowserContext, tabId: number): Promise<void> {
-  await expect.poll(async () => (await sessionState(context, tabId)).state.running).toBe(false);
+  await expect.poll(async () => (await sessionState(context, tabId)).state.phase).toBe('idle');
 }
 
 /** The translation requests recorded so far. */

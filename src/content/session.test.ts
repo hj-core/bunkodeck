@@ -280,7 +280,7 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      running: false,
+      phase: 'idle',
       runStorageError: null,
       contextStorageError: { code: 'corrupt', recordKey: 'settings' },
     },
@@ -301,7 +301,7 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      running: false,
+      phase: 'idle',
       runStorageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' },
     },
   });
@@ -354,7 +354,7 @@ test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 1, total: 1, running: false, workId: '101' },
+    state: { done: 1, total: 1, phase: 'idle', workId: '101' },
   });
 });
 
@@ -750,7 +750,7 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
   expect(reply).toMatchObject({ type: 'sessionState', state: { runStorageError: null } });
 });
 
-// TR-45: a start while the finished run is still writing is ignored.
+// TR-31: a start while the finished run is still writing is ignored.
 test('TestSessionHandle_StartRunWhileFinishing_Second_Ignored', async () => {
   const area = memoryArea();
   const baseStores = stores(area);
@@ -789,8 +789,51 @@ test('TestSessionHandle_StartRunWhileFinishing_Second_Ignored', async () => {
   expect(sent.filter((request) => request.type === 'openOptions')).toHaveLength(1);
 });
 
-// TR-44: a stored-translation read failure at finish is caught and never reported on the run line.
-test('TestSessionHandle_StoredReadFailsAtFinish_Finished_RunErrorStaysNull', async () => {
+// TR-31: the session state reports the finishing phase while a finished run writes.
+test('TestSessionHandle_ReadSessionStateDuringFinish_Read_ReportsFinishing', async () => {
+  const area = memoryArea();
+  const baseStores = stores(area);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let gated = false;
+  const episodes = {
+    ...baseStores.episodes,
+    async readTranslation(key: string): Promise<StoredTranslation | null> {
+      if (!gated) {
+        gated = true;
+        await gate;
+      }
+      return baseStores.episodes.readTranslation(key);
+    },
+  };
+  const session = createSession({
+    episode,
+    stores: { ...baseStores, episodes },
+    initialView: 'bilingual',
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    send: () => Promise.resolve({ type: 'ack' }),
+  });
+  await session.handle({ type: 'startRun' });
+  await flush();
+  const during = await session.handle({ type: 'readSessionState' });
+  expect(during).toMatchObject({
+    type: 'sessionState',
+    state: { phase: 'finishing' },
+  });
+  release();
+  await flush();
+  await flush();
+  const after = await session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { phase: 'idle' },
+  });
+});
+
+// FR-STOR-01, TR-44: a stored-translation read failure at finish is reported on the context line and kept.
+test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', async () => {
   const area = memoryArea();
   const baseStores = stores(area);
   let readCalled = false;
@@ -815,8 +858,12 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_RunErrorStaysNull', asy
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      running: false,
+      phase: 'idle',
       runStorageError: null,
+      contextStorageError: {
+        code: 'corrupt',
+        recordKey: 'translation:kakuyomu:101:202',
+      },
     },
   });
 });

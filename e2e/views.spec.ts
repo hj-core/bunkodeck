@@ -72,11 +72,11 @@ async function runEpisode(
   await expect
     .poll(async () => {
       const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
-        state: { running: boolean };
+        state: { phase: string };
       };
-      return state.state.running;
+      return state.state.phase;
     })
-    .toBe(false);
+    .toBe('idle');
   return { page, tabId };
 }
 

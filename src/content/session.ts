@@ -243,12 +243,8 @@ export function createSession({
     finishing = true;
     running = null;
     try {
-      await context.syncStale().catch((error: unknown) => {
-        if (error instanceof StorageError) {
-          reportContextStorageError(error.failure);
-        }
-      });
       await context.refreshContext().catch(() => undefined);
+      await context.syncStale().catch(() => undefined);
     } finally {
       finishing = false;
       syncBadge();
@@ -268,7 +264,7 @@ export function createSession({
     return {
       site: episode.site,
       workId: episode.workId,
-      running: isRunning(),
+      phase: finishing ? 'finishing' : isRunning() ? 'running' : 'idle',
       done: progress.done,
       total: progress.total,
       error: progress.error,

@@ -146,7 +146,7 @@ test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
 const sessionState = {
   site: 'kakuyomu',
   workId: '101',
-  running: false,
+  phase: 'idle',
   done: 0,
   total: 0,
   error: null,
@@ -176,6 +176,12 @@ test('TestSessionReplySchema_PageUnsupported_Parsed_Accepted', () => {
 // TR-32: the session state names a known site only.
 test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
   const state = { ...sessionState, site: 'unknown' };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
+});
+
+// TR-06, TR-31: the session state rejects an unknown run phase.
+test('TestSessionReplySchema_UnknownPhase_Parsed_Rejected', () => {
+  const state = { ...sessionState, phase: 'paused' };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 

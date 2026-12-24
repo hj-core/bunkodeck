@@ -7,8 +7,10 @@ import {
   hintOf,
   popupState,
   progressText,
+  refreshDisabled,
   refusalText,
   runStorageHint,
+  startDisabled,
   startLabel,
   unreachableText,
 } from './popup-state';
@@ -16,7 +18,7 @@ import {
 const idle: SessionState = {
   site: 'kakuyomu',
   workId: '101',
-  running: false,
+  phase: 'idle',
   done: 1,
   total: 2,
   error: null,
@@ -41,10 +43,25 @@ test('TestPopupState_Session_Read_Episode', () => {
   expect(popupState(idle)).toEqual({ kind: 'episode', session: idle });
 });
 
-// TR-31: the start control reads Translate while idle and Stop while running.
+// TR-31: the start control reads Translate unless running, then Stop.
 test('TestStartLabel_Idle_Running_ReadsLabel', () => {
-  expect(startLabel(false)).toBe('翻譯此章節');
-  expect(startLabel(true)).toBe('停止翻譯');
+  expect(startLabel('idle')).toBe('翻譯此章節');
+  expect(startLabel('finishing')).toBe('翻譯此章節');
+  expect(startLabel('running')).toBe('停止翻譯');
+});
+
+// TR-31: Translate is disabled while a finished run is still writing.
+test('TestStartDisabled_Finishing_Read_Disabled', () => {
+  expect(startDisabled(idle)).toBe(false);
+  expect(startDisabled({ ...idle, phase: 'running' })).toBe(false);
+  expect(startDisabled({ ...idle, phase: 'finishing' })).toBe(true);
+});
+
+// TR-31: Refresh is disabled while a run is in flight or a finished run still writes.
+test('TestRefreshDisabled_RunningOrFinishing_Read_Disabled', () => {
+  expect(refreshDisabled(idle)).toBe(false);
+  expect(refreshDisabled({ ...idle, phase: 'running' })).toBe(true);
+  expect(refreshDisabled({ ...idle, phase: 'finishing' })).toBe(true);
 });
 
 // TR-45: the hint is the error, then the key prompt, then the stale hint.
@@ -52,7 +69,7 @@ test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
-  expect(hintOf({ ...idle, storedTranslationIsStale: true, running: true })).toBeNull();
+  expect(hintOf({ ...idle, storedTranslationIsStale: true, phase: 'running' })).toBeNull();
   // The key prompt is actionable, so it is not masked by the stale hint.
   expect(hintOf({ ...idle, storedTranslationIsStale: true, keyPresent: false })).toBe(
     '請先設定 API 金鑰。',

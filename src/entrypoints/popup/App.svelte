@@ -22,7 +22,9 @@
     hintOf,
     popupState,
     progressText,
+    refreshDisabled,
     refusalText,
+    startDisabled,
     startLabel,
     runStorageHint,
     unreachableText,
@@ -186,7 +188,7 @@
     } finally {
       busy = false;
       loaded = true;
-      syncTimer(popup.kind === 'episode' && popup.session.running);
+      syncTimer(popup.kind === 'episode' && popup.session.phase !== 'idle');
       if (refreshQueued && !destroyed) {
         refreshQueued = false;
         void refreshState();
@@ -303,10 +305,16 @@
       <p class="error" role="alert">{requestError}</p>
     {/if}
     <div class="row">
-      <button onclick={() => applyAction({ type: session.running ? 'stopRun' : 'startRun' })}>
-        {startLabel(session.running)}
+      <button
+        disabled={startDisabled(session)}
+        onclick={() => applyAction({ type: session.phase === 'running' ? 'stopRun' : 'startRun' })}
+      >
+        {startLabel(session.phase)}
       </button>
-      <button disabled={session.running} onclick={() => applyAction({ type: 'refreshRun' })}>
+      <button
+        disabled={refreshDisabled(session)}
+        onclick={() => applyAction({ type: 'refreshRun' })}
+      >
         {copy.refresh}
       </button>
     </div>

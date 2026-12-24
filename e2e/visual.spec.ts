@@ -155,11 +155,11 @@ test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
   await expect
     .poll(async () => {
       const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
-        state: { running: boolean };
+        state: { phase: string };
       };
-      return state.state.running;
+      return state.state.phase;
     })
-    .toBe(false);
+    .toBe('idle');
 
   const options = await optionsPage(extensionContext);
   await options.emulateMedia({ colorScheme: 'light' });

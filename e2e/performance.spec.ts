@@ -55,9 +55,9 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
   /** Whether the run is still in flight. */
   const isRunning = async (): Promise<boolean> => {
     const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
-      state: { running: boolean };
+      state: { phase: string };
     };
-    return state.state.running;
+    return state.state.phase === 'running';
   };
 
   // The view switch: the popup's setView round trip, which covers the content DOM update.

@@ -271,7 +271,7 @@ const SessionStateSchema = z.object({
   site: SiteSchema,
   workId: z.string().min(1),
   // The run.
-  running: z.boolean(),
+  phase: z.enum(['idle', 'running', 'finishing']),
   /** The translated paragraph count. */
   done: z.number().int().nonnegative(),
   /** The episode paragraph count. */

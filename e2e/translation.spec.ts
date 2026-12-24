@@ -36,7 +36,7 @@ const settings = {
 /** The part of a session-state reply this spec reads. */
 interface SessionStateReply {
   type: string;
-  state: { running: boolean; done: number; total: number };
+  state: { phase: string; done: number; total: number };
 }
 
 /** Seeds a key and a model, then opens the episode. */
@@ -57,7 +57,7 @@ async function sessionState(context: BrowserContext, tabId: number): Promise<Ses
 /** The progress a session state carries, as one comparable value. */
 async function progress(context: BrowserContext, tabId: number): Promise<string> {
   const { state } = await sessionState(context, tabId);
-  return `${state.done}/${state.total}/${state.running}`;
+  return `${state.done}/${state.total}/${state.phase}`;
 }
 
 // FR-TRANS-01, FR-TRANS-04, TR-08, TR-26, TR-45, TR-48: a Kakuyomu episode translates
@@ -74,9 +74,9 @@ test('TestRunEpisode_KakuyomuEpisode_Started_InjectedAndStored', async ({ extens
   // The first batch of 3 paragraphs arrives while the second of 2 is held.
   await releaseProviderGate(extensionContext);
   await waitForGateAcquired(extensionContext, 1);
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('3/5/true');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('3/5/running');
   await releaseProviderGate(extensionContext);
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/false');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
 
   const blocks = page.locator('.bunkodeck-translation');
   const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
@@ -149,8 +149,8 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
   await expect
-    .poll(async () => (await sessionState(extensionContext, tabId)).state.running)
-    .toBe(false);
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
   const stored = await readStorage(extensionContext);
   expect(stored['translation:narou:n1234ab:1']).toBeDefined();
 });
@@ -170,8 +170,9 @@ test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionCo
 
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
   await expect(blocks).toHaveCount(3);
-  const state = await sessionState(extensionContext, tabId);
-  expect(state.state.running).toBe(false);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
 
   const stored = await readStorage(extensionContext);
   expect(stored[translationKey]).toBeUndefined();

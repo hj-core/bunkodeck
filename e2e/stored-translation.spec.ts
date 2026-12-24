@@ -44,11 +44,11 @@ async function settled(context: BrowserContext, tabId: number): Promise<void> {
   await expect
     .poll(async () => {
       const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
-        state: { running: boolean };
+        state: { phase: string };
       };
-      return state.state.running;
+      return state.state.phase;
     })
-    .toBe(false);
+    .toBe('idle');
 }
 
 /** Runs the episode once, so its translation is stored, and returns the page and tab. */

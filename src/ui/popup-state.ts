@@ -27,9 +27,19 @@ export function popupState(session: SessionState | null): PopupState {
   return session === null ? { kind: 'unsupported' } : { kind: 'episode', session };
 }
 
-/** The start control's label: Translate while idle, Stop while running (TR-31). */
-export function startLabel(running: boolean): string {
-  return running ? copy.stop : copy.translate;
+/** The start control's label: Translate unless a run is running, then Stop (TR-31). */
+export function startLabel(phase: SessionState['phase']): string {
+  return phase === 'running' ? copy.stop : copy.translate;
+}
+
+/** Whether Translate is disabled: a finished run is still writing (TR-31). */
+export function startDisabled(session: SessionState): boolean {
+  return session.phase === 'finishing';
+}
+
+/** Whether Refresh is disabled: a run is in flight or a finished run still writes (TR-31). */
+export function refreshDisabled(session: SessionState): boolean {
+  return session.phase !== 'idle';
 }
 
 /** The one hint the popup shows, in priority order: error, key prompt, stale. */
@@ -40,7 +50,9 @@ export function hintOf(session: SessionState): string | null {
   if (!session.keyPresent) {
     return copy.keyPrompt;
   }
-  return session.storedTranslationIsStale && !session.running ? copy.sourceChanged : null;
+  return session.storedTranslationIsStale && session.phase !== 'running'
+    ? copy.sourceChanged
+    : null;
 }
 
 /**
