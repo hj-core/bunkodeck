@@ -132,6 +132,34 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '雙語', true, true, 3);
 });
 
+// FR-UI-03, TR-48: reduced motion disables the in-page block transition.
+test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['一番目']),
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  const block = page.locator('.bunkodeck-translation');
+  await expect(block).toHaveCount(1);
+  const style = await block.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return {
+      duration: computed.transitionDuration,
+      background: computed.backgroundColor,
+      radius: computed.borderTopLeftRadius,
+      shadow: computed.boxShadow,
+    };
+  });
+  expect(style.duration).toBe('0s');
+  expect(style.background).toBe('rgba(0, 0, 0, 0)');
+  expect(style.radius).toBe('0px');
+  expect(style.shadow).toBe('none');
+});
+
 // FR-VIEW-02, TR-41, TR-48: the injected block inherits the writing mode, stays clear
 // of its source, is selectable and carries its language and sibling place.
 test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable', async ({

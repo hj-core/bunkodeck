@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, optionsPage, test } from './fixtures';
 import {
@@ -124,12 +125,23 @@ test('TestThemeCSS_PopupAndOptions_Compared_SharedTokensAndType', async ({ exten
     for (const surface of [popup, options]) {
       expect(await decorations(surface, '*')).toEqual([]);
       await expect(surface.locator('img, svg, picture')).toHaveCount(0);
+      const alertStyle = await surface.evaluate(() => {
+        const probe = document.createElement('p');
+        probe.className = 'error';
+        probe.textContent = 'x';
+        document.body.append(probe);
+        const style = getComputedStyle(probe);
+        const result = { animation: style.animationName, transition: style.transitionDuration };
+        probe.remove();
+        return result;
+      });
+      expect(alertStyle).toEqual({ animation: 'none', transition: '0s' });
     }
   }
 });
 
-// NFR-UI-01, TR-48: the in-page block takes the shared spacing and its source's
-// font size, and its rule follows the host page's colour.
+// FR-UI-03, NFR-UI-01, TR-48: the in-page block takes the shared spacing and its source's
+// font size, its rule follows the host page's colour, and motion adds no card chrome.
 test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
   extensionContext,
 }) => {
@@ -207,6 +219,26 @@ test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
   expect(await block.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
     await source.evaluate((element) => getComputedStyle(element).fontSize),
   );
+  const motionStyle = await block.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      background: style.backgroundColor,
+      radius: style.borderTopLeftRadius,
+      shadow: style.boxShadow,
+      transition: style.transitionDuration,
+    };
+  });
+  expect(motionStyle.background).toBe('rgba(0, 0, 0, 0)');
+  expect(motionStyle.radius).toBe('0px');
+  expect(motionStyle.shadow).toBe('none');
+  expect(motionStyle.transition).toContain('0.18s');
+  const css = readFileSync(
+    new URL('../.output/chrome-mv3/content-scripts/content.css', import.meta.url),
+    'utf8',
+  );
+  expect(css).toContain('@starting-style');
+  expect(css).toContain('bunkodeck-leaving');
+  expect(css).toContain('prefers-reduced-motion');
   expect(
     await decorations(page, '.bunkodeck, .bunkodeck *, .bunkodeck-translation, .bunkodeck-refused'),
   ).toEqual([]);

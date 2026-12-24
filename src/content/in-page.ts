@@ -60,6 +60,22 @@ function setHidden(element: HTMLElement, hidden: boolean, saved: string | null):
   return null;
 }
 
+/** The longest computed transition duration in milliseconds, or 0 when none. */
+function transitionDurationMs(element: HTMLElement): number {
+  const duration = getComputedStyle(element).transitionDuration;
+  let longest = 0;
+  for (const part of duration.split(',')) {
+    const value = part.trim();
+    const number = Number.parseFloat(value);
+    if (!Number.isFinite(number)) {
+      continue;
+    }
+    const ms = value.endsWith('ms') ? number : value.endsWith('s') ? number * 1000 : 0;
+    longest = Math.max(longest, ms);
+  }
+  return longest;
+}
+
 /** Builds one injected block with its class, paragraph ID and language. */
 function injectedBlock(id: string, text: string, className: string): HTMLElement {
   const block = document.createElement('p');
@@ -131,15 +147,49 @@ export function createInPageTranslation({
     state.injectedDisplay = setHidden(block, view === 'original', state.injectedDisplay);
   }
 
+  /**
+   * Removes one injected element: immediately when it has no transition, or
+   * after its collapse transition finishes (FR-UI-03).
+   */
+  function dismiss(element: HTMLElement): void {
+    const duration = transitionDurationMs(element);
+    if (duration <= 0) {
+      element.remove();
+      return;
+    }
+    element.classList.add('bunkodeck-leaving');
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+      element.removeEventListener('transitionend', onTransitionEnd);
+      element.remove();
+    };
+    const onTransitionEnd = (event: TransitionEvent): void => {
+      if (event.target === element) {
+        finish();
+      }
+    };
+    element.addEventListener('transitionend', onTransitionEnd);
+    timer = setTimeout(finish, duration + 60);
+  }
+
   /** Removes one paragraph's injected element and its saved display. */
   function remove(id: string): void {
     const state = paragraphs.get(id);
     if (state === undefined || state.injected === null) {
       return;
     }
-    state.injected.element.remove();
+    const element = state.injected.element;
     state.injected = null;
     state.injectedDisplay = null;
+    dismiss(element);
   }
 
   setView(initialView);

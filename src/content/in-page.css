@@ -11,10 +11,39 @@
 p.bunkodeck-translation[lang],
 p.bunkodeck-refused[lang] {
   border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  interpolate-size: allow-keywords;
   margin-block: 0.25rem;
+  overflow: clip;
   padding-inline-start: 0.5rem;
+  transition:
+    block-size 180ms ease-out,
+    margin-block 180ms ease-out,
+    opacity 180ms ease-out;
+}
+
+@starting-style {
+  p.bunkodeck-translation[lang],
+  p.bunkodeck-refused[lang] {
+    block-size: 0;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+p.bunkodeck-translation.bunkodeck-leaving[lang],
+p.bunkodeck-refused.bunkodeck-leaving[lang] {
+  block-size: 0;
+  margin-block: 0;
+  opacity: 0;
 }
 
 p.bunkodeck-refused[lang] {
   color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  p.bunkodeck-translation[lang],
+  p.bunkodeck-refused[lang] {
+    transition: none;
+  }
 }
