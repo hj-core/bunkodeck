@@ -61,6 +61,10 @@ export const copy = {
   viewMode: '顯示模式', // C-63
   clearRange: '清除範圍', // C-64
   noCatalogs: '尚無譯文規則', // C-65
+  deleteCatalogQuestion: '確定刪除譯文規則「{name}」？', // C-71
+  deleteCatalogOnlyQuestion: '確定刪除這筆譯文規則？', // C-72
+  deleteKeyQuestion: '確定刪除 {provider} 的 API 金鑰？', // C-73
+  clearScopeQuestion: '確定清除所選範圍（{range}）的翻譯？', // C-74
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

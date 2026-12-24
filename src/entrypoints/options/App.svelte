@@ -18,7 +18,8 @@
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { parseCatalogAnchor } from '@/ui/catalog-state';
   import CatalogSection from '@/ui/CatalogSection.svelte';
-  import { copy } from '@/ui/copy';
+  import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
+  import { copy, fill } from '@/ui/copy';
   import {
     isKeyDraftValid,
     keyDeleteOutcome,
@@ -275,22 +276,9 @@
             <button aria-label={`${copy.edit} ${id}`} onclick={() => editKey(id)}>
               {copy.edit}
             </button>
-            {#if keyDeleteTarget === id}
-              <button
-                class="danger"
-                aria-label={`${copy.delete} ${id}`}
-                onclick={() => void report(() => deleteKey(id))}
-              >
-                {copy.delete}
-              </button>
-              <button aria-label={`${copy.cancel} ${id}`} onclick={() => (keyDeleteTarget = null)}>
-                {copy.cancel}
-              </button>
-            {:else}
-              <button aria-label={`${copy.delete} ${id}`} onclick={() => (keyDeleteTarget = id)}>
-                {copy.delete}
-              </button>
-            {/if}
+            <button aria-label={`${copy.delete} ${id}`} onclick={() => (keyDeleteTarget = id)}>
+              {copy.delete}
+            </button>
           </div>
         {/if}
       {/each}
@@ -341,6 +329,18 @@
     />
 
     <StorageSection send={requestWorker} />
+    <ConfirmDialog
+      open={keyDeleteTarget !== null}
+      question={fill(copy.deleteKeyQuestion, { provider: keyDeleteTarget ?? '' })}
+      confirmLabel={copy.delete}
+      onConfirm={() => {
+        const target = keyDeleteTarget;
+        if (target !== null) {
+          void report(() => deleteKey(target));
+        }
+      }}
+      onCancel={() => (keyDeleteTarget = null)}
+    />
   {:else}
     <p class="muted" aria-hidden="true">…</p>
   {/if}

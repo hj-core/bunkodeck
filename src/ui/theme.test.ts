@@ -27,7 +27,9 @@ test('TestThemeCSS_Shared_Read_NoDecoration', () => {
 test('TestThemeCSS_States_Read_Themed', () => {
   expect(themeCss).toMatch(/\[aria-pressed="true"\]/);
   expect(themeCss).toMatch(/\.error\s*\{\s*color: var\(--bd-danger\);/);
-  expect(themeCss).toMatch(/\.danger\s*\{\s*color: var\(--bd-danger\);/);
+  expect(themeCss).toMatch(
+    /\.danger\s*\{\s*background: var\(--bd-danger\);\s*border-color: var\(--bd-danger\);\s*color: var\(--bd-surface\);/,
+  );
   expect(themeCss).toMatch(/\.hint, \.muted\s*\{\s*color: var\(--bd-muted\);/);
 });
 
@@ -37,6 +39,15 @@ test('TestThemeCSS_Base_Styled_BoxSizedResetAndDisabled', () => {
   expect(themeCss).toMatch(/\*, \*::before, \*::after\s*\{\s*box-sizing: border-box;/);
   expect(themeCss).toMatch(/body\s*\{[^}]*margin: 0;/);
   expect(themeCss).toMatch(/\bp\s*\{\s*margin: 0;/);
-  expect(themeCss).toMatch(/textarea\s*\{\s*padding-block: var\(--bd-space-xs\);/);
+  expect(themeCss).toMatch(
+    /textarea\s*\{\s*padding-block: var\(--bd-space-xs\);\s*resize: vertical;/,
+  );
+  expect(themeCss).toMatch(/button:not\(:disabled\)\s*\{\s*cursor: pointer;/);
+  expect(themeCss).toMatch(
+    /button:not\(:disabled\):not\(\[aria-pressed="true"\]\):not\(\.danger\):hover/,
+  );
+  expect(themeCss).toMatch(
+    /button:not\(:disabled\):not\(\[aria-pressed="true"\]\):not\(\.danger\):active/,
+  );
   expect(themeCss).toMatch(/:disabled\s*\{\s*cursor: not-allowed;\s*opacity: 0\.5;/);
 });

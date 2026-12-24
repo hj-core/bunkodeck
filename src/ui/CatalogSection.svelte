@@ -11,6 +11,7 @@
     isReplacementReply,
   } from '@/ui/catalog-state';
   import CatalogEditor from '@/ui/CatalogEditor.svelte';
+  import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
   import { runReporting } from '@/ui/options-state';
@@ -35,11 +36,6 @@
   let deletionTarget: Catalog | null = $state(null);
   let editorOpen = $state(false);
   let editor = $state<CatalogEditorHandle>();
-
-  /** Whether two catalog identities name the same work. */
-  function isSameWork(left: CatalogAnchor | null, right: CatalogAnchor): boolean {
-    return left?.site === right.site && left.workId === right.workId;
-  }
 
   /** Reads the catalog list, or reports why it cannot. */
   async function refreshList(): Promise<void> {
@@ -144,32 +140,12 @@
         >
           {copy.exportCatalog}
         </button>
-        {#if isSameWork(deletionTarget, catalog)}
-          <button
-            class="danger"
-            aria-label={`${copy.delete} ${catalog.name}`}
-            onclick={() =>
-              void runReporting(
-                () => removeWork(catalog.site, catalog.workId),
-                (text) => (message = text),
-              )}
-          >
-            {copy.delete}
-          </button>
-          <button
-            aria-label={`${copy.cancel} ${catalog.name}`}
-            onclick={() => (deletionTarget = null)}
-          >
-            {copy.cancel}
-          </button>
-        {:else}
-          <button
-            aria-label={`${copy.delete} ${catalog.name}`}
-            onclick={() => (deletionTarget = catalog)}
-          >
-            {copy.delete}
-          </button>
-        {/if}
+        <button
+          aria-label={`${copy.delete} ${catalog.name}`}
+          onclick={() => (deletionTarget = catalog)}
+        >
+          {copy.delete}
+        </button>
       </li>
     {/each}
   </ul>
@@ -200,6 +176,22 @@
   {send}
   onChanged={refreshList}
   onOpenChange={(open) => (editorOpen = open)}
+/>
+
+<ConfirmDialog
+  open={deletionTarget !== null}
+  question={fill(copy.deleteCatalogQuestion, { name: deletionTarget?.name ?? '' })}
+  confirmLabel={copy.delete}
+  onConfirm={() => {
+    const target = deletionTarget;
+    if (target !== null) {
+      void runReporting(
+        () => removeWork(target.site, target.workId),
+        (text) => (message = text),
+      );
+    }
+  }}
+  onCancel={() => (deletionTarget = null)}
 />
 
 <style>

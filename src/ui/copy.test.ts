@@ -87,6 +87,26 @@ const cases: CopyCase[] = [
   { name: 'ViewMode', actual: copy.viewMode, expected: '顯示模式' },
   { name: 'ClearRange', actual: copy.clearRange, expected: '清除範圍' },
   { name: 'NoCatalogs', actual: copy.noCatalogs, expected: '尚無譯文規則' },
+  {
+    name: 'DeleteCatalogQuestion',
+    actual: copy.deleteCatalogQuestion,
+    expected: '確定刪除譯文規則「{name}」？',
+  },
+  {
+    name: 'DeleteCatalogOnlyQuestion',
+    actual: copy.deleteCatalogOnlyQuestion,
+    expected: '確定刪除這筆譯文規則？',
+  },
+  {
+    name: 'DeleteKeyQuestion',
+    actual: copy.deleteKeyQuestion,
+    expected: '確定刪除 {provider} 的 API 金鑰？',
+  },
+  {
+    name: 'ClearScopeQuestion',
+    actual: copy.clearScopeQuestion,
+    expected: '確定清除所選範圍（{range}）的翻譯？',
+  },
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

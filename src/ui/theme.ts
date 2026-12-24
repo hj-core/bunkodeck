@@ -109,8 +109,25 @@ export const themeCss = `:root {
     padding: 0 var(--bd-space-md);
   }
 
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
   textarea {
     padding-block: var(--bd-space-xs);
+    resize: vertical;
+  }
+
+  button:not(:disabled):not([aria-pressed="true"]):not(.danger):hover {
+    background: var(--bd-background);
+  }
+
+  button:not(:disabled):not([aria-pressed="true"]):not(.danger):active {
+    background: var(--bd-border);
+  }
+
+  button.danger:not(:disabled):hover {
+    opacity: 0.9;
   }
 
   button:disabled, input:disabled, select:disabled, textarea:disabled {
@@ -134,7 +151,9 @@ export const themeCss = `:root {
   }
 
   .danger {
-    color: var(--bd-danger);
+    background: var(--bd-danger);
+    border-color: var(--bd-danger);
+    color: var(--bd-surface);
   }
 
   .hint, .muted {

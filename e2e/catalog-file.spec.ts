@@ -53,9 +53,10 @@ test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionCont
   await expect(page.getByRole('button', { name: '匯出譯文規則 作品' })).toBeVisible();
 
   await page.getByRole('button', { name: '刪除 作品' }).click();
-  await expect(page.getByRole('button', { name: '刪除 作品' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '取消 作品' })).toBeVisible();
-  await page.getByRole('button', { name: '取消 作品' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除譯文規則「作品」？');
+  await confirmDialog.getByRole('button', { name: '取消' }).click();
+  await expect(confirmDialog).toBeHidden();
 
   // The input is visually hidden but focusable, and the label shows the focus ring.
   const file = page.locator('input[type=file]');

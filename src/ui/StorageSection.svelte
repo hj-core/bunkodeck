@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-  import { copy } from '@/ui/copy';
+  import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
+  import { copy, fill } from '@/ui/copy';
   import { failureMessage, storageRanges, usageText } from '@/ui/storage-section';
 
   interface Props {
@@ -18,7 +19,7 @@
   let range = $state(ranges.length - 1);
   let message = $state<string | null>(null);
   let usageUnreadable = $state(false);
-  let clearArmed = $state(false);
+  let confirmingClear = $state(false);
   let loaded = $state(false);
 
   async function readUsage(): Promise<void> {
@@ -34,7 +35,6 @@
   }
 
   async function clear(): Promise<void> {
-    clearArmed = false;
     message = null;
     const cutoffMs = storageRanges(Date.now())[range]?.cutoffMs;
     const reply = await send({ type: 'clearTranslations', cutoffMs });
@@ -47,6 +47,7 @@
 
   /** Clears the chosen range, reporting a rejected request (TR-44, TR-47). */
   async function clearSafely(): Promise<void> {
+    confirmingClear = false;
     try {
       await clear();
     } catch {
@@ -81,17 +82,22 @@
           <option value={index}>{option.label}</option>
         {/each}
       </select>
-      {#if clearArmed}
-        <button class="danger" onclick={() => void clearSafely()}>{copy.clearTranslations}</button>
-        <button onclick={() => (clearArmed = false)}>{copy.cancel}</button>
-      {:else}
-        <button onclick={() => (clearArmed = true)}>{copy.clearTranslations}</button>
-      {/if}
+      <button onclick={() => (confirmingClear = true)}>{copy.clearTranslations}</button>
     </div>
   {:else}
     <p class="muted" aria-hidden="true">…</p>
   {/if}
 </section>
+
+<ConfirmDialog
+  open={confirmingClear}
+  question={fill(copy.clearScopeQuestion, {
+    range: ranges[range]?.label ?? copy.rangeAll,
+  })}
+  confirmLabel={copy.clearTranslations}
+  onConfirm={() => void clearSafely()}
+  onCancel={() => (confirmingClear = false)}
+/>
 
 <style>
   section {

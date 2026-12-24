@@ -24,6 +24,7 @@
     repairDetail,
     saveControlCopy,
   } from '@/ui/catalog-state';
+  import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
   import { runReporting } from '@/ui/options-state';
@@ -433,31 +434,33 @@
             {copy.exportCatalog}
           </button>
         {/if}
-        {#if needConfirmDelete}
-          <button
-            class="danger"
-            onclick={() => void runReporting(removeDraft, (text) => (message = text))}
-          >
-            {copy.delete}
-          </button>
-        {:else}
-          <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
-        {/if}
+        <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
       {/if}
     </div>
     <div class="row">
-      <button onclick={closeEditor}>{copy.cancel}</button>
       {#if !discardOnly}
         <button
+          class={saveControlCopy(replacesStoredCatalog) === 'replace' ? 'danger' : undefined}
           onclick={() => void runReporting(saveDraft, (text) => (message = text))}
           disabled={!isDraftValid()}
         >
           {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
         </button>
       {/if}
+      <button onclick={closeEditor}>{copy.cancel}</button>
     </div>
   </footer>
 </dialog>
+
+<ConfirmDialog
+  open={needConfirmDelete}
+  question={discardOnly
+    ? copy.deleteCatalogOnlyQuestion
+    : fill(copy.deleteCatalogQuestion, { name: draft?.name ?? '' })}
+  confirmLabel={copy.delete}
+  onConfirm={() => void runReporting(removeDraft, (text) => (message = text))}
+  onCancel={() => (needConfirmDelete = false)}
+/>
 
 <style>
   .row {

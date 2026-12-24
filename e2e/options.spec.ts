@@ -68,13 +68,52 @@ async function resolvedColour(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-// NFR-UI-01: the armed delete in a catalog row reads as dangerous.
-test('TestCatalogSection_ArmedDelete_Shown_HasDangerClass', async ({ extensionContext }) => {
+/** A background colour token of the options page, resolved to its computed form. */
+async function resolvedBackground(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = getComputedStyle(document.documentElement)
+      .getPropertyValue(name)
+      .trim();
+    document.body.append(probe);
+    const value = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return value;
+  }, token);
+}
+
+// NFR-UI-01, TR-49: deleting a catalog row opens the confirm modal with action before cancel.
+test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext);
   const row = page.locator('li.row').filter({ hasText: '作品一' });
-  await row.getByRole('button', { name: '刪除 作品一' }).click();
-  await expect(row.getByRole('button', { name: '刪除 作品一' })).toHaveClass(/danger/);
+  const trigger = row.getByRole('button', { name: '刪除 作品一' });
+  await expect(trigger).not.toHaveClass(/danger/);
+  await trigger.click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toBeVisible();
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除譯文規則「作品一」？');
+  await expect(confirmDialog.getByRole('heading')).toHaveCount(0);
+  const confirm = confirmDialog.getByRole('button', { name: '刪除' });
+  const cancel = confirmDialog.getByRole('button', { name: '取消' });
+  await expect(confirm).toHaveClass(/danger/);
+  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await resolvedBackground(page, '--bd-danger'),
+  );
+  const confirmBox = await confirm.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  if (confirmBox === null || cancelBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(confirmBox.x).toBeLessThan(cancelBox.x);
+  await cancel.click();
+  await expect(confirmDialog).toBeHidden();
+  expect((await readStorage(extensionContext))['catalog:kakuyomu:101']).toBeDefined();
+  await trigger.click();
+  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
+    .toBeUndefined();
 });
 
 // FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
@@ -168,7 +207,19 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndReplaceLabel', 
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('kakuyomu / 101')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '取代' })).toBeVisible();
+  const replace = dialog.getByRole('button', { name: '取代' });
+  const cancel = dialog.getByRole('button', { name: '取消' });
+  await expect(replace).toBeVisible();
+  await expect(replace).toHaveClass(/danger/);
+  expect(await replace.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await resolvedBackground(page, '--bd-danger'),
+  );
+  const replaceBox = await replace.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  if (replaceBox === null || cancelBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(replaceBox.x).toBeLessThan(cancelBox.x);
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
 
   await dialog.getByLabel('翻譯風格').fill('');
@@ -292,20 +343,18 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(record);
 
   await dialog.getByRole('button', { name: '刪除' }).click();
-  const confirm = dialog.getByRole('button', { name: '刪除' });
-  const cancel = dialog.getByRole('button', { name: '取消' });
+  const confirmDialog = page.getByRole('dialog').filter({ hasText: '確定刪除這筆譯文規則？' });
+  await expect(confirmDialog).toBeVisible();
+  const confirm = confirmDialog.getByRole('button', { name: '刪除' });
+  const cancel = confirmDialog.getByRole('button', { name: '取消' });
   const confirmBox = await confirm.boundingBox();
   const cancelBox = await cancel.boundingBox();
   if (confirmBox === null || cancelBox === null) {
     throw new Error('missing bounding box');
   }
-  // Cancel keeps its right-hand place, and the confirming delete reads as dangerous.
-  expect(cancelBox.x).toBeGreaterThan(confirmBox.x);
-  const exportColour = await dialog
-    .getByRole('button', { name: '匯出譯文規則' })
-    .evaluate((element) => getComputedStyle(element).color);
-  expect(await confirm.evaluate((element) => getComputedStyle(element).color)).not.toBe(
-    exportColour,
+  expect(confirmBox.x).toBeLessThan(cancelBox.x);
+  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await resolvedBackground(page, '--bd-danger'),
   );
   await confirm.click();
   await expect(dialog).toBeHidden();
@@ -458,19 +507,28 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   const storage = storageSection(page);
 
   const clear = storage.getByRole('button', { name: '清除翻譯' });
-  const idleColour = await clear.evaluate((element) => getComputedStyle(element).color);
+  await expect(clear).not.toHaveClass(/danger/);
   await clear.click();
-  // The confirming control reads as dangerous.
-  const armedColour = await storage
-    .getByRole('button', { name: '清除翻譯' })
-    .evaluate((element) => getComputedStyle(element).color);
-  expect(armedColour).not.toBe(idleColour);
-  await storage.getByRole('button', { name: '取消' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定清除所選範圍（全部）的翻譯？');
+  const confirm = confirmDialog.getByRole('button', { name: '清除翻譯' });
+  const cancel = confirmDialog.getByRole('button', { name: '取消' });
+  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    await resolvedBackground(page, '--bd-danger'),
+  );
+  const confirmBox = await confirm.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  if (confirmBox === null || cancelBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(confirmBox.x).toBeLessThan(cancelBox.x);
+  await cancel.click();
+  await expect(confirmDialog).toBeHidden();
   expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
   expect((await readStorage(extensionContext))[checkpointKey]).toBeDefined();
 
-  await storage.getByRole('button', { name: '清除翻譯' }).click();
-  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await clear.click();
+  await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
   await expect
     .poll(async () => (await readStorage(extensionContext))[translationKey])
     .toBeUndefined();
@@ -487,7 +545,7 @@ test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
   const storage = storageSection(page);
 
   await storage.getByRole('button', { name: '清除翻譯' }).click();
-  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
   await expect(storage.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
   expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
 });
@@ -622,12 +680,14 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
   await expect(keyInput).toBeFocused();
 
   await page.getByRole('button', { name: '刪除 opencode-go' }).click();
-  await expect(page.getByRole('button', { name: '取消 opencode-go' })).toBeVisible();
-  await page.getByRole('button', { name: '取消 opencode-go' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode-go 的 API 金鑰？');
+  await confirmDialog.getByRole('button', { name: '取消' }).click();
+  await expect(confirmDialog).toBeHidden();
   expect((await readStorage(extensionContext))['key:opencode-go']).toBeDefined();
 
   await page.getByRole('button', { name: '刪除 opencode-go' }).click();
-  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect
     .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
     .toBeUndefined();
@@ -661,7 +721,7 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
     };
   });
   await page.getByRole('button', { name: '刪除 opencode-go' }).click();
-  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
@@ -734,7 +794,7 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
   // A delete re-reads the lists; with only zen left, the message clears.
   const goRow = page.locator('.row').filter({ hasText: '••••••••6789' });
   await goRow.getByRole('button', { name: '刪除' }).click();
-  await goRow.getByRole('button', { name: '刪除' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -860,7 +920,11 @@ test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
   const reopenedDialog = reopened.locator('dialog');
   await expect(reopenedDialog.getByLabel('名稱')).toHaveValue('作品二');
   await reopenedDialog.getByRole('button', { name: '刪除', exact: true }).click();
-  await reopenedDialog.getByRole('button', { name: '刪除', exact: true }).click();
+  await reopened
+    .getByRole('dialog')
+    .filter({ hasText: '確定刪除譯文規則「作品二」？' })
+    .getByRole('button', { name: '刪除' })
+    .click();
   await expect(reopenedDialog).toBeHidden();
   await expect
     .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
@@ -899,7 +963,7 @@ test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensio
 
   await storage.getByLabel('清除範圍').selectOption({ label: '1 小時' });
   await storage.getByRole('button', { name: '清除翻譯' }).click();
-  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
   await expect
     .poll(async () => (await readStorage(extensionContext))['translation:kakuyomu:101:1'])
     .toBeUndefined();
