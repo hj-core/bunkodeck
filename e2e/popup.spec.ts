@@ -35,9 +35,9 @@ const storedTranslation = {
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
-  sourceFingerprint: null,
-  paragraphs: [{ id: '2:0', text: 'これは測試訳です。' }],
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  paragraphs: [{ id: '2:0', text: 'これは測試訳です。' }],
+  sourceFingerprint: null,
   updatedAtMs: 1,
 };
 

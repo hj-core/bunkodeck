@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ParagraphPart, RawEpisode } from '@/domain/translation';
 import { shapeEpisode } from './paragraph';
+import { sourceFingerprint } from './source-fingerprint';
 
 /** Builds a raw episode with one paragraph of the given raw parts. */
 function rawEpisode(parts: ParagraphPart[]): RawEpisode {
@@ -135,5 +136,6 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () =
       { id: '1:0', text: '前漢字（かんじ）後' },
       { id: '1:1', text: '' },
     ],
+    sourceFingerprint: sourceFingerprint(raw),
   });
 });

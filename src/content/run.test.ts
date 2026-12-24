@@ -3,7 +3,7 @@ import type { Catalog } from '@/domain/catalog';
 import type { ModelChoice } from '@/domain/provider';
 import { type Episode, episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { sourceFingerprint } from '@/pipeline/source-fingerprint';
+import { shapeEpisode } from '@/pipeline/paragraph';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
@@ -21,6 +21,7 @@ const episode: Episode = {
     { id: '202:0', text: '一段落目。' },
     { id: '202:1', text: '二段落目。' },
   ],
+  sourceFingerprint: '0123456789abcdef',
 };
 
 // 61 characters each, so 21 paragraphs span 2 batches under the 1200 budget.
@@ -42,9 +43,9 @@ function storedTranslation(ids: string[], fingerprint: string | null): StoredTra
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
-    sourceFingerprint: fingerprint,
-    paragraphs: ids.map((id) => ({ id, text: `訳-${id}` })),
     translatedBy: model,
+    paragraphs: ids.map((id) => ({ id, text: `訳-${id}` })),
+    sourceFingerprint: fingerprint,
     updatedAtMs: 1,
   };
 }
@@ -161,7 +162,7 @@ test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
 test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
-    storedTranslation(['202:0', '202:1'], sourceFingerprint(episode)),
+    storedTranslation(['202:0', '202:1'], episode.sourceFingerprint),
   );
   await runEpisode(episode, harness.runDeps);
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
@@ -276,7 +277,7 @@ test('TestRunEpisode_FirstBatch_Checkpoint_Written', async () => {
 test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(
-    storedTranslation(['202:0'], sourceFingerprint(episode)),
+    storedTranslation(['202:0'], episode.sourceFingerprint),
   );
   harness.replies.push(batchReply('run1:0', ['202:1']));
   await runEpisode(episode, harness.runDeps);
@@ -285,6 +286,27 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   const prompt = promptOf(harness.requests[0]);
   expect(prompt).toContain('[202:1]');
   expect(prompt).not.toContain('[202:0]');
+});
+
+// TR-26, TR-28: a checkpoint matches the fingerprint computed from raw parts.
+test('TestRunEpisode_ShapedRawEpisode_MatchingCheckpoint_Resumed', async () => {
+  const shaped = shapeEpisode({
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+    title: '第一話',
+    paragraphs: [
+      { id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] },
+      { id: '202:1', parts: [{ kind: 'text', text: '二段落目。' }] },
+    ],
+  });
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeCheckpoint(
+    storedTranslation(['202:0'], shaped.sourceFingerprint),
+  );
+  harness.replies.push(batchReply('run1:0', ['202:1']));
+  await runEpisode(shaped, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
 });
 
 // TR-13: the first unit has no context.
@@ -299,7 +321,7 @@ test('TestRunEpisode_FirstUnit_Context_Empty', async () => {
 test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(
-    storedTranslation(['202:0'], sourceFingerprint(episode)),
+    storedTranslation(['202:0'], episode.sourceFingerprint),
   );
   harness.replies.push(batchReply('run1:0', ['202:1']));
   await runEpisode(episode, harness.runDeps);
@@ -319,7 +341,7 @@ test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
     })),
   };
   await harness.runDeps.episodes.writeCheckpoint({
-    ...storedTranslation(['202:0', '202:2'], sourceFingerprint(four)),
+    ...storedTranslation(['202:0', '202:2'], four.sourceFingerprint),
     paragraphs: [
       { id: '202:0', text: '訳-202:0' },
       { id: '202:2', text: '訳-202:2' },
@@ -412,7 +434,7 @@ test('TestRunEpisode_PartialBatch_Stopped_NoNextBatch', async () => {
 test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async () => {
   const harness = createHarness();
   const checkpoint: StoredTranslation = {
-    ...storedTranslation(['202:0'], sourceFingerprint(episode)),
+    ...storedTranslation(['202:0'], episode.sourceFingerprint),
     site: 'narou',
   };
   await harness.runDeps.episodes.writeCheckpoint(checkpoint);
@@ -465,7 +487,7 @@ test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
 test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
-    storedTranslation(['202:0', '202:1'], sourceFingerprint(episode)),
+    storedTranslation(['202:0', '202:1'], episode.sourceFingerprint),
   );
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, { ...harness.runDeps, mode: 'refresh' });
@@ -525,7 +547,7 @@ test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
 test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
-    storedTranslation(['202:0'], sourceFingerprint(episode)),
+    storedTranslation(['202:0'], episode.sourceFingerprint),
   );
   const decision = await injectStored(episode, {
     episodes: harness.runDeps.episodes,
@@ -548,7 +570,7 @@ test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
 test('TestInjectStored_StoredHit_Reported_Progress', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
-    storedTranslation(['202:0'], sourceFingerprint(episode)),
+    storedTranslation(['202:0'], episode.sourceFingerprint),
   );
   await injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view });
   expect(harness.view.progressLog).toEqual(['1/2']);

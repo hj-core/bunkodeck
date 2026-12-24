@@ -22,6 +22,7 @@ const episode: Episode = {
   episodeId: '202',
   title: '第一話',
   paragraphs: [{ id: '202:0', text: '一段落目。' }],
+  sourceFingerprint: '0123456789abcdef',
 };
 
 const staleTranslation: StoredTranslation = {
@@ -29,9 +30,9 @@ const staleTranslation: StoredTranslation = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  sourceFingerprint: 'ffffffffffffffff',
-  paragraphs: [{ id: '202:0', text: '旧訳' }],
   translatedBy: model,
+  paragraphs: [{ id: '202:0', text: '旧訳' }],
+  sourceFingerprint: 'ffffffffffffffff',
   updatedAtMs: 1,
 };
 
@@ -366,6 +367,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     episodeId: '1',
     title: '第一話',
     paragraphs: [{ id: '1:0', text: '一段落目。' }],
+    sourceFingerprint: '0123456789abcdef',
   };
   const harness = createHarness({}, true, narou);
   const reply = await harness.session.handle({ type: 'readSessionState' });
@@ -570,6 +572,7 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
     episodeId: '2'.repeat(80),
     title: '第一話',
     paragraphs: [{ id: `${'2'.repeat(80)}:0`, text: '一段落目。' }],
+    sourceFingerprint: '0123456789abcdef',
   };
   const harness = createHarness({}, true, longEpisode);
   await harness.stores.episodes.writeTranslation({
@@ -577,9 +580,9 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
     site: longEpisode.site,
     workId: longEpisode.workId,
     episodeId: longEpisode.episodeId,
-    sourceFingerprint: null,
-    paragraphs: [{ id: longEpisode.paragraphs[0]?.id ?? '', text: '訳' }],
     translatedBy: model,
+    paragraphs: [{ id: longEpisode.paragraphs[0]?.id ?? '', text: '訳' }],
+    sourceFingerprint: null,
     updatedAtMs: 1,
   });
   const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });

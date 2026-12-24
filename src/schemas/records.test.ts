@@ -37,9 +37,9 @@ const storedTranslation = {
   site: 'kakuyomu',
   workId: 'w1',
   episodeId: 'e1',
-  sourceFingerprint: 'a1b2c3d4e5f60718',
-  paragraphs: [paragraph],
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  paragraphs: [paragraph],
+  sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
 } as const;
 

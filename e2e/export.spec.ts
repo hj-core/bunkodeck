@@ -15,12 +15,12 @@ const storedTranslation = {
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
-  sourceFingerprint: null,
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
   paragraphs: [
     { id: '2:0', text: 'これは測試訳です。' },
     { id: '2:1', text: '二番目の訳です。' },
   ],
-  translatedBy: { provider: 'opencode-go', model: 'm1' },
+  sourceFingerprint: null,
   updatedAtMs: 1,
 };
 

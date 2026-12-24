@@ -54,6 +54,8 @@ export interface RawEpisode extends EpisodeUrl {
 export interface Episode extends EpisodeUrl {
   readonly title: string;
   readonly paragraphs: Paragraph[];
+  /** The fingerprint of the raw source parts this episode was shaped from (TR-28). */
+  readonly sourceFingerprint: string;
 }
 
 /** One translated paragraph. */

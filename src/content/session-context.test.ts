@@ -18,6 +18,7 @@ const episode: Episode = {
   episodeId: '202',
   title: '第一話',
   paragraphs: [{ id: '202:0', text: '一段落目。' }],
+  sourceFingerprint: '0123456789abcdef',
 };
 
 const settings: Settings = {

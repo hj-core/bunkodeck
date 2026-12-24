@@ -11,7 +11,6 @@ import { StorageError, type StorageFailure } from '@/domain/storage';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { decideStoredTranslation } from '@/pipeline/lookup';
-import { sourceFingerprint } from '@/pipeline/source-fingerprint';
 
 /** Subscribes to changes of stored keys and returns an unsubscribe function. */
 export type WatchStorage = (keys: string[], listener: () => void) => () => void;
@@ -216,7 +215,7 @@ export function createSessionContext({
       const record = await episodes.readTranslation(key);
       const decision = decideStoredTranslation({
         storedTranslation: record,
-        currentSourceFingerprint: sourceFingerprint(episode),
+        currentSourceFingerprint: episode.sourceFingerprint,
       });
       reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
     } catch (error) {

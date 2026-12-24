@@ -1,4 +1,5 @@
 import type { Episode, ParagraphPart, RawEpisode } from '@/domain/translation';
+import { sourceFingerprint } from './source-fingerprint';
 
 /** Renders one raw part: text as is; ruby with trimmed base and reading, or its base when blank. */
 function shapeRawPart(part: ParagraphPart): string {
@@ -29,5 +30,6 @@ export function shapeEpisode(raw: RawEpisode): Episode {
       id: paragraph.id,
       text: renderRawParts(paragraph.parts),
     })),
+    sourceFingerprint: sourceFingerprint(raw),
   };
 }

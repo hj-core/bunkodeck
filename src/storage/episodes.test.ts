@@ -10,9 +10,9 @@ const storedTranslation: StoredTranslation = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  sourceFingerprint: 'a1b2c3d4e5f60718',
-  paragraphs: [{ id: '202:0', text: '訳文' }],
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  paragraphs: [{ id: '202:0', text: '訳文' }],
+  sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
 };
 

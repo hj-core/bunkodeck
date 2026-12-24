@@ -15,6 +15,7 @@ const episode: Episode = {
     { id: '202:1', text: '強敵（とも）' },
     { id: '202:2', text: 'そして、<終わり>&"' },
   ],
+  sourceFingerprint: '0123456789abcdef',
 };
 
 const translation: StoredTranslation = {
@@ -22,12 +23,12 @@ const translation: StoredTranslation = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  sourceFingerprint: null,
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
   paragraphs: [
     { id: '202:1', text: '勁敵（好友）' },
     { id: '202:0', text: '太郎打開了門。' },
   ],
-  translatedBy: { provider: 'opencode-go', model: 'm1' },
+  sourceFingerprint: null,
   updatedAtMs: 1,
 };
 

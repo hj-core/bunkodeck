@@ -1,4 +1,4 @@
-import type { Episode } from '@/domain/translation';
+import type { ParagraphPart, RawEpisode } from '@/domain/translation';
 
 const FNV_OFFSET_BASIS = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
@@ -20,14 +20,22 @@ function fnv1a64(input: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
+/** One raw part as a tagged array, with ruby base and reading trimmed. */
+function canonicalPart(part: ParagraphPart): [string, string] | [string, string, string] {
+  return part.kind === 'text'
+    ? ['text', part.text]
+    : ['ruby', part.base.trim(), part.reading.trim()];
+}
+
 /**
- * Returns a stable fingerprint of an episode's body source: its paragraph IDs
- * and rendered source text in document order. The title is excluded. It is a
- * change detector, not a security hash; a collision misses a change (TR-28).
+ * Returns a stable fingerprint of an episode's raw body source: its paragraph
+ * IDs and raw parts in document order. Text parts are untrimmed; ruby base and
+ * reading are trimmed; the title is excluded. It is a change detector, not a
+ * security hash; a collision misses a change (TR-28).
  */
-export function sourceFingerprint(episode: Episode): string {
+export function sourceFingerprint(raw: RawEpisode): string {
   const canonical = JSON.stringify(
-    episode.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]),
+    raw.paragraphs.map((paragraph) => [paragraph.id, paragraph.parts.map(canonicalPart)]),
   );
   return fnv1a64(canonical);
 }

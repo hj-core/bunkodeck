@@ -13,7 +13,6 @@ import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
 import type { StoredTranslationDecision } from '@/pipeline/lookup';
 import { buildPrompt } from '@/pipeline/prompt';
-import { sourceFingerprint as computeSourceFingerprint } from '@/pipeline/source-fingerprint';
 import {
   type BatchControl,
   isAborted,
@@ -86,7 +85,7 @@ export async function injectStored(
   episode: Episode,
   deps: StoredDeps,
 ): Promise<StoredTranslationDecision> {
-  const sourceFingerprint = computeSourceFingerprint(episode);
+  const sourceFingerprint = episode.sourceFingerprint;
   const key = episodeRecordKey({
     kind: 'translation',
     site: episode.site,
@@ -148,7 +147,7 @@ async function runBatch(
  * @throws {StorageError} when a store fails; the caller reports it (TR-44).
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
-  const sourceFingerprint = computeSourceFingerprint(episode);
+  const sourceFingerprint = episode.sourceFingerprint;
   const translationKey = episodeRecordKey({
     kind: 'translation',
     site: episode.site,

@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.22 |
+| Version | 1.23 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-23 |
+| Last Updated | 2026-12-24 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -88,7 +88,7 @@ The AI SDK provider owns the request shape and the authentication header; the ad
 
 A translation of an open episode:
 
-1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the title and the raw paragraph parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; each paragraph keeps a stable ID and its rendered ruby text.
+1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the title and the raw paragraph parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; each paragraph keeps a stable ID and its rendered ruby text, and the shaped episode carries the source fingerprint computed from the raw parts.
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
 4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
