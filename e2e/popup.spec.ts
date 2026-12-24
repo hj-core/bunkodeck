@@ -110,6 +110,7 @@ test('TestPopup_Episode_Opened_SectionsAlignedAndFullWidth', async ({ extensionC
     '模型',
     '翻譯',
     '譯文規則',
+    '儲存空間',
     '設定',
   ]);
 
@@ -502,7 +503,7 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
     html: kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map((index) => `段落${index}：${'あ'.repeat(495)}`)),
   });
   const popup = await openPopup(extensionContext, { target: page });
-  const status = popup.getByRole('status');
+  const status = popup.getByText(/翻譯進度/);
 
   await popup.getByRole('button', { name: '翻譯此章節' }).click();
   await expect(status).toHaveText('翻譯進度 0/5');
@@ -515,6 +516,62 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
   await expect(status).toHaveText('翻譯進度 3/5');
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+});
+
+// FR-STOR-03, FR-CACHE-03, FR-UI-02, FR-EXPORT-01, FR-EXPORT-03, TR-31, TR-47, TR-49:
+// the popup storage section shows usage and ranges, confirms clear, and refreshes usage and session state.
+test('TestPopupStorageSection_StoredTranslation_Cleared_RefreshesUsageAndState', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, { [translationKey]: storedTranslation });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  const storage = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '儲存空間' }) });
+
+  await expect(translationSection.getByRole('button', { name: '匯出 HTML' })).toBeEnabled();
+  await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+  await expect(popup.getByRole('button', { name: '重新翻譯' })).toBeVisible();
+  await expect(storage.getByRole('status')).toContainText('/');
+  const usageBefore = await storage.getByRole('status').textContent();
+
+  const range = storage.getByLabel('清除範圍');
+  await expect(range.locator('option')).toHaveText([
+    '1 小時以前',
+    '3 小時以前',
+    '12 小時以前',
+    '1 天以前',
+    '3 天以前',
+    '7 天以前',
+    '全部',
+  ]);
+  await expect(range).toHaveValue('6');
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  const dialog = popup.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleName('確定清除所選範圍（全部）的翻譯？');
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await popup.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))[translationKey])
+    .toBeUndefined();
+  await expect(translationSection.getByRole('button', { name: '匯出 HTML' })).toBeDisabled();
+  await expect(translationSection.getByRole('button', { name: '匯出 Markdown' })).toBeDisabled();
+  await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
+  await expect.poll(async () => storage.getByRole('status').textContent()).not.toBe(usageBefore);
 });
 
 // FR-KEY-05, TR-21: a provider chosen in the popup applies to the next run of the tab,

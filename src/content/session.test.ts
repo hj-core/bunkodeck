@@ -646,6 +646,18 @@ test('TestReadSessionState_StoredThenCleared_Reported_UpdatesStored', async () =
   expect(after).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: false } });
 });
 
+// FR-EXPORT-01, TR-31: a read after a watched storage change waits for its stored decision.
+test('TestReadSessionState_WatchedClearThenRead_Reports_ClearedStored', async () => {
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  await harness.session.load();
+  await flush();
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  harness.fireWatch();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: false } });
+});
+
 // TR-45: clearing the stored translation clears the stale badge.
 test('TestSyncWatch_StoredTranslationCleared_Badge_ReturnedIdle', async () => {
   const harness = createHarness(keyed());

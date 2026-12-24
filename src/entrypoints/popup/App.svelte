@@ -32,6 +32,7 @@
     type PopupState,
   } from '@/ui/popup-state';
   import { failureMessage } from '@/ui/storage-section';
+  import StorageSection from '@/ui/StorageSection.svelte';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let popup: PopupState = $state({ kind: 'unsupported' });
@@ -412,6 +413,15 @@
         {session.catalogName === null ? copy.createCatalog : copy.edit}
       </button>
     </section>
+
+    <StorageSection
+      send={requestWorker}
+      onCleared={() => {
+        if (popup.kind === 'episode' && popup.session.phase === 'idle') {
+          return refreshState();
+        }
+      }}
+    />
 
     <section>
       <h2>{copy.settings}</h2>

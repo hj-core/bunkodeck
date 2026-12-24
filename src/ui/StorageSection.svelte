@@ -8,9 +8,11 @@
   interface Props {
     /** Sends one request to the service worker. */
     send: (request: WorkerRequest) => Promise<WorkerReply>;
+    /** Reports a successful clear after usage is re-read, so the surface can refresh its state. */
+    onCleared?: () => void | Promise<void>;
   }
 
-  let { send }: Props = $props();
+  let { send, onCleared }: Props = $props();
 
   const ranges = storageRanges(Date.now());
 
@@ -43,6 +45,7 @@
       return;
     }
     await readUsage();
+    await onCleared?.();
   }
 
   /** Clears the chosen range, reporting a rejected request (TR-44, TR-47). */

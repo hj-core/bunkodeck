@@ -50,7 +50,7 @@ export interface SessionContext {
   catalogName(): string | null;
   /** Re-reads the cached context in call order, then realigns the watch. */
   refreshContext(): Promise<void>;
-  /** The settled refresh queue, so a snapshot reads the latest context. */
+  /** The settled refresh and watch queues, so a snapshot reads the latest watched state. */
   settled(): Promise<void>;
   /** Re-reads the stored decision, reporting any storage failure like refreshContext (TR-44). */
   syncStale(): Promise<void>;
@@ -83,6 +83,7 @@ export function createSessionContext({
   let watchBound = false;
   let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
+  let watchQueue: Promise<void> = Promise.resolve();
 
   /** The per-tab model, read once from the settings default. */
   function activeModel(): Promise<ModelChoice | null> {
@@ -151,10 +152,12 @@ export function createSessionContext({
       keys.push(keyHintRecordKey(provider));
     }
     unwatch = watch(keys, () => {
-      void (async () => {
-        await refreshContext().catch(() => undefined);
-        await syncStale().catch(() => undefined);
-      })();
+      watchQueue = watchQueue
+        .catch(() => undefined)
+        .then(async () => {
+          await refreshContext().catch(() => undefined);
+          await syncStale().catch(() => undefined);
+        });
     });
   }
 
@@ -239,7 +242,10 @@ export function createSessionContext({
     keyPresent: () => keyPresent,
     catalogName: () => catalogName,
     refreshContext,
-    settled: () => refreshQueue,
+    async settled() {
+      await refreshQueue;
+      await watchQueue;
+    },
     syncStale,
     setModel,
   };
