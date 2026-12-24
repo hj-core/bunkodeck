@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     type Catalog,
-    isCatalogStyleBlank,
     isCatalogValid,
     type MoveDirection,
     newCatalog,
@@ -50,6 +49,7 @@
   let editorTarget = $state<CatalogAnchor | null>(null);
   let issues: string[] = $state([]);
   let discardOnly = $state(false);
+  let hasStoredCatalog = $state(false);
   let replacesStoredCatalog = $state(false);
 
   $effect(() => {
@@ -89,6 +89,7 @@
     message = null;
     discardOnly = false;
     needConfirmDelete = false;
+    hasStoredCatalog = false;
     replacesStoredCatalog = false;
   }
 
@@ -105,9 +106,10 @@
     message = null;
     discardOnly = false;
     needConfirmDelete = false;
+    replacesStoredCatalog = false;
     newTerm = ['', ''];
     const reply = await send({ type: 'readCatalog', site, workId });
-    replacesStoredCatalog = isReplacementReply(reply);
+    hasStoredCatalog = isReplacementReply(reply);
     if (reply.type === 'storageError') {
       if (reply.failure.code !== 'corrupt') {
         message = failureMessage(reply.failure);
@@ -146,6 +148,7 @@
   /** Opens a parsed catalog file in the editor. */
   export function openImported(read: CatalogFileDraft, replaces: boolean): void {
     const { site, workId } = read.catalog;
+    hasStoredCatalog = replaces;
     replacesStoredCatalog = replaces;
     editorTarget = { site, workId };
     draft = read.catalog;
@@ -340,21 +343,23 @@
         aria-describedby={message === null ? undefined : 'catalog-message'}
         class={{ invalid: hasIssue('style') }}
         rows={6}
+        placeholder={copy.inheritDefaultStyle}
         value={draft.style ?? ''}
         oninput={(event) => editStyle((event.currentTarget as HTMLTextAreaElement).value)}
         onblur={() => clearBlankStyle()}></textarea>
     </label>
-    {#if isCatalogStyleBlank(draft.style)}
-      <p class="hint" role="status">{copy.inheritDefaultStyle}</p>
-    {/if}
 
-    <div class="row head">
-      <span>{copy.sourceTerm}</span>
-      <span>{copy.targetTerm}</span>
-    </div>
+    <h3>{copy.termsHeader}</h3>
     <div class="scroll">
+      <div class="head term-grid">
+        <span>{copy.sourceTerm}</span>
+        <span>{copy.targetTerm}</span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
       {#each draft.terms as pair, index}
-        <div class="row">
+        <div class="term-row term-grid">
           <input
             aria-label={`${copy.sourceTerm} ${index + 1}`}
             aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
@@ -395,7 +400,7 @@
         </div>
       {/each}
     </div>
-    <div class="row">
+    <div class="term-grid new-term">
       <input
         aria-label={copy.sourceTerm}
         required
@@ -428,7 +433,7 @@
 
   <footer>
     <div class="row">
-      {#if discardOnly || replacesStoredCatalog}
+      {#if discardOnly || hasStoredCatalog}
         {#if discardOnly}
           <button onclick={() => void runReporting(exportCatalogRaw, (text) => (message = text))}>
             {copy.exportCatalog}
@@ -469,14 +474,41 @@
     gap: var(--bd-space-sm);
   }
 
-  .row input {
-    flex: 1;
+  h3 {
+    font-size: inherit;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .term-grid {
+    align-items: center;
+    display: grid;
+    gap: var(--bd-space-sm);
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1fr) var(--bd-control-height) var(--bd-control-height)
+      var(--bd-control-height);
+  }
+
+  .term-grid input {
     min-width: 0;
+    width: 100%;
+  }
+
+  .term-row button {
+    padding: 0;
+  }
+
+  .new-term button {
+    grid-column: 3 / -1;
   }
 
   .scroll {
+    display: grid;
+    gap: var(--bd-space-xs);
     max-height: 12rem;
     overflow-y: auto;
+    padding-block: var(--bd-space-xs);
+    scrollbar-gutter: stable;
   }
 
   /* The open dialog only: the user agent hides a closed one, and this rule must not override it. */
@@ -513,10 +545,10 @@
   }
 
   .head {
-    padding-inline: var(--bd-space-sm);
-  }
-
-  .head span {
-    flex: 1;
+    background: var(--bd-surface);
+    color: var(--bd-muted);
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 </style>

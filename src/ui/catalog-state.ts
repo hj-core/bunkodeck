@@ -5,7 +5,7 @@ import type { WorkerReply } from '@/messaging/protocol';
 
 // Catalog files
 
-/** The copy key of the editor's save control: C-18 for a new catalog, C-58 for a stored one (FR-CAT-08). */
+/** The copy key of the editor's save control: C-18 unless an import replaces a stored catalog, then C-58 (FR-CAT-08). */
 export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'replace' {
   return replacesStoredCatalog ? 'replace' : 'save';
 }

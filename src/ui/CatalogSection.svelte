@@ -235,6 +235,7 @@
   .scroll {
     max-height: 16rem;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 
   .list {

@@ -14,11 +14,11 @@ import {
 } from './catalog-state';
 
 const actionCases: Array<[string, boolean, string]> = [
-  ['New', false, 'save'],
-  ['Stored', true, 'replace'],
+  ['NewOrEdit', false, 'save'],
+  ['ImportOverwrite', true, 'replace'],
 ];
 
-// FR-CAT-08: the save control replaces a stored catalog and saves a new one.
+// FR-CAT-08: the save control replaces only when an import overwrites a stored catalog.
 test.each(actionCases)(
   'TestSaveControlCopy_%s_Read_SaveOrReplace',
   (_case, replacesStoredCatalog, expected) => {

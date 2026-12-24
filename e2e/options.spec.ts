@@ -139,6 +139,10 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   await expect(page.getByRole('group', { name: '顯示模式' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '名稱' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '動作' })).toBeVisible();
+  const catalogSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '譯文規則' }) });
+  await expect(catalogSection.locator('.scroll')).toHaveCSS('scrollbar-gutter', 'stable');
   const emptyCell = page.getByRole('cell').filter({ hasText: '尚無譯文規則' });
   await expect(emptyCell).toHaveAttribute('colspan', '4');
   await expect(emptyCell.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
@@ -238,9 +242,9 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
   await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
 });
 
-// FR-CAT-06, FR-CAT-08, TR-49: a stored catalog opens with its work identity, C-58 and
-// C-53 only while the style is empty.
-test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndReplaceLabel', async ({
+// FR-CAT-06, FR-CAT-08, TR-49: an edited stored catalog opens with its work identity,
+// C-18 save and C-53 placeholder.
+test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', async ({
   extensionContext,
 }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
@@ -249,28 +253,44 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndReplaceLabel', 
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('kakuyomu / 101')).toBeVisible();
-  const replace = dialog.getByRole('button', { name: '取代' });
+  const save = dialog.getByRole('button', { name: '儲存' });
   const cancel = dialog.getByRole('button', { name: '取消' });
-  await expect(replace).toBeVisible();
+  await expect(save).toBeVisible();
+  await expect(save).not.toHaveClass(/danger/);
+  await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
+  const saveBox = await save.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  if (saveBox === null || cancelBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(saveBox.x).toBeLessThan(cancelBox.x);
+  const style = dialog.getByLabel('翻譯風格');
+  await expect(style).toHaveAttribute('placeholder', '未設定時，將沿用預設翻譯風格。');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+
+  await style.fill('');
+  await expect(style).toHaveAttribute('placeholder', '未設定時，將沿用預設翻譯風格。');
+  await style.fill('風格二');
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+});
+
+// FR-CAT-08, TR-49: an import that overwrites a stored catalog shows C-58 filled danger.
+test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ name: '匯入作品' }))),
+  });
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  const replace = dialog.getByRole('button', { name: '取代' });
   await expect(replace).toHaveClass(/danger/);
   expect(await replace.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     await resolvedBackground(page, '--bd-danger'),
   );
-  const replaceBox = await replace.boundingBox();
-  const cancelBox = await cancel.boundingBox();
-  if (replaceBox === null || cancelBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(replaceBox.x).toBeLessThan(cancelBox.x);
-  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
-
-  await dialog.getByLabel('翻譯風格').fill('');
-  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveAttribute(
-    'role',
-    'status',
-  );
-  await dialog.getByLabel('翻譯風格').fill('風格二');
-  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 });
 
 // FR-STOR-04, TR-46: a structurally readable catalog opens for repair, with its
@@ -287,8 +307,10 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toContainText('已損毀');
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
-  const save = dialog.getByRole('button', { name: '取代' });
+  const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
+  await expect(save).not.toHaveClass(/danger/);
+  await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 
   await dialog.getByLabel('名稱').fill('作品二');
   await expect(save).toBeEnabled();
@@ -304,11 +326,13 @@ test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();
-  const save = dialog.getByRole('button', { name: '取代' });
+  const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
-  await expect(dialog.getByLabel('翻譯風格')).toHaveAttribute('aria-invalid', 'true');
+  const style = dialog.getByLabel('翻譯風格');
+  await expect(style).toHaveAttribute('aria-invalid', 'true');
+  await expect(style).toHaveAttribute('placeholder', '未設定時，將沿用預設翻譯風格。');
   await expect(dialog.getByLabel('備註')).toHaveAttribute('aria-invalid', 'true');
-  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toBeVisible();
+  await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
 
   await dialog.getByLabel('翻譯風格').focus();
   await dialog.getByLabel('翻譯風格').blur();
@@ -337,7 +361,11 @@ test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async (
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
-  const save = dialog.getByRole('button', { name: '取代' });
+  await expect(dialog.getByLabel('翻譯風格')).toHaveAttribute(
+    'placeholder',
+    '未設定時，將沿用預設翻譯風格。',
+  );
+  const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
 
   await dialog.getByLabel('備註').focus();
@@ -511,9 +539,11 @@ test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
   });
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();
-  // One column header serves both the term list and the add row, outside the scroll area.
+  await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
+  // One sticky column header serves both the term list and the add row inside the scroll area.
   expect(await dialog.locator('.head').count()).toBe(1);
-  expect(await dialog.locator('.scroll .head').count()).toBe(0);
+  expect(await dialog.locator('.scroll .head').count()).toBe(1);
+  await expect(dialog.locator('.scroll')).toHaveCSS('scrollbar-gutter', 'stable');
 
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -525,9 +555,34 @@ test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
   await dialog.getByLabel('譯文', { exact: true }).fill('譯');
   await dialog.getByRole('button', { name: '新增詞彙' }).click();
   expect(await dialog.locator('.head').count()).toBe(1);
-  expect(await dialog.locator('.scroll .head').count()).toBe(0);
+  expect(await dialog.locator('.scroll .head').count()).toBe(1);
   const term = dialog.getByLabel('原文 1');
   await term.fill('長'.repeat(200));
+  const sourceHeading = await dialog.locator('.head span').nth(0).boundingBox();
+  const targetHeading = await dialog.locator('.head span').nth(1).boundingBox();
+  const sourceTerm = await dialog.getByLabel('原文 1').boundingBox();
+  const targetTerm = await dialog.getByLabel('譯文 1').boundingBox();
+  if (
+    sourceHeading === null ||
+    targetHeading === null ||
+    sourceTerm === null ||
+    targetTerm === null
+  ) {
+    throw new Error('missing term box');
+  }
+  expect(Math.abs(sourceHeading.x - sourceTerm.x)).toBeLessThan(1);
+  expect(Math.abs(targetHeading.x - targetTerm.x)).toBeLessThan(1);
+  await dialog.getByLabel('原文', { exact: true }).fill('二');
+  await dialog.getByLabel('譯文', { exact: true }).fill('貳');
+  await dialog.getByRole('button', { name: '新增詞彙' }).click();
+  const rows = dialog.locator('.term-row');
+  await expect(rows).toHaveCount(2);
+  const firstRow = await rows.nth(0).boundingBox();
+  const secondRow = await rows.nth(1).boundingBox();
+  if (firstRow === null || secondRow === null) {
+    throw new Error('missing term row');
+  }
+  expect(secondRow.y).toBeGreaterThan(firstRow.y + firstRow.height);
   const dialogBox = await dialog.boundingBox();
   const termBox = await term.boundingBox();
   if (dialogBox === null || termBox === null) {
@@ -924,7 +979,7 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
 
   await dialog.getByRole('button', { name: '下移 1' }).click();
   await expect(dialog.getByLabel('原文 1')).toHaveValue('二');
-  await dialog.getByRole('button', { name: '取代' }).click();
+  await dialog.getByRole('button', { name: '儲存' }).click();
   await expect(dialog).toBeHidden();
   await expect
     .poll(
@@ -949,7 +1004,7 @@ test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
   const dialog = page.locator('dialog');
 
   await dialog.getByLabel('名稱').fill('作品二');
-  await dialog.getByRole('button', { name: '取代' }).click();
+  await dialog.getByRole('button', { name: '儲存' }).click();
   await expect(dialog).toBeHidden();
   await expect
     .poll(

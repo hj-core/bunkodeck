@@ -68,6 +68,7 @@ export const copy = {
   rangeThreeHours: '3 小時以前', // C-66
   rangeTwelveHours: '12 小時以前', // C-67
   rangeThreeDays: '3 天以前', // C-68
+  termsHeader: '詞彙表', // C-69
   actionHeader: '動作', // C-75
 } as const;
 
