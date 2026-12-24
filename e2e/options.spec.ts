@@ -86,7 +86,7 @@ async function resolvedBackground(page: Page, token: string): Promise<string> {
 test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext);
-  const row = page.locator('li.row').filter({ hasText: '作品一' });
+  const row = page.locator('tbody tr').filter({ hasText: '作品一' });
   const trigger = row.getByRole('button', { name: '刪除 作品一' });
   await expect(trigger).not.toHaveClass(/danger/);
   await trigger.click();
@@ -137,13 +137,55 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   const page = await openOptions(extensionContext);
 
   await expect(page.getByRole('group', { name: '顯示模式' })).toBeVisible();
-  await expect(page.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
+  await expect(page.getByRole('columnheader', { name: '名稱' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '動作' })).toBeVisible();
+  const emptyCell = page.getByRole('cell').filter({ hasText: '尚無譯文規則' });
+  await expect(emptyCell).toHaveAttribute('colspan', '4');
+  await expect(emptyCell.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
   // The catalog editor is closed until it is opened.
   await expect(page.locator('dialog')).toBeHidden();
   const storage = storageSection(page);
   await expect(storage.getByRole('status')).toContainText('/');
   await expect(storage.getByRole('combobox', { name: '清除範圍' })).toBeVisible();
   await expect(storage.locator('select option:checked')).toHaveText('全部');
+});
+
+// NFR-UI-01, TR-49: saved key rows align, and the options content is centered.
+test('TestOptionsPage_Layout_AlignedAndCentered', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'key:opencode-go': 'sk-test-0123456789',
+    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openOptions(extensionContext);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+
+  const rows = page.locator('.key-row');
+  await expect(rows).toHaveCount(2);
+  const hintLefts = await rows
+    .locator('code')
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
+  expect(hintLefts[0]).toBe(hintLefts[1]);
+  const editLefts = await rows
+    .getByRole('button', { name: /^編輯/ })
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
+  expect(editLefts[0]).toBe(editLefts[1]);
+
+  const mainBox = await page.locator('main').boundingBox();
+  if (mainBox === null) {
+    throw new Error('missing main');
+  }
+  const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(Math.abs(mainBox.x + mainBox.width / 2 - layoutWidth / 2)).toBeLessThan(2);
+  const heading = await page.getByRole('heading', { name: '預設顯示模式' }).boundingBox();
+  if (heading === null) {
+    throw new Error('missing heading');
+  }
+  expect(heading.x).toBeGreaterThan(mainBox.x);
+  expect(heading.x).toBeLessThan(mainBox.x + mainBox.width / 2);
 });
 
 // FR-CAT-06, TR-50: the default style is saved, and the reset restores the shipped style.
@@ -792,7 +834,7 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
   await expect(page.getByRole('alert')).toContainText('翻譯失敗');
 
   // A delete re-reads the lists; with only zen left, the message clears.
-  const goRow = page.locator('.row').filter({ hasText: '••••••••6789' });
+  const goRow = page.locator('.key-row').filter({ hasText: '••••••••6789' });
   await goRow.getByRole('button', { name: '刪除' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);

@@ -120,38 +120,64 @@
 
 <section>
   <h2>{copy.catalog}</h2>
-  <ul class="list">
-    {#each catalogs as catalog (`${catalog.site}:${catalog.workId}`)}
-      <li class="row">
-        <span class="name">{catalog.name}</span>
-        <button
-          aria-label={`${copy.edit} ${catalog.name}`}
-          onclick={() =>
-            void runReporting(
-              () => editWork(catalog.site, catalog.workId),
-              (text) => (message = text),
-            )}
-        >
-          {copy.edit}
-        </button>
-        <button
-          aria-label={`${copy.exportCatalog} ${catalog.name}`}
-          onclick={() => exportCatalog(catalog)}
-        >
-          {copy.exportCatalog}
-        </button>
-        <button
-          aria-label={`${copy.delete} ${catalog.name}`}
-          onclick={() => (deletionTarget = catalog)}
-        >
-          {copy.delete}
-        </button>
-      </li>
-    {/each}
-  </ul>
-  {#if catalogs.length === 0 && !listFailed}
-    <p class="hint" role="status">{copy.noCatalogs}</p>
-  {/if}
+  <div class="scroll">
+    <table class="list">
+      <thead>
+        <tr>
+          <th scope="col">{copy.catalogName}</th>
+          <th scope="col" colspan="3" class="action">{copy.actionHeader}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#if catalogs.length === 0 && !listFailed}
+          <tr>
+            <td colspan="4" class="empty">
+              <p class="hint" role="status">{copy.noCatalogs}</p>
+            </td>
+          </tr>
+        {:else}
+          {#each catalogs as catalog (`${catalog.site}:${catalog.workId}`)}
+            <tr>
+              <td>
+                <div class="identity">
+                  <span>{catalog.name}</span>
+                  <span class="muted">{catalog.site} / {catalog.workId}</span>
+                </div>
+              </td>
+              <td class="action">
+                <button
+                  aria-label={`${copy.edit} ${catalog.name}`}
+                  onclick={() =>
+                    void runReporting(
+                      () => editWork(catalog.site, catalog.workId),
+                      (text) => (message = text),
+                    )}
+                >
+                  {copy.edit}
+                </button>
+              </td>
+              <td class="action">
+                <button
+                  aria-label={`${copy.delete} ${catalog.name}`}
+                  onclick={() => (deletionTarget = catalog)}
+                >
+                  {copy.delete}
+                </button>
+              </td>
+              <td class="action">
+                <button
+                  aria-label={`${copy.exportCatalog} ${catalog.name}`}
+                  onclick={() => exportCatalog(catalog)}
+                >
+                  {copy.exportCatalog}
+                </button>
+              </td>
+            </tr>
+          {/each}
+        {/if}
+      </tbody>
+    </table>
+  </div>
   {#if message !== null && !editorOpen}
     <p class="error" role="alert">{message}</p>
   {/if}
@@ -206,16 +232,41 @@
     gap: var(--bd-space-sm);
   }
 
-  .name {
-    flex: 1;
+  .scroll {
+    max-height: 16rem;
+    overflow-y: auto;
   }
 
   .list {
-    list-style: none;
-    margin: 0;
-    max-height: 16rem;
-    overflow-y: auto;
-    padding: 0;
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .list th,
+  .list td {
+    padding-block: var(--bd-space-xs);
+    text-align: left;
+  }
+
+  .list th {
+    background: var(--bd-surface);
+    position: sticky;
+    top: 0;
+  }
+
+  .action {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .empty {
+    padding-block: var(--bd-space-md);
+    text-align: center;
+  }
+
+  .identity {
+    display: grid;
+    gap: var(--bd-space-xs);
   }
 
   .import {

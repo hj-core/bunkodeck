@@ -47,8 +47,9 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
 test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogFile });
   const page = await optionsPage(extensionContext);
-  const list = page.locator('ul.list');
-  await expect(list.locator('li')).toHaveCount(1);
+  const list = page.locator('table.list');
+  await expect(list.locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByText('kakuyomu / 101')).toBeVisible();
   await expect(page.getByRole('button', { name: '編輯 作品' })).toBeVisible();
   await expect(page.getByRole('button', { name: '匯出 作品' })).toBeVisible();
 

@@ -122,6 +122,7 @@ const cases: CopyCase[] = [
     actual: copy.rangeThreeDays,
     expected: '3 天以前',
   },
+  { name: 'ActionHeader', actual: copy.actionHeader, expected: '動作' },
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

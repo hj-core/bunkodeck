@@ -270,7 +270,7 @@
       {/if}
       {#each providers as id}
         {#if maskedKeyHint(hints[id]) !== ''}
-          <div class="row">
+          <div class="key-row">
             <span>{id}</span>
             <code>{maskedKeyHint(hints[id])}</code>
             <button aria-label={`${copy.edit} ${id}`} onclick={() => editKey(id)}>
@@ -350,6 +350,7 @@
   main {
     display: grid;
     gap: var(--bd-space-lg);
+    margin-inline: auto;
     max-width: 48rem;
     padding: var(--bd-space-lg);
   }
@@ -363,5 +364,17 @@
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
+  }
+
+  .key-row {
+    align-items: center;
+    display: grid;
+    gap: var(--bd-space-sm);
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  }
+
+  .key-row code {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 </style>
