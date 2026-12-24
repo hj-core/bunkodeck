@@ -820,3 +820,53 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_RunErrorStaysNull', asy
     },
   });
 });
+
+// FR-KEY-01, FR-KEY-04, FR-KEY-05, TR-21, TR-24: settings saved in Options reach an open tab without reload.
+test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsKeyPresentWithoutReload', async () => {
+  const harness = createHarness();
+  await flush();
+  const before = await harness.session.handle({ type: 'readSessionState' });
+  expect(before).toMatchObject({ type: 'sessionState', state: { keyPresent: false } });
+  expect(harness.watches.at(-1)?.keys).toContain('settings');
+  harness.area.values.set('settings', {
+    version: 2,
+    view: 'bilingual',
+    activeModel: model,
+    defaultStyle: '預設風格',
+  });
+  harness.area.values.set('keyHint:opencode-go', { version: 1, present: true, last4: '1234' });
+  harness.fireWatch();
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { activeModel: model, keyPresent: true },
+  });
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
+});
+
+// FR-STOR-01, FR-KEY-01, TR-24, TR-44: repairing a corrupt settings record reaches the popup state.
+test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', async () => {
+  const harness = createHarness({ settings: { version: 99 } });
+  await flush();
+  const before = await harness.session.handle({ type: 'readSessionState' });
+  expect(before).toMatchObject({
+    type: 'sessionState',
+    state: { contextStorageError: { code: 'corrupt', recordKey: 'settings' } },
+  });
+  expect(harness.watches.at(-1)?.keys).toContain('settings');
+  harness.area.values.set('settings', {
+    version: 2,
+    view: 'bilingual',
+    activeModel: model,
+    defaultStyle: '預設風格',
+  });
+  harness.area.values.set('keyHint:opencode-go', { version: 1, present: true, last4: '1234' });
+  harness.fireWatch();
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { activeModel: model, keyPresent: true, contextStorageError: null },
+  });
+});

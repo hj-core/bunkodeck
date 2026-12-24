@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   type KeyHint,
   keyHintRecordKey,
+  SETTINGS_KEY,
   type SettingsStore,
 } from '@/domain/settings';
 import { StorageError, type StorageFailure } from '@/domain/storage';
@@ -52,7 +53,7 @@ export interface SessionContext {
   refreshContext(): Promise<void>;
   /** The settled refresh queue, so a snapshot reads the latest context. */
   settled(): Promise<void>;
-  /** Re-reads the stored decision, so the stale state and the badge stay current. */
+  /** Re-reads the stored decision, reporting any storage failure like refreshContext (TR-44). */
   syncStale(): Promise<void>;
   /** Sets the tab's model without a settings read. */
   setModel(model: ModelChoice): void;
@@ -123,7 +124,8 @@ export function createSessionContext({
 
   /**
    * Keeps the storage subscription on the records the session caches: the
-   * work's catalog and, when a provider is known, its key hint.
+   * settings, the work's catalog, the episode record and, when a provider is
+   * known, its key hint.
    */
   function syncWatch(provider: ProviderId | null): void {
     if (watchBound && watchedProvider === provider) {
@@ -137,6 +139,7 @@ export function createSessionContext({
       return;
     }
     const keys = [
+      SETTINGS_KEY,
       catalogRecordKey(episode.site, episode.workId),
       episodeRecordKey({
         kind: 'translation',
@@ -149,12 +152,10 @@ export function createSessionContext({
       keys.push(keyHintRecordKey(provider));
     }
     unwatch = watch(keys, () => {
-      void refreshContext().catch(() => undefined);
-      void syncStale().catch((error: unknown) => {
-        if (error instanceof StorageError) {
-          reportStorageError(error.failure);
-        }
-      });
+      void (async () => {
+        await refreshContext().catch(() => undefined);
+        await syncStale().catch(() => undefined);
+      })();
     });
   }
 
@@ -203,7 +204,7 @@ export function createSessionContext({
     return next;
   }
 
-  /** Re-reads the stored decision, so the stale state and the badge stay current. */
+  /** Re-reads the stored decision, reporting a storage failure like refreshContext (TR-44). */
   async function syncStale(): Promise<void> {
     const key = episodeRecordKey({
       kind: 'translation',
@@ -211,12 +212,20 @@ export function createSessionContext({
       workId: episode.workId,
       episodeId: episode.episodeId,
     });
-    const record = await episodes.readTranslation(key);
-    const decision = decideStoredTranslation({
-      storedTranslation: record,
-      currentSourceFingerprint: sourceFingerprint(episode),
-    });
-    reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
+    try {
+      const record = await episodes.readTranslation(key);
+      const decision = decideStoredTranslation({
+        storedTranslation: record,
+        currentSourceFingerprint: sourceFingerprint(episode),
+      });
+      reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
+    } catch (error) {
+      if (error instanceof StorageError) {
+        reportStorageError(error.failure);
+      } else {
+        throw error;
+      }
+    }
   }
 
   /** Sets the tab's model and realigns the context without a settings read. */

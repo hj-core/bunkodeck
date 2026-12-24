@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import type { ModelChoice } from '@/domain/provider';
-import { DEFAULT_SETTINGS, type Settings } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
+import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '@/domain/settings';
+import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode } from '@/domain/translation';
+import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
@@ -26,29 +27,53 @@ const settings: Settings = {
   defaultStyle: '自訂風格',
 };
 
+/** Lets started async watch work settle. */
+function flush(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** One context over an area, with the watch keys and failures it reported. */
-function createContext(area: MemoryArea) {
+function createContext(
+  area: MemoryArea,
+  options: {
+    send?: (request: WorkerRequest) => Promise<WorkerReply>;
+    wrapSettings?: (store: SettingsStore) => SettingsStore;
+  } = {},
+) {
   const watched: string[][] = [];
+  const watches: Array<{ keys: string[]; fire: () => void; active: boolean }> = [];
   const failures: string[] = [];
+  let lastFailure: StorageFailure | null = null;
+  const rawSettings = createSettingsStore(area);
   const context = createSessionContext({
     episode,
-    settings: createSettingsStore(area),
+    settings: options.wrapSettings?.(rawSettings) ?? rawSettings,
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
-    send: () => Promise.resolve({ type: 'ack' }),
-    watch: (keys) => {
+    send: options.send ?? (() => Promise.resolve({ type: 'ack' })),
+    watch: (keys, listener) => {
       watched.push(keys);
-      return () => undefined;
+      const entry = { keys, fire: listener, active: true };
+      watches.push(entry);
+      return () => {
+        entry.active = false;
+      };
     },
     isRunning: () => false,
     reportStorageError: (failure) => {
+      lastFailure = failure;
       if (failure !== null) {
         failures.push(failure.code);
       }
     },
     reportStored: () => undefined,
   });
-  return { context, failures, watched };
+  const fireWatch = (): void => {
+    for (const watch of watches.filter((entry) => entry.active)) {
+      watch.fire();
+    }
+  };
+  return { context, failures, watched, watches, fireWatch, lastFailure: () => lastFailure };
 }
 
 // TR-24: the session watches the catalog, the key hint and the episode record, never the full key.
@@ -132,4 +157,83 @@ test('TestSessionContextActiveModel_ModelSetDuringPendingFailure_Read_KeepsSetMo
   context.setModel(model);
   await expect(pending).rejects.toBeInstanceOf(StorageError);
   await expect(context.activeModel()).resolves.toEqual(model);
+});
+
+// FR-KEY-01, FR-KEY-04, TR-21, TR-24: settings saved in Options reach an open tab and rebind the hint watch.
+test('TestSessionContextRefresh_SettingsSavedWithModel_Fired_ReportsKeyPresentAndHint', async () => {
+  const area = memoryArea();
+  const { context, watched, fireWatch } = createContext(area, {
+    send: (request) =>
+      request.type === 'readKeyHint'
+        ? Promise.resolve({
+            type: 'keyHint',
+            hint: { version: 1, present: true, last4: '1234' },
+          })
+        : Promise.resolve({ type: 'ack' }),
+  });
+  await context.refreshContext();
+  expect(context.keyPresent()).toBe(false);
+  expect(watched.at(-1)).toContain('settings');
+  await area.set({ settings });
+  fireWatch();
+  await flush();
+  expect(context.keyPresent()).toBe(true);
+  expect(watched.at(-1)).toContain('settings');
+  expect(watched.at(-1)).toContain('keyHint:opencode-go');
+});
+
+// TR-21: a chosen tab model is kept when the saved default model changes.
+test('TestSessionContextActiveModel_SettingsSavedWithNewDefault_Fired_KeepsChosenModel', async () => {
+  const area = memoryArea({ settings });
+  const { context, fireWatch } = createContext(area);
+  await context.refreshContext();
+  const chosen: ModelChoice = { provider: 'opencode-zen', model: 'z1' };
+  context.setModel(chosen);
+  await context.settled();
+  await area.set({ settings: { ...settings, activeModel: { provider: 'gemini', model: 'g1' } } });
+  fireWatch();
+  await flush();
+  await expect(context.activeModel()).resolves.toEqual(chosen);
+});
+
+// FR-STOR-01, TR-44: a corrupt stored translation read by syncStale is reported.
+test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
+  const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
+  const { context, lastFailure } = createContext(area);
+  await expect(context.syncStale()).resolves.toBeUndefined();
+  expect(lastFailure()).toMatchObject({
+    code: 'corrupt',
+    recordKey: 'translation:kakuyomu:101:202',
+  });
+});
+
+// FR-STOR-01, TR-44: a storage event's failed episode read survives a queued refresh.
+test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsStorageError', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let settingsReads = 0;
+  const area = memoryArea({ settings: { ...settings, activeModel: null } });
+  const { context, fireWatch, lastFailure } = createContext(area, {
+    wrapSettings: (inner) => ({
+      ...inner,
+      async read() {
+        settingsReads += 1;
+        if (settingsReads === 2) {
+          await gate;
+        }
+        return inner.read();
+      },
+    }),
+  });
+  await context.refreshContext();
+  const pending = context.refreshContext();
+  area.values.set('translation:kakuyomu:101:202', { version: 2 });
+  fireWatch();
+  release();
+  await pending;
+  await flush();
+  expect(lastFailure()?.code).toBe('corrupt');
+  expect(lastFailure()?.recordKey).toBe('translation:kakuyomu:101:202');
 });
