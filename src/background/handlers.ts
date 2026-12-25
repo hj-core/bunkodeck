@@ -140,9 +140,13 @@ function clearKeyModels(providers: ProviderGateway, keyId: KeyId): void {
 async function handleListModels(
   provider: ProviderId,
   providers: ProviderGateway,
+  refresh: boolean,
 ): Promise<WorkerReply> {
   try {
-    return { type: 'models', models: await providers.listModels(provider) };
+    return {
+      type: 'models',
+      models: await providers.listModels(provider, refresh ? { refresh: true } : undefined),
+    };
   } catch (error) {
     if (error instanceof StorageError) {
       throw error;
@@ -257,7 +261,7 @@ async function route(
     case 'listProviders':
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':
-      return handleListModels(request.provider, deps.providers);
+      return handleListModels(request.provider, deps.providers, request.refresh === true);
     case 'openOptions':
       await deps.openOptions();
       return { type: 'ack' };

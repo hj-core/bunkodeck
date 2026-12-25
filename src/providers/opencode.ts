@@ -169,8 +169,8 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 function entryForProfile(profile: ProviderProfile): ProviderEntry {
   return {
     profile,
-    createHandle({ fetch }): ProviderHandle {
-      const models = createCachedPromise<ListedModel[]>();
+    createHandle({ fetch, now, modelListTtlMs }): ProviderHandle {
+      const models = createCachedPromise<ListedModel[]>({ ttlMs: modelListTtlMs, now });
 
       /** The cached list of one key. */
       function list(apiKey: string): Promise<ListedModel[]> {

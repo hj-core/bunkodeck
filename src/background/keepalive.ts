@@ -99,7 +99,7 @@ export function keepAliveProviderCalls(
 ): ProviderGateway {
   return {
     list: () => gateway.list(),
-    listModels: (provider) => gateway.listModels(provider),
+    listModels: (provider, options) => gateway.listModels(provider, options),
     clearModels: (provider) => gateway.clearModels(provider),
     translate: (input) => keepAlive.run(() => gateway.translate(input)),
     cancel: (requestId) => gateway.cancel(requestId),

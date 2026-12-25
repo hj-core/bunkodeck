@@ -107,3 +107,62 @@ test('TestCreateCachedPromise_ClearPendingRejected_NewerPromise_Kept', async () 
   await expect(newer).resolves.toBe(2);
   await expect(cached.read(() => Promise.resolve(3))).resolves.toBe(2);
 });
+
+// TR-21: a successful cached value is reused until the TTL expires, then refetched.
+test('TestCreateCachedPromise_Success_Expired_Refetches', async () => {
+  let clock = 0;
+  const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });
+  let calls = 0;
+  const load = (): Promise<number> => Promise.resolve(++calls);
+  await expect(cached.read(load)).resolves.toBe(1);
+  clock = 299_999;
+  await expect(cached.read(load)).resolves.toBe(1);
+  expect(calls).toBe(1);
+  clock = 300_000;
+  await expect(cached.read(load)).resolves.toBe(2);
+  expect(calls).toBe(2);
+});
+
+// TR-21: the TTL runs from successful completion, not from the read.
+test('TestCreateCachedPromise_SlowSuccess_Expired_FromCompletion', async () => {
+  let clock = 0;
+  const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });
+  let resolve: (value: number) => void = () => {};
+  let calls = 0;
+  const load = (): Promise<number> => {
+    calls += 1;
+    return new Promise((done) => {
+      resolve = done;
+    });
+  };
+  const pending = cached.read(load);
+  clock = 200_000;
+  resolve(1);
+  await expect(pending).resolves.toBe(1);
+  clock = 499_999;
+  await expect(cached.read(() => Promise.resolve(2))).resolves.toBe(1);
+  expect(calls).toBe(1);
+  clock = 500_000;
+  await expect(cached.read(() => Promise.resolve(2))).resolves.toBe(2);
+});
+
+// TR-21: a failed expiry refetch is not cached, so the next read loads again.
+test('TestCreateCachedPromise_ExpiredFailure_NextRead_LoadsAgain', async () => {
+  let clock = 0;
+  const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });
+  let calls = 0;
+  const count = (): number => {
+    calls += 1;
+    return calls;
+  };
+  await expect(cached.read(() => Promise.resolve(count()))).resolves.toBe(1);
+  clock = 300_000;
+  await expect(
+    cached.read(() => {
+      calls += 1;
+      return Promise.reject(new Error('network'));
+    }),
+  ).rejects.toBeInstanceOf(Error);
+  await expect(cached.read(() => Promise.resolve(count()))).resolves.toBe(3);
+  expect(calls).toBe(3);
+});

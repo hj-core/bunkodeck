@@ -10,6 +10,7 @@ import {
   OPENCODE_ZEN_PROFILE,
 } from './opencode';
 import type { Fetch, ProviderHandle, ProviderProfile } from './types';
+import { MODEL_LIST_CACHE_TTL_MS } from './types';
 
 vi.mock('@opencode/ai-sdk-provider', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@opencode/ai-sdk-provider')>();
@@ -548,7 +549,7 @@ test.each(apiCases)('TestOpenCodeEntry_%sAPI_Translated_UsesFamily', async (_cas
       url.endsWith('/v1/models') ? jsonResponse({ data: [{ id: 'model-1', api }] }) : reply(),
     );
   };
-  await OPENCODE_GO_ENTRY.createHandle({ fetch })
+  await OPENCODE_GO_ENTRY.createHandle({ fetch, modelListTtlMs: MODEL_LIST_CACHE_TTL_MS })
     .createProvider({ apiKey, requestId: 'r1' })
     .translate(request);
   expect(urls[1]).toBe(`https://opencode.ai/inference/go/${path}`);
@@ -556,7 +557,7 @@ test.each(apiCases)('TestOpenCodeEntry_%sAPI_Translated_UsesFamily', async (_cas
 
 /** Creates a Go handle over the given fetch. */
 function goHandle(fetch: Fetch): ProviderHandle {
-  return OPENCODE_GO_ENTRY.createHandle({ fetch });
+  return OPENCODE_GO_ENTRY.createHandle({ fetch, modelListTtlMs: MODEL_LIST_CACHE_TTL_MS });
 }
 
 // TR-21: an already-aborted family lookup keeps the cached list.

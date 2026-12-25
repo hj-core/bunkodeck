@@ -126,6 +126,9 @@ const cases: CopyCase[] = [
   { name: 'Translation', actual: copy.translation, expected: '翻譯' },
   { name: 'ActionHeader', actual: copy.actionHeader, expected: '動作' },
   { name: 'NotSet', actual: copy.notSet, expected: '未設定' },
+  { name: 'CannotAccess', actual: copy.cannotAccess, expected: '無法存取{resource}，請稍後再試。' },
+  { name: 'ModelList', actual: copy.modelList, expected: '模型清單' },
+  { name: 'RefreshModels', actual: copy.refreshModels, expected: '重新整理模型清單' },
 ];
 
 // FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).

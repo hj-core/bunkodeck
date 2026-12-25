@@ -522,6 +522,23 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
+// TR-06, TR-21: a list refresh request forwards the refresh option.
+test('TestHandleMessage_ListModelsRefresh_Routed_RefreshOption', async () => {
+  const messageDeps = createMessageDeps();
+  const calls: Array<{ provider: string; refresh: boolean | undefined }> = [];
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    listModels(provider, options) {
+      calls.push({ provider, refresh: options?.refresh });
+      return Promise.resolve(['m1']);
+    },
+  };
+  await expect(
+    handleMessage({ type: 'listModels', provider: 'opencode-go', refresh: true }, messageDeps),
+  ).resolves.toEqual({ type: 'models', models: ['m1'] });
+  expect(calls).toEqual([{ provider: 'opencode-go', refresh: true }]);
+});
+
 const listModelErrors: Array<[string, unknown, string]> = [
   ['InvalidKey', new ProviderError('invalid-key', 'x'), 'invalid-key'],
   ['RateLimit', new ProviderError('rate-limit', 'x'), 'rate-limit'],

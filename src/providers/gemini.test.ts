@@ -3,6 +3,7 @@ import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
 import { createGeminiProvider, GEMINI_ENTRY, GEMINI_PROFILE } from './gemini';
 import type { Fetch } from './types';
+import { MODEL_LIST_CACHE_TTL_MS } from './types';
 
 const prompt = 'この段落を翻訳してください。';
 const request: ProviderRequest = {
@@ -315,11 +316,37 @@ test('TestGeminiHandleListModels_Cached_Cleared_Refetched', async () => {
       }),
     );
   };
-  const handle = GEMINI_ENTRY.createHandle({ fetch });
+  const handle = GEMINI_ENTRY.createHandle({ fetch, modelListTtlMs: MODEL_LIST_CACHE_TTL_MS });
   await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
   await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
   expect(calls).toBe(1);
   handle.clearModels();
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  expect(calls).toBe(2);
+});
+
+// TR-21: a provider handle uses the TTL it is created with.
+test('TestGeminiHandleListModels_TtlExpired_Refetched', async () => {
+  let clock = 0;
+  let calls = 0;
+  const fetch: Fetch = () => {
+    calls += 1;
+    return Promise.resolve(
+      jsonResponse({
+        models: [{ name: 'models/gemini-a', supportedGenerationMethods: ['generateContent'] }],
+      }),
+    );
+  };
+  const handle = GEMINI_ENTRY.createHandle({
+    fetch,
+    now: () => clock,
+    modelListTtlMs: 1000,
+  });
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  clock = 999;
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
+  expect(calls).toBe(1);
+  clock = 1000;
   await expect(handle.listModels(apiKey)).resolves.toEqual(['gemini-a']);
   expect(calls).toBe(2);
 });

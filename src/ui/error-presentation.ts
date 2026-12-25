@@ -21,7 +21,6 @@ export type FailurePlacement =
   | 'popup-translation-action'
   | 'popup-translation-export'
   | 'options-key'
-  | 'options-model'
   | 'options-page'
   | 'options-catalog'
   | 'storage';
@@ -32,28 +31,94 @@ export interface FailurePresentation {
   readonly message: string;
 }
 
-/** The provider mapping: C-13 for an invalid key, C-14 for a rate limit, else C-12 (TR-55). */
-function providerMessage(code: ProviderErrorCode): string {
+/** One surface in the popup translation section, where C-12 stays (TR-55). */
+type TranslationSurface = 'popup-translation' | 'popup-action' | 'popup-export';
+
+/** One surface outside the popup translation section, which can use the C-77 fallback (TR-55). */
+type NonTranslationSurface = Exclude<FailureSurface, TranslationSurface>;
+
+/** Whether a surface belongs to the popup translation section, where C-12 stays (TR-55). */
+function isTranslationSection(surface: FailureSurface): surface is TranslationSurface {
+  return (
+    surface === 'popup-translation' || surface === 'popup-action' || surface === 'popup-export'
+  );
+}
+
+/** The C-77 resource label for a surface outside translation (TR-55). */
+function resourceOfSurface(surface: NonTranslationSurface): string {
+  switch (surface) {
+    case 'popup-model':
+    case 'options-model':
+      return copy.modelList;
+    case 'options-key':
+      return copy.apiKey;
+    case 'options-catalog':
+      return copy.catalog;
+    case 'storage':
+      return copy.storage;
+    case 'options-page':
+      return copy.settings;
+  }
+}
+
+/** The C-77 resource label for a failure on a non-translation surface (TR-55). */
+function resourceOf(failure: Failure, surface: NonTranslationSurface): string {
+  if (failure.concept === 'model-list') {
+    return copy.modelList;
+  }
+  if (failure.concept === 'key') {
+    return copy.apiKey;
+  }
+  if (failure.concept === 'catalog') {
+    return copy.catalog;
+  }
+  return resourceOfSurface(surface);
+}
+
+/** The C-77 message filled with the surface's resource (TR-55). */
+function cannotAccess(resource: string): string {
+  return fill(copy.cannotAccess, { resource });
+}
+
+/** The provider mapping: C-13/C-14, C-12 in translation, else C-77 (TR-55). */
+function providerMessage(
+  failure: Failure,
+  code: ProviderErrorCode,
+  surface: FailureSurface,
+): string {
   if (code === 'invalid-key') {
     return copy.invalidKey;
   }
   if (code === 'rate-limit') {
     return copy.requestLimit;
   }
-  return copy.translationFailed;
+  if (failure.concept === 'translation') {
+    return copy.translationFailed;
+  }
+  if (isTranslationSection(surface)) {
+    return copy.translationFailed;
+  }
+  return cannotAccess(resourceOf(failure, surface));
 }
 
-/** The storage mapping: C-43 filled with its detail, C-44 filled with its record, else C-12 (TR-44, TR-55). */
-function storageMessage(failure: StorageFailure): string {
-  if (failure.code === 'corrupt') {
-    return failure.detail === null
-      ? copy.translationFailed
-      : fill(copy.storageUnreadable, { record: failure.recordKey, detail: failure.detail });
+/** The storage mapping: C-43/C-44, C-12 in translation, else C-77 (TR-44, TR-55). */
+function storageMessage(failure: Failure, cause: StorageFailure, surface: FailureSurface): string {
+  if (cause.code === 'corrupt' && cause.detail !== null) {
+    return fill(copy.storageUnreadable, {
+      record: cause.recordKey,
+      detail: cause.detail,
+    });
   }
-  if (failure.code === 'quota') {
-    return fill(copy.storageFull, { record: failure.recordKey });
+  if (cause.code === 'quota') {
+    return fill(copy.storageFull, { record: cause.recordKey });
   }
-  return copy.translationFailed;
+  if (failure.concept === 'translation') {
+    return copy.translationFailed;
+  }
+  if (isTranslationSection(surface)) {
+    return copy.translationFailed;
+  }
+  return cannotAccess(resourceOf(failure, surface));
 }
 
 /** The surface's placement, with the popup translation section split by cause source (TR-55). */
@@ -68,9 +133,8 @@ function placementOf(surface: FailureSurface, source: 'provider' | 'storage'): F
     case 'popup-export':
       return 'popup-translation-export';
     case 'options-key':
-      return 'options-key';
     case 'options-model':
-      return 'options-model';
+      return 'options-key';
     case 'options-page':
       return 'options-page';
     case 'options-catalog':
@@ -82,20 +146,26 @@ function placementOf(surface: FailureSurface, source: 'provider' | 'storage'): F
 
 /** Resolves one failure and a surface into exact copy and placement (TR-55). */
 export function presentFailure(failure: Failure, surface: FailureSurface): FailurePresentation {
+  if (failure.cause.source === 'provider') {
+    return {
+      placement: placementOf(surface, 'provider'),
+      message: providerMessage(failure, failure.cause.code, surface),
+    };
+  }
   return {
-    placement: placementOf(surface, failure.cause.source),
-    message:
-      failure.cause.source === 'provider'
-        ? providerMessage(failure.cause.code)
-        : storageMessage(failure.cause),
+    placement: placementOf(surface, 'storage'),
+    message: storageMessage(failure, failure.cause, surface),
   };
 }
 
-/** The presentation of an unexpected non-domain exception: the existing C-12 fallback (TR-55). */
+/** The presentation of an unexpected non-domain exception: C-77 outside translation, C-12 inside (TR-55). */
 export function presentUnexpectedFailure(surface: FailureSurface): FailurePresentation {
+  if (isTranslationSection(surface)) {
+    return { placement: placementOf(surface, 'provider'), message: copy.translationFailed };
+  }
   return {
     placement: placementOf(surface, 'provider'),
-    message: copy.translationFailed,
+    message: cannotAccess(resourceOfSurface(surface)),
   };
 }
 

@@ -188,6 +188,30 @@ test('TestKeepAliveProviderCalls_ModelList_Read_LeavesNoInterval', async () => {
   expect(fake.intervals).toHaveLength(0);
 });
 
+// TR-08, TR-21: a wrapped model-list call forwards its refresh option without keep-alive.
+test('TestKeepAliveProviderCalls_ModelListRefresh_Forwarded_Options', async () => {
+  const fake = fakeTimers();
+  const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });
+  const calls: Array<{ provider: string; refresh: boolean | undefined }> = [];
+  const gateway = keepAliveProviderCalls(
+    {
+      list: () => [],
+      listModels: (provider, options) => {
+        calls.push({ provider, refresh: options?.refresh });
+        return Promise.resolve(['m1']);
+      },
+      clearModels: () => undefined,
+      translate: () => Promise.resolve({ translations: [] }),
+      cancel: () => undefined,
+    },
+    keepAlive,
+  );
+
+  await expect(gateway.listModels('opencode-go', { refresh: true })).resolves.toEqual(['m1']);
+  expect(calls).toEqual([{ provider: 'opencode-go', refresh: true }]);
+  expect(fake.intervals).toHaveLength(0);
+});
+
 // TR-08: a wrapped translate call starts the interval and returns the gateway reply.
 test('TestKeepAliveProviderCalls_Translate_Started_StartsIntervalAndClears', async () => {
   const fake = fakeTimers();

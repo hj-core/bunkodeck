@@ -84,7 +84,7 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
         },
       },
     },
-    '翻譯失敗，請稍後再試。',
+    '無法存取API 金鑰，請稍後再試。',
   ],
 ];
 
@@ -185,7 +185,7 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
         },
       },
     },
-    { kind: 'failed', message: '翻譯失敗，請稍後再試。' },
+    { kind: 'failed', message: '無法存取設定，請稍後再試。' },
   ],
 ];
 

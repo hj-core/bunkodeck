@@ -3,6 +3,9 @@ import type { Provider, ProviderId } from '@/domain/provider';
 /** The fetch function a provider uses; a test injects a fake. */
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+/** The lifetime of a successful cached model list in milliseconds (TR-21). */
+export const MODEL_LIST_CACHE_TTL_MS = 300_000;
+
 /** One provider: its ID and its base URL. */
 export interface ProviderProfile {
   readonly id: ProviderId;
@@ -25,5 +28,9 @@ export interface ProviderHandle {
 /** One provider entry: its profile and the factory of its handle. */
 export interface ProviderEntry {
   readonly profile: ProviderProfile;
-  createHandle(options: { readonly fetch: Fetch }): ProviderHandle;
+  createHandle(options: {
+    readonly fetch: Fetch;
+    readonly now?: () => number;
+    readonly modelListTtlMs: number;
+  }): ProviderHandle;
 }

@@ -10,7 +10,13 @@ import {
 import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import { withRetry } from './retry';
-import type { Fetch, ProviderEntry, ProviderHandle, ProviderProfile } from './types';
+import {
+  type Fetch,
+  MODEL_LIST_CACHE_TTL_MS,
+  type ProviderEntry,
+  type ProviderHandle,
+  type ProviderProfile,
+} from './types';
 
 /** The implemented provider entries, in FR-KEY-01 order. */
 export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [
@@ -26,12 +32,18 @@ export interface TranslateProviderInput {
   messages: ProviderMessage[];
 }
 
+/** The options of one model-list request (TR-21). */
+export interface ListModelsOptions {
+  /** Clear this provider's cached list before fetching. */
+  readonly refresh?: boolean;
+}
+
 /** The provider access a caller needs: which exist, their models, and a batch. */
 export interface ProviderGateway {
   /** The provider profiles, in FR-KEY-01 order. */
   list(): readonly ProviderProfile[];
   /** The models of one provider, or [] without a key or adapter (TR-21). */
-  listModels(provider: ProviderId): Promise<string[]>;
+  listModels(provider: ProviderId, options?: ListModelsOptions): Promise<string[]>;
   /** Drops one provider's cached model list, so the next call fetches again. */
   clearModels(provider: ProviderId): void;
   /** Translates one conversation, retried and abortable by request ID (TR-07, TR-18). A cancelled request rejects with the abort reason. */
@@ -60,11 +72,13 @@ async function withController<T>(
   }
 }
 
-/** What the provider gateway needs: a key reader by key ID, a fetch function and a sleep. */
+/** What the provider gateway needs: a key reader by key ID, a fetch function, a sleep and a clock. */
 export interface ProviderGatewayOptions {
   readApiKey: (keyId: KeyId) => Promise<string | null>;
   fetch: Fetch;
   sleep: (ms: number) => Promise<void>;
+  /** The clock for model-list cache expiry; Date.now by default. */
+  now?: () => number;
 }
 
 /**
@@ -75,6 +89,7 @@ export function createProviderGateway({
   readApiKey,
   fetch,
   sleep,
+  now,
 }: ProviderGatewayOptions): ProviderGateway {
   const controllers = new Map<string, AbortController>();
   const handles = new Map<ProviderId, ProviderHandle>();
@@ -89,17 +104,24 @@ export function createProviderGateway({
     if (cached !== undefined) {
       return cached;
     }
-    const handle = entry.createHandle({ fetch });
+    const handle = entry.createHandle({
+      fetch,
+      now,
+      modelListTtlMs: MODEL_LIST_CACHE_TTL_MS,
+    });
     handles.set(provider, handle);
     return handle;
   }
 
   return {
     list: () => PROVIDER_ENTRIES.map((entry) => entry.profile),
-    async listModels(provider) {
+    async listModels(provider, options) {
       const handle = handleForProvider(provider);
       if (handle === undefined) {
         return [];
+      }
+      if (options?.refresh === true) {
+        handle.clearModels();
       }
       const apiKey = await readApiKey(keyIdOf(provider));
       return apiKey === null ? [] : handle.listModels(apiKey);

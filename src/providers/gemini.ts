@@ -124,8 +124,8 @@ export function createGeminiProvider(options: GeminiProviderOptions): Provider {
 /** The Gemini entry: its profile and its handle with a cached model list. */
 export const GEMINI_ENTRY: ProviderEntry = {
   profile: GEMINI_PROFILE,
-  createHandle: ({ fetch }) => {
-    const models = createCachedPromise<string[]>();
+  createHandle: ({ fetch, now, modelListTtlMs }) => {
+    const models = createCachedPromise<string[]>({ ttlMs: modelListTtlMs, now });
     return {
       listModels: (apiKey) =>
         models.read(() => fetchModelIds({ profile: GEMINI_PROFILE, apiKey, fetch })),

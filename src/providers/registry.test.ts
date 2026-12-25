@@ -331,3 +331,34 @@ test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
   });
   expect(reads).toEqual(['opencode', 'opencode']);
 });
+
+// TR-21: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
+test('TestProviderGatewayListModels_TtlExpiredAndRefresh_Refetched', async () => {
+  let clock = 0;
+  let calls = 0;
+  const fetch = (): Promise<Response> => {
+    calls += 1;
+    return Promise.resolve(response());
+  };
+  const providers = createProviderGateway({
+    readApiKey: () => Promise.resolve(apiKey),
+    fetch,
+    sleep: () => Promise.resolve(),
+    now: () => clock,
+  });
+  await providers.listModels('opencode-go');
+  await providers.listModels('opencode-zen');
+  expect(calls).toBe(2);
+  clock = 299_999;
+  await providers.listModels('opencode-go');
+  expect(calls).toBe(2);
+  clock = 300_000;
+  await providers.listModels('opencode-go');
+  expect(calls).toBe(3);
+  await providers.listModels('opencode-zen');
+  expect(calls).toBe(4);
+  await providers.listModels('opencode-go', { refresh: true });
+  expect(calls).toBe(5);
+  await providers.listModels('opencode-go');
+  expect(calls).toBe(5);
+});

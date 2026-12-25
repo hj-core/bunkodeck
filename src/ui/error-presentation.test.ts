@@ -54,7 +54,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: storageCause('corrupt', 'key:opencode'),
     },
     'options-key',
-    '翻譯失敗，請稍後再試。',
+    '無法存取API 金鑰，請稍後再試。',
     'options-key',
   ],
   [
@@ -76,7 +76,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: unavailable,
     },
     'options-key',
-    '翻譯失敗，請稍後再試。',
+    '無法存取API 金鑰，請稍後再試。',
     'options-key',
   ],
 
@@ -111,7 +111,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: { source: 'provider', code: 'timeout' },
     },
     'popup-model',
-    '翻譯失敗，請稍後再試。',
+    '無法存取模型清單，請稍後再試。',
     'popup-model',
   ],
   [
@@ -122,8 +122,8 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: { source: 'provider', code: 'bad-request' },
     },
     'options-model',
-    '翻譯失敗，請稍後再試。',
-    'options-model',
+    '無法存取模型清單，請稍後再試。',
+    'options-key',
   ],
   [
     'ModelListProviderProviderOptions',
@@ -133,8 +133,8 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: { source: 'provider', code: 'provider' },
     },
     'options-model',
-    '翻譯失敗，請稍後再試。',
-    'options-model',
+    '無法存取模型清單，請稍後再試。',
+    'options-key',
   ],
   [
     'ModelListStorageCorruptPopup',
@@ -156,7 +156,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     },
     'options-model',
     '儲存空間已滿，無法儲存settings。',
-    'options-model',
+    'options-key',
   ],
   [
     'ModelListStorageUnavailablePopup',
@@ -166,8 +166,30 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: unavailable,
     },
     'popup-model',
-    '翻譯失敗，請稍後再試。',
+    '無法存取模型清單，請稍後再試。',
     'popup-model',
+  ],
+  [
+    'ModelListStorageUnavailableOptions',
+    {
+      concept: 'model-list',
+      subject: { provider: 'gemini' },
+      cause: unavailable,
+    },
+    'options-model',
+    '無法存取模型清單，請稍後再試。',
+    'options-key',
+  ],
+  [
+    'ModelListStorageCorruptNoDetailKeyRow',
+    {
+      concept: 'model-list',
+      subject: { provider: 'opencode-zen' },
+      cause: corruptNoDetail,
+    },
+    'options-model',
+    '無法存取模型清單，請稍後再試。',
+    'options-key',
   ],
 
   // translation: provider cause on the hint line, storage cause on the storage line
@@ -283,7 +305,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: unavailable,
     },
     'options-catalog',
-    '翻譯失敗，請稍後再試。',
+    '無法存取譯文規則，請稍後再試。',
     'options-catalog',
   ],
   [
@@ -304,6 +326,16 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     },
     'options-page',
     '儲存空間已滿，無法儲存settings。',
+    'options-page',
+  ],
+  [
+    'SettingsStorageUnavailableOptionsPage',
+    {
+      concept: 'settings',
+      cause: unavailable,
+    },
+    'options-page',
+    '無法存取設定，請稍後再試。',
     'options-page',
   ],
   [
@@ -375,7 +407,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
       cause: unavailable,
     },
     'storage',
-    '翻譯失敗，請稍後再試。',
+    '無法存取儲存空間，請稍後再試。',
     'storage',
   ],
 
@@ -455,32 +487,32 @@ test.each(cases)(
   },
 );
 
-const unexpectedCases: Array<[string, FailureSurface, FailurePlacement]> = [
-  ['PopupModel', 'popup-model', 'popup-model'],
-  ['PopupTranslation', 'popup-translation', 'popup-translation-hint'],
-  ['PopupAction', 'popup-action', 'popup-translation-action'],
-  ['PopupExport', 'popup-export', 'popup-translation-export'],
-  ['OptionsKey', 'options-key', 'options-key'],
-  ['OptionsModel', 'options-model', 'options-model'],
-  ['OptionsPage', 'options-page', 'options-page'],
-  ['OptionsCatalog', 'options-catalog', 'options-catalog'],
-  ['Storage', 'storage', 'storage'],
+const unexpectedCases: Array<[string, FailureSurface, string, FailurePlacement]> = [
+  ['PopupModel', 'popup-model', '無法存取模型清單，請稍後再試。', 'popup-model'],
+  ['PopupTranslation', 'popup-translation', '翻譯失敗，請稍後再試。', 'popup-translation-hint'],
+  ['PopupAction', 'popup-action', '翻譯失敗，請稍後再試。', 'popup-translation-action'],
+  ['PopupExport', 'popup-export', '翻譯失敗，請稍後再試。', 'popup-translation-export'],
+  ['OptionsKey', 'options-key', '無法存取API 金鑰，請稍後再試。', 'options-key'],
+  ['OptionsModel', 'options-model', '無法存取模型清單，請稍後再試。', 'options-key'],
+  ['OptionsPage', 'options-page', '無法存取設定，請稍後再試。', 'options-page'],
+  ['OptionsCatalog', 'options-catalog', '無法存取譯文規則，請稍後再試。', 'options-catalog'],
+  ['Storage', 'storage', '無法存取儲存空間，請稍後再試。', 'storage'],
 ];
 
-// TR-55: an unexpected non-domain exception keeps the C-12 fallback on every surface.
+// TR-55: an unexpected non-domain exception uses C-77 with its surface resource, or C-12 in translation.
 test.each(unexpectedCases)(
   'TestPresentUnexpectedFailure_%s_Read_FallbackPlacement',
-  (_case, surface, expectedPlacement) => {
+  (_case, surface, expectedMessage, expectedPlacement) => {
     expect(presentUnexpectedFailure(surface)).toEqual({
       placement: expectedPlacement,
-      message: '翻譯失敗，請稍後再試。',
+      message: expectedMessage,
     });
   },
 );
 
 const actionCases: Array<[string, () => Promise<void>, string[]]> = [
   ['Resolves', () => Promise.resolve(), []],
-  ['Rejects', () => Promise.reject(new Error('boom')), ['翻譯失敗，請稍後再試。']],
+  ['Rejects', () => Promise.reject(new Error('boom')), ['無法存取設定，請稍後再試。']],
 ];
 
 // TR-55: an action reports its unexpected failure and settles; a success reports nothing.

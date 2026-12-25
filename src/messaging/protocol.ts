@@ -171,6 +171,7 @@ const ListProvidersReplySchema = z.object({
 const ListModelsRequestSchema = z.object({
   type: z.literal('listModels'),
   provider: ProviderSchema,
+  refresh: z.boolean().optional(),
 });
 
 const ListModelsReplySchema = z.object({

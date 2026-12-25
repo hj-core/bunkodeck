@@ -242,7 +242,7 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
   });
 
   const page = await openOptions(extensionContext);
-  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(page.getByRole('alert')).toHaveText('無法存取譯文規則，請稍後再試。');
 });
 
 // FR-CAT-06, FR-CAT-08, TR-49: an edited stored catalog opens with its work identity,
@@ -646,7 +646,7 @@ test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
 
   await storage.getByRole('button', { name: '清除翻譯' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
-  await expect(storage.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(storage.getByRole('alert')).toHaveText('無法存取儲存空間，請稍後再試。');
   expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
 });
 
@@ -686,11 +686,11 @@ test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ exte
   const page = await openOptions(extensionContext);
 
   await page.getByRole('button', { name: '僅譯文' }).click();
-  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(page.getByRole('alert')).toHaveText('無法存取設定，請稍後再試。');
 });
 
-// FR-UI-02, TR-21, TR-49: a failed model list shows the model alert.
-test('TestOptionsPage_ModelListFailed_Opened_ShowsModelAlert', async ({ extensionContext }) => {
+// FR-UI-02, TR-21, TR-49: a failed model list shows the provider key-row alert.
+test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'key:opencode': 'sk-test-0123456789',
     'keyHint:opencode': { version: 1, present: true, last4: '6789' },
@@ -708,7 +708,12 @@ test('TestOptionsPage_ModelListFailed_Opened_ShowsModelAlert', async ({ extensio
   });
 
   const page = await openOptions(extensionContext);
-  await expect(page.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  const modelSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '預設模型' }) });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
 });
 
 // FR-ERR-01, TR-21: an invalid key list failure shows C-13 and keeps the selection.
@@ -749,14 +754,16 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
 
-  await expect(page.getByRole('alert')).toContainText('key:opencode');
-
-  // A successful save clears the earlier message.
-  await page.getByRole('button', { name: '編輯 opencode' }).click();
-  await page.getByLabel('API 金鑰 opencode').fill('sk-test-0123456789');
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  const opencodeRow = keySection.locator('.key-row').filter({ hasText: 'opencode' });
+  await expect(opencodeRow.getByRole('alert')).toContainText('key:opencode');
+  await expect(opencodeRow).not.toContainText('未設定');
+
+  // A successful save clears the earlier message.
+  await opencodeRow.getByRole('button', { name: '編輯 opencode' }).click();
+  await page.getByLabel('API 金鑰 opencode').fill('sk-test-0123456789');
   await keySection.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -884,7 +891,8 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
-  await expect(keySection.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  const opencodeRow = keySection.locator('.key-row').filter({ hasText: 'opencode' });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取API 金鑰，請稍後再試。');
   await expect(page.locator('main > p.error')).toHaveCount(0);
 });
 
@@ -927,6 +935,133 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
   expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
+// FR-KEY-01, FR-KEY-05, TR-21, TR-49: C-79 refreshes all keyed providers independently,
+// shows one provider's failure on its key row, keeps other model groups, and keeps the
+// stored default on a list failure.
+test('TestOptionsPage_RefreshModels_Clicked_RefetchesIndependentlyAndKeepsDefaultOnFailure', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-zen', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: ['mock-model'],
+    modelsFailFor: ['/inference/go/v1/models'],
+  });
+  const page = await openOptions(extensionContext);
+  const model = page.getByLabel('預設模型');
+  const modelSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '預設模型' }) });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(model).toHaveValue('opencode-zen/mock-model');
+  const refresh = modelSection.getByRole('button', { name: '重新整理模型清單' });
+  await expect(refresh).toBeVisible();
+  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  const geminiRow = page.locator('.key-row').filter({ hasText: 'gemini' });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(geminiRow.getByRole('alert')).toHaveCount(0);
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
+  const before = (await providerCalls(extensionContext)).filter((call) => call.method === 'GET');
+  expect(before).toHaveLength(3);
+
+  await refresh.click();
+  await expect
+    .poll(
+      async () =>
+        (await providerCalls(extensionContext)).filter((call) => call.method === 'GET').length,
+    )
+    .toBe(6);
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(geminiRow.getByRole('alert')).toHaveCount(0);
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
+  await expect(model).toHaveValue('opencode-zen/mock-model');
+  const values = await model
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(values).toContain('opencode-zen/mock-model');
+  expect(values).toContain('gemini/mock-model');
+  const urls = (await providerCalls(extensionContext))
+    .filter((call) => call.method === 'GET')
+    .map((call) => call.url);
+  expect(urls.filter((url) => url.includes('/inference/go/v1/models'))).toHaveLength(2);
+  expect(urls.filter((url) => url === 'https://opencode.ai/inference/v1/models')).toHaveLength(2);
+  expect(
+    urls.filter((url) => url.startsWith('https://generativelanguage.googleapis.com/')),
+  ).toHaveLength(2);
+});
+
+// FR-KEY-01, FR-KEY-05, TR-21: a successful changed list that omits an unavailable default
+// clears it to C-62 while other valid model groups remain.
+test('TestOptionsPage_ModelsChanged_Opened_ClearsUnavailableDefaultAndKeepsGroups', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-zen', model: 'old-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: ['new-model'],
+  });
+  const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const model = page.getByLabel('預設模型');
+  await expect(model).toHaveValue('');
+  await expect(model.locator('option:checked')).toHaveText('未選擇');
+  const values = await model
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(values).toContain('opencode-zen/new-model');
+  expect(values).toContain('gemini/new-model');
+  expect(values).not.toContain('opencode-zen/old-model');
+  expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
+});
+
+// FR-KEY-01, FR-KEY-05, TR-21: a successful empty list clears an unavailable default to C-62
+// without an error message.
+test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'gemini', model: 'old-model' },
+      defaultStyle: null,
+    },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], models: [] });
+  const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const model = page.getByLabel('預設模型');
+  await expect(model).toHaveValue('');
+  await expect(model.locator('option:checked')).toHaveText('未選擇');
+  expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
+});
+
 // TR-21: one provider's list failure survives another's success,
 // and a later successful read clears it.
 test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
@@ -947,11 +1082,12 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
     modelsFailFor: ['/inference/go/v1/models'],
   });
   const page = await openOptions(extensionContext);
-  // The go list fails, the zen and gemini lists succeed, and the failure is still reported.
-  await expect(page.getByRole('alert')).toContainText('翻譯失敗');
+  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  // The go list fails, the zen and gemini lists succeed, and the failure stays on the opencode row.
+  await expect(opencodeRow.getByRole('alert')).toContainText('無法存取模型清單');
+  await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
 
   // Deleting the OpenCode key clears both OpenCode lists; Gemini's later successful read clears the message.
-  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
   await opencodeRow.getByRole('button', { name: '刪除 opencode' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);

@@ -50,6 +50,7 @@ const requests: Array<[string, unknown]> = [
   ['ReadStorageUsage', { type: 'readStorageUsage' }],
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'opencode-zen' }],
+  ['ListModelsRefresh', { type: 'listModels', provider: 'opencode-go', refresh: true }],
   ['OpenOptions', { type: 'openOptions' }],
   ['SetBadge', { type: 'setBadge', state: 'stale' }],
 ];
@@ -64,6 +65,7 @@ const invalidRequests: Array<[string, unknown]> = [
   ['MissingWorkID', { type: 'readCatalog', site: 'kakuyomu' }],
   ['UnknownSite', { type: 'readCatalog', site: 'unknown', workId: '101' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
+  ['BadRefreshFlag', { type: 'listModels', provider: 'opencode-go', refresh: 'yes' }],
   ['ShortKey', { type: 'saveKey', keyId: 'opencode', key: 'abc' }],
   ['ProviderForKey', { type: 'saveKey', keyId: 'opencode-zen', key: 'sk-test' }],
   [

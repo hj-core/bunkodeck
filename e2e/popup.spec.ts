@@ -217,8 +217,8 @@ test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => 
   await expect(provider).toHaveValue('opencode-go');
 });
 
-// FR-KEY-05: a provider with no models restores the tab's provider and reports C-12.
-test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionContext }) => {
+// FR-KEY-05: a provider with no models restores the tab's provider and reports C-77.
+test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC77', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], models: [] });
   const page = await openEpisode(extensionContext, {
@@ -230,7 +230,7 @@ test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC12', async ({ extensionCon
   await expect(provider).toHaveValue('opencode-go');
 
   await provider.selectOption('gemini');
-  await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
+  await expect(popup.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
   await expect(provider).toHaveValue('opencode-go');
 });
 

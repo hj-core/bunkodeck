@@ -41,13 +41,37 @@
   let settings: Settings = $state(DEFAULT_SETTINGS);
   let styleDraft = $state('');
   let keyDraft = $state('');
-  let keyMessage = $state<string | null>(null);
+  let keyErrors: Partial<Record<KeyId, string>> = $state({});
+  let listErrors: Partial<Record<KeyId, string>> = $state({});
   let pageMessage = $state<string | null>(null);
-  let modelMessage = $state<string | null>(null);
   let keyInput: HTMLInputElement | undefined = $state();
   let editingKey = $state<KeyId | null>(null);
   let keyDeleteTarget = $state<KeyId | null>(null);
   let loaded = $state(false);
+
+  /** The row's provider-scoped error, or null (TR-55). */
+  function rowErrorOf(id: KeyId): string | null {
+    return keyErrors[id] ?? listErrors[id] ?? null;
+  }
+
+  /** Sets or clears one key row's key-management error. */
+  function setKeyError(id: KeyId, message: string | null): void {
+    const next = { ...keyErrors };
+    if (message === null) {
+      delete next[id];
+    } else {
+      next[id] = message;
+    }
+    keyErrors = next;
+  }
+
+  /** Records the first model-list failure for a provider's key row. */
+  function recordListError(provider: ProviderId, message: string): void {
+    const keyId = keyIdOf(provider);
+    if (listErrors[keyId] === undefined) {
+      listErrors = { ...listErrors, [keyId]: message };
+    }
+  }
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
@@ -63,52 +87,69 @@
     settings = next;
   }
 
-  /** Runs an action and shows its unexpected C-12 fallback (TR-55). */
+  /** Runs an action and shows its unexpected C-77 (C-12 inside translation) fallback (TR-55). */
   async function report(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
     await reportAction(action, 'options-page', (message) => (pageMessage = message));
   }
 
-  /** Reads every key identity's hint. */
+  /** Reads every key identity's hint into its row. */
   async function readHints(): Promise<void> {
     const next: Partial<Record<KeyId, KeyHint>> = {};
+    const errors: Partial<Record<KeyId, string>> = {};
     for (const id of KEY_IDS) {
       const reply = await requestWorker({ type: 'readKeyHint', keyId: id });
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
       } else if (reply.type === 'failure') {
-        keyMessage = presentFailure(reply.failure, 'options-key').message;
+        errors[id] = presentFailure(reply.failure, 'options-key').message;
       }
     }
     hints = next;
+    keyErrors = errors;
   }
 
-  /** Reads one provider's models, or reports why it cannot. */
-  async function readModels(id: ProviderId): Promise<string[]> {
+  /** Reads one provider's models, or records its row error and returns null. */
+  async function readModels(id: ProviderId, refresh: boolean): Promise<string[] | null> {
     try {
-      const reply = await requestWorker({ type: 'listModels', provider: id });
+      const request: WorkerRequest = refresh
+        ? { type: 'listModels', provider: id, refresh: true }
+        : { type: 'listModels', provider: id };
+      const reply = await requestWorker(request);
       if (reply.type === 'models') {
         return reply.models;
       }
       if (reply.type === 'failure') {
-        modelMessage = presentFailure(reply.failure, 'options-model').message;
+        recordListError(id, presentFailure(reply.failure, 'options-model').message);
       }
     } catch {
-      modelMessage = presentUnexpectedFailure('options-model').message;
+      recordListError(id, presentUnexpectedFailure('options-model').message);
     }
-    return [];
+    return null;
   }
 
-  /** Reads the models of every provider that has a saved key. */
-  async function readAllModels(): Promise<void> {
-    modelMessage = null;
+  /** Reads every keyed provider's models independently and clears an unavailable default. */
+  async function readAllModels(refresh = false): Promise<void> {
+    listErrors = {};
     const next: Partial<Record<ProviderId, string[]>> = {};
     for (const id of providers) {
-      if (hints[keyIdOf(id)]?.present === true) {
-        next[id] = await readModels(id);
+      if (hints[keyIdOf(id)]?.present !== true) {
+        continue;
+      }
+      const list = await readModels(id, refresh);
+      if (list !== null) {
+        next[id] = list;
       }
     }
     modelLists = next;
+    const active = settings.activeModel;
+    if (active === null) {
+      return;
+    }
+    const list = next[active.provider];
+    if (list !== undefined && !list.includes(active.model)) {
+      await writeSettings(withoutDefaultModel(settings));
+    }
   }
 
   /** The merged model groups of the dropdown. */
@@ -168,14 +209,15 @@
     if (editingKey === null || !isKeyDraftValid(keyDraft)) {
       return;
     }
-    keyMessage = null;
+    const id = editingKey;
+    setKeyError(id, null);
     const reply = await requestWorker({
       type: 'saveKey',
-      keyId: editingKey,
+      keyId: id,
       key: trimmedKey(keyDraft),
     });
     if (reply.type === 'failure') {
-      keyMessage = presentFailure(reply.failure, 'options-key').message;
+      setKeyError(id, presentFailure(reply.failure, 'options-key').message);
       return;
     }
     editingKey = null;
@@ -186,11 +228,11 @@
 
   async function deleteKey(id: KeyId): Promise<void> {
     keyDeleteTarget = null;
-    keyMessage = null;
+    setKeyError(id, null);
     const reply = await requestWorker({ type: 'deleteKey', keyId: id });
     const failure = keyDeleteOutcome(reply);
     if (failure !== null) {
-      keyMessage = failure;
+      setKeyError(id, failure);
       return;
     }
     await readHints();
@@ -257,34 +299,41 @@
           </optgroup>
         {/each}
       </select>
-      {#if modelMessage !== null}
-        <p class="error" role="alert">{modelMessage}</p>
-      {/if}
+      <div class="row">
+        <button onclick={() => void report(() => readAllModels(true))}>
+          {copy.refreshModels}
+        </button>
+      </div>
     </section>
 
     <section>
       <h2>{copy.apiKey}</h2>
-      {#if keyMessage !== null}
-        <p class="error" role="alert">{keyMessage}</p>
-      {/if}
       {#each KEY_IDS as id}
         <div class="key-row">
           <span>{id}</span>
+          <div class="key-hint">
+            {#if editingKey === id}
+              <input
+                bind:this={keyInput}
+                bind:value={keyDraft}
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label={`${copy.apiKey} ${id}`}
+              />
+            {:else if keyErrors[id] === undefined || hints[id] !== undefined}
+              <code>{keyHintText(hints[id])}</code>
+            {/if}
+            {#if rowErrorOf(id) !== null}
+              <p class="error key-error" role="alert">{rowErrorOf(id)}</p>
+            {/if}
+          </div>
           {#if editingKey === id}
-            <input
-              bind:this={keyInput}
-              bind:value={keyDraft}
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label={`${copy.apiKey} ${id}`}
-            />
             <button onclick={() => void report(saveKey)} disabled={!isKeyDraftValid(keyDraft)}>
               {copy.save}
             </button>
             <button onclick={cancelKeyEdit}>{copy.cancel}</button>
           {:else}
-            <code>{keyHintText(hints[id])}</code>
             <button
               aria-label={`${copy.edit} ${id}`}
               disabled={editingKey !== null}
@@ -371,6 +420,12 @@
   .key-row input {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .key-hint {
+    display: grid;
+    gap: var(--bd-space-xs);
+    min-width: 0;
   }
 
   .key-row button {

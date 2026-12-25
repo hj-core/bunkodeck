@@ -72,6 +72,9 @@ export const copy = {
   translation: '翻譯', // C-70
   actionHeader: '動作', // C-75
   notSet: '未設定', // C-76
+  cannotAccess: '無法存取{resource}，請稍後再試。', // C-77
+  modelList: '模型清單', // C-78
+  refreshModels: '重新整理模型清單', // C-79
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */
