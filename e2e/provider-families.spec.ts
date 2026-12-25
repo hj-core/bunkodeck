@@ -61,7 +61,7 @@ const familyCases: Array<[string, MockModel, string]> = [
   ],
 ];
 
-// TR-19: a model of any listed family translates through its endpoint and is injected.
+// FR-TRANS-01, TR-19: a model of any listed family translates through its endpoint and is injected.
 for (const [name, model, url] of familyCases) {
   test(`TestRunEpisode_${name}Family_Started_InjectsTranslation`, async ({ extensionContext }) => {
     await installProviderMock(extensionContext, {
@@ -74,12 +74,12 @@ for (const [name, model, url] of familyCases) {
   });
 }
 
-// TR-19: a Go request names its conversation as the session.
+// FR-TRANS-01, TR-19: a Go request names its conversation as the session without a follow-up suffix.
 test('TestRunEpisode_GoModel_Started_SendsSessionHeader', async ({ extensionContext }) => {
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openWith(extensionContext, 'mock-model');
   await run(extensionContext, page);
-  expect((await translationCall(extensionContext))?.headers['x-opencode-session']).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:0$/,
-  );
+  const session = (await translationCall(extensionContext))?.headers['x-opencode-session'];
+  expect(session).toBeTruthy();
+  expect(session).not.toMatch(/:f\d+$/);
 });

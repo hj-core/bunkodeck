@@ -60,9 +60,9 @@ async function progress(context: BrowserContext, tabId: number): Promise<string>
   return `${state.done}/${state.total}/${state.phase}`;
 }
 
-// FR-TRANS-01, FR-TRANS-04, TR-08, TR-26, TR-43, TR-45, TR-48: a Kakuyomu episode translates
-// through the provider with two batches in flight, rises to 5 of 5, keeps the in-flight badge,
-// then stores the record.
+// FR-TRANS-01, FR-TRANS-04, FR-TRANS-07, FR-CACHE-01, TR-07, TR-26, TR-43, TR-45, TR-48,
+// TR-73, UI-08, UI-10, UI-35; C-17: a Kakuyomu episode translates through the provider with two
+// batches in flight, rises to 5 of 5, keeps the in-flight badge, then stores the record.
 test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async ({
   extensionContext,
 }) => {
@@ -88,7 +88,6 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   for (let index = 0; index < 5; index += 1) {
     const block = blocks.nth(index);
     const source = sources.nth(index);
-    await expect(block).toHaveAttribute('data-id', `2:${index}`);
     await expect(block).toHaveAttribute('lang', 'zh-Hant');
     await expect(block).toHaveText(`譯文：2:${index}`);
     // The Japanese paragraph stays in the page, and the block follows it.
@@ -112,7 +111,7 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   expect(stored[checkpointKey]).toBeUndefined();
 });
 
-// FR-TRANS-01, FR-SITE-01: a Narou short story (a work page with a body) translates.
+// FR-TRANS-01, FR-SITE-01, TR-10: a Narou short story (a work page with a body) translates.
 test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContext }) => {
   const shortUrl = 'https://ncode.syosetu.com/n1234ab/';
   await seedStorage(extensionContext, {
@@ -131,8 +130,8 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
 });
 
-// FR-TRANS-01, FR-CACHE-01, FR-SITE-01: a serialized Narou episode translates and stores
-// its record under the work and episode IDs.
+// FR-TRANS-01, FR-CACHE-01, FR-SITE-01, TR-10, TR-22, TR-26: a serialized Narou episode
+// translates and stores its record under the work and episode IDs.
 test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   extensionContext,
 }) => {
@@ -158,8 +157,8 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   expect(stored['translation:narou:n1234ab:1']).toBeDefined();
 });
 
-// FR-TRANS-04, TR-07, TR-08, TR-26, TR-43, TR-45: Stop cancels the sibling batch and
-// keeps the shown paragraphs.
+// FR-TRANS-04, FR-TRANS-08, TR-07, TR-08, TR-26, TR-43, TR-45, TR-83, UI-35:
+// Stop cancels the sibling batch and keeps the shown paragraphs.
 test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });

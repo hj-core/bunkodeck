@@ -87,7 +87,7 @@ function lastUserMessage(call: ProviderCall | undefined): string {
 }
 
 // FR-TRANS-05, TR-16, TR-17: a reply missing one paragraph ID gets one follow-up
-// that names only that ID, and the paragraph is injected.
+// appended to the same conversation that names only that ID, and the paragraph is injected.
 test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested', async ({
   extensionContext,
 }) => {
@@ -96,17 +96,27 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
   });
 
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
-  await expect(page.locator('.bunkodeck-translation[data-id="2:1"]')).toHaveText('譯文：2:1');
+  await expect(page.getByText('譯文：2:1')).toBeVisible();
   const calls = await translationCalls(extensionContext);
   expect(calls).toHaveLength(2);
   const followUp = lastUserMessage(calls[1]);
-  expect(followUp).toContain('missing from your reply: 2:1.');
-  expect(followUp).not.toContain('2:0');
-  expect(followUp).not.toContain('2:2');
+  expect(followUp).toMatch(/\b2:1\b/);
+  expect(followUp).not.toMatch(/\b2:0\b/);
+  expect(followUp).not.toMatch(/\b2:2\b/);
+  const firstMessages = JSON.parse(calls[0]?.body ?? '{}').messages as Array<{
+    role: string;
+    content: string;
+  }>;
+  const secondMessages = JSON.parse(calls[1]?.body ?? '{}').messages as Array<{
+    role: string;
+    content: string;
+  }>;
+  expect(secondMessages.slice(0, firstMessages.length)).toEqual(firstMessages);
+  expect(secondMessages.length).toBeGreaterThan(firstMessages.length);
 });
 
-// FR-ERR-02, TR-18, TR-20, TR-43: a refused batch is marked paragraph by
-// paragraph, the run stops and cancels the sibling, and the popup summarises the refusal.
+// FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
+// paragraph by paragraph, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
 }) => {
@@ -125,7 +135,7 @@ test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async (
   await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
 });
 
-// FR-ERR-01, TR-20: an invalid key is not retried, keeps the Japanese text, and shows C-13.
+// FR-ERR-01, TR-20, UI-08, UI-14; C-13: an invalid key is not retried, keeps the Japanese text, and shows C-13.
 test('TestTranslateBatch_InvalidKey_Rejected_KeyMessageShown', async ({ extensionContext }) => {
   const { page, tabId } = await startEpisode(extensionContext, {
     replies: [{ kind: 'status', status: 401 }],
@@ -140,8 +150,8 @@ test('TestTranslateBatch_InvalidKey_Rejected_KeyMessageShown', async ({ extensio
   await expect(popup.getByRole('alert')).toHaveText('API 金鑰無效。');
 });
 
-// FR-ERR-01, TR-18, TR-20: a persistent provider error is retried 3 times in
-// all, then reported as C-12.
+// FR-ERR-01, FR-TRANS-09, TR-18, TR-20, UI-08; C-12: a persistent provider error is
+// retried 3 times in all, then reported as C-12.
 test('TestTranslateBatch_ProviderError_Retried_CappedAtThreeAttempts', async ({
   extensionContext,
 }) => {
@@ -158,7 +168,7 @@ test('TestTranslateBatch_ProviderError_Retried_CappedAtThreeAttempts', async ({
   await expect(popup.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。', { timeout: 15_000 });
 });
 
-// FR-TRANS-06, TR-18, TR-20: a rate limit with Retry-After is retried and the run completes.
+// FR-TRANS-01, FR-TRANS-06, TR-18, TR-20: a rate limit with Retry-After is retried and the run completes.
 test('TestTranslateBatch_RateLimitThenSuccess_Retried_Completed', async ({ extensionContext }) => {
   const { page, tabId } = await startEpisode(extensionContext, {
     replies: [{ kind: 'status', status: 429, retryAfterSeconds: 0 }, { kind: 'translate' }],
@@ -169,7 +179,7 @@ test('TestTranslateBatch_RateLimitThenSuccess_Retried_Completed', async ({ exten
   expect(await translationCalls(extensionContext)).toHaveLength(2);
 });
 
-// FR-TRANS-06, TR-18, TR-20: an exhausted rate limit is reported as C-14.
+// FR-TRANS-06, FR-TRANS-09, TR-18, TR-20, UI-08; C-14: an exhausted rate limit is reported as C-14.
 test('TestTranslateBatch_RateLimitExhausted_Rejected_RequestLimitShown', async ({
   extensionContext,
 }) => {

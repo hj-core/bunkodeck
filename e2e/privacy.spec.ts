@@ -90,8 +90,8 @@ function builtBundle(): string {
     .join('\n');
 }
 
-// NFR-PRIV-01, TR-32: a run sends the novel text only to the selected provider,
-// no other host is contacted, and a stored hit sends no translation request.
+// FR-CACHE-01, TR-28, TR-32, NFR-PRIV-01: a run sends the novel text only to the selected
+// provider, no other host is contacted, and a stored hit sends no translation request.
 test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extensionContext }) => {
   const network = captureNetwork(extensionContext);
   const { page } = await runEpisode(extensionContext);
@@ -114,9 +114,9 @@ test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extens
   expect((await providerCalls(extensionContext)).length).toBe(calls.length);
 });
 
-// NFR-PRIV-02, TR-35: the key reaches only the provider Authorization header and
-// the interface shows only its masked hint; it is in no other record, body,
-// export, translation or log, and no log carries the novel text.
+// FR-KEY-02, TR-24, TR-35, UI-36, NFR-PRIV-02: the key reaches only the provider
+// Authorization header and the interface shows only its masked hint; it is in no other
+// record, body, export, translation or log, and no log carries the novel text.
 test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
   extensionContext,
 }) => {
@@ -164,7 +164,7 @@ test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
   expect(optionsConsole.join('\n')).not.toContain(apiKey);
 });
 
-// NFR-PRIV-03, TR-36: no analytics or telemetry module is bundled, and no
+// TR-36, NFR-PRIV-03: no analytics or telemetry module is bundled, and no
 // analytics endpoint is contacted during a run.
 test('TestPrivacy_TranslationRun_Started_NoAnalytics', async ({ extensionContext }) => {
   const bundle = builtBundle();

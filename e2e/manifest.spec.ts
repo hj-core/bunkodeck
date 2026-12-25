@@ -11,6 +11,7 @@ interface BuiltManifest {
   optional_permissions?: string[];
   optional_host_permissions?: string[];
   content_security_policy?: { extension_pages?: string };
+  action?: { default_popup?: string };
   content_scripts?: Array<{ css?: string[]; js?: string[] }>;
   options_ui?: { open_in_tab?: boolean; page?: string };
 }
@@ -25,10 +26,16 @@ const supportedHosts = [
   'https://generativelanguage.googleapis.com/*',
 ];
 
-// TR-01, TR-06: the built manifest keeps the Chrome floor the messaging relies on.
+// TR-01, TDD-001 §1: the built manifest declares its supported Chrome floor.
 test('TestManifest_MinimumChromeVersion_Declared_Chrome130', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
   expect(manifest.minimum_chrome_version).toBe('130');
+});
+
+// UI-10: the toolbar action declares the popup it opens.
+test('TestManifest_Action_Declared_OpensPopup', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  expect(manifest.action?.default_popup).toBe('popup.html');
 });
 
 // NFR-PERM-01, TR-33: the built manifest requests only storage and the supported hosts.

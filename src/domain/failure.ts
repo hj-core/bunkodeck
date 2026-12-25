@@ -35,7 +35,7 @@ export type ModelListProviderErrorCode = (typeof MODEL_LIST_PROVIDER_ERROR_CODES
 /**
  * One provider failure cause: the source variant of a domain failure. A
  * translation failure keeps all provider codes; a model-list failure excludes
- * `refused` (TR-21, TR-53).
+ * `refused` (TR-53, TR-64, TR-87).
  */
 export interface ProviderFailure<Code extends ProviderErrorCode = ProviderErrorCode> {
   readonly source: 'provider';

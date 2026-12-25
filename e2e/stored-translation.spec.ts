@@ -71,7 +71,7 @@ async function changeSource(page: Page): Promise<void> {
   );
 }
 
-// FR-CACHE-01, TR-28: reopening an episode injects its stored translation with no request.
+// FR-CACHE-01, TR-28, UI-08; C-17: reopening an episode injects its stored translation with no request.
 test('TestInjectStored_StoredTranslation_Reopened_InjectedWithoutRequest', async ({
   extensionContext,
 }) => {
@@ -87,7 +87,7 @@ test('TestInjectStored_StoredTranslation_Reopened_InjectedWithoutRequest', async
   await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
 });
 
-// FR-CACHE-02, TR-28, TR-45: a changed source keeps the stored translation and marks it stale.
+// FR-CACHE-02, TR-28, TR-45, TR-74, UI-08, UI-10, UI-35; C-36: a changed source keeps the stored translation and marks it stale.
 test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ extensionContext }) => {
   const { page, tabId } = await runAndStore(extensionContext);
   await changeSource(page);
@@ -99,8 +99,9 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
   await expect(popup.getByText('原文已更新')).toBeVisible();
 });
 
-// FR-CACHE-04, TR-26, TR-28: Refresh re-runs a stale stored translation with the
-// current catalog and model, and replaces it.
+// FR-CACHE-02, FR-CACHE-04, TR-14, TR-15, TR-26, TR-28, UI-08, UI-19;
+// C-31, C-36: Refresh re-runs a stale stored translation with the current catalog and model,
+// and replaces it.
 test('TestRefreshRun_StaleStoredTranslation_Refreshed_Replaced', async ({ extensionContext }) => {
   const { page } = await runAndStore(extensionContext);
   await changeSource(page);

@@ -33,8 +33,8 @@ async function seedKeyAndModel(context: BrowserContext): Promise<void> {
   });
 }
 
-// NFR-PERF-01, TR-08, TR-13, TR-43: on a 200-paragraph episode, a scroll and a view
-// switch stay responsive while batches arrive.
+// NFR-PERF-01, TR-08, TR-13, TR-40, TR-43, UI-07; C-04: on a 200-paragraph episode,
+// a scroll and a view switch stay responsive while batches arrive.
 test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, {
