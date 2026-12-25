@@ -54,12 +54,13 @@ function deferred<T>(): {
   return { promise, resolve };
 }
 
-/** Lets the ping's promise chain run. */
+/** Lets the ping's promise chain run without a timer. */
 async function flush(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
-// TR-08: a pending operation starts one 20 s interval and pings until it settles.
+// TR-56: a pending operation starts one 20 s interval and pings until it settles.
 test('TestCreateKeepAlive_PendingOperation_Started_SchedulesInterval', async () => {
   const fake = fakeTimers();
   let pings = 0;
@@ -88,7 +89,7 @@ test('TestCreateKeepAlive_PendingOperation_Started_SchedulesInterval', async () 
   expect(pings).toBe(1);
 });
 
-// TR-08: concurrent operations share one interval and clear it after the last settles.
+// TR-56: concurrent operations share one interval and clear it after the last settles.
 test('TestCreateKeepAlive_TwoConcurrentOperations_Started_OneSharedInterval', async () => {
   const fake = fakeTimers();
   let pings = 0;
@@ -116,7 +117,7 @@ test('TestCreateKeepAlive_TwoConcurrentOperations_Started_OneSharedInterval', as
   expect(fake.intervals[0]?.cleared).toBe(true);
 });
 
-// TR-08: a rejected operation clears the interval.
+// TR-56: a rejected operation clears the interval.
 test('TestCreateKeepAlive_OperationRejected_Settled_ClearsInterval', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });
@@ -126,7 +127,7 @@ test('TestCreateKeepAlive_OperationRejected_Settled_ClearsInterval', async () =>
   expect(fake.intervals[0]?.cleared).toBe(true);
 });
 
-// TR-08: a cancelled operation clears the interval.
+// TR-56: a cancelled operation clears the interval.
 test('TestCreateKeepAlive_OperationCancelled_Settled_ClearsInterval', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });
@@ -135,7 +136,7 @@ test('TestCreateKeepAlive_OperationCancelled_Settled_ClearsInterval', async () =
   expect(fake.intervals[0]?.cleared).toBe(true);
 });
 
-// TR-08: a throwing or rejecting ping does not reject or stop the operation.
+// TR-56: a throwing or rejecting ping does not reject or stop the operation.
 test('TestCreateKeepAlive_PingFails_PendingOperation_Continues', async () => {
   const fake = fakeTimers();
   let pings = 0;
@@ -175,7 +176,7 @@ function fakeGateway(reply: Promise<ProviderReply>): ProviderGateway {
   };
 }
 
-// TR-08: model-list calls do not start the keep-alive interval.
+// TR-56: model-list calls do not start the keep-alive interval.
 test('TestKeepAliveProviderCalls_ModelList_Read_LeavesNoInterval', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });
@@ -188,7 +189,7 @@ test('TestKeepAliveProviderCalls_ModelList_Read_LeavesNoInterval', async () => {
   expect(fake.intervals).toHaveLength(0);
 });
 
-// TR-08, TR-21: a wrapped model-list call forwards its refresh option without keep-alive.
+// TR-56, TR-63: a wrapped model-list call forwards its refresh option without keep-alive.
 test('TestKeepAliveProviderCalls_ModelListRefresh_Forwarded_Options', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });
@@ -212,7 +213,7 @@ test('TestKeepAliveProviderCalls_ModelListRefresh_Forwarded_Options', async () =
   expect(fake.intervals).toHaveLength(0);
 });
 
-// TR-08: a wrapped translate call starts the interval and returns the gateway reply.
+// TR-56: a wrapped translate call starts the interval and returns the gateway reply.
 test('TestKeepAliveProviderCalls_Translate_Started_StartsIntervalAndClears', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });

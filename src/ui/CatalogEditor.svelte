@@ -163,7 +163,7 @@
     showEditor();
   }
 
-  /** Downloads the stored value of the open catalog unchanged (FR-STOR-05). */
+  /** Downloads the stored value of the open catalog unchanged (FR-STOR-05, TR-52). */
   async function exportCatalogRaw(): Promise<void> {
     if (editorTarget === null) {
       return;

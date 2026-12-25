@@ -1,6 +1,6 @@
 import type { BadgeState } from '@/messaging/protocol';
 
-/** The badge text of one state (TR-45). */
+/** The badge text of one state (TR-45, UI-35). */
 export function badgeText(state: BadgeState): string {
   switch (state) {
     case 'idle':

@@ -51,7 +51,7 @@
     await onCleared?.();
   }
 
-  /** Clears the chosen range, reporting a rejected request (TR-44, TR-47). */
+  /** Clears the chosen range after confirmation, reporting a rejected request (TR-44, TR-47, TR-82). */
   async function clearSafely(): Promise<void> {
     confirmingClear = false;
     try {

@@ -1,6 +1,6 @@
 /**
  * The shared visual tokens of the popup, the options page and the in-page
- * style (NFR-UI-01). The direction is functional minimalism: decoration
+ * style (UI-01, UI-02). The direction is functional minimalism: decoration
  * appears only where it carries a control or a state.
  */
 

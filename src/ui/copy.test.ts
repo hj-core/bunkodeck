@@ -131,7 +131,8 @@ const cases: CopyCase[] = [
   { name: 'RefreshModels', actual: copy.refreshModels, expected: '重新整理模型清單' },
 ];
 
-// FR-UI-01: every shipped string is the PRD's exact text (PRD-001 §6).
+// FR-UI-01; C-01–C-09, C-11–C-20, C-22, C-24, C-27–C-32, C-34, C-36–C-79:
+// every shipped string is the PRD's exact text (PRD-001 §6).
 test.each(cases)('TestCopy_$name_Read_IsPRDText', (item) => {
   expect(item.actual).toBe(item.expected);
 });

@@ -22,7 +22,7 @@ export type SettingsOutcome =
   | { readonly kind: 'failed'; readonly message: string };
 
 /**
- * Reads a settings reply into its outcome (TR-44): a corrupt record falls back
+ * Reads a settings reply into its outcome (TR-44, TR-84): a corrupt record falls back
  * to the defaults, another storage failure is reported, and a missing record
  * reads as the defaults.
  */
@@ -45,22 +45,22 @@ export function trimmedKey(draft: string): string {
   return draft.trim();
 }
 
-/** Whether a key draft can be written: at least the minimum length (TR-24). */
+/** Whether a key draft can be written: at least the minimum length (TR-68, TR-80). */
 export function isKeyDraftValid(draft: string): boolean {
   return trimmedKey(draft).length >= API_KEY_MIN_LENGTH;
 }
 
-/** The masked value shown for a saved key: dots and its last 4 characters (FR-KEY-02). */
+/** The masked value shown for a saved key: dots and its last 4 characters (FR-KEY-02, UI-36). */
 export function maskedKeyHint(hint: KeyHint | undefined): string {
   return hint?.present === true ? `${'•'.repeat(8)}${hint.last4}` : '';
 }
 
-/** The key row's hint text: the masked hint, or C-76 when no key is set (FR-KEY-02, FR-KEY-01). */
+/** The key row's hint text: the masked hint, or C-76 when no key is set (FR-KEY-01, FR-KEY-02, UI-11, UI-36). */
 export function keyHintText(hint: KeyHint | undefined): string {
   return maskedKeyHint(hint) || copy.notSet;
 }
 
-/** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44). */
+/** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44, TR-84, TR-90). */
 export function keyDeleteOutcome(reply: WorkerReply): string | null {
   return reply.type === 'failure' ? presentFailure(reply.failure, 'options-key').message : null;
 }
@@ -91,7 +91,7 @@ export function parseModelKey(value: string): ModelChoice | null {
   return { provider, model: value.slice(index + 1) };
 }
 
-/** The model lists of the providers with a saved key and at least one model, in registry order (TR-21). */
+/** The model lists of the providers with a saved key and at least one model (FR-KEY-05, FR-KEY-06). */
 export function mergedModels(
   providers: ProviderId[],
   hints: Partial<Record<KeyId, KeyHint>>,
@@ -105,7 +105,7 @@ export function mergedModels(
   });
 }
 
-/** The merged groups, keeping the active model even when no saved key lists it (TR-21). */
+/** The merged groups, keeping the active model even when no saved key lists it (TDD-001 §10). */
 export function modelOptions(groups: ModelGroup[], active: ModelChoice | null): ModelGroup[] {
   if (
     active === null ||

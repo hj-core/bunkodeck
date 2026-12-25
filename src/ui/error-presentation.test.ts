@@ -476,7 +476,9 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
   ],
 ];
 
-// TR-55, FR-ERR-01, FR-STOR-01: every concept/cause and surface yield exact copy and placement.
+// TR-55, TR-90, FR-ERR-01, FR-STOR-01, UI-05, UI-14;
+// C-08, C-09, C-12, C-13, C-14, C-34, C-43, C-44, C-50, C-77, C-78:
+// every concept/cause and surface yield exact copy and placement.
 test.each(cases)(
   'TestPresentFailure_%s_Read_MessageAndPlacement',
   (_case, failure, surface, expectedMessage, expectedPlacement) => {
@@ -499,7 +501,8 @@ const unexpectedCases: Array<[string, FailureSurface, string, FailurePlacement]>
   ['Storage', 'storage', '無法存取儲存空間，請稍後再試。', 'storage'],
 ];
 
-// TR-55: an unexpected non-domain exception uses C-77 with its surface resource, or C-12 in translation.
+// TR-90, UI-14; C-08, C-09, C-12, C-34, C-50, C-77, C-78:
+// an unexpected non-domain exception uses C-77 with its surface resource, or C-12 in translation.
 test.each(unexpectedCases)(
   'TestPresentUnexpectedFailure_%s_Read_FallbackPlacement',
   (_case, surface, expectedMessage, expectedPlacement) => {
@@ -515,7 +518,7 @@ const actionCases: Array<[string, () => Promise<void>, string[]]> = [
   ['Rejects', () => Promise.reject(new Error('boom')), ['無法存取設定，請稍後再試。']],
 ];
 
-// TR-55: an action reports its unexpected failure and settles; a success reports nothing.
+// TR-90, UI-14; C-08, C-77: an action reports its unexpected failure and settles; a success reports nothing.
 test.each(actionCases)(
   'TestReportAction_%s_Reported_Settled',
   async (_case, action, expectedMessages) => {

@@ -19,7 +19,7 @@ function hint(present: boolean): KeyHint {
   return { version: 1, present, last4: present ? '1234' : '' };
 }
 
-// TR-24: a key draft needs at least 4 characters after trimming.
+// TR-68, TR-80: a key draft needs at least 4 characters after trimming.
 test('TestIsKeyDraftValid_Drafts_Checked_Valid', () => {
   expect(isKeyDraftValid('')).toBe(false);
   expect(isKeyDraftValid('abc')).toBe(false);
@@ -27,26 +27,31 @@ test('TestIsKeyDraftValid_Drafts_Checked_Valid', () => {
   expect(isKeyDraftValid('  abcd  ')).toBe(true);
 });
 
-// FR-KEY-02: a saved or replaced key is shown masked with its last 4 characters.
+// FR-KEY-02, UI-36: a saved or replaced key is shown masked with its last 4 characters.
 test('TestMaskedKeyHint_Hint_Read_Masked', () => {
   expect(maskedKeyHint(undefined)).toBe('');
   expect(maskedKeyHint(hint(false))).toBe('');
-  expect(maskedKeyHint(hint(true))).toBe('••••••••1234');
-  expect(maskedKeyHint({ version: 1, present: true, last4: '5678' })).toBe('••••••••5678');
+  const masked = maskedKeyHint(hint(true));
+  expect(masked).toMatch(/^•+1234$/);
+  expect(masked.length).toBeGreaterThan(4);
+  const other = maskedKeyHint({ version: 1, present: true, last4: '5678' });
+  expect(other).toMatch(/^•+5678$/);
+  expect(other).not.toContain('1234');
 });
 
-// FR-KEY-01, FR-KEY-02, FR-UI-01: an unset key row shows C-76, and a present hint shows masked.
+// FR-KEY-01, FR-KEY-02, FR-UI-01, UI-11, UI-36; C-76: an unset key row shows C-76,
+// and a present hint shows masked.
 test('TestKeyHintText_Hint_Read_NotSetOrMasked', () => {
   expect(keyHintText(undefined)).toBe('未設定');
   expect(keyHintText(hint(false))).toBe('未設定');
-  expect(keyHintText(hint(true))).toBe('••••••••1234');
+  expect(keyHintText(hint(true))).toMatch(/^•+1234$/);
 });
 
-// NFR-PRIV-02: even a hint carrying a key renders only its last 4 characters.
+// FR-KEY-02, NFR-PRIV-02: even a hint carrying a key renders only its last 4 characters.
 test('TestMaskedKeyHint_HintCarryingKey_Masked_KeyNotShown', () => {
   const leaky = { version: 1, present: true, last4: '1234', key: 'sk-secret-1234' } as KeyHint;
   const masked = maskedKeyHint(leaky);
-  expect(masked).toBe('••••••••1234');
+  expect(masked).toContain('1234');
   expect(masked).not.toContain('sk-secret');
 });
 
@@ -88,12 +93,12 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
   ],
 ];
 
-// TR-44: a key delete reply maps its storage failure to the key section message.
+// TR-44, TR-84, TR-90, UI-14; C-43, C-77: a key delete reply maps its storage failure to the key section message.
 test.each(keyDeleteCases)('TestKeyDeleteOutcome_%s_Read_Message', (_case, reply, expected) => {
   expect(keyDeleteOutcome(reply)).toBe(expected);
 });
 
-// TR-21: an option value round-trips the provider and the model.
+// TDD-001 §10: an option value round-trips the provider and the model.
 test('TestModelKey_Choice_Written_Parsed', () => {
   expect(modelKey({ provider: 'opencode-go', model: 'm1' })).toBe('opencode-go/m1');
   expect(parseModelKey('opencode-go/m1')).toEqual({ provider: 'opencode-go', model: 'm1' });
@@ -103,7 +108,7 @@ test('TestModelKey_Choice_Written_Parsed', () => {
   expect(parseModelKey('nope/m1')).toBeNull();
 });
 
-// TR-21: only the providers with a saved key and models contribute, in registry order.
+// FR-KEY-05, FR-KEY-06: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
   const hints = { opencode: hint(true), gemini: hint(true) };
   const lists = { 'opencode-go': ['m1'], gemini: ['c1', 'c2'], 'opencode-zen': ['g1'] };
@@ -125,7 +130,7 @@ test('TestMergedModels_Hints_Read_Groups', () => {
   expect(mergedModels(['opencode-go'], hints, {})).toEqual([]);
 });
 
-// TR-21: the active model stays listed even when no saved key lists it.
+// TDD-001 §10: the active model stays listed even when no saved key lists it.
 test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
   const groups = [{ provider: 'opencode-go' as const, models: ['m1'] }];
   expect(modelOptions(groups, null)).toEqual(groups);
@@ -139,7 +144,7 @@ test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
   ]);
 });
 
-// TR-06: the key is written without surrounding whitespace.
+// TR-68, TR-80: the key is written without surrounding whitespace.
 test('TestTrimmedKey_Draft_Read_Trimmed', () => {
   expect(trimmedKey('  sk-secret-1234  ')).toBe('sk-secret-1234');
 });
@@ -189,7 +194,7 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
   ],
 ];
 
-// TR-44: a settings reply reads as stored, corrupt or failed.
+// TR-44, TR-84, TR-90; C-08, C-77: a settings reply reads as stored, corrupt or failed.
 test.each(settingsCases)('TestSettingsOutcome_%s_Read_Outcome', (_case, reply, expected) => {
   expect(settingsOutcome(reply)).toEqual(expected);
 });

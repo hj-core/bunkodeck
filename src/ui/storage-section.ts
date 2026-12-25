@@ -10,7 +10,7 @@ export interface RangeOption {
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The range choices with their cutoff computed from now (FR-CACHE-03). */
+/** The range choices with their cutoff computed from now (FR-CACHE-03, UI-33). */
 export function storageRanges(now: number): RangeOption[] {
   return [
     { cutoffMs: now - HOUR_MS, label: copy.rangeHour },
@@ -25,7 +25,7 @@ export function storageRanges(now: number): RangeOption[] {
 
 const UNITS = ['B', 'KB', 'MB', 'GB'] as const;
 
-/** A byte count in its largest binary unit; the unit is data, not a label. */
+/** A byte count in its largest binary unit; the unit is data, not a label (FR-STOR-03, UI-33). */
 export function formatBytes(bytes: number): string {
   let value = bytes;
   let unit = 0;
@@ -42,7 +42,7 @@ export function usagePercent(usedBytes: number, allowedBytes: number): number {
   return allowedBytes === 0 ? 0 : Math.round((usedBytes / allowedBytes) * 100);
 }
 
-/** The used and allowed bytes with their share; the figures are data, the heading is C-50. */
+/** The used and allowed bytes with their share; the figures are data, the heading is C-50 (FR-STOR-03, UI-33). */
 export function usageText(usedBytes: number, allowedBytes: number): string {
   return `${formatBytes(usedBytes)} / ${formatBytes(allowedBytes)} (${usagePercent(usedBytes, allowedBytes)}%)`;
 }

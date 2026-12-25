@@ -36,12 +36,12 @@ function providerCause<Code extends ProviderErrorCode>(
     : { source: 'provider', code, retryAfterMs: error.retryAfterMs };
 }
 
-/** Maps a provider code into the model-list subset, which excludes `refused` (TR-21, TR-53). */
+/** Maps a provider code into the model-list subset, which excludes `refused` (TR-53, TR-64, TR-87). */
 function modelListCode(code: ProviderErrorCode): ModelListProviderErrorCode {
   return code === 'refused' ? 'provider' : code;
 }
 
-/** The concept failure of one request's storage error (TR-54). */
+/** The concept failure of one request's storage error (TR-54, TR-88). */
 function storageFailureOf(request: WorkerRequest, error: StorageError): Failure {
   switch (request.type) {
     case 'translateBatch':
@@ -75,7 +75,7 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
         cause: error.failure,
       };
     case 'listCatalogs':
-      // A list covers every work and has no single catalog subject (TR-53, TR-54).
+      // A list covers every work and has no single catalog subject (TR-53, TR-54, TR-88).
       return { concept: 'storage', cause: error.failure };
     case 'clearTranslations':
     case 'readStorageUsage':
@@ -87,7 +87,7 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
   }
 }
 
-/** Translates one batch and turns a provider failure into its reply (TR-20, TR-35, TR-54). */
+/** Translates one batch and turns a provider failure into its reply (TR-20, TR-35, TR-54, TR-88). */
 async function handleTranslateBatch(
   { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
@@ -114,7 +114,7 @@ async function handleTranslateBatch(
   }
 }
 
-/** Reads a key hint, deriving a corrupt one in the worker (TR-24). */
+/** Reads a key hint, deriving a corrupt one in the worker (TR-24, TR-66). */
 async function readOrDeriveHint(settings: SettingsStore, keyId: KeyId): Promise<KeyHint> {
   try {
     return await settings.readKeyHint(keyId);
@@ -126,14 +126,14 @@ async function readOrDeriveHint(settings: SettingsStore, keyId: KeyId): Promise<
   }
 }
 
-/** Clears the cached model lists of every provider a key identity serves (TR-21, TR-37). */
+/** Clears the cached model lists of every provider a key identity serves (TR-37, TR-63). */
 function clearKeyModels(providers: ProviderGateway, keyId: KeyId): void {
   for (const provider of providerIdsOfKey(keyId)) {
     providers.clearModels(provider);
   }
 }
 
-/** Turns a model-list failure into its concept failure reply (TR-06, TR-21, TR-54). */
+/** Turns a model-list failure into its concept failure reply (TR-06, TR-54, TR-64, TR-87). */
 async function handleListModels(
   provider: ProviderId,
   providers: ProviderGateway,
@@ -171,7 +171,7 @@ async function handleListModels(
 
 /**
  * Routes one message to its store or service and returns the reply, or
- * undefined when the message is not a valid request (TR-06, TR-32).
+ * undefined when the message is not a valid request (TR-06).
  */
 export async function handleMessage(
   message: unknown,

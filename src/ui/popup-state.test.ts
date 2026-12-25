@@ -52,7 +52,7 @@ const providerFailure = (code: 'invalid-key' | 'rate-limit' | 'provider'): Failu
   cause: { source: 'provider', code },
 });
 
-// FR-SITE-01: no session answer means the unsupported state.
+// FR-SITE-01, TR-31: no session answer means the unsupported state.
 test('TestPopupState_NoSession_Read_Unsupported', () => {
   expect(popupState(null)).toEqual({ kind: 'unsupported' });
 });
@@ -71,12 +71,13 @@ const labelCases: Array<[string, SessionState, string]> = [
   ['RunningStored', { ...idle, phase: 'running', hasStoredTranslation: true }, '停止翻譯'],
 ];
 
-// TR-31: the primary control shows Stop while running, Refresh with a stored translation, else Translate.
+// UI-19; C-01, C-02, C-31: the primary control shows Stop while running,
+// Refresh with a stored translation, else Translate.
 test.each(labelCases)('TestPrimaryLabel_%s_Read_Label', (_case, session, expected) => {
   expect(primaryLabel(session)).toBe(expected);
 });
 
-// TR-31, D-6: the primary control is disabled without a key, selection or with an
+// UI-19, FR-KEY-11, TR-77: the primary control is disabled without a key, selection or with an
 // invalid-key failure; Stop stays enabled during a run, and finishing disables it.
 test('TestStartDisabled_States_Read_DisabledRules', () => {
   expect(startDisabled(idle)).toBe(false);
@@ -89,7 +90,8 @@ test('TestStartDisabled_States_Read_DisabledRules', () => {
   expect(startDisabled(idle, true)).toBe(true);
 });
 
-// TR-45: the translation hint is a provider failure, then the stale hint while no run is in flight.
+// FR-CACHE-02, UI-08, UI-14, TR-90; C-12, C-36: the translation hint is a provider failure,
+// then the stale hint while no run is in flight.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
@@ -101,7 +103,7 @@ test('TestHintOf_States_Read_OneHint', () => {
   expect(hintIsError({ ...idle, runFailure: providerFailure('provider') })).toBe(true);
 });
 
-// FR-KEY-04, TR-38: the key prompt shows only when no key is set.
+// FR-KEY-04, TR-38, UI-20; C-27: the key prompt shows only when no key is set.
 test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   expect(keyPromptOf(idle)).toBeNull();
   expect(keyPromptOf({ ...idle, keyHints: absentHints })).toBe('請先設定 API 金鑰。');
@@ -122,7 +124,7 @@ test('TestHasAnyKey_Hints_Read_Presence', () => {
   );
 });
 
-// FR-KEY-05, D-5: the popup provider list keeps only keyed providers in order.
+// FR-KEY-05, UI-20: the popup provider list keeps only keyed providers in order.
 test('TestAvailableProviders_Hints_Read_KeyedProvidersInOrder', () => {
   const providers = ['opencode-go', 'opencode-zen', 'gemini'] as const;
   expect(availableProviders(providers, opencodeHint)).toEqual(['opencode-go', 'opencode-zen']);
@@ -184,12 +186,13 @@ const storageCases: Array<[string, Failure | null, string | null]> = [
   ],
 ];
 
-// FR-STOR-01, TR-55: each run storage failure maps to its line, and C-43 needs a detail.
+// FR-STOR-01, FR-STOR-02, TR-44, TR-55, TR-84, TR-90, UI-08, UI-14;
+// C-12, C-43, C-44: each run storage failure maps to its line, and C-43 needs a detail.
 test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runFailure, expected) => {
   expect(runStorageHint({ ...idle, runFailure })).toBe(expected);
 });
 
-// TR-31, TR-55: the context's storage failure has its own line.
+// TR-54, TR-55, TR-84, TR-90, UI-08, UI-14; C-43: the context's storage failure has its own line.
 test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
   const failure: Failure = {
     concept: 'episode-record',
@@ -204,29 +207,29 @@ test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
   expect(contextStorageHint(idle)).toBeNull();
 });
 
-// FR-TRANS-04: progress fills the count.
+// FR-TRANS-04, UI-08; C-17: progress fills the count.
 test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');
 });
 
-// FR-ERR-02: a refused paragraph shows the summary line.
+// FR-ERR-02, UI-08; C-28: a refused paragraph shows the summary line.
 test('TestRefusalText_Refused_Read_C28', () => {
   expect(refusalText(idle)).toBeNull();
   expect(refusalText({ ...idle, refusedParagraphIds: ['202:0'] })).toBe('此段無法翻譯。');
 });
 
-// FR-SITE-01: an unreachable script reports C-12 on a supported page and C-15 otherwise.
+// FR-SITE-01, UI-08; C-12, C-15: an unreachable script reports C-12 on a supported page and C-15 otherwise.
 test('TestUnreachableText_Page_Read_Message', () => {
   expect(unreachableText(true)).toBe('翻譯失敗，請稍後再試。');
   expect(unreachableText(false)).toBe('不支援此頁面。');
 });
 
-// FR-SITE-01: a matched non-episode page reads as unsupported, not as a failure.
+// FR-SITE-01, TR-31, UI-08; C-15: a matched non-episode page reads as unsupported, not as a failure.
 test('TestUnreachableText_MatchedNonEpisode_Read_Unsupported', () => {
   expect(unreachableText(true, true)).toBe('不支援此頁面。');
 });
 
-// FR-EXPORT-01: the controls follow hasStoredTranslation.
+// FR-EXPORT-05, TR-78, UI-19: the controls follow hasStoredTranslation.
 test('TestCanExport_Stored_Read_Enabled', () => {
   expect(canExport({ ...idle, hasStoredTranslation: false })).toBe(false);
   expect(canExport({ ...idle, hasStoredTranslation: true })).toBe(true);
@@ -258,7 +261,7 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
   ['NoReply', undefined, { kind: 'reread' }],
 ];
 
-// FR-EXPORT-01, TR-31: an export reply maps to its popup action.
+// FR-EXPORT-01, FR-EXPORT-05, TR-32, TR-78; C-43: an export reply maps to its popup action.
 test.each(exportCases)('TestExportOutcome_%s_Read_Outcome', (_case, reply, expected) => {
   expect(exportOutcome(reply)).toEqual(expected);
 });

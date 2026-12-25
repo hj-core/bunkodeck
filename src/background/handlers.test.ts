@@ -86,7 +86,7 @@ function createMessageDeps(area = memoryArea()): MessageDeps & {
   };
 }
 
-// TR-06, TR-07, TR-32: a batch routes to the provider and its translations return.
+// TR-06, TR-07, TR-88: a batch routes to the provider and its translations return.
 test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
   await expect(
     handleMessage(
@@ -105,7 +105,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
   });
 });
 
-// TR-06, TR-54: a provider error replies with its concept failure and request ID, not the message.
+// TR-06, TR-53, TR-54, TR-88, TR-89: a provider error replies with its concept failure and request ID, not the message.
 test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
@@ -132,7 +132,7 @@ test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   });
 });
 
-// TR-35, NFR-PRIV-02: a failure reply carries no provider message, key or novel text.
+// TR-35, TR-89, NFR-PRIV-02: a failure reply carries no provider message, key or novel text.
 test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
@@ -154,7 +154,7 @@ test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
   expect(JSON.stringify(reply)).not.toContain('failed with');
 });
 
-// TR-06, TR-07, TR-32: a cancel routes to the provider.
+// TR-06, TR-07: a cancel routes to the provider.
 test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
   const messageDeps = createMessageDeps();
   await expect(handleMessage({ type: 'cancel', requestId: 'r1' }, messageDeps)).resolves.toEqual({
@@ -184,7 +184,7 @@ test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
   expect(area.values.get('settings')).toEqual(settings);
 });
 
-// TR-06, TR-24: a key save routes, and the hint reply never carries the key.
+// TR-06, TR-24, TR-67: a key save routes, and the hint reply never carries the key.
 test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
@@ -196,7 +196,7 @@ test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
   expect(JSON.stringify(reply)).not.toContain('sk-secret-1234');
 });
 
-// TR-24: a corrupt hint is derived from the key record in the worker.
+// TR-24, TR-66: a corrupt hint is derived from the key record in the worker.
 test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   const area = memoryArea({
     'key:opencode': 'sk-secret-1234',
@@ -215,7 +215,7 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   });
 });
 
-// TR-44, TR-54: a corrupt key record returns the key concept failure with its record.
+// TR-44, TR-53, TR-54, TR-88: a corrupt key record returns the key concept failure with its record.
 test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
   const area = memoryArea({ 'key:opencode': 42, 'keyHint:opencode': { version: 1 } });
   await expect(
@@ -235,7 +235,7 @@ test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
   });
 });
 
-// TR-44, TR-54: a settings write failure replies with the settings concept failure.
+// TR-44, TR-53, TR-54, TR-88: a settings write failure replies with the settings concept failure.
 test('TestHandleMessage_SaveSettings_AreaRejects_Replied_SettingsFailure', async () => {
   const area = memoryArea();
   area.set = () => Promise.reject(new StorageError('quota', 'settings', 'storage quota exceeded'));
@@ -250,7 +250,7 @@ test('TestHandleMessage_SaveSettings_AreaRejects_Replied_SettingsFailure', async
   });
 });
 
-// TR-44, TR-54: a key-record storage failure during a batch is a translation concept failure.
+// TR-44, TR-53, TR-54, TR-88: a key-record storage failure during a batch is a translation concept failure.
 test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
@@ -283,7 +283,7 @@ test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () 
   });
 });
 
-// TR-54: a corrupt catalog read replies with the catalog concept and its subject.
+// TR-44, TR-53, TR-54, TR-88: a corrupt catalog read replies with the catalog concept and its subject.
 test('TestHandleMessage_CorruptCatalog_Replied_CatalogFailure', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, version: 2 } });
   await expect(
@@ -306,7 +306,7 @@ test('TestHandleMessage_CorruptCatalog_Replied_CatalogFailure', async () => {
   });
 });
 
-// TR-54: a catalog list failure has no single catalog subject and uses the storage concept.
+// TR-53, TR-54, TR-88: a catalog list failure has no single catalog subject and uses the storage concept.
 test('TestHandleMessage_ListCatalogsFailure_Replied_StorageFailure', async () => {
   const area = memoryArea();
   area.keys = () => Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
@@ -319,7 +319,7 @@ test('TestHandleMessage_ListCatalogsFailure_Replied_StorageFailure', async () =>
   });
 });
 
-// TR-54: a clear failure uses the storage concept.
+// TR-53, TR-54, TR-88: a clear failure uses the storage concept.
 test('TestHandleMessage_ClearTranslationsFailure_Replied_StorageFailure', async () => {
   const area = memoryArea();
   area.keys = () => Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
@@ -334,7 +334,7 @@ test('TestHandleMessage_ClearTranslationsFailure_Replied_StorageFailure', async 
   });
 });
 
-// TR-54: a storage usage read failure uses the storage concept.
+// TR-53, TR-54, TR-88: a storage usage read failure uses the storage concept.
 test('TestHandleMessage_StorageUsageFailure_Replied_StorageFailure', async () => {
   const area = memoryArea();
   area.getBytesInUse = () =>
@@ -350,7 +350,7 @@ test('TestHandleMessage_StorageUsageFailure_Replied_StorageFailure', async () =>
   });
 });
 
-// TR-06, TR-37: a key delete routes and removes the key.
+// TR-06, TR-37, TR-80: a key delete routes and removes the key.
 test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   const area = memoryArea();
   const messageDeps = createMessageDeps(area);
@@ -361,7 +361,7 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   expect([...area.values.keys()]).toEqual([]);
 });
 
-// TR-21: a key save or delete drops the cached model list.
+// TR-37, TR-63: a key save or delete drops the cached model lists.
 test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
@@ -374,7 +374,7 @@ test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   ]);
 });
 
-// FR-KEY-01, TR-21, TR-37: a Gemini key save or delete clears only the Gemini model cache.
+// FR-KEY-01, TR-37, TR-63: a Gemini key save or delete clears only the Gemini model cache.
 test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'gemini', key: 'sk-secret-1234' }, messageDeps);
@@ -382,7 +382,7 @@ test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () 
   expect(messageDeps.modelClears).toEqual(['gemini', 'gemini']);
 });
 
-// TR-06, TR-25: a catalog read routes to the store.
+// TR-06, TR-25, TR-46: a catalog read routes to the store.
 test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(
@@ -396,7 +396,7 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   });
 });
 
-// TR-06, TR-46: a catalog repair routes to the store.
+// TR-06, TR-46, TR-81: a catalog repair routes to the store.
 test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   const damaged = { ...catalog, name: '', terms: [['魔導', '魔法']], notes: '備註' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
@@ -411,7 +411,7 @@ test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   });
 });
 
-// TR-06, TR-52: a raw catalog read routes to the store and returns its JSON text.
+// TR-06, TR-52, TR-81: a raw catalog read routes to the store and returns its JSON text.
 test('TestHandleMessage_ReadCatalogRaw_Routed_JSONText', async () => {
   const damaged = { version: 2, name: '作品' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
@@ -429,7 +429,7 @@ test('TestHandleMessage_ReadCatalogRaw_Routed_JSONText', async () => {
   ).resolves.toEqual({ type: 'rawCatalog', text: null });
 });
 
-// TR-06, TR-25: a catalog list routes to the store.
+// TR-06, TR-25, TR-69: a catalog list routes to the store.
 test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(handleMessage({ type: 'listCatalogs' }, createMessageDeps(area))).resolves.toEqual({
@@ -438,7 +438,7 @@ test('TestHandleMessage_ListCatalogs_Routed_Catalogs', async () => {
   });
 });
 
-// TR-06, TR-25: a catalog save routes to the store.
+// TR-06, TR-25, TR-81: a catalog save routes to the store.
 test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
   const area = memoryArea();
   await expect(
@@ -449,7 +449,7 @@ test('TestHandleMessage_SaveCatalog_Routed_Ack', async () => {
   expect(area.values.get('catalog:kakuyomu:101')).toEqual(catalog);
 });
 
-// TR-06, TR-25: a catalog delete routes to the store.
+// TR-06, TR-25, TR-52, TR-81: a catalog delete routes to the store.
 test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(
@@ -461,7 +461,7 @@ test('TestHandleMessage_DeleteCatalog_Routed_Ack', async () => {
   expect(area.values.has('catalog:kakuyomu:101')).toBe(false);
 });
 
-// TR-06: a translations clear routes to the store.
+// TR-06, TR-47, TR-82: a translations clear routes to the store.
 test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
   const area = memoryArea({ 'translation:kakuyomu:101:202': translation, settings });
   await expect(
@@ -472,7 +472,7 @@ test('TestHandleMessage_ClearTranslations_Routed_Cleared', async () => {
   expect([...area.values.keys()]).toEqual(['settings']);
 });
 
-// TR-06, TR-47: a cutoff clear routes and keeps newer records.
+// TR-06, TR-47, TR-82: a cutoff clear routes and keeps newer records.
 test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', async () => {
   const area = memoryArea({
     'translation:kakuyomu:101:202': { ...translation, updatedAtMs: 100 },
@@ -485,7 +485,7 @@ test('TestHandleMessage_ClearTranslationsExplicitCutoff_Routed_OlderRemoved', as
   expect([...area.values.keys()].sort()).toEqual(['settings', 'translation:kakuyomu:101:203']);
 });
 
-// TR-06, FR-STOR-03: a storage usage read routes to the area.
+// TR-06, TR-82, FR-STOR-03: a storage usage read routes to the area.
 test('TestHandleMessage_ReadStorageUsage_Routed_Usage', async () => {
   const area = memoryArea();
   area.getBytesInUse = () => Promise.resolve(1234);
@@ -506,7 +506,7 @@ test('TestHandleMessage_ListProviders_Routed_ProviderIDs', async () => {
   });
 });
 
-// TR-06, TR-21: a model list routes to the provider for the selected provider.
+// TR-06, TR-19, TR-63: a model list routes to the provider for the selected provider.
 test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   const messageDeps = createMessageDeps();
   await expect(
@@ -515,7 +515,7 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
-// TR-06, TR-21: a list refresh request forwards the refresh option.
+// FR-KEY-07, TR-06, TR-63, TR-79: a list refresh request forwards the refresh option.
 test('TestHandleMessage_ListModelsRefresh_Routed_RefreshOption', async () => {
   const messageDeps = createMessageDeps();
   const calls: Array<{ provider: string; refresh: boolean | undefined }> = [];
@@ -540,7 +540,7 @@ const listModelErrors: Array<[string, unknown, string]> = [
   ['Unexpected', new Error('boom'), 'provider'],
 ];
 
-// TR-06, TR-21, TR-54: a model-list failure replies with its concept failure and provider subject.
+// TR-06, TR-53, TR-64, TR-87: a model-list failure replies with its concept failure and provider subject.
 test.each(listModelErrors)(
   'TestHandleMessage_ListModelsError%s_Rejected_ModelListFailure',
   async (_case, error, code) => {
@@ -562,7 +562,38 @@ test.each(listModelErrors)(
   },
 );
 
-// TR-45: the badge request routes with the sender's tab.
+// TR-54, TR-88, TR-91: a key-record storage failure during listModels keeps the model-list storage cause.
+test('TestHandleMessage_ListModelsStorageError_Replied_ModelListFailure', async () => {
+  const area = memoryArea({ 'key:opencode': 'sk-secret-1234' });
+  const messageDeps = createMessageDeps(area);
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    listModels: () =>
+      Promise.reject(
+        new StorageError('corrupt', 'key:opencode', 'corrupt stored value', {
+          detail: 'value: invalid_type',
+        }),
+      ),
+  };
+  await expect(
+    handleMessage({ type: 'listModels', provider: 'opencode-go' }, messageDeps),
+  ).resolves.toEqual({
+    type: 'failure',
+    failure: {
+      concept: 'model-list',
+      subject: { provider: 'opencode-go' },
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'key:opencode',
+        detail: 'value: invalid_type',
+      },
+    },
+  });
+  expect(area.values.get('key:opencode')).toBe('sk-secret-1234');
+});
+
+// TR-06, TR-45: the badge request routes with the sender's tab.
 test('TestHandleMessage_SetBadge_Routed_Ack', async () => {
   const messageDeps = createMessageDeps();
   await expect(

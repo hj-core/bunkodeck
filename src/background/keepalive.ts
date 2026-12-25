@@ -1,6 +1,6 @@
 import type { ProviderGateway } from '@/providers/registry';
 
-/** The interval between keep-alive pings (TR-08). */
+/** The interval between keep-alive pings (TR-56). */
 export const KEEP_ALIVE_INTERVAL_MS = 20_000;
 
 /** The timer functions the keep-alive uses, injected so tests never wait. */
@@ -38,7 +38,7 @@ const DEFAULT_TIMERS: KeepAliveTimers = {
 /**
  * Creates the worker keep-alive: one 20 s interval calls the trivial extension
  * API while at least one wrapped call is pending, and clears when the last one
- * settles (TR-08). A failed ping is ignored and never rejects an operation.
+ * settles (TR-56). A failed ping is ignored and never rejects an operation.
  */
 export function createKeepAlive({ ping, timers = DEFAULT_TIMERS }: KeepAliveOptions): KeepAlive {
   let active = 0;
@@ -91,7 +91,7 @@ export function createKeepAlive({ ping, timers = DEFAULT_TIMERS }: KeepAliveOpti
 
 /**
  * Wraps only the provider gateway's translate call with the keep-alive, so
- * model-list calls never start the interval (TR-08).
+ * model-list calls never start the interval (TR-56).
  */
 export function keepAliveProviderCalls(
   gateway: ProviderGateway,

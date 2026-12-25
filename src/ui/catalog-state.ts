@@ -14,7 +14,7 @@ export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'repla
 /**
  * The detail of a repair message: its issue paths, or the original failure's
  * detail, or its code when that is absent, so C-45 never shows empty
- * parentheses (TR-46).
+ * parentheses (TR-44, TR-46).
  */
 export function repairDetail(issues: string[], failure: StorageFailure): string {
   return issues.length > 0 ? issues.join('; ') : (failure.detail ?? failure.code);
@@ -22,7 +22,7 @@ export function repairDetail(issues: string[], failure: StorageFailure): string 
 
 /**
  * Whether a catalog read reply leaves a stored record that the editor's save
- * replaces: a stored catalog, or a failure reply that may concern one.
+ * replaces: a stored catalog, or a failure reply that may concern one (FR-CAT-08).
  */
 export function isReplacementReply(reply: WorkerReply): boolean {
   return reply.type !== 'catalog' || reply.catalog !== null;
@@ -42,7 +42,7 @@ export function canReadCatalogFile(size: number): boolean {
   return size <= MAX_CATALOG_FILE_BYTES;
 }
 
-/** The download name of one catalog's file, with the raw suffix for a rescue copy (TR-52). */
+/** The download name of one catalog's file, with the raw suffix for a rescue copy (FR-CAT-07, TR-52). */
 export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
   const prefix = `catalog-${site}-`;
   const suffix = `${isRescueCopy ? '-raw' : ''}.json`;
@@ -70,14 +70,14 @@ export interface CatalogAnchor {
   readonly workId: string;
 }
 
-/** The options anchor that opens one work's catalog (TR-31). */
+/** The options anchor that opens one work's catalog (TDD-001 §10). */
 export function catalogAnchor(site: SiteId, workId: string): string {
   return `#catalog/${encodeURIComponent(site)}/${encodeURIComponent(workId)}`;
 }
 
 /**
  * The site and work ID of a `#catalog/<site>/<workId>` anchor, or null when it
- * is absent or malformed (TR-49).
+ * is absent or malformed (TDD-001 §10).
  */
 export function parseCatalogAnchor(hash: string): CatalogAnchor | null {
   const prefix = '#catalog/';

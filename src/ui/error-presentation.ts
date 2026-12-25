@@ -31,20 +31,20 @@ export interface FailurePresentation {
   readonly message: string;
 }
 
-/** One surface in the popup translation section, where C-12 stays (TR-55). */
+/** One surface in the popup translation section, where C-12 stays (TR-90). */
 type TranslationSurface = 'popup-translation' | 'popup-action' | 'popup-export';
 
-/** One surface outside the popup translation section, which can use the C-77 fallback (TR-55). */
+/** One surface outside the popup translation section, which can use the C-77 fallback (TR-90). */
 type NonTranslationSurface = Exclude<FailureSurface, TranslationSurface>;
 
-/** Whether a surface belongs to the popup translation section, where C-12 stays (TR-55). */
+/** Whether a surface belongs to the popup translation section, where C-12 stays (TR-90). */
 function isTranslationSection(surface: FailureSurface): surface is TranslationSurface {
   return (
     surface === 'popup-translation' || surface === 'popup-action' || surface === 'popup-export'
   );
 }
 
-/** The C-77 resource label for a surface outside translation (TR-55). */
+/** The C-77 resource label for a surface outside translation (TR-90). */
 function resourceOfSurface(surface: NonTranslationSurface): string {
   switch (surface) {
     case 'popup-model':
@@ -61,7 +61,7 @@ function resourceOfSurface(surface: NonTranslationSurface): string {
   }
 }
 
-/** The C-77 resource label for a failure on a non-translation surface (TR-55). */
+/** The C-77 resource label for a failure on a non-translation surface (TR-90). */
 function resourceOf(failure: Failure, surface: NonTranslationSurface): string {
   if (failure.concept === 'model-list') {
     return copy.modelList;
@@ -75,12 +75,12 @@ function resourceOf(failure: Failure, surface: NonTranslationSurface): string {
   return resourceOfSurface(surface);
 }
 
-/** The C-77 message filled with the surface's resource (TR-55). */
+/** The C-77 message filled with the surface's resource (TR-90). */
 function cannotAccess(resource: string): string {
   return fill(copy.cannotAccess, { resource });
 }
 
-/** The provider mapping: C-13/C-14, C-12 in translation, else C-77 (TR-55). */
+/** The provider mapping: C-13/C-14, C-12 in translation, else C-77 (TR-55, TR-90). */
 function providerMessage(
   failure: Failure,
   code: ProviderErrorCode,
@@ -101,7 +101,7 @@ function providerMessage(
   return cannotAccess(resourceOf(failure, surface));
 }
 
-/** The storage mapping: C-43/C-44, C-12 in translation, else C-77 (TR-44, TR-55). */
+/** The storage mapping: C-43/C-44, C-12 in translation, else C-77 (TR-44, TR-55, TR-90). */
 function storageMessage(failure: Failure, cause: StorageFailure, surface: FailureSurface): string {
   if (cause.code === 'corrupt' && cause.detail !== null) {
     return fill(copy.storageUnreadable, {
@@ -121,7 +121,7 @@ function storageMessage(failure: Failure, cause: StorageFailure, surface: Failur
   return cannotAccess(resourceOf(failure, surface));
 }
 
-/** The surface's placement, with the popup translation section split by cause source (TR-55). */
+/** The surface's placement, with the popup translation section split by cause source (UI-14, TR-55). */
 function placementOf(surface: FailureSurface, source: 'provider' | 'storage'): FailurePlacement {
   switch (surface) {
     case 'popup-model':
@@ -144,7 +144,7 @@ function placementOf(surface: FailureSurface, source: 'provider' | 'storage'): F
   }
 }
 
-/** Resolves one failure and a surface into exact copy and placement (TR-55). */
+/** Resolves one failure and a surface into exact copy and placement (TR-55, TR-90, UI-14). */
 export function presentFailure(failure: Failure, surface: FailureSurface): FailurePresentation {
   if (failure.cause.source === 'provider') {
     return {
@@ -158,7 +158,7 @@ export function presentFailure(failure: Failure, surface: FailureSurface): Failu
   };
 }
 
-/** The presentation of an unexpected non-domain exception: C-77 outside translation, C-12 inside (TR-55). */
+/** The presentation of an unexpected non-domain exception: C-77 outside translation, C-12 inside (TR-90, UI-14). */
 export function presentUnexpectedFailure(surface: FailureSurface): FailurePresentation {
   if (isTranslationSection(surface)) {
     return { placement: placementOf(surface, 'provider'), message: copy.translationFailed };
@@ -169,7 +169,7 @@ export function presentUnexpectedFailure(surface: FailureSurface): FailurePresen
   };
 }
 
-/** Runs an action and reports the C-12 fallback of an unexpected exception (TR-55). */
+/** Runs an action and reports the C-12/C-77 fallback of an unexpected exception (TR-90). */
 export async function reportAction(
   run: () => Promise<void>,
   surface: FailureSurface,

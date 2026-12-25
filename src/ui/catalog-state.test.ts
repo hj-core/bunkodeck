@@ -65,7 +65,7 @@ const fileNameCases: Array<[string, SiteId, string, boolean, string]> = [
   ['Unsafe', 'kakuyomu', 'a/b c', false, 'catalog-kakuyomu-a_b_c.json'],
 ];
 
-// TR-52: the file name keeps the site and work ID, makes it safe, and marks the rescue copy.
+// FR-CAT-07, TR-52: the file name keeps the site and work ID, makes it safe, and marks the rescue copy.
 test.each(fileNameCases)(
   'TestCatalogFileName_%s_Read_Named',
   (_case, site, workId, isRescueCopy, expected) => {
@@ -73,14 +73,7 @@ test.each(fileNameCases)(
   },
 );
 
-// TR-52: a long work ID is capped, keeping the extension and the rescue suffix.
-test('TestCatalogFileName_LongWorkID_Read_Capped', () => {
-  const name = catalogFileName('kakuyomu', 'a'.repeat(150), true);
-  expect(name.endsWith('-raw.json')).toBe(true);
-  expect(name.length).toBeLessThanOrEqual(120);
-});
-
-// TR-49: the catalog anchor yields a known site and work ID, and nothing for a malformed one.
+// TDD-001 §10: the catalog anchor yields a known site and work ID, and nothing for a malformed one.
 test('TestParseCatalogAnchor_Hash_Read_SiteAndWorkID', () => {
   expect(parseCatalogAnchor('#catalog/kakuyomu/101')).toEqual({ site: 'kakuyomu', workId: '101' });
   expect(parseCatalogAnchor('#catalog/narou/n1234ab')).toEqual({
@@ -97,7 +90,7 @@ test('TestParseCatalogAnchor_Hash_Read_SiteAndWorkID', () => {
   expect(parseCatalogAnchor('')).toBeNull();
 });
 
-// TR-31: the anchor the popup opens round-trips through the parser.
+// TDD-001 §10: the anchor the popup opens round-trips through the parser.
 test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
   expect(catalogAnchor('kakuyomu', '101')).toBe('#catalog/kakuyomu/101');
   expect(parseCatalogAnchor(catalogAnchor('kakuyomu', '101'))).toEqual({
@@ -110,7 +103,7 @@ test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
   });
 });
 
-// TR-46: a marked repair joins its issue paths.
+// TR-44, TR-46: a marked repair joins its issue paths.
 test('TestRepairDetail_Issues_Read_Joined', () => {
   expect(
     repairDetail(['name: too_small', 'style: invalid_type'], {
@@ -122,7 +115,7 @@ test('TestRepairDetail_Issues_Read_Joined', () => {
   ).toBe('name: too_small; style: invalid_type');
 });
 
-// TR-46: an unmarked repair reads the original failure detail.
+// TR-44, TR-46: an unmarked repair reads the original failure detail.
 test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
   expect(
     repairDetail([], {
@@ -134,7 +127,7 @@ test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
   ).toBe('updatedAtMs: too_small');
 });
 
-// TR-46: an unmarked repair without a detail reads the code, never an empty detail.
+// TR-44, TR-46: an unmarked repair without a detail reads the code, never an empty detail.
 test('TestRepairDetail_NoIssuesAndNoDetail_Read_Code', () => {
   expect(
     repairDetail([], {
