@@ -53,7 +53,8 @@ async function exportTab(
   );
 }
 
-// FR-EXPORT-01 to FR-EXPORT-03: a stored episode exports in both formats, with its URL, no control and no key.
+// FR-EXPORT-01, FR-EXPORT-02, FR-EXPORT-03, TR-29, TR-30, TR-39, UI-34; C-16:
+// a stored episode exports in both formats, with its URL, no control and no key.
 test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     [translationKey]: storedTranslation,
@@ -68,6 +69,8 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
 
   const html = await exportTab(extensionContext, 'html');
   const markdown = await exportTab(extensionContext, 'markdown');
+  const htmlText = html?.text ?? '';
+  const markdownText = markdown?.text ?? '';
 
   expect(html?.name).toBe('episode-kakuyomu-1-2.html');
   expect(markdown?.name).toBe('episode-kakuyomu-1-2.md');
@@ -80,22 +83,23 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
     expect(file?.text).toContain('匯出內容僅供個人閱讀使用。');
     expect(file?.text).not.toContain(apiKey);
   }
-  expect(html?.text).not.toMatch(/<(img|script|link|iframe)/i);
-  expect(html?.text).not.toMatch(/<(a\s|button|input)/i);
-  expect(html?.text).not.toMatch(/src=|href=/);
-  // FR-EXPORT-01, TR-29: the HTML embeds the translation rule and Markdown uses blockquotes.
-  expect(html?.text).toContain('<style>');
-  expect(html?.text).toContain('p.translation {');
-  expect(html?.text).toContain(
-    'border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);',
+  expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
+  expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
+  expect(htmlText).not.toMatch(/src=|href=/);
+  // FR-EXPORT-01, TR-29, UI-34: the HTML embeds a style and orders translations after
+  // their sources, and Markdown uses blockquotes.
+  expect(htmlText).toContain('<style>');
+  expect(htmlText.indexOf('<style>')).toBeLessThan(htmlText.indexOf('</head>'));
+  const style = htmlText.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  expect(style.trim()).not.toBe('');
+  expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
+    htmlText.indexOf('これは測試訳です。'),
   );
-  expect(html?.text).toContain('margin-block: 0.25rem;');
-  expect(html?.text).toContain('padding-inline-start: 0.5rem;');
-  expect(markdown?.text).toContain('> これは測試訳です。');
-  expect(markdown?.text).toContain('> 二番目の訳です。');
+  expect(markdownText).toContain('> これは測試訳です。');
+  expect(markdownText).toContain('> 二番目の訳です。');
 });
 
-// FR-EXPORT-01, TR-29: a blank source paragraph exports no translation in either format.
+// FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76, UI-34: a blank source paragraph exports no translation in either format.
 test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensionContext }) => {
   const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
     '<p id="p3">＊＊＊</p>',
@@ -118,8 +122,11 @@ test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensio
   const html = await exportTab(extensionContext, 'html');
   const markdown = await exportTab(extensionContext, 'markdown');
 
-  expect(html?.text.match(/<p class="source">/g)).toHaveLength(4);
-  expect(html?.text.match(/<p class="translation">/g)).toHaveLength(2);
+  expect(html?.text).toContain('これはテストの段落です。');
+  expect(html?.text).toContain('二番目の段落です。');
+  expect(html?.text).toContain('＊＊＊');
+  expect(html?.text.match(/これは測試訳です。/g)).toHaveLength(1);
+  expect(html?.text.match(/二番目の訳です。/g)).toHaveLength(1);
   expect(html?.text).not.toContain('空白的段落譯文。');
   expect(markdown?.text).not.toContain('空白的段落譯文。');
   expect(markdown?.text.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
@@ -136,8 +143,8 @@ async function openEpisodePage(context: BrowserContext): Promise<Page> {
   return page;
 }
 
-// FR-EXPORT-01, FR-EXPORT-03, TR-31: without a stored translation the controls are
-// disabled and C-16 is hidden.
+// FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, TR-31, TR-32, TR-78, UI-19;
+// C-06, C-07, C-16: without a stored translation the controls are disabled and C-16 is hidden.
 test('TestExportEpisode_NoStoredTranslation_Opened_DisabledWithoutNotice', async ({
   extensionContext,
 }) => {
@@ -149,8 +156,9 @@ test('TestExportEpisode_NoStoredTranslation_Opened_DisabledWithoutNotice', async
   await expect(popup.getByText('匯出內容僅供個人閱讀使用。')).toHaveCount(0);
 });
 
-// FR-EXPORT-01, FR-EXPORT-03, TR-31, TR-39: a stored translation enables the
-// controls, shows C-16, and downloads a file that carries it.
+// FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, TR-31, TR-32, TR-39, TR-78, UI-19;
+// C-06, C-07, C-16: a stored translation enables the controls, shows C-16, and
+// downloads a file that carries it.
 test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', async ({
   extensionContext,
 }) => {

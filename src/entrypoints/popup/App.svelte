@@ -156,7 +156,7 @@
    * Syncs the selected provider's model list: failed lists keep the current
    * selection and show the error, empty lists stay enabled and blank, and a
    * successful list that omits the active model clears the active model while
-   * keeping the provider (TR-21, D-7, D-9).
+   * keeping the provider (FR-KEY-12, FR-KEY-13, TR-64, TR-65, UI-15, UI-22).
    */
   async function syncModelsFor(session: SessionState): Promise<void> {
     const provider = session.selectedProvider;

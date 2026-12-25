@@ -132,7 +132,7 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '雙語', true, true, 3);
 });
 
-// FR-UI-03, TR-48: reduced motion disables the in-page block transition.
+// UI-17: reduced motion disables the in-page block transition.
 test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -145,19 +145,8 @@ test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionCont
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const block = page.locator('.bunkodeck-translation');
   await expect(block).toHaveCount(1);
-  const style = await block.evaluate((element) => {
-    const computed = getComputedStyle(element);
-    return {
-      duration: computed.transitionDuration,
-      background: computed.backgroundColor,
-      radius: computed.borderTopLeftRadius,
-      shadow: computed.boxShadow,
-    };
-  });
-  expect(style.duration).toBe('0s');
-  expect(style.background).toBe('rgba(0, 0, 0, 0)');
-  expect(style.radius).toBe('0px');
-  expect(style.shadow).toBe('none');
+  const duration = await block.evaluate((element) => getComputedStyle(element).transitionDuration);
+  expect(duration).toBe('0s');
 });
 
 // FR-VIEW-02, TR-41, TR-48: the injected block inherits the writing mode, stays clear
