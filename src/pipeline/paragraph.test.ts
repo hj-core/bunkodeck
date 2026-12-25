@@ -100,7 +100,7 @@ const shapingCases: Array<[string, ParagraphPart[], string]> = [
   ['FormattingWhitespace', [{ kind: 'text', text: '\n  文章\n' }], '文章'],
 ];
 
-// TR-11, TR-12: raw parts render to one trimmed source string per paragraph.
+// FR-TRANS-03, TR-11, TR-12: raw parts render to one trimmed source string per paragraph.
 test.each(shapingCases)(
   'TestShapeEpisode_%s_Shaped_MatchesExpectedText',
   (_case, parts, expected) => {

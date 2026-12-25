@@ -103,7 +103,8 @@ const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | nu
   ],
 ];
 
-// TR-28: the record is returned for its episode, and a changed source is reported stale.
+// FR-CACHE-01, FR-CACHE-02, TR-28, TR-74: the record is returned for its episode,
+// and a changed source is reported stale while an unknown fingerprint is not stale.
 test.each(lookupCases)(
   'TestDecideStoredTranslation_%s_Checked_MatchesExpected',
   (_case, input, expected) => {
@@ -111,7 +112,7 @@ test.each(lookupCases)(
   },
 );
 
-// TR-26: a checkpoint resumes only on a matching provider, model and source fingerprint.
+// TR-26, TR-72: a checkpoint resumes only on a matching provider, model and source fingerprint.
 test.each(resumeCases)(
   'TestDecideCheckpointResume_%s_Checked_MatchesExpected',
   (_case, input, expected) => {

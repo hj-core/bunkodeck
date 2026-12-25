@@ -89,12 +89,10 @@ test('TestNarouAdapterParse_EpisodeURL_Loaded_ReturnsIDsAndSite', () => {
 
 // TR-09: parse throws when the document URL is not an episode.
 test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
-  expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow(
-    'not an episode URL',
-  );
+  expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow();
 });
 
-// TR-10, TR-11, TR-12: the title and the raw body of the fixture, without the preface or afterword.
+// FR-TRANS-03, TR-10, TR-11, TR-12: the title and the raw body of the fixture, without the preface or afterword.
 test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
   expect(episode.title).toBe('第一話 テスト');

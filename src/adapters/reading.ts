@@ -61,7 +61,7 @@ function* collectNodeParts(node: Node): Generator<ParagraphPart> {
 /**
  * Reads the raw parts of one paragraph element: every text node untrimmed,
  * every `<br>` as a newline text part, and every ruby element as a ruby part
- * with its untrimmed base and reading, in document order (TR-11, TR-12).
+ * with its untrimmed base and reading, in document order (FR-TRANS-03, TR-11, TR-12).
  */
 export function readParagraphParts(node: Node): ParagraphPart[] {
   return [...collectNodeParts(node)];

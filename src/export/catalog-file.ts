@@ -21,7 +21,7 @@ export function serializeCatalogFile(catalog: Catalog): string {
 }
 
 /**
- * Reads a catalog file (TR-51). A valid file returns its catalog; a readable
+ * Reads a catalog file (TR-51, TR-85, TR-86). A valid file returns its catalog; a readable
  * file with invalid leaves returns a draft with its issue paths; an unreadable
  * one returns the sanitized detail of what failed. A time that is missing or
  * invalid reads as `now`.

@@ -20,7 +20,7 @@ export interface StoredTranslationDecisionInput {
 /**
  * Decides the stored translation for its episode whatever the provider, model
  * or catalog, and reports it stale when the source changed. An unknown
- * fingerprint on either side is not stale (TR-28).
+ * fingerprint on either side is not stale (TR-28, TR-74).
  */
 export function decideStoredTranslation({
   storedTranslation,
@@ -48,7 +48,7 @@ export interface CheckpointResumeDecisionInput {
  * Decides whether to resume a checkpoint: it returns the checkpoint only when
  * its provider and model match the active model and its stored fingerprint
  * matches the page's. An unknown fingerprint on either side is not resumed,
- * and a mismatch discards it (TR-26).
+ * and a mismatch discards it (TR-26, TR-72).
  */
 export function decideCheckpointResume({
   checkpoint,

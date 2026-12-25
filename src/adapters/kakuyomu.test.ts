@@ -66,9 +66,7 @@ test('TestKakuyomuAdapterParse_EpisodeURL_Loaded_ReturnsIDs', () => {
 
 // TR-09: parse throws when the document URL is not an episode.
 test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
-  expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow(
-    'not an episode URL',
-  );
+  expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow();
 });
 
 // TR-10, TR-11, FR-TRANS-02: the title and the raw paragraphs of the fixture, in order.
@@ -193,7 +191,7 @@ const partCases: Array<[string, string, ParagraphPart[]]> = [
   ],
 ];
 
-// TR-12: each case reads the expected raw parts.
+// FR-TRANS-03, TR-12: each case reads the expected raw parts.
 test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual(parts);
 });

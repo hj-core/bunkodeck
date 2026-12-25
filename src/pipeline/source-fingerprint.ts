@@ -31,7 +31,7 @@ function canonicalPart(part: ParagraphPart): [string, string] | [string, string,
  * Returns a stable fingerprint of an episode's raw body source: its paragraph
  * IDs and raw parts in document order. Text parts are untrimmed; ruby base and
  * reading are trimmed; the title is excluded. It is a change detector, not a
- * security hash; a collision misses a change (TR-28).
+ * security hash; a collision misses a change (TR-28, TR-75).
  */
 export function sourceFingerprint(raw: RawEpisode): string {
   const canonical = JSON.stringify(

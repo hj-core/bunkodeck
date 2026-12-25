@@ -121,7 +121,7 @@ export function buildPrompt({ catalog, context, paragraphs }: BuildPromptInput):
 /**
  * Appends a follow-up to the conversation: the reply, then a request for the
  * missing paragraph IDs only. The earlier messages, the model and the signal
- * stay unchanged (TR-17).
+ * stay unchanged (FR-TRANS-05, TR-17).
  */
 export function followUpMissing(
   request: ProviderRequest,

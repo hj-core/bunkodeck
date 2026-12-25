@@ -85,7 +85,7 @@ const cases: Array<[string, string, ParagraphPart[]]> = [
   ],
 ];
 
-// TR-11, TR-12: the adapter reads raw parts without merging or trimming.
+// FR-TRANS-03, TR-11, TR-12: the adapter reads raw parts without merging or trimming.
 test.each(cases)('TestReadParagraphParts_%s_Read_MatchesExpected', (_case, html, expected) => {
   expect(partsOf(html)).toEqual(expected);
 });

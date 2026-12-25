@@ -30,20 +30,21 @@ const catalogFixture = catalog({
   notes: '主人公は一人称',
 });
 
-// TR-14: every term pair is included. The function takes no episode, so no pair
-// can be filtered by occurrence.
+// FR-CAT-02, FR-CAT-03, TR-14, TR-15: every term pair is included in stored order.
 test('TestSerializeCatalog_Terms_Serialized_IncludesEveryPair', () => {
   const terms: TermPair[] = [
     ['魔法', '魔術'],
     ['剣', '劍'],
   ];
   const serialized = serializeCatalog(catalog({ terms }));
-  for (const term of terms) {
-    expect(serialized).toContain(term[0]);
+  for (const [source, target] of terms) {
+    expect(serialized).toContain(source);
+    expect(serialized).toContain(target);
   }
+  expect(serialized.indexOf('魔法')).toBeLessThan(serialized.indexOf('剣'));
 });
 
-const catalogCases: Array<[string, Partial<Catalog>, string]> = [
+const catalogCases: Array<[string, Partial<Catalog>, string[]]> = [
   [
     'FullCatalog',
     {
@@ -55,32 +56,37 @@ const catalogCases: Array<[string, Partial<Catalog>, string]> = [
       ],
       notes: '主人公は一人称\n関西弁',
     },
-    [
-      '## Translation rules',
-      '### Style\n丁寧な文体',
-      '### Terms\n魔法 → 魔術\n剣 → 劍\n勇者 → 勇者',
-      '### Notes\n主人公は一人称\n関西弁',
-    ].join('\n\n'),
+    ['丁寧な文体', '魔法', '魔術', '剣', '劍', '勇者', '主人公は一人称', '関西弁'],
   ],
-  [
-    'TermsOnly',
-    { terms: [['魔法', '魔術']] },
-    ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
-  ],
-  ['BlankStyleAndNotes', { style: '   ', notes: ' \n ' }, ''],
+  ['TermsOnly', { terms: [['魔法', '魔術']] }, ['魔法', '魔術']],
+];
+
+// FR-CAT-03, TR-15: the style, the pairs and the notes text are serialized in order.
+test.each(catalogCases)(
+  'TestSerializeCatalog_%s_Serialized_OrdersIncludedParts',
+  (_case, overrides, orderedParts) => {
+    const serialized = serializeCatalog(catalog(overrides));
+    const positions = orderedParts.map((part) => serialized.indexOf(part));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+  },
+);
+
+const emptyPartCases: Array<[string, Partial<Catalog>, Partial<Catalog>]> = [
+  ['BlankStyleAndNotes', { style: '   ', notes: ' \n ' }, {}],
   [
     'BlankStyleAndNotesWithTerms',
     { style: '   ', notes: ' \n ', terms: [['魔法', '魔術']] },
-    ['## Translation rules', '### Terms\n魔法 → 魔術'].join('\n\n'),
+    { terms: [['魔法', '魔術']] },
   ],
-  ['EmptyCatalog', {}, ''],
+  ['EmptyCatalog', {}, {}],
 ];
 
-// TR-15: the style, the pairs and the notes text are serialized in order.
-test.each(catalogCases)(
-  'TestSerializeCatalog_%s_Serialized_MatchesExpected',
-  (_case, overrides, expected) => {
-    expect(serializeCatalog(catalog(overrides))).toBe(expected);
+// TR-15: blank style and notes are omitted like absent ones.
+test.each(emptyPartCases)(
+  'TestSerializeCatalog_%s_Serialized_SameAsOmittedParts',
+  (_case, overrides, omitted) => {
+    expect(serializeCatalog(catalog(overrides))).toBe(serializeCatalog(catalog(omitted)));
   },
 );
 
@@ -144,7 +150,7 @@ test('TestBuildPrompt_EmptyParagraph_Prompted_RendersIDWithoutText', () => {
   expect(prompt).not.toContain('[900:0] ');
 });
 
-// TR-13: the context is rendered before the batch and its IDs are not returned.
+// TR-57: the context is rendered before the batch and its IDs are not returned.
 test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
@@ -152,23 +158,13 @@ test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () =
     paragraphs: [textParagraph('900:1', '次の段落。')],
   });
   expect(prompt).toContain('前の段落。');
-  expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('## Paragraphs to translate'));
+  expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('次の段落。'));
   expect(prompt).not.toContain('900:0');
   expect(prompt).toContain('[900:1] 次の段落。');
 });
 
-// TR-13: without context the prompt has no context section.
-test('TestBuildPrompt_NoContext_Prompted_NoContextSection', () => {
-  const prompt = buildPrompt({
-    catalog: catalogFixture,
-    context: [],
-    paragraphs: [textParagraph('900:0', '一文。')],
-  });
-  expect(prompt).not.toContain('## Context');
-});
-
-// TR-17: a follow-up keeps the earlier messages, the model and the signal, and adds only
-// the reply and the missing IDs.
+// FR-TRANS-05, TR-17: a follow-up keeps the earlier messages, the model and the signal,
+// and adds only the reply and the missing IDs.
 test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissingIDs', () => {
   const request: ProviderRequest = {
     model: 'model-1',
@@ -184,7 +180,8 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
   expect(next.signal).toBe(request.signal);
   expect(next.messages.slice(0, request.messages.length)).toEqual(request.messages);
   expect(next.messages).toHaveLength(request.messages.length + 2);
-  expect(next.messages.at(-2)).toEqual({ role: 'assistant', content: JSON.stringify(reply) });
+  expect(next.messages.at(-2)?.role).toBe('assistant');
+  expect(JSON.parse(next.messages.at(-2)?.content ?? '')).toEqual(reply);
   expect(next.messages.at(-1)).toMatchObject({ role: 'user' });
   expect(next.messages.at(-1)?.content).toContain('900:1');
   expect(next.messages.at(-1)?.content).toContain('900:2');

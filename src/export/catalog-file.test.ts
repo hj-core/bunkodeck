@@ -189,9 +189,22 @@ const cases: FileCase[] = [
   { name: 'NotJson', text: '{', expected: { kind: 'unreadable', detail: 'file: invalid_json' } },
 ];
 
-// FR-CAT-07, TR-51: each file variant is read as its exact outcome.
+/** Normalizes issue and detail ordering, which is not part of the file result contract. */
+function normalizeOutcome(outcome: CatalogFileRead): CatalogFileRead {
+  if (outcome.kind === 'unreadable') {
+    return { ...outcome, detail: outcome.detail.split('; ').sort().join('; ') };
+  }
+  if (outcome.kind === 'repair') {
+    return { ...outcome, issues: [...outcome.issues].sort() };
+  }
+  return outcome;
+}
+
+// FR-CAT-10, FR-CAT-11, TR-51, TR-85, TR-86: each file variant is classified as its expected outcome.
 test.each(cases)('TestParseCatalogFile_$name_Parsed_Classified', (item) => {
-  expect(parseCatalogFile(item.text, now)).toEqual(item.expected);
+  expect(normalizeOutcome(parseCatalogFile(item.text, now))).toEqual(
+    normalizeOutcome(item.expected),
+  );
 });
 
 // FR-CAT-07, TR-51: a stored catalog is written with its time and reads back unchanged.

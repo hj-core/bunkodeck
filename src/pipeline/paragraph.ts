@@ -11,14 +11,14 @@ function shapeRawPart(part: ParagraphPart): string {
   return reading === '' ? base : `${base}（${reading}）`;
 }
 
-/** Renders one raw paragraph's parts into its trimmed source text (TR-11, TR-12). */
+/** Renders one raw paragraph's parts into its trimmed source text (FR-TRANS-03, TR-11, TR-12). */
 function renderRawParts(parts: readonly ParagraphPart[]): string {
   return parts.map(shapeRawPart).join('').trim();
 }
 
 /**
  * Shapes a raw episode's paragraphs into rendered source text before the
- * session reads it (TR-05, TR-11, TR-12).
+ * session reads it (FR-TRANS-03, TR-05, TR-11, TR-12).
  */
 export function shapeEpisode(raw: RawEpisode): Episode {
   return {

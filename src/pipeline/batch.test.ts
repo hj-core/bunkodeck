@@ -29,8 +29,8 @@ const batchCases: Array<[string, Paragraph[], number | undefined, number[]]> = [
   ['DefaultBudget', paragraphs(121), undefined, [120, 1]],
 ];
 
-// TR-13: a unit takes whole paragraphs while its total is below the budget, the
-// crossing paragraph included, so it is at most one paragraph over.
+// FR-TRANS-01, TR-13: a unit takes whole paragraphs while its total is below the
+// budget, the crossing paragraph included, so it is at most one paragraph over.
 test.each(batchCases)(
   'TestSplitBatches_%s_Batched_SplitsInOrder',
   (_case, episode, budget, expected) => {
@@ -53,7 +53,7 @@ test.each(invalidBudgets)('TestSplitBatches_%sBatchBudget_Batched_Throws', (_cas
   expect(() => splitBatches(paragraphs(1), budget)).toThrow(RangeError);
 });
 
-// TR-13: the context budget is validated the same way.
+// TR-57: the context budget is validated the same way.
 test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
   expect(() => splitBatches(paragraphs(1), 10, 0)).toThrow(RangeError);
 });
@@ -67,19 +67,19 @@ test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   ]);
 });
 
-// TR-13: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
+// TR-13, TR-58: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
 test('TestSplitBatches_AstralText_Counted_ByUTF16CodeUnits', () => {
   const source = [text('202:0', '𠮷'), text('202:1', '𠮷'), text('202:2', '𠮷')];
   expect(splitBatches(source, 4).map((batch) => batch.paragraphs.length)).toEqual([2, 1]);
 });
 
-// TR-13: the context budget counts the same UTF-16 length.
+// TR-57, TR-58: the context budget counts the same UTF-16 length.
 test('TestContextBefore_AstralText_Counted_ByUTF16CodeUnits', () => {
   const source = [text('202:0', '𠮷'), text('202:1', '𠮷'), text('202:2', '𠮷')];
   expect(contextBefore(source, 3, 4).map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
 });
 
-// TR-13: a batch's context is the paragraphs before its first paragraph within
+// TR-57: a batch's context is the paragraphs before its first paragraph within
 // the budget, and the first batch has none.
 test('TestSplitBatches_SecondBatch_Context_HasPrecedingIDs', () => {
   const source = paragraphs(7, 100);
@@ -97,7 +97,7 @@ const contextCases: Array<[string, number, number | undefined, string[]]> = [
   ['EndOfList', 10, undefined, ['202:6', '202:7', '202:8', '202:9']],
 ];
 
-// TR-13: the preceding whole paragraphs within the budget, in document order.
+// TR-57: the preceding whole paragraphs within the budget, in document order.
 test.each(contextCases)(
   'TestContextBefore_%s_Selected_PrecedingIDs',
   (_case, endIndex, budget, expected) => {
@@ -110,7 +110,7 @@ test.each(contextCases)(
   },
 );
 
-// TR-13: a paragraph that does not fit ends the selection; an older one is not taken instead.
+// TR-57: a paragraph that does not fit ends the selection; an older one is not taken instead.
 test('TestContextBefore_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
   const source = [
     text('202:0', 'あ'.repeat(10)),

@@ -114,17 +114,18 @@ const variants: Array<[string, RawEpisode, boolean]> = [
   ],
 ];
 
-// TR-28: the fingerprint is stable for one raw source and changes with its raw parts.
+// FR-CACHE-02, TR-28, TR-74, TR-75: the fingerprint is stable for one raw source
+// and changes with its raw parts.
 test.each(variants)('TestSourceFingerprint_%s_Computed_MatchesExpected', (_case, variant, same) => {
   expect(sourceFingerprint(variant) === sourceFingerprint(episode)).toBe(same);
 });
 
-// TR-28: shaping carries the fingerprint computed from the raw parts on the episode.
+// FR-CACHE-02, TR-28, TR-75: shaping carries the fingerprint computed from the raw parts on the episode.
 test('TestSourceFingerprint_ShapedEpisode_Carries_RawDigest', () => {
   expect(shapeEpisode(episode).sourceFingerprint).toBe(sourceFingerprint(episode));
 });
 
-// TR-28: a fixed raw source keeps its digest, so a silent algorithm change fails.
+// TR-75: a fixed raw source keeps its digest, so a silent algorithm change fails.
 test('TestSourceFingerprint_FixedEpisode_Computed_GoldenDigest', () => {
   expect(sourceFingerprint(episode)).toBe('5b11f61b9f64ff1c');
 });

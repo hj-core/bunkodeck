@@ -3,10 +3,10 @@ import type { Paragraph } from '@/domain/translation';
 /** The character budget of one batch (TR-13). */
 export const BATCH_BUDGET = 1200;
 
-/** The character budget of the context before a batch (TR-13). */
+/** The character budget of the context before a batch (TR-57). */
 export const CONTEXT_BUDGET = 400;
 
-/** One batch to translate and the context before it (TR-13). */
+/** One batch to translate and the context before it (TR-13, TR-57). */
 export interface TranslationBatch {
   /** The paragraphs to translate, in document order. */
   readonly paragraphs: Paragraph[];
@@ -17,7 +17,7 @@ export interface TranslationBatch {
 /**
  * Returns the paragraphs before `endIndex` whose total length stays within
  * `budget`, nearest first, in document order. It stops at the first paragraph
- * that does not fit, so an older paragraph is never taken instead (TR-13).
+ * that does not fit, so an older paragraph is never taken instead (TR-57).
  */
 export function contextBefore(
   paragraphs: Paragraph[],
@@ -46,8 +46,8 @@ export function contextBefore(
  * Splits the episode into batches of whole paragraphs, in order. A batch takes
  * paragraphs while its total length is below the batch budget, and the
  * paragraph that reaches or crosses it is included, so a batch is at most one
- * paragraph over (TR-13). Each batch carries the context before it, selected by
- * `contextBefore`; the first batch has none, since nothing precedes it.
+ * paragraph over (TR-13). Each batch carries the context before it (TR-57),
+ * selected by `contextBefore`; the first batch has none, since nothing precedes it.
  * @throws {RangeError} when a budget is not a positive integer.
  */
 export function splitBatches(

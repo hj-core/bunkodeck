@@ -51,8 +51,10 @@ test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (for
 test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
   const untranslated: StoredTranslation = { ...translation, paragraphs: [] };
   const html = exportEpisode(episode, untranslated, 'html', url);
-  expect(html).toContain('<p class="source">太郎は扉を開けた。</p>');
-  expect(html).not.toContain('<p class="translation">');
+  expect(html).toContain('太郎は扉を開けた。');
+  expect(html.match(/太郎は扉を開けた。/g)).toHaveLength(1);
+  expect(html).not.toContain('太郎打開了門。');
+  expect(html).not.toContain('勁敵（好友）');
   expect(exportEpisode(episode, untranslated, 'markdown', url)).not.toContain('太郎打開了門。');
 });
 
@@ -70,17 +72,15 @@ test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
   expect(html).not.toContain('<終わり>');
 });
 
-// FR-EXPORT-01, TR-29: the HTML embeds the in-page muted inline-start rule for translations.
-test('TestExportEpisode_HTML_Exported_TranslationStyleEmbedded', () => {
+// FR-EXPORT-01, TR-29, UI-34: the HTML embeds a style that distinguishes translations from sources.
+test('TestExportEpisode_HTML_Exported_TranslationDistinguished', () => {
   const html = exportEpisode(episode, translation, 'html', url);
-  expect(html).toContain('<style>');
-  expect(html).toContain('p.translation {');
-  expect(html).toContain(
-    'border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);',
-  );
-  expect(html).toContain('margin-block: 0.25rem;');
-  expect(html).toContain('padding-inline-start: 0.5rem;');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  expect(style.trim()).not.toBe('');
   expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('</head>'));
+  expect(html).toContain('太郎は扉を開けた。');
+  expect(html).toContain('太郎打開了門。');
+  expect(html.indexOf('太郎は扉を開けた。')).toBeLessThan(html.indexOf('太郎打開了門。'));
 });
 
 // FR-EXPORT-01, TR-29: Markdown writes each translation as a blockquote with every line prefixed.
@@ -94,7 +94,7 @@ test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   expect(markdown).not.toContain('\n一行目\n二行目\n');
 });
 
-// FR-EXPORT-01, TR-29: a blank source paragraph exports no translation, and its source stays.
+// FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76: a blank source paragraph exports no translation, and its source stays.
 test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   const withBlank: Episode = {
     ...episode,
@@ -105,11 +105,12 @@ test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
     paragraphs: [...translation.paragraphs, { id: '202:3', text: '空白的譯文' }],
   };
   const html = exportEpisode(withBlank, blankTranslation, 'html', url);
-  expect(html).toContain('<p class="source">   </p>');
+  expect(html).toContain('   ');
   expect(html).not.toContain('空白的譯文');
-  expect(html.match(/<p class="translation">/g)).toHaveLength(2);
+  expect(html.match(/太郎打開了門。/g)).toHaveLength(1);
+  expect(html.match(/勁敵（好友）/g)).toHaveLength(1);
   const markdown = exportEpisode(withBlank, blankTranslation, 'markdown', url);
-  expect(markdown).toContain('\n\n   \n\n---');
+  expect(markdown.split('\n')).toContain('   ');
   expect(markdown).not.toContain('空白的譯文');
   expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
 });

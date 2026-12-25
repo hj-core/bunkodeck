@@ -15,7 +15,7 @@ export interface ValidatedReply {
  * reports the missing IDs. An unknown ID is dropped, a repeated ID keeps its
  * first entry, and a blank text is missing unless the source is blank; an
  * accepted translation of a blank source has empty text whatever was returned
- * (TR-16).
+ * (FR-TRANS-05, TR-16).
  */
 export function validateReply(
   requestedParagraphs: Paragraph[],

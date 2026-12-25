@@ -91,7 +91,7 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
   ],
 ];
 
-// TR-16: the requested IDs are kept in order, and the missing ones are reported.
+// FR-TRANS-05, TR-16: the requested IDs are kept in order, and the missing ones are reported.
 test.each(cases)(
   'TestValidateReply_%s_Checked_MatchesExpected',
   (_case, requestedParagraphs, reply, expected) => {
