@@ -4,10 +4,10 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.29 |
+| Version | 1.30 |
 | Status | Final |
 | Authority | None — guidance |
-| Related | PRD-001, TDD-001 |
+| Related | PRD-001, TDD-001, UI-001 |
 | Last Updated | 2026-12-25 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
@@ -42,8 +42,8 @@ src/
 | --- | --- |
 | `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
 | `entrypoints/content.ts` | Runs on a Kakuyomu or 小説家になろう episode. It extracts paragraphs, injects each translation next to its paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
-| `entrypoints/popup/` | The toolbar popup. It holds the translation controls, the shared storage section, and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, keyed provider list, nullable provider and model selection, key presence - by reading the tab through messages. |
-| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, shows the two key rows with inline editing, refreshes model lists, and manages the default model, catalogs, the style and the shared storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
+| `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run state - progress, view, errors, refusal, key prompt, stale hint, catalog row, keyed provider list, nullable provider and model selection, key presence - by reading the tab through messages. |
+| `entrypoints/options/` | The options page. It writes API keys, reads the key hint, refreshes model lists, and manages the default model, catalogs, the style and the shared storage section; a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
 | `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. The provider concept holds `ProviderId`, `KeyId` and their mapping; key records and key hints are keyed by `KeyId`. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
@@ -54,7 +54,7 @@ src/
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Key and key-hint records are keyed by `KeyId`. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
-| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure presentation resolver with the resource fallback. |
+| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure presentation resolver with the resource fallback. UI and UX presentation rules live in UI-001. |
 
 A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 

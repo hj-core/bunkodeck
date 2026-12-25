@@ -24,27 +24,30 @@ This file governs how agents work. It is not a product document, and it sits out
 | --- | --- | --- | --- |
 | 1 | `docs/PRD-001.md` | Product behaviour: requirements, page and popup states, privacy and ethics constraints, shipped copy | Highest: wins on behaviour |
 | 2 | `docs/TDD-001.md` | Mechanism: architecture, messaging, storage schema, adapters, batching, prompt assembly, validation, retry, caching and operations | Second: subject to PRD-001, wins on mechanism |
+| 3 | `docs/UI-001.md` | User interface and interaction design: surface arrangement, visual treatment, interaction flow and visual states | Third: subject to PRD-001 and TDD-001, wins on UI and UX presentation |
 | — | `docs/ARCH-001.md` | High-level architecture: module boundaries, dependency rule, data flow, ports and adapters | None: guidance, not a product document |
 | — | `docs/CONV-001.md` | Code conventions: tooling, style, naming and tests | None: guidance, not a product document |
 | — | `docs/IDS.md` | Identifier classes, their meaning, counters and retirements; kept while identifiers are in use | None: register, not a product document |
 
-The set starts with the 2 product documents, the architecture overview, the conventions document and the register. Add a document when a decision has no owner above it; do not copy a document that does not serve this project.
+The set starts with the 3 product documents, the architecture overview, the conventions document and the register. Add a document when a decision has no owner above it; do not copy a document that does not serve this project.
 
 ### 2.2 Rules for documents
 
 - A higher document never points at a lower one. A citation never makes a lower document the source of a rule; authority flows upward only.
 - The PRD is self-contained: no other document, no schema identifiers, no implementation terms.
 - The TDD depends on the PRD only and references no other document.
+- The UI design document depends on the PRD and the TDD only and references no other document.
 - The TDD derives mechanism from the PRD and does not create product rules.
 - A plan carries schedule, order and the implementation decisions the documents leave open; it repeats no rule.
 - A new document declares `Authority` and `Related`, and may depend only on documents above it.
 - Keep copy and mechanism apart: labels and wording in the PRD, schemas and algorithms in the TDD.
-- Put a requirement in the PRD when a reader or the user can observe it. Put how it is met in the TDD.
+- Put a stable product requirement in the PRD when a reader or the user can observe what the product provides. Put technical mechanism in the TDD. Put observable UI and UX presentation, surface arrangement, visual treatment and interaction flow in the UI design document.
 
 ### 2.3 Identifiers
 
 - `FR-<SCOPE>-NN` — functional requirements in PRD-001.
 - `NFR-<SCOPE>-NN` — non-functional requirements in PRD-001.
+- `UI-NN` — UI and UX presentation requirements in UI-001.
 - `TR-NN` — technical requirements in TDD-001.
 - `ADR-NN` — architecture decisions, when they are recorded separately.
 - `C-NN` — shipped copy in PRD-001.
@@ -61,7 +64,7 @@ Where no identifier owns a mechanism fact, cite the TDD section, for example `TD
 
 A decision recorded in these documents stands until new evidence reverses it. Record the change in the document that owns it — behaviour in the PRD, mechanism in the TDD — and bump its version. Versions are `MAJOR.MINOR`: MAJOR when a recorded decision is reversed or a rule is withdrawn, MINOR for every other change; a version never decreases. Never edit the PRD to fit the implementation. The PRD has no changelog; git history is the record.
 
-Behaviour changes land in the PRD first, then the TDD, then the plan if timing changes. Mechanism changes land in the TDD and never alter a PRD rule.
+Behaviour changes land in the PRD first, then the TDD, then the plan if timing changes. Mechanism changes land in the TDD and never alter a PRD rule. A visual, interaction or UX-presentation change lands in the UI design document and leaves every PRD and TDD requirement valid unchanged. A PRD or TDD requirement that a visual, interaction or UX-presentation change would affect is misfiled and moves to the UI design document. PRD and TDD requirements change only for a new feature, product rule or technical mechanism change.
 
 When a decision is withdrawn, leave a note where it lived and retire its identifier (§2.3).
 
@@ -178,7 +181,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 
 Write the test first for the translation pipeline: prompt assembly, catalog matching, stored-translation keys, batching and paragraph IDs, response validation, append-only retry, ruby handling, and DOM injection and export. Write it after for popup and UI handlers.
 
-Every minted `TR-`, `FR-` and `NFR-` identifier has at least one test, and a commit carries its tests, unless the plan sequences the test into a later subtask. `ADR-` and `C-` identifiers carry no test. End-to-end tests cover an episode translation on the Kakuyomu adapter, catalog activation by work ID, a retry for a missing paragraph ID, a stored-translation hit, each view toggle, and export. Every privacy or security rule has at least one positive and one negative test, for example that an API key never reaches a log and that text is sent only to the configured provider.
+Every minted `TR-`, `FR-`, `NFR-` and `UI-` identifier has at least one test, and a commit carries its tests, unless the plan sequences the test into a later subtask. A `UI-` identifier has at least one behaviour, existence or accessibility test; exact visual values, geometry and visual order are not pinned. `ADR-` and `C-` identifiers carry no test. End-to-end tests cover an episode translation on the Kakuyomu adapter, catalog activation by work ID, a retry for a missing paragraph ID, a stored-translation hit, each view toggle, and export. Every privacy or security rule has at least one positive and one negative test, for example that an API key never reaches a log and that text is sent only to the configured provider.
 
 Tests do not depend on execution order or shared mutable state.
 
