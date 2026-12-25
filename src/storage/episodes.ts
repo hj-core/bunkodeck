@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StorageError } from '@/domain/storage';
+import { StorageError } from '@/domain/failure';
 import {
   type EpisodeRecordKind,
   type EpisodeStore,

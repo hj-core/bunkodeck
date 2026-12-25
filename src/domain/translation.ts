@@ -132,7 +132,7 @@ export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /**
  * Reads, writes, deletes and clears stored translations and checkpoints.
- * @throws {StorageError} when the storage operation fails.
+ * @throws A storage failure when the storage operation fails (TR-44).
  */
 export interface EpisodeStore {
   readTranslation(key: string): Promise<StoredTranslation | null>;
@@ -142,37 +142,4 @@ export interface EpisodeStore {
   deleteCheckpoint(key: string): Promise<void>;
   /** Removes every stored translation and checkpoint, or those older than `cutoffMs`. */
   clear(cutoffMs?: number): Promise<void>;
-}
-
-/** The failure kinds the extension reports to the user, in reporting order. */
-export const TRANSLATION_ERROR_CODES = [
-  'invalid-key',
-  'rate-limit',
-  'timeout',
-  'refused',
-  'bad-request',
-  'provider',
-] as const;
-
-/** The failure kinds the extension reports to the user. */
-export type TranslationErrorCode = (typeof TRANSLATION_ERROR_CODES)[number];
-
-/** The options of a TranslationError: the cause and the provider's retry delay. */
-export interface TranslationErrorOptions extends ErrorOptions {
-  /** The delay the provider asked for, in milliseconds. */
-  readonly retryAfterMs?: number;
-}
-
-/** A translation failure with a stable code. */
-export class TranslationError extends Error {
-  readonly code: TranslationErrorCode;
-  /** The delay the provider asked for, in milliseconds, or undefined. */
-  readonly retryAfterMs: number | undefined;
-
-  constructor(code: TranslationErrorCode, message: string, options?: TranslationErrorOptions) {
-    super(message, options);
-    this.name = 'TranslationError';
-    this.code = code;
-    this.retryAfterMs = options?.retryAfterMs;
-  }
 }

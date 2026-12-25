@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
+import { StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { DEFAULT_TRANSLATION_STYLE, type SettingsStore } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { KeyHintSchema } from '@/schemas/records';
@@ -297,7 +297,7 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
     state: {
       phase: 'idle',
       runStorageError: null,
-      contextStorageError: { code: 'corrupt', recordKey: 'settings' },
+      contextStorageError: { source: 'storage', code: 'corrupt', recordKey: 'settings' },
     },
   });
 });
@@ -307,7 +307,12 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+    failure: {
+      source: 'storage',
+      code: 'quota',
+      recordKey: 'checkpoint:kakuyomu:101:202',
+      detail: null,
+    },
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -317,7 +322,11 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
     type: 'sessionState',
     state: {
       phase: 'idle',
-      runStorageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' },
+      runStorageError: {
+        source: 'storage',
+        code: 'quota',
+        recordKey: 'checkpoint:kakuyomu:101:202',
+      },
     },
   });
 });
@@ -471,7 +480,11 @@ test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      contextStorageError: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+      contextStorageError: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'translation:kakuyomu:101:202',
+      },
     },
   });
 });
@@ -612,7 +625,7 @@ test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
   const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
   expect(reply).toMatchObject({
     type: 'storageError',
-    failure: { code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+    failure: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
   });
 });
 
@@ -676,7 +689,12 @@ test('TestSessionHandle_StorageErrorThenRefresh_Reported_Kept', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+    failure: {
+      source: 'storage',
+      code: 'quota',
+      recordKey: 'checkpoint:kakuyomu:101:202',
+      detail: null,
+    },
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -686,7 +704,13 @@ test('TestSessionHandle_StorageErrorThenRefresh_Reported_Kept', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { runStorageError: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202' } },
+    state: {
+      runStorageError: {
+        source: 'storage',
+        code: 'quota',
+        recordKey: 'checkpoint:kakuyomu:101:202',
+      },
+    },
   });
 });
 
@@ -695,7 +719,12 @@ test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => 
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+    failure: {
+      source: 'storage',
+      code: 'quota',
+      recordKey: 'checkpoint:kakuyomu:101:202',
+      detail: null,
+    },
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -708,7 +737,11 @@ test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => 
     type: 'sessionState',
     state: {
       runStorageError: { code: 'quota' },
-      contextStorageError: { code: 'corrupt', recordKey: 'catalog:kakuyomu:101' },
+      contextStorageError: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'catalog:kakuyomu:101',
+      },
     },
   });
   harness.area.values.delete('catalog:kakuyomu:101');
@@ -786,7 +819,12 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
   harness.sent.replies.push(
     {
       type: 'storageError',
-      failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+      failure: {
+        source: 'storage',
+        code: 'quota',
+        recordKey: 'checkpoint:kakuyomu:101:202',
+        detail: null,
+      },
     },
     { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
   );
@@ -917,6 +955,7 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', asyn
       phase: 'idle',
       runStorageError: null,
       contextStorageError: {
+        source: 'storage',
         code: 'corrupt',
         recordKey: 'translation:kakuyomu:101:202',
       },
@@ -955,7 +994,7 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
   const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({
     type: 'sessionState',
-    state: { contextStorageError: { code: 'corrupt', recordKey: 'settings' } },
+    state: { contextStorageError: { source: 'storage', code: 'corrupt', recordKey: 'settings' } },
   });
   expect(harness.watches.at(-1)?.keys).toContain('settings');
   harness.area.values.set('settings', {

@@ -42,7 +42,10 @@ const replacementCases: Array<[string, WorkerReply, boolean]> = [
   ['NoStoredCatalog', { type: 'catalog', catalog: null }, false],
   [
     'StorageError',
-    { type: 'storageError', failure: { code: 'corrupt', recordKey: 'x', detail: null } },
+    {
+      type: 'storageError',
+      failure: { source: 'storage', code: 'corrupt', recordKey: 'x', detail: null },
+    },
     true,
   ],
 ];
@@ -107,6 +110,7 @@ test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
 test('TestRepairDetail_Issues_Read_Joined', () => {
   expect(
     repairDetail(['name: too_small', 'style: invalid_type'], {
+      source: 'storage',
       code: 'corrupt',
       recordKey: 'catalog:kakuyomu:101',
       detail: 'ignored',
@@ -118,6 +122,7 @@ test('TestRepairDetail_Issues_Read_Joined', () => {
 test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
   expect(
     repairDetail([], {
+      source: 'storage',
       code: 'corrupt',
       recordKey: 'catalog:kakuyomu:101',
       detail: 'updatedAtMs: too_small',
@@ -128,7 +133,12 @@ test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
 // TR-46: an unmarked repair without a detail reads the code, never an empty detail.
 test('TestRepairDetail_NoIssuesAndNoDetail_Read_Code', () => {
   expect(
-    repairDetail([], { code: 'corrupt', recordKey: 'catalog:kakuyomu:101', detail: null }),
+    repairDetail([], {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'catalog:kakuyomu:101',
+      detail: null,
+    }),
   ).toBe('corrupt');
 });
 

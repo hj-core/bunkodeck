@@ -4,8 +4,8 @@ import {
   type CatalogStore,
   catalogRecordKey,
 } from '@/domain/catalog';
+import { StorageError } from '@/domain/failure';
 import type { SiteId } from '@/domain/site';
-import { StorageError } from '@/domain/storage';
 import { CatalogSchema, salvageCatalogRecord } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { readRecord } from './record';

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
+import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
-import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
 import { createGeminiProvider, GEMINI_ENTRY, GEMINI_PROFILE } from './gemini';
 import type { Fetch } from './types';
 
@@ -152,7 +152,7 @@ test.each(failureCases)(
   },
 );
 
-const statusCases: Array<[string, number, TranslationErrorCode]> = [
+const statusCases: Array<[string, number, ProviderErrorCode]> = [
   ['Unauthorized', 401, 'invalid-key'],
   ['Forbidden', 403, 'invalid-key'],
   ['RateLimited', 429, 'rate-limit'],
@@ -291,9 +291,9 @@ test('TestCreateGeminiProvider_Failure_Reported_LogsNothing', async () => {
     const error: unknown = await geminiProvider(fetch)
       .translate(request)
       .catch((reason: unknown) => reason);
-    expect(error).toBeInstanceOf(TranslationError);
-    expect((error as TranslationError).message).not.toContain(apiKey);
-    expect((error as TranslationError).message).not.toContain(prompt);
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).message).not.toContain(apiKey);
+    expect((error as ProviderError).message).not.toContain(prompt);
     for (const spy of spies) {
       expect(spy).not.toHaveBeenCalled();
     }

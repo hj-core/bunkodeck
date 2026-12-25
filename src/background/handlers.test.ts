@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
+import { ProviderError, type ProviderErrorCode, StorageError } from '@/domain/failure';
 import type { Settings } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
-import type { StoredTranslation, TranslationErrorCode } from '@/domain/translation';
-import { TranslationError } from '@/domain/translation';
+import type { StoredTranslation } from '@/domain/translation';
 import { OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from '@/providers/opencode';
 import type { ProviderGateway } from '@/providers/registry';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -118,7 +117,7 @@ test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
     ...messageDeps.providers,
-    translate: () => Promise.reject(new TranslationError('rate-limit', 'rate limited')),
+    translate: () => Promise.reject(new ProviderError('rate-limit', 'rate limited')),
   };
   await expect(
     handleMessage(
@@ -209,7 +208,12 @@ test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
     handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'storageError',
-    failure: { code: 'corrupt', recordKey: 'key:opencode-zen', detail: 'value: invalid_type' },
+    failure: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'key:opencode-zen',
+      detail: 'value: invalid_type',
+    },
   });
 });
 
@@ -221,7 +225,7 @@ test('TestHandleMessage_SaveSettings_AreaRejects_RepliedStorageError', async () 
     handleMessage({ type: 'saveSettings', settings }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'settings', detail: null },
+    failure: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
   });
 });
 
@@ -245,7 +249,7 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
     ),
   ).resolves.toEqual({
     type: 'storageError',
-    failure: { code: 'corrupt', recordKey: 'key:opencode-zen', detail: null },
+    failure: { source: 'storage', code: 'corrupt', recordKey: 'key:opencode-zen', detail: null },
   });
 });
 
@@ -407,10 +411,10 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
-const listModelErrors: Array<[string, unknown, TranslationErrorCode]> = [
-  ['InvalidKey', new TranslationError('invalid-key', 'x'), 'invalid-key'],
-  ['RateLimit', new TranslationError('rate-limit', 'x'), 'rate-limit'],
-  ['Refused', new TranslationError('refused', 'x'), 'refused'],
+const listModelErrors: Array<[string, unknown, ProviderErrorCode]> = [
+  ['InvalidKey', new ProviderError('invalid-key', 'x'), 'invalid-key'],
+  ['RateLimit', new ProviderError('rate-limit', 'x'), 'rate-limit'],
+  ['Refused', new ProviderError('refused', 'x'), 'refused'],
   ['Unexpected', new Error('boom'), 'provider'],
 ];
 

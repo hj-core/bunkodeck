@@ -1,10 +1,9 @@
 import type { CatalogStore } from '@/domain/catalog';
+import { ProviderError, StorageError } from '@/domain/failure';
 import type { ProviderId } from '@/domain/provider';
 import type { KeyHint, SettingsStore } from '@/domain/settings';
 import type { StorageUsageStore } from '@/domain/storage';
-import { StorageError } from '@/domain/storage';
 import type { EpisodeStore } from '@/domain/translation';
-import { TranslationError } from '@/domain/translation';
 import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { WorkerRequestSchema } from '@/messaging/protocol';
 import type { ProviderGateway } from '@/providers/registry';
@@ -31,7 +30,7 @@ async function handleTranslateBatch(
     const reply = await providers.translate({ requestId, model, messages });
     return { type: 'batch', requestId, translations: reply.translations };
   } catch (error) {
-    if (error instanceof TranslationError) {
+    if (error instanceof ProviderError) {
       return { type: 'batchError', requestId, code: error.code, message: error.message };
     }
     if (error instanceof StorageError) {
@@ -64,7 +63,7 @@ async function handleListModels(
     if (error instanceof StorageError) {
       throw error;
     }
-    if (error instanceof TranslationError) {
+    if (error instanceof ProviderError) {
       return { type: 'modelsError', code: error.code };
     }
     return { type: 'modelsError', code: 'provider' };

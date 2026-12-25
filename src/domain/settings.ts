@@ -143,7 +143,7 @@ export function keyHintRecordKey(provider: ProviderId): string {
 /**
  * Reads and writes settings, writes and deletes API keys, and reads the key hint.
  * Only the service worker's storage implementation reads a full key; this port exposes the hint.
- * @throws {StorageError} when the storage operation fails.
+ * @throws A storage failure when the storage operation fails (TR-44).
  */
 export interface SettingsStore {
   /** Returns the stored settings, or null when none are stored. */

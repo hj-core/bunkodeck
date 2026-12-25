@@ -1,5 +1,5 @@
 import { APICallError, RetryError } from 'ai';
-import { TranslationError } from '@/domain/translation';
+import { ProviderError } from '@/domain/failure';
 import { codeForStatus, parseJsonText, parseRetryAfterMs, timeoutErrorOf } from './http';
 
 /** The Retry-After of a response's headers, or undefined when they are absent or malformed. */
@@ -47,7 +47,7 @@ function namesInvalidKey(error: APICallError): boolean {
  * carries the HTTP status only, never the request or the response body. A
  * cancel rethrows the abort reason unchanged; a timeout becomes a timeout.
  */
-export function toTranslationError(error: unknown, signal?: AbortSignal): TranslationError {
+export function toProviderError(error: unknown, signal?: AbortSignal): ProviderError {
   if (signal?.aborted === true) {
     const timeout = timeoutErrorOf(signal);
     if (timeout !== null) {
@@ -56,17 +56,17 @@ export function toTranslationError(error: unknown, signal?: AbortSignal): Transl
     throw signal.reason ?? error;
   }
   if (RetryError.isInstance(error)) {
-    return toTranslationError(error.lastError, signal);
+    return toProviderError(error.lastError, signal);
   }
   if (APICallError.isInstance(error)) {
     const status = error.statusCode;
     const retryAfter = retryAfterOf(error.responseHeaders);
     if (status === 400 && namesInvalidKey(error)) {
-      return new TranslationError('invalid-key', `provider request failed: ${status}`, {
+      return new ProviderError('invalid-key', `provider request failed: ${status}`, {
         retryAfterMs: retryAfter,
       });
     }
-    return new TranslationError(
+    return new ProviderError(
       codeForStatus(status ?? 0),
       `provider request failed: ${status ?? 'unknown'}`,
       {
@@ -74,5 +74,5 @@ export function toTranslationError(error: unknown, signal?: AbortSignal): Transl
       },
     );
   }
-  return new TranslationError('provider', 'provider request failed');
+  return new ProviderError('provider', 'provider request failed');
 }

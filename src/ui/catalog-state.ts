@@ -1,6 +1,7 @@
 import type { CatalogFileRead } from '@/domain/catalog';
+import type { StorageFailure } from '@/domain/failure';
 import { isSiteId, type SiteId } from '@/domain/site';
-import { isRecordKeyPart, type StorageFailure } from '@/domain/storage';
+import { isRecordKeyPart } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
 
 // Catalog files

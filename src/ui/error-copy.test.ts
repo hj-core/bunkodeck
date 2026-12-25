@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { StorageError, type StorageFailure } from '@/domain/storage';
+import { StorageError, type StorageFailure } from '@/domain/failure';
 import { errorCopy, failureMessage, modelListErrorCopy, runReporting } from './error-copy';
 
 // TR-20: each translation failure code maps to its copy.
@@ -29,25 +29,29 @@ test.each(modelListErrors)('TestModelListErrorCopy_%s_Read_Message', (_case, cod
 const failures: Array<[string, StorageFailure, string]> = [
   [
     'Corrupt',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
+    { source: 'storage', code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
     'catalog:101無法讀取（name: too_small），已略過。',
   ],
   [
     'CorruptWithoutDetail',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    { source: 'storage', code: 'corrupt', recordKey: 'catalog:101', detail: null },
     '翻譯失敗，請稍後再試。',
   ],
   [
     'Quota',
-    { code: 'quota', recordKey: 'settings', detail: null },
+    { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
     '儲存空間已滿，無法儲存settings。',
   ],
   [
     'Unavailable',
-    { code: 'unavailable', recordKey: 'storage', detail: null },
+    { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
     '翻譯失敗，請稍後再試。',
   ],
-  ['Unknown', { code: 'unknown', recordKey: 'storage', detail: null }, '翻譯失敗，請稍後再試。'],
+  [
+    'Unknown',
+    { source: 'storage', code: 'unknown', recordKey: 'storage', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
 ];
 
 // FR-STOR-01, FR-STOR-02: each failure maps to its message, and C-43 needs a detail.

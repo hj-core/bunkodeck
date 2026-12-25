@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
+import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import {
   codeForStatus,
   readRetryAfterMs,
@@ -9,7 +9,7 @@ import {
 } from './http';
 import type { Fetch } from './types';
 
-const statusCases: Array<[number, TranslationErrorCode]> = [
+const statusCases: Array<[number, ProviderErrorCode]> = [
   [401, 'invalid-key'],
   [403, 'invalid-key'],
   [429, 'rate-limit'],
@@ -35,7 +35,7 @@ test('TestThrowForStatus_RateLimit_Thrown_CarriesDelay', () => {
       return error;
     }
   })();
-  expect(failure).toBeInstanceOf(TranslationError);
+  expect(failure).toBeInstanceOf(ProviderError);
   expect(failure).toMatchObject({ code: 'rate-limit', retryAfterMs: 1500 });
 });
 

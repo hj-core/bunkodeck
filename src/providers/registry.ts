@@ -1,5 +1,5 @@
+import { ProviderError } from '@/domain/failure';
 import type { ModelChoice, ProviderId, ProviderMessage, ProviderReply } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
 import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import { withRetry } from './retry';
@@ -104,11 +104,11 @@ export function createProviderGateway({
       return withController(controllers, requestId, async (signal) => {
         const handle = handleForProvider(model.provider);
         if (handle === undefined) {
-          throw new TranslationError('provider', 'provider not available');
+          throw new ProviderError('provider', 'provider not available');
         }
         const apiKey = await readApiKey(model.provider);
         if (apiKey === null) {
-          throw new TranslationError('invalid-key', 'no API key saved');
+          throw new ProviderError('invalid-key', 'no API key saved');
         }
         const provider = handle.createProvider({ apiKey, requestId });
         return withRetry(

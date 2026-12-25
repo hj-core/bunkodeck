@@ -172,7 +172,7 @@ export function catalogRecordKey(site: SiteId, workId: string): string {
 
 /**
  * Reads, writes and deletes the catalog of each novel.
- * @throws {StorageError} when the storage operation fails.
+ * @throws A storage failure when the storage operation fails (TR-44).
  */
 export interface CatalogStore {
   read(site: SiteId, workId: string): Promise<Catalog | null>;

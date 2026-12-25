@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { StorageError } from '@/domain/storage';
+import { StorageError } from '@/domain/failure';
 import { chromeStorageArea, type RawStorageLocal } from './area';
 
 /** A raw storage of spies, with `get` returning `read` and `getKeys` returning `keys`. */

@@ -1,7 +1,7 @@
 import { createOpenCode } from '@opencode/ai-sdk-provider';
 import { expect, test, vi } from 'vitest';
+import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
-import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
 import type { ApiFamily, OpenCodeProviderOptions } from './opencode';
 import {
   createOpenCodeProvider,
@@ -184,7 +184,7 @@ test('TestCreateOpenCodeProvider_ValidReply_Resolved_ReturnsTranslations', async
   });
 });
 
-const statusCases: Array<[string, number, TranslationErrorCode]> = [
+const statusCases: Array<[string, number, ProviderErrorCode]> = [
   ['Unauthorized', 401, 'invalid-key'],
   ['Forbidden', 403, 'invalid-key'],
   ['RateLimited', 429, 'rate-limit'],
@@ -198,7 +198,7 @@ test.each(statusCases)(
   async (_case, status, code) => {
     const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
     await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({
-      name: 'TranslationError',
+      name: 'ProviderError',
       code,
     });
   },
@@ -266,7 +266,7 @@ test.each(retryAfterCases)(
       .translate(request)
       .catch((reason: unknown) => reason);
     expect(error).toMatchObject({ code: 'rate-limit' });
-    expect((error as TranslationError).retryAfterMs).toBe(expected);
+    expect((error as ProviderError).retryAfterMs).toBe(expected);
   },
 );
 
@@ -283,7 +283,7 @@ test('TestCreateOpenCodeProvider_FutureDateRetryAfter_Rejected_CarriesRemainingD
   const error: unknown = await goProvider(fetch)
     .translate(request)
     .catch((reason: unknown) => reason);
-  const delay = (error as TranslationError).retryAfterMs;
+  const delay = (error as ProviderError).retryAfterMs;
   expect(delay).toBeDefined();
   expect(delay).toBeGreaterThan(0);
   expect(delay).toBeLessThanOrEqual(5000);
@@ -298,7 +298,7 @@ test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
     .translate({ ...request, signal: controller.signal })
     .catch((reason: unknown) => reason);
   expect(error).toMatchObject({ code: 'timeout' });
-  const message = (error as TranslationError).message;
+  const message = (error as ProviderError).message;
   expect(message).not.toContain(apiKey);
   expect(message).not.toContain(prompt);
 });
@@ -311,7 +311,7 @@ test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
   const error: unknown = await goProvider(fetch)
     .translate({ ...request, signal: controller.signal })
     .catch((reason: unknown) => reason);
-  expect(error).not.toBeInstanceOf(TranslationError);
+  expect(error).not.toBeInstanceOf(ProviderError);
   expect(error).toMatchObject({ name: 'AbortError' });
 });
 
@@ -328,8 +328,8 @@ test.each(privacyCases)(
     const error: unknown = await goProvider(fetch)
       .translate(request)
       .catch((reason: unknown) => reason);
-    expect(error).toBeInstanceOf(TranslationError);
-    const message = (error as TranslationError).message;
+    expect(error).toBeInstanceOf(ProviderError);
+    const message = (error as ProviderError).message;
     expect(message).toContain(String(status));
     expect(message).not.toContain(apiKey);
     expect(message).not.toContain(prompt);

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { StorageError } from '@/domain/storage';
+import { StorageError } from '@/domain/failure';
 import { episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { StorageArea } from './area';
 import { createEpisodeStore } from './episodes';

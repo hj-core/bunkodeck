@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.27 |
+| Version | 1.28 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -46,7 +46,7 @@ src/
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the shared storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
-| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions: the `Failure` types, the provider and storage failure causes and code vocabularies, and the low-level `ProviderError` and `StorageError` classes. The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
+| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
 | `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: rendered-source shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping; `parse` returns a raw episode. |

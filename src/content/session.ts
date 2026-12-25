@@ -1,6 +1,6 @@
 import type { CatalogStore } from '@/domain/catalog';
+import { StorageError, type StorageFailure } from '@/domain/failure';
 import type { SettingsStore, ViewMode } from '@/domain/settings';
-import { StorageError, type StorageFailure } from '@/domain/storage';
 import {
   type Episode,
   type EpisodeStore,

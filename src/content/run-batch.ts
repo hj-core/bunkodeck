@@ -1,6 +1,6 @@
+import type { ProviderErrorCode, StorageFailure } from '@/domain/failure';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
-import type { StorageFailure } from '@/domain/storage';
-import type { Paragraph, TranslatedParagraph, TranslationErrorCode } from '@/domain/translation';
+import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { followUpMissing } from '@/pipeline/prompt';
 import { validateReply } from '@/pipeline/validate';
@@ -16,7 +16,7 @@ export interface BatchDeps {
 /** What a failed batch reports to the in-page view. */
 export interface BatchView {
   showRefused(id: string): void;
-  showError(code: TranslationErrorCode): void;
+  showError(code: ProviderErrorCode): void;
   showStorageError(failure: StorageFailure): void;
 }
 
@@ -64,7 +64,7 @@ async function sendBatch(
 export type BatchFailure =
   | { kind: 'incomplete'; translations: TranslatedParagraph[]; missingIds: string[] }
   | { kind: 'refused' }
-  | { kind: 'error'; code: TranslationErrorCode }
+  | { kind: 'error'; code: ProviderErrorCode }
   | { kind: 'storage'; failure: StorageFailure }
   | { kind: 'cancelled' };
 

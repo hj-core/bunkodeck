@@ -1,4 +1,4 @@
-import { TranslationError } from '@/domain/translation';
+import { ProviderError } from '@/domain/failure';
 import { abortable } from './abortable';
 
 /** The options of one retried operation. */
@@ -16,14 +16,14 @@ export interface RetryOptions {
 /** Returns whether an error is retryable (TR-18, TR-20). */
 function isRetryable(error: unknown): boolean {
   return (
-    error instanceof TranslationError &&
+    error instanceof ProviderError &&
     (error.code === 'rate-limit' || error.code === 'timeout' || error.code === 'provider')
   );
 }
 
 /** Returns the delay before the next attempt: the provider's, or 1 s then 2 s. */
 function retryDelayMs(attempt: number, error: unknown): number {
-  if (error instanceof TranslationError && error.retryAfterMs !== undefined) {
+  if (error instanceof ProviderError && error.retryAfterMs !== undefined) {
     return error.retryAfterMs;
   }
   return 1000 * 2 ** (attempt - 1);

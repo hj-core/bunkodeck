@@ -1,4 +1,4 @@
-import { TranslationError, type TranslationErrorCode } from '@/domain/translation';
+import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Fetch } from './types';
 
 /** Reads a response body as JSON, or returns null when it is not JSON. */
@@ -20,15 +20,15 @@ export function parseJsonText(text: string): unknown {
 }
 
 /** Returns the error of a malformed provider reply. */
-export function newMalformedReplyError(): TranslationError {
-  return new TranslationError('provider', 'provider reply is malformed');
+export function newMalformedReplyError(): ProviderError {
+  return new ProviderError('provider', 'provider reply is malformed');
 }
 
 /**
  * Maps a failed HTTP status to the error code of TR-20. It assumes a non-ok
  * status, so a 3xx is classified as a provider error.
  */
-export function codeForStatus(status: number): TranslationErrorCode {
+export function codeForStatus(status: number): ProviderErrorCode {
   switch (status) {
     case 401:
     case 403:
@@ -71,15 +71,15 @@ export function readRetryAfterMs(response: Response): number | undefined {
  * retry delay when one is given.
  */
 export function throwForStatus(status: number, retryAfterMs?: number): never {
-  throw new TranslationError(codeForStatus(status), `provider request failed: ${status}`, {
+  throw new ProviderError(codeForStatus(status), `provider request failed: ${status}`, {
     retryAfterMs,
   });
 }
 
 /** The timeout error of an aborted attempt, or null when it was another abort (TR-18). */
-export function timeoutErrorOf(signal: AbortSignal): TranslationError | null {
+export function timeoutErrorOf(signal: AbortSignal): ProviderError | null {
   return signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
-    ? new TranslationError('timeout', 'provider request timed out')
+    ? new ProviderError('timeout', 'provider request timed out')
     : null;
 }
 
@@ -120,6 +120,6 @@ export async function sendRequest(
       }
       throw error;
     }
-    throw new TranslationError('provider', 'provider request failed');
+    throw new ProviderError('provider', 'provider request failed');
   }
 }

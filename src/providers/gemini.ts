@@ -1,7 +1,7 @@
 import { createGoogle } from '@ai-sdk/google';
 import { z } from 'zod';
+import { ProviderError } from '@/domain/failure';
 import type { Provider } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
 import { createCachedPromise } from './cached-promise';
 import { hasInvalidKeyReason } from './errors';
 import { generateTranslations } from './generate';
@@ -61,7 +61,7 @@ const ModelListPageSchema: z.ZodType<ModelListPage> = z.object({
 async function throwForNativeStatus(response: Response): Promise<never> {
   const retryAfterMs = readRetryAfterMs(response);
   if (response.status === 400 && hasInvalidKeyReason(await readJsonBody(response))) {
-    throw new TranslationError('invalid-key', `provider request failed: ${response.status}`, {
+    throw new ProviderError('invalid-key', `provider request failed: ${response.status}`, {
       retryAfterMs,
     });
   }
@@ -79,7 +79,7 @@ async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions):
   do {
     page += 1;
     if (page > MAX_MODEL_PAGES) {
-      throw new TranslationError('provider', 'model list has too many pages');
+      throw new ProviderError('provider', 'model list has too many pages');
     }
     const url = new URL(`${profile.baseUrl}/${API_VERSION}/models`);
     url.searchParams.set('pageSize', String(MODEL_PAGE_SIZE));

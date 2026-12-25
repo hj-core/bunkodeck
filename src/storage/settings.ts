@@ -1,3 +1,4 @@
+import { StorageError } from '@/domain/failure';
 import type { ProviderId } from '@/domain/provider';
 import {
   API_KEY_MIN_LENGTH,
@@ -8,7 +9,6 @@ import {
   SETTINGS_KEY,
   type SettingsStore,
 } from '@/domain/settings';
-import { StorageError } from '@/domain/storage';
 import { KeyHintSchema, SettingsSchema } from '@/schemas/records';
 import type { StorageArea } from './area';
 import { parseStored, readRecord } from './record';

@@ -2,12 +2,8 @@ import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
 import type { ProviderMessage } from '@/domain/provider';
 import { API_KEY_MIN_LENGTH, VIEW_MODES } from '@/domain/settings';
-import { STORAGE_ERROR_CODES, type StorageFailure } from '@/domain/storage';
-import {
-  EXPORT_FORMATS,
-  TRANSLATION_ERROR_CODES,
-  type TranslationErrorCode,
-} from '@/domain/translation';
+import { EXPORT_FORMATS } from '@/domain/translation';
+import { ProviderErrorCodeSchema, StorageFailureSchema } from '@/schemas/failure';
 import {
   CatalogRecordSchema,
   CatalogSchema,
@@ -26,9 +22,6 @@ const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({
   content: z.string(),
 });
 
-/** The failure codes a batch reply can carry. */
-const TranslationErrorCodeSchema: z.ZodType<TranslationErrorCode> = z.enum(TRANSLATION_ERROR_CODES);
-
 const TranslateBatchRequestSchema = z.object({
   type: z.literal('translateBatch'),
   requestId: z.string().min(1),
@@ -45,17 +38,8 @@ const TranslateBatchReplySchema = z.object({
 const TranslateBatchErrorReplySchema = z.object({
   type: z.literal('batchError'),
   requestId: z.string().min(1),
-  code: TranslationErrorCodeSchema,
+  code: ProviderErrorCodeSchema,
   message: z.string().min(1),
-});
-
-/** The failure codes a storage error reply can carry. */
-const StorageErrorCodeSchema = z.enum(STORAGE_ERROR_CODES);
-
-const StorageFailureSchema: z.ZodType<StorageFailure> = z.object({
-  code: StorageErrorCodeSchema,
-  recordKey: z.string().min(1),
-  detail: z.string().nullable(),
 });
 
 const StorageErrorReplySchema = z.object({
@@ -200,7 +184,7 @@ const ListModelsReplySchema = z.object({
 
 const ModelsErrorReplySchema = z.object({
   type: z.literal('modelsError'),
-  code: TranslationErrorCodeSchema,
+  code: ProviderErrorCodeSchema,
 });
 
 /** A request that opens the options page from a context that cannot. */
@@ -282,7 +266,7 @@ const SessionStateSchema = z.object({
   done: z.number().int().nonnegative(),
   /** The episode paragraph count. */
   total: z.number().int().nonnegative(),
-  error: TranslationErrorCodeSchema.nullable(),
+  error: ProviderErrorCodeSchema.nullable(),
   refusedParagraphIds: z.array(z.string().min(1)),
   // The stored translation of the episode.
   hasStoredTranslation: z.boolean(),

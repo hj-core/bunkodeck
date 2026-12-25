@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
+import { ProviderError } from '@/domain/failure';
 import type { ModelChoice, ProviderId, ProviderMessage } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
 import { createProviderGateway, type ProviderGateway } from './registry';
 import type { Fetch } from './types';
 
@@ -187,8 +187,8 @@ test('TestProviderGatewayTranslate_ServerErrors_Retried_Throws', async () => {
   const failure: unknown = await gateway(fetch, sleeps)
     .translate({ requestId: 'r1', model, messages })
     .catch((reason: unknown) => reason);
-  expect(failure).toBeInstanceOf(TranslationError);
-  expect((failure as TranslationError).code).toBe('provider');
+  expect(failure).toBeInstanceOf(ProviderError);
+  expect((failure as ProviderError).code).toBe('provider');
   expect(sleeps).toEqual([1000, 2000]);
 });
 

@@ -48,7 +48,12 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
     'Corrupt',
     {
       type: 'storageError',
-      failure: { code: 'corrupt', recordKey: 'key:opencode-go', detail: 'value: invalid_type' },
+      failure: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'key:opencode-go',
+        detail: 'value: invalid_type',
+      },
     },
     'key:opencode-go無法讀取（value: invalid_type），已略過。',
   ],
@@ -56,7 +61,12 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
     'Unavailable',
     {
       type: 'storageError',
-      failure: { code: 'unavailable', recordKey: 'key:opencode-go', detail: null },
+      failure: {
+        source: 'storage',
+        code: 'unavailable',
+        recordKey: 'key:opencode-go',
+        detail: null,
+      },
     },
     '翻譯失敗，請稍後再試。',
   ],
@@ -122,7 +132,12 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
     'Corrupt',
     {
       type: 'storageError',
-      failure: { code: 'corrupt', recordKey: 'settings', detail: 'version: bad' },
+      failure: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'settings',
+        detail: 'version: bad',
+      },
     },
     { kind: 'corrupt' },
   ],
@@ -130,7 +145,7 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
     'Unavailable',
     {
       type: 'storageError',
-      failure: { code: 'unavailable', recordKey: 'settings', detail: null },
+      failure: { source: 'storage', code: 'unavailable', recordKey: 'settings', detail: null },
     },
     { kind: 'failed', message: '翻譯失敗，請稍後再試。' },
   ],

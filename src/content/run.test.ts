@@ -225,7 +225,12 @@ test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
   const harness = createHarness();
   harness.replies.push({
     type: 'storageError',
-    failure: { code: 'quota', recordKey: 'checkpoint:kakuyomu:101:202', detail: null },
+    failure: {
+      source: 'storage',
+      code: 'quota',
+      recordKey: 'checkpoint:kakuyomu:101:202',
+      detail: null,
+    },
   });
   await runEpisode(episode, harness.runDeps);
   expect(harness.view.storageErrors).toEqual(['quota']);

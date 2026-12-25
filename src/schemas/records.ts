@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
+import { ISSUE_CODE_PARAM, issueCode, issueText } from '@/domain/failure';
 import { type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
 import {
   isValidKeyHint,
@@ -11,13 +12,7 @@ import {
 } from '@/domain/settings';
 import type { SiteId } from '@/domain/site';
 import { SITE_IDS } from '@/domain/site';
-import {
-  ISSUE_CODE_PARAM,
-  isRecordKeyPart,
-  issueCode,
-  issueText,
-  RECORD_KEY_PART_PATTERN,
-} from '@/domain/storage';
+import { isRecordKeyPart, RECORD_KEY_PART_PATTERN } from '@/domain/storage';
 import { isBlankText, isContainer, textOf } from '@/domain/text';
 import {
   type Checkpoint,

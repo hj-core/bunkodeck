@@ -1,9 +1,8 @@
-import { StorageError, type StorageFailure } from '@/domain/storage';
-import type { TranslationErrorCode } from '@/domain/translation';
+import { type ProviderErrorCode, StorageError, type StorageFailure } from '@/domain/failure';
 import { copy, fill } from './copy';
 
 /** The copy of each failure code. */
-const ERROR_COPY: Record<TranslationErrorCode, string> = {
+const ERROR_COPY: Record<ProviderErrorCode, string> = {
   'invalid-key': copy.invalidKey,
   'rate-limit': copy.requestLimit,
   timeout: copy.translationFailed,
@@ -13,12 +12,12 @@ const ERROR_COPY: Record<TranslationErrorCode, string> = {
 };
 
 /** The copy of one failure code. */
-export function errorCopy(code: TranslationErrorCode): string {
+export function errorCopy(code: ProviderErrorCode): string {
   return ERROR_COPY[code];
 }
 
 /** The copy of a model-list failure: C-13 for an invalid key, C-14 for a rate limit, otherwise C-12. */
-export function modelListErrorCopy(code: TranslationErrorCode): string {
+export function modelListErrorCopy(code: ProviderErrorCode): string {
   if (code === 'invalid-key') {
     return copy.invalidKey;
   }

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { TranslationError } from '@/domain/translation';
+import { ProviderError } from '@/domain/failure';
 import { withRetry } from './retry';
 
 /** A sleep that records each delay. */
@@ -31,10 +31,10 @@ test('TestWithRetry_FirstAttemptSuccess_Resolved_NoSleep', async () => {
   expect(delays).toEqual([]);
 });
 
-const retryableCases: Array<[string, TranslationError]> = [
-  ['Provider', new TranslationError('provider', 'x')],
-  ['RateLimit', new TranslationError('rate-limit', 'x')],
-  ['Timeout', new TranslationError('timeout', 'x')],
+const retryableCases: Array<[string, ProviderError]> = [
+  ['Provider', new ProviderError('provider', 'x')],
+  ['RateLimit', new ProviderError('rate-limit', 'x')],
+  ['Timeout', new ProviderError('timeout', 'x')],
 ];
 
 // TR-18: a retryable error is retried after the first backoff.
@@ -47,7 +47,7 @@ test.each(retryableCases)('TestWithRetry_%sError_Retried_ThenResolved', async (_
 // TR-18: the backoff is 1 s, then 2 s.
 test('TestWithRetry_TwoFailures_Retried_WaitsBackoff', async () => {
   const { sleep, delays } = recordingSleep();
-  const errors = [new TranslationError('provider', 'x'), new TranslationError('provider', 'x')];
+  const errors = [new ProviderError('provider', 'x'), new ProviderError('provider', 'x')];
   await expect(withRetry(failingAttempt(errors), { sleep })).resolves.toBe('ok');
   expect(delays).toEqual([1000, 2000]);
 });
@@ -58,7 +58,7 @@ test('TestWithRetry_AlwaysFails_Rejected_AfterThreeAttempts', async () => {
   let calls = 0;
   const attempt = () => {
     calls += 1;
-    return Promise.reject(new TranslationError('provider', 'x'));
+    return Promise.reject(new ProviderError('provider', 'x'));
   };
   await expect(withRetry(attempt, { sleep })).rejects.toMatchObject({ code: 'provider' });
   expect(calls).toBe(3);
@@ -68,15 +68,15 @@ test('TestWithRetry_AlwaysFails_Rejected_AfterThreeAttempts', async () => {
 // TR-18: Retry-After replaces the backoff.
 test('TestWithRetry_RetryAfterCarried_Waited_UsesProviderDelay', async () => {
   const { sleep, delays } = recordingSleep();
-  const error = new TranslationError('rate-limit', 'x', { retryAfterMs: 5000 });
+  const error = new ProviderError('rate-limit', 'x', { retryAfterMs: 5000 });
   await expect(withRetry(failingAttempt([error]), { sleep })).resolves.toBe('ok');
   expect(delays).toEqual([5000]);
 });
 
 const fatalCases: Array<[string, unknown]> = [
-  ['InvalidKey', new TranslationError('invalid-key', 'x')],
-  ['Refused', new TranslationError('refused', 'x')],
-  ['BadRequest', new TranslationError('bad-request', 'x')],
+  ['InvalidKey', new ProviderError('invalid-key', 'x')],
+  ['Refused', new ProviderError('refused', 'x')],
+  ['BadRequest', new ProviderError('bad-request', 'x')],
   ['Plain', new Error('x')],
 ];
 
@@ -101,7 +101,7 @@ test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
   const attempt = () => {
     calls += 1;
     controller.abort();
-    return Promise.reject(new TranslationError('provider', 'x'));
+    return Promise.reject(new ProviderError('provider', 'x'));
   };
   await expect(withRetry(attempt, { sleep, signal: controller.signal })).rejects.toMatchObject({
     code: 'provider',
@@ -120,7 +120,7 @@ test('TestWithRetry_CancelDuringSleep_Rejected_EndsWait', async () => {
   };
   const attempt = () => {
     calls += 1;
-    return Promise.reject(new TranslationError('provider', 'x'));
+    return Promise.reject(new ProviderError('provider', 'x'));
   };
   const rejection = await withRetry(attempt, { sleep, signal: controller.signal }).catch(
     (error: unknown) => error,
@@ -140,7 +140,7 @@ test('TestWithRetry_AbortDuringWait_Rejected_DoesNotWait', async () => {
     started();
     return new Promise<void>(() => undefined);
   };
-  const attempt = () => Promise.reject(new TranslationError('provider', 'x'));
+  const attempt = () => Promise.reject(new ProviderError('provider', 'x'));
   const running = withRetry(attempt, { sleep, signal: controller.signal });
   await waiting;
   controller.abort();

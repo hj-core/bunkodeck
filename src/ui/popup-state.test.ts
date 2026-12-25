@@ -85,25 +85,34 @@ const storageCases: Array<[string, SessionState['runStorageError'], string | nul
   ['None', null, null],
   [
     'CorruptWithDetail',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: 'terms.0: invalid_type' },
+    {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'catalog:101',
+      detail: 'terms.0: invalid_type',
+    },
     'catalog:101無法讀取（terms.0: invalid_type），已略過。',
   ],
   [
     'CorruptWithoutDetail',
-    { code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    { source: 'storage', code: 'corrupt', recordKey: 'catalog:101', detail: null },
     '翻譯失敗，請稍後再試。',
   ],
   [
     'Quota',
-    { code: 'quota', recordKey: 'settings', detail: null },
+    { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
     '儲存空間已滿，無法儲存settings。',
   ],
   [
     'Unavailable',
-    { code: 'unavailable', recordKey: 'storage', detail: null },
+    { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
     '翻譯失敗，請稍後再試。',
   ],
-  ['Unknown', { code: 'unknown', recordKey: 'storage', detail: null }, '翻譯失敗，請稍後再試。'],
+  [
+    'Unknown',
+    { source: 'storage', code: 'unknown', recordKey: 'storage', detail: null },
+    '翻譯失敗，請稍後再試。',
+  ],
 ];
 
 // FR-STOR-01: each storage failure maps to its line, and C-43 needs a detail.
@@ -113,7 +122,12 @@ test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runStorageErr
 
 // TR-31: the context's storage failure has its own line.
 test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
-  const failure = { code: 'corrupt' as const, recordKey: 'settings', detail: 'version: bad' };
+  const failure = {
+    source: 'storage' as const,
+    code: 'corrupt' as const,
+    recordKey: 'settings',
+    detail: 'version: bad',
+  };
   expect(contextStorageHint({ ...idle, contextStorageError: failure })).toContain('settings');
   expect(contextStorageHint(idle)).toBeNull();
 });
@@ -157,7 +171,12 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
     'StorageError',
     {
       type: 'storageError',
-      failure: { code: 'corrupt', recordKey: 'catalog:101', detail: 'name: too_small' },
+      failure: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'catalog:101',
+        detail: 'name: too_small',
+      },
     },
     { kind: 'error', message: 'catalog:101無法讀取（name: too_small），已略過。' },
   ],

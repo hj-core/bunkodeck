@@ -224,3 +224,38 @@ test.each(crossSurfaceCases)(
     expect(crossSurfaceViolations([{ path, text }])).toEqual([`${path} imports ${specifier}`]);
   },
 );
+
+// TR-05, TR-53: domain concept modules never import the failure module.
+const domainConceptModules = [
+  'catalog',
+  'translation',
+  'settings',
+  'provider',
+  'site',
+  'storage',
+].map((name) => `domain/${name}.ts`);
+
+test('TestDomainConceptImports_FailureModule_Read_NoViolation', () => {
+  const violations: string[] = [];
+  for (const path of domainConceptModules) {
+    const file = join(sourceRoot, path);
+    for (const specifier of importsOf(readFileSync(file, 'utf8'))) {
+      if (importedPath(file, specifier) === 'domain/failure') {
+        violations.push(`${path} imports ${specifier}`);
+      }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+// TR-05, TR-53: domain concept modules define no error classes or error-code vocabularies.
+test('TestDomainConceptDefinitions_ErrorTypes_Read_NoDefinitions', () => {
+  const violations: string[] = [];
+  for (const path of domainConceptModules) {
+    const text = readFileSync(join(sourceRoot, path), 'utf8');
+    if (/\bclass\s+\w*Error\b/.test(text) || /\bexport const [A-Z0-9_]*ERROR_CODES\b/.test(text)) {
+      violations.push(path);
+    }
+  }
+  expect(violations).toEqual([]);
+});

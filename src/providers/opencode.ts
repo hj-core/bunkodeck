@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
 import { abortable } from './abortable';
 import { createCachedPromise } from './cached-promise';
-import { toTranslationError } from './errors';
+import { toProviderError } from './errors';
 import { generateTranslations } from './generate';
 import {
   newMalformedReplyError,
@@ -136,7 +136,7 @@ async function translateBatch(
   try {
     family = (await resolveFamily?.(request.model, request.signal)) ?? null;
   } catch (error) {
-    throw toTranslationError(error, request.signal);
+    throw toProviderError(error, request.signal);
   }
   return generateTranslations(
     familyModel(opencode, family ?? 'chat-completions', request.model),

@@ -1,4 +1,5 @@
 import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
+import { StorageError, type StorageFailure } from '@/domain/failure';
 import type { ModelChoice, ProviderId } from '@/domain/provider';
 import {
   DEFAULT_SETTINGS,
@@ -7,7 +8,6 @@ import {
   SETTINGS_KEY,
   type SettingsStore,
 } from '@/domain/settings';
-import { StorageError, type StorageFailure } from '@/domain/storage';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { decideStoredTranslation } from '@/pipeline/lookup';

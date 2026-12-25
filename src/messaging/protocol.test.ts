@@ -87,7 +87,10 @@ const replies: Array<[string, unknown]> = [
   ['BatchError', { type: 'batchError', requestId: 'r1', code: 'provider', message: 'failed' }],
   [
     'StorageError',
-    { type: 'storageError', failure: { code: 'quota', recordKey: 'settings', detail: null } },
+    {
+      type: 'storageError',
+      failure: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+    },
   ],
   ['Cancelled', { type: 'cancelled', requestId: 'r1' }],
   ['Settings', { type: 'settings', settings: null }],
@@ -205,6 +208,7 @@ test('TestSessionReplySchema_SessionStateStorageError_Parsed_Accepted', () => {
   const state = {
     ...sessionState,
     runStorageError: {
+      source: 'storage',
       code: 'corrupt',
       recordKey: 'catalog:101',
       detail: 'name: too_small',

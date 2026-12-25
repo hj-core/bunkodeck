@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
+import { StorageError, type StorageFailure } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '@/domain/settings';
-import { StorageError, type StorageFailure } from '@/domain/storage';
 import type { Episode } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { createCatalogStore } from '@/storage/catalogs';
@@ -203,6 +203,7 @@ test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async
   const { context, lastFailure } = createContext(area);
   await expect(context.syncStale()).resolves.toBeUndefined();
   expect(lastFailure()).toMatchObject({
+    source: 'storage',
     code: 'corrupt',
     recordKey: 'translation:kakuyomu:101:202',
   });

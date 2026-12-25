@@ -1,13 +1,12 @@
 import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
+import type { ProviderErrorCode, StorageFailure } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
-import type { StorageFailure } from '@/domain/storage';
 import {
   type Episode,
   type EpisodeStore,
   episodeRecordKey,
   type TranslatedParagraph,
-  type TranslationErrorCode,
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
@@ -41,7 +40,7 @@ export interface RunView {
   /** Shows the hint that the stored translation came from an earlier source. */
   showStale(): void;
   /** Shows the error of a failed run. */
-  showError(code: TranslationErrorCode): void;
+  showError(code: ProviderErrorCode): void;
   /** Shows a storage failure of the run. */
   showStorageError(failure: StorageFailure): void;
 }

@@ -1,7 +1,7 @@
 import { generateText } from 'ai';
+import { ProviderError } from '@/domain/failure';
 import type { ProviderReply, ProviderRequest } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
-import { toTranslationError } from './errors';
+import { toProviderError } from './errors';
 import { parseReplyContent } from './reply';
 
 /** The options one AI SDK text call takes. */
@@ -24,13 +24,13 @@ export async function generateTranslations(
     abortSignal: request.signal,
     providerOptions,
   }).catch((error: unknown) => {
-    throw toTranslationError(error, request.signal);
+    throw toProviderError(error, request.signal);
   });
   if (reply.finishReason === 'content-filter') {
-    throw new TranslationError('refused', 'provider refused the reply');
+    throw new ProviderError('refused', 'provider refused the reply');
   }
   if (reply.text === '') {
-    throw new TranslationError('provider', 'provider reply is empty');
+    throw new ProviderError('provider', 'provider reply is empty');
   }
   return parseReplyContent(reply.text);
 }

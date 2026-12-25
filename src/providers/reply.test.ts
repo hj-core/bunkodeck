@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
+import { ProviderError } from '@/domain/failure';
 import type { ProviderReply } from '@/domain/provider';
-import { TranslationError } from '@/domain/translation';
 import { parseReplyContent } from './reply';
 
 const validCases: Array<[string, string, ProviderReply]> = [
@@ -37,7 +37,7 @@ const invalidCases: Array<[string, string]> = [
 // TR-16, TR-19, TR-20: invalid model content is the malformed-reply error.
 test('TestParseReplyContent_InvalidContent_Checked_Rejected', () => {
   for (const [name, text] of invalidCases) {
-    expect(() => parseReplyContent(text), name).toThrow(TranslationError);
+    expect(() => parseReplyContent(text), name).toThrow(ProviderError);
   }
 });
 
