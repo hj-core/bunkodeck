@@ -22,7 +22,7 @@ export interface Settings {
   readonly version: SettingsRecordVersion;
   readonly view: ViewMode;
   readonly activeModel: ModelChoice | null;
-  /** The style a catalog with none inherits, or null (FR-CAT-06). */
+  /** The style a catalog with none inherits, or null (FR-CAT-09). */
   readonly defaultStyle: string | null;
 }
 
@@ -38,7 +38,7 @@ export function withInitialView(settings: Settings, view: Settings['view']): Set
   return mergeSettings(settings, { view });
 }
 
-/** The settings with this default model (FR-KEY-01, FR-KEY-05). */
+/** The settings with this default model (FR-KEY-10, TR-61). */
 export function withDefaultModel(
   settings: Settings,
   provider: ProviderId,
@@ -47,13 +47,13 @@ export function withDefaultModel(
   return mergeSettings(settings, { activeModel: { provider, model } });
 }
 
-/** The settings with no default model (FR-KEY-01, FR-KEY-05). */
+/** The settings with no default model (FR-KEY-10, TR-61). */
 export function withoutDefaultModel(settings: Settings): Settings {
   return mergeSettings(settings, { activeModel: null });
 }
 
 /**
- * The settings without the default model of a deleted key's providers (FR-KEY-03).
+ * The settings without the default model of a deleted key's providers (FR-KEY-09, TR-37).
  * It returns a copy even when the key was not active.
  */
 export function withoutModelOfDeletedKey(settings: Settings, deletedKey: KeyId): Settings {
@@ -65,7 +65,7 @@ export function withoutModelOfDeletedKey(settings: Settings, deletedKey: KeyId):
 }
 
 /**
- * The settings without an active model whose key has no saved key (FR-KEY-03).
+ * The settings without an active model whose key has no saved key (FR-KEY-05, TR-62).
  * It returns a copy even when the model is backed or absent.
  */
 export function withoutModelWithoutKey(
@@ -101,7 +101,7 @@ export interface KeyHint {
 /** The number of trailing key characters a hint keeps. */
 export const KEY_HINT_SUFFIX_LENGTH = 4;
 
-/** The shortest API key accepted, which the hint can show in full (TR-24). */
+/** The shortest API key accepted, which the hint can show in full (TR-24, TR-68). */
 export const API_KEY_MIN_LENGTH = 4;
 
 /**

@@ -116,7 +116,7 @@ export function withTermMoved(
 
 // Validation
 
-/** Whether a catalog can be saved: a name, a non-empty style and note when set, and both sides of every term (FR-CAT-01 to FR-CAT-03). */
+/** Whether a catalog can be saved: a name, a non-empty style and note when set, and both sides of every term (FR-CAT-01 to FR-CAT-03, FR-STOR-04). */
 export function isCatalogValid(catalog: Catalog): boolean {
   return (
     catalog.name.trim() !== '' &&
@@ -128,14 +128,14 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 // Style resolution
 
-/** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-06). */
+/** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-09). */
 export function isCatalogStyleBlank(style: string | null): boolean {
   return isBlankText(style);
 }
 
 /**
  * The style a translation uses: the catalog's own style, else the default,
- * else none. A blank value counts as absent (FR-CAT-06, TR-50).
+ * else none. A blank value counts as absent (FR-CAT-09, TR-50).
  */
 export function effectiveStyle(style: string | null, defaultStyle: string | null): string | null {
   if (!isBlankText(style)) {

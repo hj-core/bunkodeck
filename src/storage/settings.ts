@@ -20,7 +20,7 @@ function corruptStored(recordKey: string, detail: string): StorageError {
 
 /**
  * Creates the SettingsStore over a StorageArea. A full key is written and
- * deleted here but never returned: the port exposes only the hint (TR-24).
+ * deleted here but never returned: the port exposes only the hint (TR-24, TR-66).
  */
 export function createSettingsStore(area: StorageArea): SettingsStore {
   return {
@@ -63,7 +63,7 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
 
 /**
  * Reads one key identity's full API key. Only the service worker's provider
- * path calls it; every other context reads the hint (TR-24).
+ * path calls it; every other context reads the hint (TR-24, TR-66).
  */
 export async function readApiKey(area: StorageArea, keyId: KeyId): Promise<string | null> {
   const key = apiKeyRecordKey(keyId);

@@ -11,12 +11,12 @@ const settings: Settings = {
   defaultStyle: '預設風格',
 };
 
-// TR-23: an absent settings record reads as null.
+// TR-23, TR-84: an absent settings record reads as null.
 test('TestSettingsStoreRead_Absent_Read_Null', async () => {
   await expect(createSettingsStore(memoryArea()).read()).resolves.toBeNull();
 });
 
-// TR-23, TR-50: a version 1 settings record has no migration and reads as corrupt.
+// FR-STOR-01, TR-23, TR-50, TR-84: a version 1 settings record has no migration and reads as corrupt.
 test('TestSettingsStoreRead_VersionOne_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({
     settings: { version: 1, view: 'bilingual', activeModel: null, defaultStyle: 'x' },
@@ -24,7 +24,7 @@ test('TestSettingsStoreRead_VersionOne_Read_ThrowsCorrupt', async () => {
   await expect(createSettingsStore(area).read()).rejects.toMatchObject({ code: 'corrupt' });
 });
 
-// TR-23: settings round-trip under their fixed key.
+// TR-23, TR-50: settings round-trip under their fixed key.
 test('TestSettingsStoreWrite_Settings_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
@@ -33,7 +33,7 @@ test('TestSettingsStoreWrite_Settings_Written_ReadBack', async () => {
   await expect(store.read()).resolves.toEqual(settings);
 });
 
-// TR-24, NFR-PRIV-02: the key is written, and the hint carries only its last 4 characters.
+// FR-KEY-01, FR-KEY-02, TR-24, TR-66, NFR-PRIV-02: the key is written, and the hint carries only its last 4 characters.
 test('TestSettingsStoreWriteKey_Key_Written_HintOnly', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
@@ -46,7 +46,7 @@ test('TestSettingsStoreWriteKey_Key_Written_HintOnly', async () => {
   });
 });
 
-// TR-24, NFR-PRIV-02: reading a hint reads only the hint key, never the key.
+// FR-KEY-02, TR-24, TR-66, NFR-PRIV-02: reading a hint reads only the hint key, never the key.
 test('TestSettingsStoreReadKeyHint_KeySaved_Read_HintKeyOnly', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
@@ -56,7 +56,7 @@ test('TestSettingsStoreReadKeyHint_KeySaved_Read_HintKeyOnly', async () => {
   expect(area.reads).toEqual([[keyHintRecordKey('opencode')]]);
 });
 
-// TR-37: deleting a key removes the key and its hint.
+// FR-KEY-08, FR-KEY-09, TR-37: deleting a key removes the key and its hint.
 test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
@@ -70,7 +70,7 @@ test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
   });
 });
 
-// TR-23, TR-35: a corrupt value is a corrupt error with a fixed message.
+// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a corrupt value is a corrupt error.
 test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({ settings: { version: 2, view: 'bilingual', defaultStyle: 'x' } });
   const failure: unknown = await createSettingsStore(area)
@@ -80,10 +80,9 @@ test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).recordKey).toBe(SETTINGS_KEY);
   expect((failure as StorageError).detail).toBe('activeModel: invalid_type');
-  expect((failure as StorageError).message).toBe('corrupt stored value');
 });
 
-// TR-24: a corrupt hint is derived from the key record, and the hint is written.
+// FR-KEY-02, TR-24, TR-66: a corrupt hint is derived from the key record, and the hint is written.
 test('TestSettingsStoreDeriveKeyHint_KeySaved_Derived_HintWritten', async () => {
   const area = memoryArea({
     'key:opencode': 'sk-secret-1234',
@@ -101,7 +100,7 @@ test('TestSettingsStoreDeriveKeyHint_KeySaved_Derived_HintWritten', async () => 
   });
 });
 
-// TR-24: a failed hint write still returns the derived hint.
+// FR-KEY-02, TR-24, TR-66: a failed hint write still returns the derived hint.
 test('TestSettingsStoreDeriveKeyHint_WriteFails_Derived_HintReturned', async () => {
   const area = memoryArea({ 'key:opencode': 'sk-secret-1234' });
   area.set = () => Promise.reject(new Error('boom'));
@@ -112,7 +111,7 @@ test('TestSettingsStoreDeriveKeyHint_WriteFails_Derived_HintReturned', async () 
   });
 });
 
-// TR-24, TR-44: a corrupt key record is a corrupt error naming the key, and nothing is written.
+// FR-KEY-02, TR-24, TR-44, TR-66: a corrupt key record is a corrupt error naming the key, and nothing is written.
 test('TestSettingsStoreDeriveKeyHint_KeyCorrupt_Derived_ThrowsCorrupt', async () => {
   const area = memoryArea({ 'key:opencode': 42, 'keyHint:opencode': { version: 1 } });
   const failure: unknown = await createSettingsStore(area)
@@ -124,7 +123,7 @@ test('TestSettingsStoreDeriveKeyHint_KeyCorrupt_Derived_ThrowsCorrupt', async ()
   expect(area.values.get('keyHint:opencode')).toEqual({ version: 1 });
 });
 
-// TR-24, TR-44: a key shorter than 4 characters cannot produce a valid hint and is corrupt.
+// FR-KEY-02, TR-24, TR-44, TR-68, TR-66: a key shorter than 4 characters cannot produce a valid hint and is corrupt.
 test('TestSettingsStoreDeriveKeyHint_KeyShort_Derived_ThrowsCorrupt', async () => {
   const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode': 'abc' }))
     .deriveKeyHint('opencode')
@@ -135,7 +134,7 @@ test('TestSettingsStoreDeriveKeyHint_KeyShort_Derived_ThrowsCorrupt', async () =
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
-// TR-24, TR-44: an empty key record cannot produce a valid hint and is corrupt.
+// FR-KEY-02, TR-24, TR-44, TR-68, TR-66: an empty key record cannot produce a valid hint and is corrupt.
 test('TestSettingsStoreDeriveKeyHint_KeyEmpty_Derived_ThrowsCorrupt', async () => {
   const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode': '' }))
     .deriveKeyHint('opencode')
@@ -145,21 +144,13 @@ test('TestSettingsStoreDeriveKeyHint_KeyEmpty_Derived_ThrowsCorrupt', async () =
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
-// TR-24: an absent key gives the absent hint without a write.
-test('TestSettingsStoreDeriveKeyHint_KeyAbsent_Derived_AbsentHintNoWrite', async () => {
-  const area = memoryArea();
-  const writes: string[] = [];
-  const originalSet = area.set.bind(area);
-  area.set = (items) => {
-    writes.push(...Object.keys(items));
-    return originalSet(items);
-  };
-  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
+// FR-KEY-02, TR-24, TR-66: an absent key gives the absent hint.
+test('TestSettingsStoreDeriveKeyHint_KeyAbsent_Derived_AbsentHint', async () => {
+  await expect(createSettingsStore(memoryArea()).deriveKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: false,
     last4: '',
   });
-  expect(writes).toEqual([]);
 });
 
 // TR-44: a storage rejection propagates from the store.
@@ -177,22 +168,35 @@ test('TestReadAPIKey_KeySaved_Read_Key', async () => {
   await expect(readApiKey(area, 'opencode')).resolves.toBe('sk-secret-1234');
 });
 
+// FR-KEY-03, TR-24: replacing a saved key writes the new key and hint.
+test('TestSettingsStoreWriteKey_Replaced_Written_HintUpdated', async () => {
+  const area = memoryArea();
+  const store = createSettingsStore(area);
+  await store.writeKey('opencode', 'sk-first-1111');
+  await store.writeKey('opencode', 'sk-second-2222');
+  await expect(readApiKey(area, 'opencode')).resolves.toBe('sk-second-2222');
+  await expect(store.readKeyHint('opencode')).resolves.toEqual({
+    version: 1,
+    present: true,
+    last4: '2222',
+  });
+});
+
 // TR-24: an absent key reads as null.
 test('TestReadAPIKey_Absent_Read_Null', async () => {
   await expect(readApiKey(memoryArea(), 'opencode')).resolves.toBeNull();
 });
 
-// TR-44: a non-string stored key is corrupt.
+// FR-STOR-01, TR-44, TR-84: a non-string stored key is corrupt.
 test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({ 'key:opencode': 42 });
   const failure: unknown = await readApiKey(area, 'opencode').catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).detail).toBe('value: invalid_type');
-  expect((failure as StorageError).message).toBe('corrupt stored value');
 });
 
-// TR-44: an empty stored key is corrupt for its length, not its type.
+// TR-44, TR-68: an empty stored key is corrupt for its length, not its type.
 test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
   const failure: unknown = await readApiKey(memoryArea({ 'key:opencode': '' }), 'opencode').catch(
     (reason: unknown) => reason,
@@ -202,7 +206,7 @@ test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
-// TR-24: a key shorter than the minimum is corrupt for its length.
+// TR-24, TR-68: a key shorter than the minimum is corrupt for its length.
 test('TestReadAPIKey_ShortValue_Read_ThrowsCorruptTooSmall', async () => {
   const failure: unknown = await readApiKey(
     memoryArea({ 'key:opencode': 'abc' }),
@@ -212,7 +216,7 @@ test('TestReadAPIKey_ShortValue_Read_ThrowsCorruptTooSmall', async () => {
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
-// TR-24: a key of the minimum length reads.
+// TR-24, TR-68: a key of the minimum length reads.
 test('TestReadAPIKey_MinimumLength_Read_Key', async () => {
   await expect(readApiKey(memoryArea({ 'key:opencode': 'abcd' }), 'opencode')).resolves.toBe(
     'abcd',

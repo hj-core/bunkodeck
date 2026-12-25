@@ -11,7 +11,7 @@ import type { StorageArea } from './area';
 import { readRecord } from './record';
 
 /**
- * Opens a stored catalog that failed its schema for repair (TR-25, TR-46): the
+ * Opens a stored catalog that failed its schema for repair (TR-25, TR-46, TR-70): the
  * draft holds every scalar leaf as text and the issue paths name what failed.
  * A record that is not a trustworthy catalog returns null.
  */
@@ -31,7 +31,7 @@ export function repairCatalog(
   return { catalog: salvaged.catalog, issues: salvaged.issues };
 }
 
-/** Creates the CatalogStore over a StorageArea (TR-25). */
+/** Creates the CatalogStore over a StorageArea (TR-25, TR-69, TR-81). */
 export function createCatalogStore(area: StorageArea, now: () => number = Date.now): CatalogStore {
   return {
     async read(site, workId) {

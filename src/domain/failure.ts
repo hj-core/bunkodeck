@@ -79,7 +79,7 @@ export function issueText({ path, code }: IssueDetail, root = ''): string {
   return `${path.length === 0 ? root : path.map(String).join('.')}: ${code}`;
 }
 
-/** The concepts a failure can describe (TR-53). */
+/** The concepts a failure can describe (TR-53, TR-87). */
 export const FAILURE_CONCEPTS = [
   'key',
   'model-list',

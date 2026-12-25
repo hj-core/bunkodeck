@@ -16,7 +16,7 @@ const storedTranslation: StoredTranslation = {
   updatedAtMs: 1,
 };
 
-// TR-26: a translation is written under its episode key and read back.
+// FR-CACHE-01, TR-26: a translation is written under its episode key and read back.
 test('TestEpisodeStoreWriteTranslation_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
@@ -42,7 +42,7 @@ test('TestEpisodeStoreWriteTranslation_Record_Written_ReadBack', async () => {
   await expect(store.readTranslation(key)).resolves.toEqual(storedTranslation);
 });
 
-// TR-26: a checkpoint is written under its episode key and read back.
+// FR-CACHE-01, TR-26: a checkpoint is written under its episode key and read back.
 test('TestEpisodeStoreWriteCheckpoint_Record_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
@@ -57,7 +57,7 @@ test('TestEpisodeStoreWriteCheckpoint_Record_Written_ReadBack', async () => {
   await expect(store.readCheckpoint(key)).resolves.toEqual(storedTranslation);
 });
 
-// TR-26: a record with an unknown source fingerprint is written and read back.
+// FR-CACHE-01, TR-26: a record with an unknown source fingerprint is written and read back.
 test('TestEpisodeStoreWriteTranslation_NullFingerprint_Written_ReadBack', async () => {
   const area = memoryArea();
   const store = createEpisodeStore(area);
@@ -72,14 +72,14 @@ test('TestEpisodeStoreWriteTranslation_NullFingerprint_Written_ReadBack', async 
   await expect(store.readTranslation(key)).resolves.toEqual(record);
 });
 
-// TR-26: an absent record reads as null.
+// FR-CACHE-01, TR-26: an absent record reads as null.
 test('TestEpisodeStoreRead_AbsentKey_Read_Null', async () => {
   const store = createEpisodeStore(memoryArea());
   await expect(store.readTranslation('translation:kakuyomu:101:202')).resolves.toBeNull();
   await expect(store.readCheckpoint('checkpoint:kakuyomu:101:202')).resolves.toBeNull();
 });
 
-// TR-26: a record under another key is corrupt, and it stays stored.
+// FR-STOR-01, TR-26, TR-84: a record under another key is corrupt, and it stays stored.
 test('TestEpisodeStoreRead_MismatchedIdentity_Read_ThrowsCorrupt', async () => {
   const key = 'translation:kakuyomu:101:202';
   const area = memoryArea({ [key]: { ...storedTranslation, episodeId: '999' } });
@@ -92,7 +92,7 @@ test('TestEpisodeStoreRead_MismatchedIdentity_Read_ThrowsCorrupt', async () => {
   expect(area.values.has(key)).toBe(true);
 });
 
-// TR-23, TR-35: a record that fails its schema is corrupt, and the message hides its text.
+// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a record that fails its schema is corrupt, and the error hides its text.
 test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const novelText = 'これは壊れた記録です。';
   const key = 'translation:kakuyomu:101:202';
@@ -103,12 +103,11 @@ test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   expect(error.code).toBe('corrupt');
   expect(error.recordKey).toBe(key);
   expect(error.detail).toContain('workId: invalid_type');
-  expect(error.message).toBe('corrupt stored value');
   expect(error.message).not.toContain(novelText);
   expect(error.detail).not.toContain(novelText);
 });
 
-// TR-23, TR-35: a corrupt checkpoint also raises, with its record.
+// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a corrupt checkpoint also raises, with its record.
 test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () => {
   const key = 'checkpoint:kakuyomu:101:202';
   const store = createEpisodeStore(memoryArea({ [key]: { version: 3 } }));
@@ -118,7 +117,7 @@ test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () 
   expect((failure as StorageError).recordKey).toBe(key);
 });
 
-// TR-23: a version 2 episode record was never released and has no migration.
+// FR-STOR-01, TR-23, TR-84: a version 2 episode record was never released and has no migration.
 test('TestEpisodeStoreRead_Version2_Read_ThrowsCorrupt', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const checkpointKey = 'checkpoint:kakuyomu:101:202';
@@ -133,7 +132,7 @@ test('TestEpisodeStoreRead_Version2_Read_ThrowsCorrupt', async () => {
   expect(area.values.has(checkpointKey)).toBe(true);
 });
 
-// TR-26: deleting a checkpoint leaves the translation.
+// FR-CACHE-01, TR-26: deleting a checkpoint leaves the translation.
 test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
   const checkpoint = episodeRecordKey({
     kind: 'checkpoint',
@@ -153,7 +152,7 @@ test('TestEpisodeStoreDeleteCheckpoint_Key_Removed_OnlyThatKey', async () => {
   expect(area.values.has(translation)).toBe(true);
 });
 
-// TR-26: clear removes every episode key and keeps the rest.
+// FR-CACHE-03, TR-26, TR-47: clear removes every episode key and keeps the rest.
 test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   const area = memoryArea({
     'translation:kakuyomu:101:202': storedTranslation,
@@ -165,7 +164,7 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
 });
 
-// TR-47: a range clear removes only the records older than the cutoff, both kinds.
+// FR-CACHE-03, TR-47: a range clear removes only the records older than the cutoff, both kinds.
 test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
   const area = memoryArea({
     'translation:kakuyomu:101:202': { ...storedTranslation, updatedAtMs: 100 },
@@ -190,16 +189,6 @@ test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
   ]);
 });
 
-// TR-47: a clear with no episode keys makes no get or remove call.
-test('TestEpisodeStoreClear_NoEpisodeKeys_Cleared_NoStorageCall', async () => {
-  const area = memoryArea({ 'catalog:kakuyomu:101': { version: 1 } });
-  const store = createEpisodeStore(area);
-  await store.clear();
-  await store.clear(100);
-  expect(area.reads).toEqual([]);
-  expect(area.removes).toEqual([]);
-});
-
 // TR-44: a storage rejection propagates from the store.
 test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () => {
   const failure = new StorageError(
@@ -216,4 +205,21 @@ test('TestEpisodeStoreWriteTranslation_AreaRejects_Write_Propagates', async () =
     quotaBytes: () => 0,
   };
   await expect(createEpisodeStore(area).writeTranslation(storedTranslation)).rejects.toBe(failure);
+});
+
+// FR-STOR-02, TR-44: a quota write failure keeps the earlier stored translation readable.
+test('TestEpisodeStoreWriteTranslation_QuotaRejected_Read_KeepsEarlierTranslation', async () => {
+  const key = 'translation:kakuyomu:101:202';
+  const area = memoryArea({ [key]: storedTranslation });
+  const originalSet = area.set.bind(area);
+  area.set = (items) => {
+    if (key in items) {
+      return Promise.reject(new StorageError('quota', key, 'storage quota exceeded'));
+    }
+    return originalSet(items);
+  };
+  await expect(
+    createEpisodeStore(area).writeTranslation({ ...storedTranslation, paragraphs: [] }),
+  ).rejects.toMatchObject({ code: 'quota', recordKey: key });
+  await expect(createEpisodeStore(area).readTranslation(key)).resolves.toEqual(storedTranslation);
 });

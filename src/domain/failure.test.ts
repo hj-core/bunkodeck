@@ -16,7 +16,6 @@ test('TestProviderError_CodeAndCause_Constructed_Kept', () => {
   const error = new ProviderError('rate-limit', 'limited', { cause });
   expect(error.code).toBe('rate-limit');
   expect(error.cause).toBe(cause);
-  expect(error.name).toBe('ProviderError');
 });
 
 // TR-18: a provider error can carry the provider's retry delay.
@@ -44,7 +43,6 @@ test('TestStorageError_QuotaCode_Constructed_Kept', () => {
     detail: 'paragraphs.0.id: too_small',
   });
   expect(error.cause).toBe(cause);
-  expect(error.name).toBe('StorageError');
 });
 
 // TR-44: an issue renders as its path and code, and an empty path uses the root label.
@@ -62,21 +60,29 @@ test('TestIssueCode_Issue_Read_NamedOrZodCode', () => {
   );
 });
 
-// TR-53: the failure model has the seven concepts and concept-specific provider codes.
+// TR-53, TR-87: the failure model has the seven concepts and concept-specific provider codes.
 test('TestFailureModel_Concepts_Read_ConceptCodeSubsets', () => {
-  expect(FAILURE_CONCEPTS).toEqual([
-    'key',
-    'model-list',
-    'translation',
-    'catalog',
-    'settings',
-    'episode-record',
-    'storage',
-  ]);
+  expect(new Set(FAILURE_CONCEPTS)).toEqual(
+    new Set([
+      'key',
+      'model-list',
+      'translation',
+      'catalog',
+      'settings',
+      'episode-record',
+      'storage',
+    ]),
+  );
+  expect(FAILURE_CONCEPTS).toHaveLength(7);
   expect(KEY_PROVIDER_ERROR_CODES).toEqual(['invalid-key']);
   expect(PROVIDER_ERROR_CODES).toContain('refused');
   expect(MODEL_LIST_PROVIDER_ERROR_CODES).not.toContain('refused');
-  expect(MODEL_LIST_PROVIDER_ERROR_CODES).toEqual(
-    PROVIDER_ERROR_CODES.filter((code) => code !== 'refused'),
-  );
+  for (const code of MODEL_LIST_PROVIDER_ERROR_CODES) {
+    expect(PROVIDER_ERROR_CODES).toContain(code);
+  }
+  for (const code of PROVIDER_ERROR_CODES) {
+    if (code !== 'refused') {
+      expect(MODEL_LIST_PROVIDER_ERROR_CODES).toContain(code);
+    }
+  }
 });

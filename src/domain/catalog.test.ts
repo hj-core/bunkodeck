@@ -49,7 +49,7 @@ test('TestNewCatalog_Work_Read_EmptyCatalog', () => {
   });
 });
 
-// TR-25: a rename touches the record's time.
+// FR-CAT-01, TR-25: a rename touches the record's time.
 test('TestWithName_Name_Read_Renamed', () => {
   expect(withName(catalog(), '新名', 9)).toMatchObject({ name: '新名', updatedAtMs: 9 });
 });
@@ -75,7 +75,7 @@ const inheritCases: Array<[string, string | null, boolean]> = [
   ['Text', '冷靜', false],
 ];
 
-// FR-CAT-06: an empty catalog style inherits the default.
+// FR-CAT-09: an empty catalog style inherits the default.
 test.each(inheritCases)(
   'TestIsCatalogStyleBlank_%s_Checked_InheritsOnlyWhenBlank',
   (_case, style, expected) => {
@@ -92,7 +92,7 @@ const effectiveCases: Array<[string, string | null, string | null, string | null
   ['BothBlank', '  ', '  ', null],
 ];
 
-// FR-CAT-06, TR-50: the effective style is the catalog's, else the default, else none.
+// FR-CAT-09, TR-50: the effective style is the catalog's, else the default, else none.
 test.each(effectiveCases)(
   'TestEffectiveStyle_%s_Read_OwnOrDefaultOrNull',
   (_case, style, defaultStyle, expected) => {
@@ -167,7 +167,7 @@ const validCases: Array<[string, Catalog, boolean]> = [
   ['EmptyTerm', { ...catalog(), terms: [['勇者', '']] }, false],
 ];
 
-// FR-CAT-01, FR-CAT-02: a catalog needs a name and both sides of every term.
+// FR-CAT-01, FR-CAT-02, FR-STOR-04: a catalog needs a name and both sides of every term.
 test.each(validCases)(
   'TestIsCatalogValid_%s_Checked_ValidOnlyWhenComplete',
   (_case, record, expected) => {

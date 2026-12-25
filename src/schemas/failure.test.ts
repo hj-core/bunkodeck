@@ -73,7 +73,7 @@ const validCases: Array<[string, unknown]> = [
   ],
 ];
 
-// TR-53: every concept failure with a valid cause parses.
+// TR-53, TR-87: every concept failure with a valid cause parses.
 test.each(validCases)('TestFailureSchema_%s_Parsed_Accepted', (_case, value) => {
   expect(FailureSchema.safeParse(value).success).toBe(true);
 });
@@ -131,7 +131,7 @@ const invalidCases: Array<[string, unknown]> = [
   ['SettingsMissingCause', { concept: 'settings' }],
 ];
 
-// TR-53, TR-54: invalid concepts, causes, codes and subjects are rejected.
+// TR-53, TR-54, TR-87: invalid concepts, causes, codes and subjects are rejected.
 test.each(invalidCases)('TestFailureSchema_%s_Parsed_Rejected', (_case, value) => {
   expect(FailureSchema.safeParse(value).success).toBe(false);
 });
@@ -146,4 +146,14 @@ test('TestStorageFailureSchema_MissingSource_Parsed_Rejected', () => {
     }).success,
   ).toBe(false);
   expect(StorageFailureSchema.safeParse(storage).success).toBe(true);
+});
+
+// TR-89: a failure payload carries only documented fields, never a message or extra field.
+test('TestFailureSchema_MessageAndExtraFields_Parsed_CarriesContractFieldsOnly', () => {
+  const parsed = FailureSchema.parse({
+    concept: 'settings',
+    message: 'not sent',
+    cause: { ...storage, message: 'not sent' },
+  });
+  expect(parsed).toEqual({ concept: 'settings', cause: storage });
 });

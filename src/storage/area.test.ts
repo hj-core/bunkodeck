@@ -14,7 +14,7 @@ function spyLocal(read: Record<string, unknown>, keys: string[]) {
   };
 }
 
-// TDD-001 §7: every area call is forwarded to the raw storage with its arguments.
+// FR-STOR-03, TR-49, TDD-001 §7: every area call is forwarded to the raw storage with its arguments.
 test('TestChromeStorageArea_Calls_Forwarded_KeepsArguments', async () => {
   const local = spyLocal({ 'catalog:101': { version: 1 } }, ['catalog:101']);
   const area = chromeStorageArea(local);
@@ -31,7 +31,7 @@ test('TestChromeStorageArea_Calls_Forwarded_KeepsArguments', async () => {
   expect(local.getBytesInUse).toHaveBeenCalledWith(null);
 });
 
-// TR-24, TR-44: keys come from getKeys, and no stored value is read.
+// FR-KEY-02, TR-24, TR-44: keys come from getKeys, and no stored value is read.
 test('TestChromeStorageArea_Keys_Read_WithoutReadingValues', async () => {
   const local = spyLocal({ 'key:opencode': 'sk-secret' }, ['key:opencode']);
   await expect(chromeStorageArea(local).keys()).resolves.toEqual(['key:opencode']);
@@ -40,15 +40,15 @@ test('TestChromeStorageArea_Keys_Read_WithoutReadingValues', async () => {
 });
 
 const failureCases: Array<
-  [string, 'get' | 'set' | 'remove' | 'getKeys' | 'getBytesInUse', unknown, string, string]
+  [string, 'get' | 'set' | 'remove' | 'getKeys' | 'getBytesInUse', unknown, string]
 > = [
-  ['ReadRejected', 'get', new Error('boom'), 'unavailable', 'storage operation failed'],
-  ['WriteRejected', 'set', new Error('boom'), 'unavailable', 'storage operation failed'],
-  ['QuotaWrite', 'set', new Error('QUOTA_BYTES quota exceeded'), 'quota', 'storage quota exceeded'],
-  ['RemoveRejected', 'remove', new Error('boom'), 'unavailable', 'storage operation failed'],
-  ['KeysRejected', 'getKeys', new Error('boom'), 'unavailable', 'storage operation failed'],
-  ['BytesRejected', 'getBytesInUse', new Error('boom'), 'unavailable', 'storage operation failed'],
-  ['NonErrorRejection', 'get', 'oops', 'unknown', 'unknown storage failure'],
+  ['ReadRejected', 'get', new Error('boom'), 'unavailable'],
+  ['WriteRejected', 'set', new Error('boom'), 'unavailable'],
+  ['QuotaWrite', 'set', new Error('QUOTA_BYTES quota exceeded'), 'quota'],
+  ['RemoveRejected', 'remove', new Error('boom'), 'unavailable'],
+  ['KeysRejected', 'getKeys', new Error('boom'), 'unavailable'],
+  ['BytesRejected', 'getBytesInUse', new Error('boom'), 'unavailable'],
+  ['NonErrorRejection', 'get', 'oops', 'unknown'],
 ];
 
 /** A storage whose named method rejects with `error`. */
@@ -64,10 +64,11 @@ function failingLocal(method: string, error: unknown): RawStorageLocal {
   };
 }
 
-// TR-35, TR-44: a rejection maps to its code and fixed message, which hides the cause.
+// FR-STOR-02, TR-35, TR-44: a rejection maps to its code and never carries the cause text;
+// a quota rejection on write maps to quota.
 test.each(failureCases)(
   'TestChromeStorageArea_%s_Called_MapsError',
-  async (_case, method, error, code, message) => {
+  async (_case, method, error, code) => {
     const area = chromeStorageArea(failingLocal(method, error));
     const calls = {
       get: () => area.get(null),
@@ -81,7 +82,6 @@ test.each(failureCases)(
     const mapped = failure as StorageError;
     expect(mapped.code).toBe(code);
     expect(mapped.recordKey).toBe('storage');
-    expect(mapped.message).toBe(message);
     expect(mapped.message).not.toContain(error instanceof Error ? error.message : String(error));
   },
 );

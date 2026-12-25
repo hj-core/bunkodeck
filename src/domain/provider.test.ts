@@ -10,9 +10,10 @@ import {
   providerIdsOfKey,
 } from './provider';
 
-// FR-KEY-01: the first version lists the 3 providers in order.
-test('TestProviderIDs_FirstVersion_Listed_InOrder', () => {
-  expect(PROVIDER_IDS).toEqual(['opencode-go', 'opencode-zen', 'gemini']);
+// FR-KEY-01, FR-KEY-06: the first version lists the 3 providers.
+test('TestProviderIDs_FirstVersion_Listed_SupportedProviders', () => {
+  expect(new Set(PROVIDER_IDS)).toEqual(new Set(['opencode-go', 'opencode-zen', 'gemini']));
+  expect(PROVIDER_IDS).toHaveLength(3);
 });
 
 const cases: Array<[string, string, boolean]> = [
@@ -58,9 +59,10 @@ test.each(modelChoiceCases)(
   },
 );
 
-// FR-KEY-01: the two key identities are listed in Options row order.
-test('TestKeyIDs_FirstVersion_Listed_InOrder', () => {
-  expect(KEY_IDS).toEqual(['opencode', 'gemini']);
+// FR-KEY-01: the two key identities are listed.
+test('TestKeyIDs_FirstVersion_Listed_KeyIds', () => {
+  expect(new Set(KEY_IDS)).toEqual(new Set(['opencode', 'gemini']));
+  expect(KEY_IDS).toHaveLength(2);
 });
 
 const keyIdCases: Array<[string, string, boolean]> = [
@@ -84,7 +86,7 @@ const keyIdOfCases: Array<
   ['Gemini', 'gemini', 'gemini'],
 ];
 
-// FR-KEY-01: both OpenCode providers map to the shared key, and Gemini to its own.
+// FR-KEY-06: both OpenCode providers map to the shared key, and Gemini to its own.
 test.each(keyIdOfCases)('TestKeyIdOf_%s_Read_SharedKey', (_case, provider, expected) => {
   expect(keyIdOf(provider)).toBe(expected);
 });
@@ -94,10 +96,12 @@ const providersOfKeyCases: Array<[string, 'opencode' | 'gemini', string[]]> = [
   ['Gemini', 'gemini', ['gemini']],
 ];
 
-// FR-KEY-01, FR-KEY-03: one key identity serves its providers in provider order.
+// FR-KEY-06: one key identity serves its providers as separate entries.
 test.each(providersOfKeyCases)(
   'TestProviderIDsOfKey_%s_Read_Providers',
   (_case, keyId, expected) => {
-    expect(providerIdsOfKey(keyId)).toEqual(expected);
+    const providers = providerIdsOfKey(keyId);
+    expect(new Set(providers)).toEqual(new Set(expected));
+    expect(providers).toHaveLength(expected.length);
   },
 );

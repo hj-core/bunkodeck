@@ -272,8 +272,8 @@ const salvageCases: Array<[string, unknown, CatalogSalvageOptions, string]> = [
   ['NoObject', 42, { identity: null, fallbackTime: 7 }, 'null'],
 ];
 
-// TR-46, TR-51: the shared salvage keeps the time as metadata, repairs a scalar
-// leaf, and splits an unreadable record from a repairable one.
+// FR-STOR-04, FR-STOR-06, TR-46, TR-51, TR-70: the shared salvage keeps the time as
+// metadata, repairs a scalar leaf, and splits an unreadable record from a repairable one.
 test.each(salvageCases)(
   'TestSalvageCatalogRecord_%s_Read_Expected',
   (_case, value, options, expected) => {

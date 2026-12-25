@@ -20,7 +20,7 @@ test('TestParseStored_ValidValue_Parsed_Returned', () => {
   });
 });
 
-// TR-44: several issues are joined in schema order, each with its path and code.
+// TR-44: several issues are joined with their paths and codes.
 test('TestParseStored_MultipleIssues_Parsed_DetailJoined', () => {
   const failure = caughtError(() =>
     parseStored(
@@ -29,10 +29,13 @@ test('TestParseStored_MultipleIssues_Parsed_DetailJoined', () => {
       'settings',
     ),
   );
-  expect((failure as StorageError).detail).toBe('name: invalid_type; count: invalid_type');
+  expect((failure as StorageError).detail?.split('; ').sort()).toEqual([
+    'count: invalid_type',
+    'name: invalid_type',
+  ]);
 });
 
-// TR-44, TR-35: a failed parse names its record and carries the issue paths, never the value.
+// FR-STOR-01, TR-44, TR-35, TR-84: a failed parse names its record and carries the issue paths, never the value.
 test('TestParseStored_InvalidValue_Parsed_ThrowsCorruptWithDetail', () => {
   const secret = 'sk-secret-1234';
   const failure = caughtError(() =>

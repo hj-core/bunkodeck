@@ -30,7 +30,7 @@ function hint(present: boolean): KeyHint {
   return { version: 1, present, last4: present ? '1234' : '' };
 }
 
-// TR-21: a settings change keeps the record shape and the current values.
+// FR-VIEW-01, TR-21: a settings change keeps the record shape and the current values.
 test('TestMergeSettings_Patch_Read_Merged', () => {
   expect(mergeSettings(DEFAULT_SETTINGS, { view: 'original' })).toEqual({
     version: 2,
@@ -50,7 +50,7 @@ test('TestMergeSettings_Patch_Read_Merged', () => {
   });
 });
 
-// FR-KEY-01, FR-KEY-05: saving a model writes the default provider and model pair.
+// FR-KEY-10, TR-61: saving a model writes the default provider and model pair.
 test('TestWithDefaultModel_Model_Read_Default', () => {
   expect(withDefaultModel(DEFAULT_SETTINGS, 'opencode-go', 'm1')).toEqual({
     version: 2,
@@ -77,7 +77,7 @@ const defaultStyleCases: Array<[string, string | null, string | null]> = [
   ['Text', '冷靜', '冷靜'],
 ];
 
-// FR-KEY-01, FR-KEY-05: clearing the default model writes null.
+// FR-KEY-10, TR-61: clearing the default model writes null.
 test('TestWithoutDefaultModel_ActiveModel_Read_Null', () => {
   const current: Settings = {
     ...settings,
@@ -104,7 +104,7 @@ test('TestWithInitialView_View_Read_Initial', () => {
   expect(mergeSettings(written, {}).view).toBe('translation');
 });
 
-// FR-KEY-03: deleting the shared OpenCode key clears a Go or Zen default, not Gemini.
+// FR-KEY-09, TR-37: deleting the shared OpenCode key clears a Go or Zen default, not Gemini.
 test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
   const go: Settings = {
     ...settings,
@@ -127,7 +127,7 @@ test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
   expect(withoutModelOfDeletedKey(withoutActive, 'opencode')).toEqual(withoutActive);
 });
 
-// FR-KEY-03: an active model whose provider has no saved key is cleared.
+// FR-KEY-05, TR-62: an active model whose provider has no saved key is cleared.
 test('TestWithoutModelWithoutKey_KeylessActive_Read_Cleared', () => {
   const current: Settings = {
     version: 2,
@@ -188,13 +188,13 @@ test('TestSettingsKey_NoInput_Read_IsSettings', () => {
   expect(SETTINGS_KEY).toBe('settings');
 });
 
-// TR-22, FR-KEY-01: an API key is stored under its key ID.
+// TR-22, FR-KEY-01, FR-KEY-06: an API key is stored under its key ID.
 test('TestAPIKeyRecordKey_KeyId_Computed_Prefixed', () => {
   expect(apiKeyRecordKey('opencode')).toBe('key:opencode');
   expect(apiKeyRecordKey('gemini')).toBe('key:gemini');
 });
 
-// TR-22, FR-KEY-01: a key hint is stored under its key ID.
+// TR-22, FR-KEY-01, FR-KEY-06: a key hint is stored under its key ID.
 test('TestKeyHintRecordKey_KeyId_Computed_Prefixed', () => {
   expect(keyHintRecordKey('opencode')).toBe('keyHint:opencode');
   expect(keyHintRecordKey('gemini')).toBe('keyHint:gemini');
