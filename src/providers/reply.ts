@@ -17,7 +17,7 @@ function fencedText(text: string): string | null {
 /**
  * Parses the model's JSON content into a reply, or throws the malformed-reply
  * error. The content is bare JSON, or the body of one surrounding code fence
- * (TR-19).
+ * (TR-16, TR-19).
  */
 export function parseReplyContent(text: string): ProviderReply {
   const content = ReplyContentSchema.safeParse(parseJsonText(text));

@@ -42,6 +42,13 @@ test('TestParseReplyContent_InvalidContent_Checked_Rejected', () => {
 });
 
 // TR-35: the malformed-reply error carries no reply text.
-test('TestParseReplyContent_InvalidContent_Rejected_MessageFixed', () => {
-  expect(() => parseReplyContent('```json\nSECRET\n```')).toThrow('provider reply is malformed');
+test('TestParseReplyContent_InvalidContent_Rejected_HidesReplyText', () => {
+  let thrown: unknown;
+  try {
+    parseReplyContent('```json\nSECRET\n```');
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toBeInstanceOf(ProviderError);
+  expect((thrown as ProviderError).message).not.toContain('SECRET');
 });

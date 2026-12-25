@@ -13,7 +13,7 @@ function countedLoad(value: number): { load: () => Promise<number>; calls: () =>
   };
 }
 
-// TR-21: a second read shares the first load.
+// TR-63: a second read shares the first load.
 test('TestCreateCachedPromise_SecondRead_Read_OneLoad', async () => {
   const cached = createCachedPromise<number>();
   const { load, calls } = countedLoad(1);
@@ -22,7 +22,7 @@ test('TestCreateCachedPromise_SecondRead_Read_OneLoad', async () => {
   expect(calls()).toBe(1);
 });
 
-// TR-21: a cleared promise loads again.
+// TR-63: a cleared promise loads again.
 test('TestCreateCachedPromise_Cleared_Read_LoadsAgain', async () => {
   const cached = createCachedPromise<number>();
   const { load, calls } = countedLoad(1);
@@ -32,7 +32,7 @@ test('TestCreateCachedPromise_Cleared_Read_LoadsAgain', async () => {
   expect(calls()).toBe(2);
 });
 
-// TR-21: a failed load is dropped, so the next read tries again.
+// TR-63: a failed load is dropped, so the next read tries again.
 test('TestCreateCachedPromise_Failed_Read_LoadsAgain', async () => {
   const cached = createCachedPromise<number>();
   let calls = 0;
@@ -45,7 +45,7 @@ test('TestCreateCachedPromise_Failed_Read_LoadsAgain', async () => {
   expect(calls).toBe(2);
 });
 
-// TR-21: a cleared in-flight load does not repopulate the cache when it resolves.
+// TR-63: a cleared in-flight load does not repopulate the cache when it resolves.
 test('TestCreateCachedPromise_ClearedInFlight_Resolved_KeptCleared', async () => {
   const cached = createCachedPromise<number>();
   let resolve: (value: number) => void = () => {};
@@ -58,7 +58,7 @@ test('TestCreateCachedPromise_ClearedInFlight_Resolved_KeptCleared', async () =>
   expect(calls()).toBe(1);
 });
 
-// TR-21: clearing one pending load keeps a newer cached one.
+// TR-63: clearing one pending load keeps a newer cached one.
 test('TestCreateCachedPromise_ClearPending_Newer_Kept', async () => {
   const cached = createCachedPromise<number>();
   let resolve: (value: number) => void = () => {};
@@ -71,7 +71,7 @@ test('TestCreateCachedPromise_ClearPending_Newer_Kept', async () => {
   expect(newer).toBeDefined();
 });
 
-// TR-21: concurrent reads share one load.
+// TR-63: concurrent reads share one load.
 test('TestCreateCachedPromise_ConcurrentReads_Read_OneLoad', async () => {
   const cached = createCachedPromise<number>();
   let resolve: (value: number) => void = () => {};
@@ -90,7 +90,7 @@ test('TestCreateCachedPromise_ConcurrentReads_Read_OneLoad', async () => {
   expect(calls).toBe(1);
 });
 
-// TR-21: a rejected pending load does not remove a newer cached one.
+// TR-63: a rejected pending load does not remove a newer cached one.
 test('TestCreateCachedPromise_ClearPendingRejected_NewerPromise_Kept', async () => {
   const cached = createCachedPromise<number>();
   let reject: (reason: Error) => void = () => {};
@@ -108,7 +108,7 @@ test('TestCreateCachedPromise_ClearPendingRejected_NewerPromise_Kept', async () 
   await expect(cached.read(() => Promise.resolve(3))).resolves.toBe(2);
 });
 
-// TR-21: a successful cached value is reused until the TTL expires, then refetched.
+// TR-63: a successful cached value is reused until the TTL expires, then refetched.
 test('TestCreateCachedPromise_Success_Expired_Refetches', async () => {
   let clock = 0;
   const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });
@@ -123,7 +123,7 @@ test('TestCreateCachedPromise_Success_Expired_Refetches', async () => {
   expect(calls).toBe(2);
 });
 
-// TR-21: the TTL runs from successful completion, not from the read.
+// TR-63: the TTL runs from successful completion, not from the read.
 test('TestCreateCachedPromise_SlowSuccess_Expired_FromCompletion', async () => {
   let clock = 0;
   const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });
@@ -146,7 +146,7 @@ test('TestCreateCachedPromise_SlowSuccess_Expired_FromCompletion', async () => {
   await expect(cached.read(() => Promise.resolve(2))).resolves.toBe(2);
 });
 
-// TR-21: a failed expiry refetch is not cached, so the next read loads again.
+// TR-63: a failed expiry refetch is not cached, so the next read loads again.
 test('TestCreateCachedPromise_ExpiredFailure_NextRead_LoadsAgain', async () => {
   let clock = 0;
   const cached = createCachedPromise<number>({ ttlMs: 300_000, now: () => clock });

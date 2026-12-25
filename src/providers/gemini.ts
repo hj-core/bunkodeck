@@ -70,7 +70,7 @@ async function throwForNativeStatus(response: Response): Promise<never> {
 
 /**
  * Lists every model that supports generateContent, following the pages. The
- * list is fetched at runtime and is not a stored setting (TR-21).
+ * list is fetched at runtime and is not a stored setting (TR-63).
  */
 async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions): Promise<string[]> {
   const models: string[] = [];

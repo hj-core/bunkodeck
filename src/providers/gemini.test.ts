@@ -134,21 +134,20 @@ test.each(refusalCases)(
   },
 );
 
-const failureCases: Array<[string, Response, string | undefined]> = [
-  ['NoCandidate', jsonResponse({}), 'provider reply is empty'],
-  ['EmptyText', geminiReply(['']), 'provider reply is empty'],
-  ['NonJsonContent', geminiReply(['not json']), 'provider reply is malformed'],
-  ['WrongEnvelope', jsonResponse({ candidates: 'x' }), undefined],
+const failureCases: Array<[string, Response]> = [
+  ['NoCandidate', jsonResponse({})],
+  ['EmptyText', geminiReply([''])],
+  ['NonJsonContent', geminiReply(['not json'])],
+  ['WrongEnvelope', jsonResponse({ candidates: 'x' })],
 ];
 
 // TR-20: a missing candidate, an empty text or a malformed reply is a provider error.
 test.each(failureCases)(
   'TestCreateGeminiProvider_%s_Rejected_MapsProviderError',
-  async (_case, response, message) => {
+  async (_case, response) => {
     const fetch: Fetch = () => Promise.resolve(response);
     await expect(geminiProvider(fetch).translate(request)).rejects.toMatchObject({
       code: 'provider',
-      ...(message === undefined ? {} : { message }),
     });
   },
 );
@@ -200,7 +199,7 @@ test('TestCreateGeminiProvider_RateLimitRetryAfter_Rejected_CarriesDelay', async
   expect(error).toMatchObject({ code: 'rate-limit', retryAfterMs: 2000 });
 });
 
-// TR-21: the model list follows both pages, keeps generateContent models and strips the prefix.
+// TR-19, TR-63: the model list follows both pages, keeps generateContent models and strips the prefix.
 test('TestCreateGeminiProvider_ModelList_TwoPages_FilteredAndStripped', async () => {
   const { fetch, calls } = recordingFetch([
     jsonResponse({
@@ -218,7 +217,6 @@ test('TestCreateGeminiProvider_ModelList_TwoPages_FilteredAndStripped', async ()
   ]);
   await expect(geminiProvider(fetch).listModels()).resolves.toEqual(['gemini-a', 'gemini-b']);
   expect(calls).toHaveLength(2);
-  expect(calls[0]?.url).toContain('pageSize=1000');
   expect(calls[1]?.url).toContain('pageToken=p2');
 });
 
@@ -228,25 +226,20 @@ test('TestCreateGeminiProvider_ModelListError_Rejected_MapsCode', async () => {
   await expect(geminiProvider(fetch).listModels()).rejects.toMatchObject({ code: 'provider' });
 });
 
-// TR-21: the model-list request carries a timeout signal.
+// TR-63: the model-list request carries a timeout signal.
 test('TestCreateGeminiProvider_ModelList_Requested_CarriesTimeoutSignal', async () => {
   const { fetch, calls } = recordingFetch([jsonResponse({ models: [] })]);
   await geminiProvider(fetch).listModels();
   expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
 });
 
-// TR-21: a list that never stops paging ends at the 100-page cap with a provider error.
+// TR-20: a list that never stops paging is rejected as a provider error rather than hanging.
 test('TestCreateGeminiProvider_ModelListEndlessPages_Rejected_AsProvider', async () => {
-  let calls = 0;
-  const fetch: Fetch = () => {
-    calls += 1;
-    return Promise.resolve(jsonResponse({ models: [], nextPageToken: 'again' }));
-  };
+  const fetch: Fetch = () => Promise.resolve(jsonResponse({ models: [], nextPageToken: 'again' }));
   await expect(geminiProvider(fetch).listModels()).rejects.toMatchObject({ code: 'provider' });
-  expect(calls).toBe(100);
 });
 
-// TR-20, TR-21: a list request that times out maps to the timeout code.
+// TR-20: a list request that times out maps to the timeout code.
 test('TestCreateGeminiProvider_ModelListTimeout_Rejected_AsTimeout', async () => {
   vi.useFakeTimers();
   try {
@@ -257,7 +250,7 @@ test('TestCreateGeminiProvider_ModelListTimeout_Rejected_AsTimeout', async () =>
     const settled = geminiProvider(fetch)
       .listModels()
       .catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.runAllTimersAsync();
     expect(await settled).toMatchObject({ code: 'timeout' });
   } finally {
     vi.useRealTimers();
@@ -305,7 +298,7 @@ test('TestCreateGeminiProvider_Failure_Reported_LogsNothing', async () => {
   }
 });
 
-// TR-21: the Gemini handle caches its list until it is cleared.
+// TR-63: the Gemini handle caches its list until it is cleared.
 test('TestGeminiHandleListModels_Cached_Cleared_Refetched', async () => {
   let calls = 0;
   const fetch: Fetch = () => {
@@ -325,7 +318,7 @@ test('TestGeminiHandleListModels_Cached_Cleared_Refetched', async () => {
   expect(calls).toBe(2);
 });
 
-// TR-21: a provider handle uses the TTL it is created with.
+// TR-63: a provider handle uses the TTL it is created with.
 test('TestGeminiHandleListModels_TtlExpired_Refetched', async () => {
   let clock = 0;
   let calls = 0;

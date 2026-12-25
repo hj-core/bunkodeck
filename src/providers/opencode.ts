@@ -65,7 +65,7 @@ function familyOfApi(api: unknown): ApiFamily | null {
   );
 }
 
-/** Fetches the models of one profile with their API family (TR-21). */
+/** Fetches the models of one profile with their API family (TR-63). */
 async function fetchModels({
   profile,
   apiKey,

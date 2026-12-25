@@ -3,7 +3,7 @@ import type { Provider, ProviderId } from '@/domain/provider';
 /** The fetch function a provider uses; a test injects a fake. */
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-/** The lifetime of a successful cached model list in milliseconds (TR-21). */
+/** The lifetime of a successful cached model list in milliseconds (TR-63). */
 export const MODEL_LIST_CACHE_TTL_MS = 300_000;
 
 /** One provider: its ID and its base URL. */
@@ -17,7 +17,7 @@ export interface ProviderProfile {
  * its per-request adapters. A provider keeps its own list shape behind it.
  */
 export interface ProviderHandle {
-  /** Lists the models the interface offers, from the cached list (TR-21). */
+  /** Lists the models the interface offers, from the cached list (TR-63). */
   listModels(apiKey: string): Promise<string[]>;
   /** Drops the cached list, so the next call fetches again. */
   clearModels(): void;

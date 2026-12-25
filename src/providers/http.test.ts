@@ -65,7 +65,7 @@ test('TestReadRetryAfterMs_Header_Mapped_Milliseconds', () => {
   }
 });
 
-// TR-18: only a TimeoutError abort is a timeout; another abort returns null.
+// TR-20, TR-59: only a TimeoutError abort is a timeout; another abort returns null.
 test('TestTimeoutErrorOf_Signal_Mapped_TimeoutOrNull', () => {
   const timeout = new AbortController();
   timeout.abort(new DOMException('timed out', 'TimeoutError'));

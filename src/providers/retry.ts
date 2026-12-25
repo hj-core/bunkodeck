@@ -7,7 +7,7 @@ export interface RetryOptions {
   sleep: (ms: number) => Promise<void>;
   /** The total number of attempts, 3 by default. */
   attempts?: number;
-  /** The timeout of one attempt, 180 s by default (TR-18). */
+  /** The timeout of one attempt, 180 s by default (TR-59). */
   timeoutMs?: number;
   /** Stops the retries when it aborts. */
   signal?: AbortSignal;

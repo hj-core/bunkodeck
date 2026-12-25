@@ -37,16 +37,16 @@ function gateway(
   });
 }
 
-// TR-19: the gateway lists the Go, Zen and Gemini entries in order.
+// TR-19: the gateway lists the Go, Zen and Gemini entries.
 test('TestProviderGatewayList_NoInput_Listed_GoZenAndGemini', () => {
-  expect(
-    gateway(() => Promise.resolve(response()))
-      .list()
-      .map((entry) => entry.id),
-  ).toEqual(['opencode-go', 'opencode-zen', 'gemini']);
+  const ids = gateway(() => Promise.resolve(response()))
+    .list()
+    .map((entry) => entry.id);
+  expect(new Set(ids)).toEqual(new Set(['opencode-go', 'opencode-zen', 'gemini']));
+  expect(ids).toHaveLength(3);
 });
 
-// TR-19, TR-21: the Go entry lists its models from the provider.
+// TR-19, TR-63: the Go entry lists its models from the provider.
 test('TestProviderGatewayListModels_GoWithKey_Fetched_Models', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -69,7 +69,7 @@ function geminiModels(): Response {
   );
 }
 
-// TR-19, TR-21: the Gemini entry lists its models from the Gemini API.
+// TR-19, TR-63: the Gemini entry lists its models from the Gemini API.
 test('TestProviderGatewayListModels_GeminiWithKey_Fetched_Models', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -80,7 +80,7 @@ test('TestProviderGatewayListModels_GeminiWithKey_Fetched_Models', async () => {
   expect(urls[0]).toContain('https://generativelanguage.googleapis.com/v1beta/models');
 });
 
-// TR-19, TR-21: a provider without a key lists nothing, with no request.
+// TR-19, TR-63: a provider without a key lists nothing, with no request.
 test('TestProviderGatewayListModels_MissingKey_Fetched_Empty', async () => {
   let calls = 0;
   const fetch = (): Promise<Response> => {
@@ -92,7 +92,7 @@ test('TestProviderGatewayListModels_MissingKey_Fetched_Empty', async () => {
   expect(calls).toBe(0);
 });
 
-// TR-21: clearing one provider keeps another provider's cached list.
+// TR-63: clearing one provider keeps another provider's cached list.
 test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   let calls = 0;
   const fetch = (): Promise<Response> => {
@@ -106,7 +106,7 @@ test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   expect(calls).toBe(1);
 });
 
-// TR-21: a deleted key returns [] after the cache is cleared, with no request.
+// TR-63: a deleted key returns [] after the cache is cleared, with no request.
 test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async () => {
   let key: string | null = apiKey;
   let calls = 0;
@@ -269,12 +269,21 @@ test('TestProviderGatewayCancel_OneOfTwo_Aborted_OtherCompletes', async () => {
   await expect(second).resolves.toEqual({ translations: [] });
 });
 
-// TR-24: no saved key is rejected as an invalid key.
+// FR-KEY-04, FR-KEY-11, TR-24: no saved key rejects as an invalid key without a request.
 test('TestProviderGatewayTranslate_NoKey_Rejected_InvalidKey', async () => {
-  const providers = gateway(() => Promise.resolve(chatReply('{"translations":[]}')), [], null);
+  let calls = 0;
+  const providers = gateway(
+    () => {
+      calls += 1;
+      return Promise.resolve(chatReply('{"translations":[]}'));
+    },
+    [],
+    null,
+  );
   await expect(providers.translate({ requestId: 'r1', model, messages })).rejects.toMatchObject({
     code: 'invalid-key',
   });
+  expect(calls).toBe(0);
 });
 
 // TR-19: an unregistered provider is rejected before any request. The cast stands for a
@@ -295,32 +304,41 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   expect(calls).toBe(0);
 });
 
-// FR-KEY-01, TR-19, TR-24: Go and Zen read the shared opencode key, and Gemini reads gemini.
+// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini uses gemini.
 test('TestProviderGatewayListModels_Providers_Read_KeysByKeyId', async () => {
-  const reads: string[] = [];
+  const keys = new Map<string, string>();
+  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      keys.set('gemini', new Headers(init?.headers).get('x-goog-api-key') ?? '');
+      return Promise.resolve(geminiModels());
+    }
+    const provider = url.includes('/inference/go/') ? 'opencode-go' : 'opencode-zen';
+    keys.set(provider, new Headers(init?.headers).get('authorization') ?? '');
+    return Promise.resolve(response());
+  };
   const providers = createProviderGateway({
-    readApiKey: (keyId) => {
-      reads.push(keyId);
-      return Promise.resolve(apiKey);
-    },
-    fetch: () => Promise.resolve(response()),
+    readApiKey: (keyId) => Promise.resolve(`key-${keyId}`),
+    fetch,
     sleep: () => Promise.resolve(),
   });
   await providers.listModels('opencode-go');
   await providers.listModels('opencode-zen');
   await providers.listModels('gemini');
-  expect(reads).toEqual(['opencode', 'opencode', 'gemini']);
+  expect(keys.get('opencode-go')).toBe('Bearer key-opencode');
+  expect(keys.get('opencode-zen')).toBe('Bearer key-opencode');
+  expect(keys.get('gemini')).toBe('key-gemini');
 });
 
-// FR-KEY-01, TR-19, TR-24: Go and Zen translation requests read the shared opencode key.
+// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.
 test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
-  const reads: string[] = [];
+  const authorizations: string[] = [];
   const providers = createProviderGateway({
-    readApiKey: (keyId) => {
-      reads.push(keyId);
-      return Promise.resolve(apiKey);
+    readApiKey: (keyId) => Promise.resolve(`key-${keyId}`),
+    fetch: (_input, init) => {
+      authorizations.push(new Headers(init?.headers).get('authorization') ?? '');
+      return Promise.resolve(chatReply('{"translations":[]}'));
     },
-    fetch: () => Promise.resolve(chatReply('{"translations":[]}')),
     sleep: () => Promise.resolve(),
   });
   await providers.translate({ requestId: 'r1', model, messages });
@@ -329,10 +347,13 @@ test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
     model: { provider: 'opencode-zen', model: 'm1' },
     messages,
   });
-  expect(reads).toEqual(['opencode', 'opencode']);
+  expect(authorizations.length).toBeGreaterThan(0);
+  for (const authorization of authorizations) {
+    expect(authorization).toBe('Bearer key-opencode');
+  }
 });
 
-// TR-21: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
+// FR-KEY-07, TR-63: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
 test('TestProviderGatewayListModels_TtlExpiredAndRefresh_Refetched', async () => {
   let clock = 0;
   let calls = 0;

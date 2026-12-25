@@ -43,7 +43,7 @@ export function codeForStatus(status: number): ProviderErrorCode {
 /** The longest Retry-After honoured, 5 minutes (TR-18). */
 export const MAX_RETRY_AFTER_MS = 5 * 60_000;
 
-/** The timeout of one model-list request, 30 s (TR-21). */
+/** The timeout of one model-list request, 30 s (TR-63). */
 export const MODEL_LIST_TIMEOUT_MS = 30_000;
 
 /** Parses Retry-After (seconds or an HTTP date) as milliseconds, or undefined when blank or invalid. */
@@ -76,7 +76,7 @@ export function throwForStatus(status: number, retryAfterMs?: number): never {
   });
 }
 
-/** The timeout error of an aborted attempt, or null when it was another abort (TR-18). */
+/** The timeout error of an aborted attempt, or null when it was another abort (TR-20, TR-59). */
 export function timeoutErrorOf(signal: AbortSignal): ProviderError | null {
   return signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
     ? new ProviderError('timeout', 'provider request timed out')
@@ -84,7 +84,7 @@ export function timeoutErrorOf(signal: AbortSignal): ProviderError | null {
 }
 
 /**
- * Sends one model-list request with its timeout (TR-21). The timeout aborts it
+ * Sends one model-list request with its timeout (TR-63). The timeout aborts it
  * as a TimeoutError, which maps to the timeout code (TR-20).
  */
 export async function sendListRequest(

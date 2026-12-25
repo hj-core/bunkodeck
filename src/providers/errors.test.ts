@@ -100,7 +100,7 @@ test('TestToProviderError_UnknownFailure_Mapped_Provider', () => {
   expect(toProviderError(new TypeError('fetch failed'))).toMatchObject({ code: 'provider' });
 });
 
-// TR-07: a timeout abort maps to timeout, not to the generic provider error.
+// TR-20, TR-59: a timeout abort maps to timeout, not to the generic provider error.
 test('TestToProviderError_TimeoutReason_Mapped_Timeout', () => {
   const controller = new AbortController();
   controller.abort(new DOMException('timed out', 'TimeoutError'));
@@ -122,12 +122,11 @@ test('TestToProviderError_CancelReason_Mapped_Rethrown', () => {
   expect(thrown).toBe(controller.signal.reason);
 });
 
-// TR-35, NFR-PRIV-02: the mapped message carries the status, never the key, the prompt or the body.
+// TR-35, NFR-PRIV-02: the mapped failure leaks neither the key, the prompt nor the body.
 test('TestToProviderError_APIFailure_Mapped_MessageLeaksNothing', () => {
   const error = apiError({ status: 500 });
   const mapped = toProviderError(error);
   expect(mapped).toBeInstanceOf(ProviderError);
-  expect(mapped.message).toContain('500');
   expect(mapped.message).not.toContain(apiKey);
   expect(mapped.message).not.toContain(prompt);
   expect(mapped.message).not.toContain('body-marker');

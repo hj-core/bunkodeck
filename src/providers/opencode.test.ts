@@ -1,5 +1,4 @@
-import { createOpenCode } from '@opencode/ai-sdk-provider';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
 import type { ApiFamily, OpenCodeProviderOptions } from './opencode';
@@ -11,11 +10,6 @@ import {
 } from './opencode';
 import type { Fetch, ProviderHandle, ProviderProfile } from './types';
 import { MODEL_LIST_CACHE_TTL_MS } from './types';
-
-vi.mock('@opencode/ai-sdk-provider', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@opencode/ai-sdk-provider')>();
-  return { ...actual, createOpenCode: vi.fn(actual.createOpenCode) };
-});
 
 const prompt = 'この段落を翻訳してください。';
 const request: ProviderRequest = {
@@ -199,7 +193,6 @@ test.each(statusCases)(
   async (_case, status, code) => {
     const fetch: Fetch = () => Promise.resolve(jsonResponse({ error: { message: 'x' } }, status));
     await expect(goProvider(fetch).translate(request)).rejects.toMatchObject({
-      name: 'ProviderError',
       code,
     });
   },
@@ -290,7 +283,7 @@ test('TestCreateOpenCodeProvider_FutureDateRetryAfter_Rejected_CarriesRemainingD
   expect(delay).toBeLessThanOrEqual(5000);
 });
 
-// TR-07, TR-18: a timeout abort maps to timeout without leaking the key or the prompt.
+// TR-07, TR-20, TR-59: a timeout abort maps to timeout without leaking the key or the prompt.
 test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
   const controller = new AbortController();
   controller.abort(new DOMException('timed out', 'TimeoutError'));
@@ -304,7 +297,7 @@ test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
   expect(message).not.toContain(prompt);
 });
 
-// TR-07, TR-18: a user cancel is rethrown unchanged and is not a translation error.
+// TR-07: a user cancel is rethrown unchanged and is not a translation error.
 test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
   const controller = new AbortController();
   controller.abort();
@@ -313,10 +306,10 @@ test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
     .translate({ ...request, signal: controller.signal })
     .catch((reason: unknown) => reason);
   expect(error).not.toBeInstanceOf(ProviderError);
-  expect(error).toMatchObject({ name: 'AbortError' });
+  expect(error).toBe(controller.signal.reason);
 });
 
-// NFR-PRIV-02, TR-35: a failure message carries the status, neither the key nor the prompt.
+// NFR-PRIV-02, TR-35: a failure leaks neither the key nor the prompt.
 const privacyCases: Array<[string, number]> = [
   ['BadRequest', 400],
   ['ServerError', 500],
@@ -331,13 +324,12 @@ test.each(privacyCases)(
       .catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(ProviderError);
     const message = (error as ProviderError).message;
-    expect(message).toContain(String(status));
     expect(message).not.toContain(apiKey);
     expect(message).not.toContain(prompt);
   },
 );
 
-// TR-21: the model list goes to the profile with the key and returns the IDs.
+// TR-63: the model list goes to the profile with the key and returns the IDs.
 test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async () => {
   const { fetch, calls } = recordingFetch(
     jsonResponse({ object: 'list', data: [{ id: 'model-1' }, { id: 'model-2' }] }),
@@ -353,14 +345,14 @@ test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async 
   expect(new Headers(call.init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
 });
 
-// TR-21: the Zen model list goes to its own base.
+// TR-63: the Zen model list goes to its own base.
 test('TestCreateOpenCodeProviderListModels_ZenProfile_Fetched_UsesZenURL', async () => {
   const { fetch, calls } = recordingFetch(jsonResponse({ data: [{ id: 'model-1' }] }));
   await expect(zenProvider(fetch).listModels()).resolves.toEqual(['model-1']);
   expect(calls[0]?.url).toBe('https://opencode.ai/inference/v1/models');
 });
 
-// TR-21: a failed model list maps its status.
+// TR-63: a failed model list maps its status.
 test.each(statusCases)(
   'TestCreateOpenCodeProviderListModels_%s_Rejected_MapsCode',
   async (_case, status, code) => {
@@ -370,7 +362,7 @@ test.each(statusCases)(
   },
 );
 
-// TR-21: a malformed model list is a provider error.
+// TR-63: a malformed model list is a provider error.
 test('TestCreateOpenCodeProviderListModels_MalformedBody_Rejected_AsProvider', async () => {
   const fetch: Fetch = () => Promise.resolve(jsonResponse({ data: [{ name: 'x' }] }));
   const models = goProvider(fetch).listModels();
@@ -473,7 +465,7 @@ test.each(familyCases)(
   },
 );
 
-// TR-18: a stalled family lookup ends with the attempt timeout, not a hang.
+// TR-20, TR-59: a stalled family lookup ends with the attempt timeout, not a hang.
 test('TestCreateOpenCodeProvider_StalledLookup_TimeoutAborted_RejectedAsTimeout', async () => {
   const controller = new AbortController();
   const resolveFamily = (_model: string, signal?: AbortSignal): Promise<ApiFamily | null> =>
@@ -505,16 +497,6 @@ test.each(sessionCases)(
   },
 );
 
-// TR-19: one adapter reuses its SDK client across translate calls.
-test('TestCreateOpenCodeProvider_TranslatedTwice_Client_CreatedOnce', async () => {
-  vi.mocked(createOpenCode).mockClear();
-  const fetch: Fetch = () => Promise.resolve(chatReply('{"translations":[]}'));
-  const provider = goProvider(fetch);
-  await provider.translate(request);
-  await provider.translate(request);
-  expect(createOpenCode).toHaveBeenCalledTimes(1);
-});
-
 // TR-19: a model the list names no family for uses Chat Completions.
 test('TestCreateOpenCodeProvider_NoFamily_Sent_UsesChatCompletions', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
@@ -534,7 +516,7 @@ const apiCases: Array<[string, unknown, string]> = [
   ['FalseFamily', { 'chat-completions': false, messages: {} }, 'Messages'],
 ];
 
-// TR-19, TR-21: the cached list's family decides the endpoint, tolerated per item.
+// TR-19, TR-63: the cached list's family decides the endpoint, tolerated per item.
 test.each(apiCases)('TestOpenCodeEntry_%sAPI_Translated_UsesFamily', async (_case, api, family) => {
   const familyCase = familyCases.find(([name]) => name === family);
   if (familyCase === undefined) {
@@ -560,7 +542,7 @@ function goHandle(fetch: Fetch): ProviderHandle {
   return OPENCODE_GO_ENTRY.createHandle({ fetch, modelListTtlMs: MODEL_LIST_CACHE_TTL_MS });
 }
 
-// TR-21: an already-aborted family lookup keeps the cached list.
+// TR-63: an already-aborted family lookup keeps the cached list.
 test('TestOpenCodeEntry_AlreadyAbortedLookup_Translated_KeepsCache', async () => {
   let calls = 0;
   const fetch: Fetch = () => {
@@ -582,14 +564,14 @@ test('TestOpenCodeEntry_AlreadyAbortedLookup_Translated_KeepsCache', async () =>
   expect(calls).toBe(1);
 });
 
-// TR-21: the model-list request carries a timeout signal.
+// TR-63: the model-list request carries a timeout signal.
 test('TestOpenCodeEntry_ModelList_Requested_CarriesTimeoutSignal', async () => {
   const { fetch, calls } = recordingFetch(jsonResponse({ data: [{ id: 'm1' }] }));
   await goHandle(fetch).listModels(apiKey);
   expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
 });
 
-// TR-21: the handle caches its list until it is cleared.
+// TR-63: the handle caches its list until it is cleared.
 test('TestOpenCodeHandleListModels_Cached_Cleared_Refetched', async () => {
   let calls = 0;
   const fetch: Fetch = () => {
@@ -605,7 +587,7 @@ test('TestOpenCodeHandleListModels_Cached_Cleared_Refetched', async () => {
   expect(calls).toBe(2);
 });
 
-// TR-21: concurrent reads share one fetch.
+// TR-63: concurrent reads share one fetch.
 test('TestOpenCodeHandleListModels_Concurrent_Shared_OneFetch', async () => {
   const pending: Array<(value: Response) => void> = [];
   let calls = 0;

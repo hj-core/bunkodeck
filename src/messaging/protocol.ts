@@ -36,7 +36,7 @@ const TranslateBatchReplySchema = z.object({
   translations: z.array(TranslatedParagraphSchema),
 });
 
-/** A failed request reply: one concept failure, and the request ID for a batch request (TR-06, TR-53). */
+/** A failed request reply: one concept failure, and the request ID for a batch request (TR-06, TR-53, TR-54, TR-87). */
 const FailureReplySchema = z.object({
   type: z.literal('failure'),
   failure: FailureSchema,

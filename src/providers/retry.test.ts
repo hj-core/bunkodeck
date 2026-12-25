@@ -52,7 +52,7 @@ test('TestWithRetry_TwoFailures_Retried_WaitsBackoff', async () => {
   expect(delays).toEqual([1000, 2000]);
 });
 
-// TR-18: at most 3 attempts by default.
+// FR-TRANS-06, FR-TRANS-09, TR-18: at most 3 attempts by default, then the failure propagates.
 test('TestWithRetry_AlwaysFails_Rejected_AfterThreeAttempts', async () => {
   const { sleep, delays } = recordingSleep();
   let calls = 0;
@@ -148,7 +148,7 @@ test('TestWithRetry_AbortDuringWait_Rejected_DoesNotWait', async () => {
   expect(rejection).toBe(controller.signal.reason);
 });
 
-// FR-TRANS-06, TR-18: the default attempt timeout is 180 s; it does not abort at 60 s.
+// FR-TRANS-06, TR-59: the default attempt timeout is 180 s; it does not abort at 60 s.
 test('TestWithRetry_DefaultTimeout_Advanced_AbortsAt180Seconds', async () => {
   vi.useFakeTimers();
   try {
@@ -177,7 +177,7 @@ test('TestWithRetry_DefaultTimeout_Advanced_AbortsAt180Seconds', async () => {
   }
 });
 
-// TR-18: an attempt that exceeds its timeout is aborted with a TimeoutError reason.
+// TR-59: an attempt that exceeds its timeout is aborted with a TimeoutError reason.
 test('TestWithRetry_AttemptTimeout_Rejected_AbortsSignal', async () => {
   vi.useFakeTimers();
   try {

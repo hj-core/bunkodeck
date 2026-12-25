@@ -18,7 +18,7 @@ import {
   type ProviderProfile,
 } from './types';
 
-/** The implemented provider entries, in FR-KEY-01 order. */
+/** The implemented provider entries. */
 export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [
   OPENCODE_GO_ENTRY,
   OPENCODE_ZEN_ENTRY,
@@ -32,7 +32,7 @@ export interface TranslateProviderInput {
   messages: ProviderMessage[];
 }
 
-/** The options of one model-list request (TR-21). */
+/** The options of one model-list request (TR-63). */
 export interface ListModelsOptions {
   /** Clear this provider's cached list before fetching. */
   readonly refresh?: boolean;
@@ -40,9 +40,9 @@ export interface ListModelsOptions {
 
 /** The provider access a caller needs: which exist, their models, and a batch. */
 export interface ProviderGateway {
-  /** The provider profiles, in FR-KEY-01 order. */
+  /** The provider profiles. */
   list(): readonly ProviderProfile[];
-  /** The models of one provider, or [] without a key or adapter (TR-21). */
+  /** The models of one provider, or [] without a key or adapter (TR-63). */
   listModels(provider: ProviderId, options?: ListModelsOptions): Promise<string[]>;
   /** Drops one provider's cached model list, so the next call fetches again. */
   clearModels(provider: ProviderId): void;
