@@ -1,6 +1,6 @@
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
-import { errorCopy, failureMessage } from './error-copy';
+import { failureText } from './error-copy';
 
 /** What the popup shows for the active tab. */
 export type PopupState =
@@ -32,10 +32,21 @@ export function keyPromptOf(session: SessionState): string | null {
   return session.keyPresent ? null : copy.keyPrompt;
 }
 
-/** The translation section's hint in priority order: error, then stale (TR-45). */
+/** Whether the translation hint line shows a failure rather than the stale hint (TR-55). */
+export function hintIsError(session: SessionState): boolean {
+  return (
+    session.runFailure?.cause.source === 'provider' ||
+    session.contextFailure?.cause.source === 'provider'
+  );
+}
+
+/** The translation section's hint in priority order: error, then stale (TR-45, TR-55). */
 export function hintOf(session: SessionState): string | null {
-  if (session.error !== null) {
-    return errorCopy(session.error);
+  if (session.runFailure !== null && session.runFailure.cause.source === 'provider') {
+    return failureText(session.runFailure);
+  }
+  if (session.contextFailure !== null && session.contextFailure.cause.source === 'provider') {
+    return failureText(session.contextFailure);
   }
   return session.storedTranslationIsStale && session.phase !== 'running'
     ? copy.sourceChanged
@@ -47,12 +58,16 @@ export function hintOf(session: SessionState): string | null {
  * detail; without one the generic failure shows (C-45 is options-only).
  */
 export function runStorageHint(session: SessionState): string | null {
-  return session.runStorageError === null ? null : failureMessage(session.runStorageError);
+  return session.runFailure !== null && session.runFailure.cause.source === 'storage'
+    ? failureText(session.runFailure)
+    : null;
 }
 
-/** The storage message line of a context read, or null when there is none (TR-31). */
+/** The storage message line of a context read, or null when there is none (TR-31, TR-55). */
 export function contextStorageHint(session: SessionState): string | null {
-  return session.contextStorageError === null ? null : failureMessage(session.contextStorageError);
+  return session.contextFailure !== null && session.contextFailure.cause.source === 'storage'
+    ? failureText(session.contextFailure)
+    : null;
 }
 
 /** The progress line. */
@@ -90,8 +105,8 @@ export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {
   if (reply?.type === 'export' && reply.file !== null) {
     return { kind: 'download', name: reply.file.name, text: reply.file.text };
   }
-  if (reply?.type === 'storageError') {
-    return { kind: 'error', message: failureMessage(reply.failure) };
+  if (reply?.type === 'failure') {
+    return { kind: 'error', message: failureText(reply.failure) };
   }
   return { kind: 'reread' };
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
+import type { Failure } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { type Episode, episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -137,11 +138,12 @@ function recordingView(): RecordingView {
     showStale() {
       staleCount += 1;
     },
-    showError(code) {
-      errors.push(code);
-    },
-    showStorageError(failure) {
-      storageErrors.push(failure.code);
+    showFailure(failure: Failure) {
+      if (failure.cause.source === 'provider') {
+        errors.push(failure.cause.code);
+      } else {
+        storageErrors.push(failure.cause.code);
+      }
     },
   };
 }
@@ -188,10 +190,9 @@ function controlledSend(harness: Harness): Map<string, Deferred<WorkerReply>> {
     harness.requests.push(request);
     if (request.type === 'cancel') {
       pending.get(request.requestId)?.resolve({
-        type: 'batchError',
+        type: 'failure',
         requestId: request.requestId,
-        code: 'provider',
-        message: 'cancelled',
+        failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
       });
       return Promise.resolve({ type: 'cancelled', requestId: request.requestId });
     }
@@ -220,16 +221,19 @@ function promptOf(request: WorkerRequest | undefined): string {
   return request.messages[0]?.content ?? '';
 }
 
-// TR-44: a storage failure reply stops the run and is shown, not a provider error.
+// TR-44, TR-54: a failure reply stops the run and is shown, not a provider error.
 test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
   const harness = createHarness();
   harness.replies.push({
-    type: 'storageError',
+    type: 'failure',
     failure: {
-      source: 'storage',
-      code: 'quota',
-      recordKey: 'checkpoint:kakuyomu:101:202',
-      detail: null,
+      concept: 'translation',
+      cause: {
+        source: 'storage',
+        code: 'quota',
+        recordKey: 'checkpoint:kakuyomu:101:202',
+        detail: null,
+      },
     },
   });
   await runEpisode(episode, harness.runDeps);
@@ -400,10 +404,9 @@ test('TestRunEpisode_RefusedBatch_Marked_SiblingCancelled', async () => {
   await waitUntil(() => pending.size === 2);
 
   pending.get('run1:0')?.resolve({
-    type: 'batchError',
+    type: 'failure',
     requestId: 'run1:0',
-    code: 'refused',
-    message: 'refused',
+    failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
   });
   await waitUntil(() =>
     harness.requests.some((request) => request.type === 'cancel' && request.requestId === 'run1:1'),
@@ -540,7 +543,11 @@ test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
 test('TestRunEpisode_RefusedFirstBatch_Checkpoint_HoldsNoHole', async () => {
   const harness = createHarness();
   harness.replies.push(
-    { type: 'batchError', requestId: 'run1:0', code: 'refused', message: 'refused' },
+    {
+      type: 'failure',
+      requestId: 'run1:0',
+      failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
+    },
     batchReply('run1:1', ['202:20']),
   );
   await runEpisode(longEpisode, harness.runDeps);
@@ -698,10 +705,9 @@ test('TestRunEpisode_Cancel_LateReply_Ignored', async () => {
   await sentPromise;
   controller.abort();
   complete({
-    type: 'batchError',
+    type: 'failure',
     requestId: 'run1:0',
-    code: 'provider',
-    message: 'translation failed',
+    failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
   });
   await running;
   expect(harness.requests).toContainEqual({ type: 'cancel', requestId: 'run1:0' });
@@ -921,7 +927,11 @@ test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
       'run1:0',
       longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
     ),
-    { type: 'batchError', requestId: 'run1:1', code: 'refused', message: 'refused' },
+    {
+      type: 'failure',
+      requestId: 'run1:1',
+      failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
+    },
   );
   await runEpisode(longEpisode, harness.runDeps);
   const translationKey = episodeRecordKey({

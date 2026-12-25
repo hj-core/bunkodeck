@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 import { StorageError, type StorageFailure } from '@/domain/failure';
-import { errorCopy, failureMessage, modelListErrorCopy, runReporting } from './error-copy';
+import {
+  errorCopy,
+  failureMessage,
+  failureText,
+  modelListErrorCopy,
+  runReporting,
+} from './error-copy';
 
 // TR-20: each translation failure code maps to its copy.
 test('TestErrorCopy_Codes_Read_Message', () => {
@@ -57,6 +63,35 @@ const failures: Array<[string, StorageFailure, string]> = [
 // FR-STOR-01, FR-STOR-02: each failure maps to its message, and C-43 needs a detail.
 test.each(failures)('TestFailureMessage_%s_Read_Message', (_case, failure, expected) => {
   expect(failureMessage(failure)).toBe(expected);
+});
+
+// TR-55: a concept failure chooses copy by its cause source.
+test('TestFailureText_ConceptFailure_Read_CauseCopy', () => {
+  expect(
+    failureText({
+      concept: 'translation',
+      cause: { source: 'provider', code: 'invalid-key' },
+    }),
+  ).toBe('API 金鑰無效。');
+  expect(
+    failureText({
+      concept: 'model-list',
+      subject: { provider: 'gemini' },
+      cause: { source: 'provider', code: 'rate-limit' },
+    }),
+  ).toBe('已達請求上限，請稍後再試。');
+  expect(
+    failureText({
+      concept: 'key',
+      subject: { provider: 'opencode-go' },
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'key:opencode-go',
+        detail: 'value: invalid_type',
+      },
+    }),
+  ).toBe('key:opencode-go無法讀取（value: invalid_type），已略過。');
 });
 
 // TR-44: a failed action reports its message and settles.

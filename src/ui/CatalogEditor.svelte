@@ -26,7 +26,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { failureMessage, runReporting } from '@/ui/error-copy';
+  import { failureText, runReporting } from '@/ui/error-copy';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -109,29 +109,30 @@
     newTerm = ['', ''];
     const reply = await send({ type: 'readCatalog', site, workId });
     hasStoredCatalog = isReplacementReply(reply);
-    if (reply.type === 'storageError') {
-      if (reply.failure.code !== 'corrupt') {
-        message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      if (!(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')) {
+        message = failureText(reply.failure);
         showEditor();
         return;
       }
       const repaired = await send({ type: 'salvageCatalog', site, workId });
-      if (repaired.type === 'storageError') {
-        message = failureMessage(repaired.failure);
+      if (repaired.type === 'failure') {
+        message = failureText(repaired.failure);
         showEditor();
         return;
       }
       if (repaired.type !== 'salvagedCatalog' || repaired.repair === null) {
         discardOnly = true;
-        message = failureMessage(reply.failure);
+        message = failureText(reply.failure);
         showEditor();
         return;
       }
       draft = repaired.repair.catalog;
       issues = repaired.repair.issues;
+      const cause = reply.failure.cause;
       message = fill(copy.catalogDamaged, {
-        record: reply.failure.recordKey,
-        detail: repairDetail(repaired.repair.issues, reply.failure),
+        record: cause.source === 'storage' ? cause.recordKey : '',
+        detail: cause.source === 'storage' ? repairDetail(repaired.repair.issues, cause) : '',
       });
       showEditor();
       return;
@@ -169,8 +170,8 @@
     }
     const { site, workId } = editorTarget;
     const reply = await send({ type: 'readCatalogRaw', site, workId });
-    if (reply.type === 'storageError') {
-      message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      message = failureText(reply.failure);
       return;
     }
     if (reply.type !== 'rawCatalog' || reply.text === null) {
@@ -187,8 +188,8 @@
     const { site, workId } = editorTarget;
     needConfirmDelete = false;
     const reply = await send({ type: 'deleteCatalog', site, workId });
-    if (reply.type === 'storageError') {
-      message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      message = failureText(reply.failure);
       return;
     }
     await onChanged();
@@ -202,8 +203,8 @@
     }
     const record = { ...draft, updatedAtMs: draft.updatedAtMs ?? Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
-    if (reply.type === 'storageError') {
-      message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      message = failureText(reply.failure);
       return;
     }
     await onChanged();

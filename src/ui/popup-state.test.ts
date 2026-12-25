@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest';
+import type { Failure } from '@/domain/failure';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import {
   canExport,
   contextStorageHint,
   exportOutcome,
+  hintIsError,
   hintOf,
   keyPromptOf,
   popupState,
@@ -21,7 +23,6 @@ const idle: SessionState = {
   phase: 'idle',
   done: 1,
   total: 2,
-  error: null,
   refusedParagraphIds: [],
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
@@ -29,9 +30,14 @@ const idle: SessionState = {
   activeModel: null,
   keyPresent: true,
   catalogName: null,
-  runStorageError: null,
-  contextStorageError: null,
+  runFailure: null,
+  contextFailure: null,
 };
+
+const providerFailure = (code: 'invalid-key' | 'rate-limit' | 'provider'): Failure => ({
+  concept: 'translation',
+  cause: { source: 'provider', code },
+});
 
 // FR-SITE-01: no session answer means the unsupported state.
 test('TestPopupState_NoSession_Read_Unsupported', () => {
@@ -65,14 +71,16 @@ test('TestStartDisabled_Finishing_Read_Disabled', () => {
   expect(startDisabled({ ...idle, phase: 'finishing', hasStoredTranslation: true })).toBe(true);
 });
 
-// TR-45: the translation hint is the error, then the stale hint while no run is in flight.
+// TR-45: the translation hint is a provider failure, then the stale hint while no run is in flight.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
   expect(hintOf({ ...idle, storedTranslationIsStale: true, phase: 'running' })).toBeNull();
-  expect(hintOf({ ...idle, storedTranslationIsStale: true, error: 'provider' })).toBe(
-    '翻譯失敗，請稍後再試。',
-  );
+  expect(
+    hintOf({ ...idle, storedTranslationIsStale: true, runFailure: providerFailure('provider') }),
+  ).toBe('翻譯失敗，請稍後再試。');
+  expect(hintIsError({ ...idle, storedTranslationIsStale: true })).toBe(false);
+  expect(hintIsError({ ...idle, runFailure: providerFailure('provider') })).toBe(true);
 });
 
 // FR-KEY-04, TR-38: the key prompt shows only when no key is set.
@@ -81,54 +89,72 @@ test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   expect(keyPromptOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
 });
 
-const storageCases: Array<[string, SessionState['runStorageError'], string | null]> = [
+const storageCases: Array<[string, Failure | null, string | null]> = [
   ['None', null, null],
   [
     'CorruptWithDetail',
     {
-      source: 'storage',
-      code: 'corrupt',
-      recordKey: 'catalog:101',
-      detail: 'terms.0: invalid_type',
+      concept: 'translation',
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'catalog:101',
+        detail: 'terms.0: invalid_type',
+      },
     },
     'catalog:101無法讀取（terms.0: invalid_type），已略過。',
   ],
   [
     'CorruptWithoutDetail',
-    { source: 'storage', code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    {
+      concept: 'translation',
+      cause: { source: 'storage', code: 'corrupt', recordKey: 'catalog:101', detail: null },
+    },
     '翻譯失敗，請稍後再試。',
   ],
   [
     'Quota',
-    { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+    {
+      concept: 'translation',
+      cause: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+    },
     '儲存空間已滿，無法儲存settings。',
   ],
   [
     'Unavailable',
-    { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
+    {
+      concept: 'translation',
+      cause: { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
+    },
     '翻譯失敗，請稍後再試。',
   ],
   [
     'Unknown',
-    { source: 'storage', code: 'unknown', recordKey: 'storage', detail: null },
+    {
+      concept: 'translation',
+      cause: { source: 'storage', code: 'unknown', recordKey: 'storage', detail: null },
+    },
     '翻譯失敗，請稍後再試。',
   ],
 ];
 
-// FR-STOR-01: each storage failure maps to its line, and C-43 needs a detail.
-test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runStorageError, expected) => {
-  expect(runStorageHint({ ...idle, runStorageError })).toBe(expected);
+// FR-STOR-01, TR-55: each run storage failure maps to its line, and C-43 needs a detail.
+test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runFailure, expected) => {
+  expect(runStorageHint({ ...idle, runFailure })).toBe(expected);
 });
 
-// TR-31: the context's storage failure has its own line.
+// TR-31, TR-55: the context's storage failure has its own line.
 test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
-  const failure = {
-    source: 'storage' as const,
-    code: 'corrupt' as const,
-    recordKey: 'settings',
-    detail: 'version: bad',
+  const failure: Failure = {
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'settings',
+      detail: 'version: bad',
+    },
   };
-  expect(contextStorageHint({ ...idle, contextStorageError: failure })).toContain('settings');
+  expect(contextStorageHint({ ...idle, contextFailure: failure })).toContain('settings');
   expect(contextStorageHint(idle)).toBeNull();
 });
 
@@ -168,14 +194,17 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
   ],
   ['NullFile', { type: 'export', file: null }, { kind: 'reread' }],
   [
-    'StorageError',
+    'StorageFailure',
     {
-      type: 'storageError',
+      type: 'failure',
       failure: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'catalog:101',
-        detail: 'name: too_small',
+        concept: 'episode-record',
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'catalog:101',
+          detail: 'name: too_small',
+        },
       },
     },
     { kind: 'error', message: 'catalog:101無法讀取（name: too_small），已略過。' },

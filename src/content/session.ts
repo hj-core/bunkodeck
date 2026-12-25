@@ -1,5 +1,5 @@
 import type { CatalogStore } from '@/domain/catalog';
-import { StorageError, type StorageFailure } from '@/domain/failure';
+import { type Failure, StorageError } from '@/domain/failure';
 import type { SettingsStore, ViewMode } from '@/domain/settings';
 import {
   type Episode,
@@ -62,11 +62,10 @@ export interface Session {
 interface SessionProgress {
   done: number;
   total: number;
-  error: SessionState['error'];
+  /** The run's last failure, shown in the translation section (TR-54). */
+  runFailure: Failure | null;
   refusedParagraphIds: string[];
   storedTranslationIsStale: boolean;
-  /** The shown storage failure: the run's last failure (TR-44). */
-  runStorageError: StorageFailure | null;
 }
 
 /** The longest episode download name, extension included. */
@@ -98,8 +97,8 @@ export function createSession({
   let view: ViewMode = initialView;
   let lastBadgeState: BadgeState | null = null;
   let hasStoredTranslation = false;
-  /** The context's last storage failure; the run's is in the progress (TR-44). */
-  let lastContextStorageError: StorageFailure | null = null;
+  /** The context's last failure; the run's is in the progress (TR-54). */
+  let lastContextFailure: Failure | null = null;
   /** The in-flight run's controller, null when no run is in flight. */
   let running: AbortController | null = null;
   /** Whether a finished run is still writing its result, which blocks a new start. */
@@ -107,10 +106,9 @@ export function createSession({
   const progress: SessionProgress = {
     done: 0,
     total: episode.paragraphs.length,
-    error: null,
+    runFailure: null,
     refusedParagraphIds: [],
     storedTranslationIsStale: false,
-    runStorageError: null,
   };
 
   /** Sets the toolbar badge for this tab, once per state. */
@@ -132,14 +130,14 @@ export function createSession({
     setBadge(isRunning() ? 'running' : progress.storedTranslationIsStale ? 'stale' : 'idle');
   }
 
-  /** Records or clears the context's storage failure (TR-44). */
-  function reportContextStorageError(failure: StorageFailure | null): void {
-    lastContextStorageError = failure;
+  /** Records or clears the context's failure (TR-54). */
+  function reportContextFailure(failure: Failure | null): void {
+    lastContextFailure = failure;
   }
 
-  /** Records a storage failure the run reported (TR-44). */
-  function reportRunStorageError(failure: StorageFailure): void {
-    progress.runStorageError = failure;
+  /** Records a failure the run reported (TR-54). */
+  function reportRunFailure(failure: Failure): void {
+    progress.runFailure = failure;
   }
 
   /** Records the stored-translation decision of the popup record and its badge. */
@@ -151,9 +149,8 @@ export function createSession({
 
   /** Clears the progress and failure of the previous run. */
   function resetRun(): void {
-    progress.error = null;
+    progress.runFailure = null;
     progress.refusedParagraphIds.length = 0;
-    progress.runStorageError = null;
   }
 
   const runView: RunView = {
@@ -170,11 +167,8 @@ export function createSession({
       progress.storedTranslationIsStale = true;
       syncBadge();
     },
-    showError: (code) => {
-      progress.error = code;
-    },
-    showStorageError: (failure) => {
-      reportRunStorageError(failure);
+    showFailure: (failure) => {
+      reportRunFailure(failure);
     },
   };
 
@@ -186,7 +180,7 @@ export function createSession({
     send,
     watch,
     isRunning,
-    reportStorageError: reportContextStorageError,
+    reportFailure: reportContextFailure,
     reportStored,
   });
 
@@ -232,13 +226,17 @@ export function createSession({
       });
     } catch (error) {
       if (error instanceof StorageError) {
+        const failure: Failure = { concept: 'episode-record', cause: error.failure };
         if (inRun) {
-          reportRunStorageError(error.failure);
+          reportRunFailure(failure);
         } else {
-          reportContextStorageError(error.failure);
+          reportContextFailure({ concept: 'settings', cause: error.failure });
         }
       } else {
-        progress.error = 'provider';
+        progress.runFailure = {
+          concept: 'translation',
+          cause: { source: 'provider', code: 'provider' },
+        };
       }
     } finally {
       await finishRun();
@@ -274,7 +272,6 @@ export function createSession({
       phase: finishing ? 'finishing' : isRunning() ? 'running' : 'idle',
       done: progress.done,
       total: progress.total,
-      error: progress.error,
       refusedParagraphIds: [...progress.refusedParagraphIds],
       hasStoredTranslation,
       storedTranslationIsStale: progress.storedTranslationIsStale,
@@ -282,8 +279,8 @@ export function createSession({
       activeModel: active,
       keyPresent: context.keyPresent(),
       catalogName: context.catalogName(),
-      runStorageError: progress.runStorageError,
-      contextStorageError: lastContextStorageError,
+      runFailure: progress.runFailure,
+      contextFailure: lastContextFailure,
     };
   }
 
@@ -302,7 +299,7 @@ export function createSession({
         if (!(error instanceof StorageError)) {
           throw error;
         }
-        reportContextStorageError(error.failure);
+        reportContextFailure({ concept: 'episode-record', cause: error.failure });
       }
       syncBadge();
     },
@@ -350,7 +347,10 @@ export function createSession({
             };
           } catch (error) {
             if (error instanceof StorageError) {
-              return { type: 'storageError', failure: error.failure };
+              return {
+                type: 'failure',
+                failure: { concept: 'episode-record', cause: error.failure },
+              };
             }
             throw error;
           }

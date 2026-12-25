@@ -296,22 +296,28 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
     type: 'sessionState',
     state: {
       phase: 'idle',
-      runStorageError: null,
-      contextStorageError: { source: 'storage', code: 'corrupt', recordKey: 'settings' },
+      runFailure: null,
+      contextFailure: {
+        concept: 'settings',
+        cause: { source: 'storage', code: 'corrupt', recordKey: 'settings' },
+      },
     },
   });
 });
 
-// TR-44: a batch storage failure reaches the session state, not the provider error.
-test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
+// TR-44, TR-54: a batch failure reaches the session state as a translation concept failure.
+test('TestSessionHandle_BatchStorageError_Reported_TranslationFailure', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
-    type: 'storageError',
+    type: 'failure',
     failure: {
-      source: 'storage',
-      code: 'quota',
-      recordKey: 'checkpoint:kakuyomu:101:202',
-      detail: null,
+      concept: 'translation',
+      cause: {
+        source: 'storage',
+        code: 'quota',
+        recordKey: 'checkpoint:kakuyomu:101:202',
+        detail: null,
+      },
     },
   });
   await harness.session.handle({ type: 'startRun' });
@@ -322,10 +328,13 @@ test('TestSessionHandle_BatchStorageError_Reported_StorageError', async () => {
     type: 'sessionState',
     state: {
       phase: 'idle',
-      runStorageError: {
-        source: 'storage',
-        code: 'quota',
-        recordKey: 'checkpoint:kakuyomu:101:202',
+      runFailure: {
+        concept: 'translation',
+        cause: {
+          source: 'storage',
+          code: 'quota',
+          recordKey: 'checkpoint:kakuyomu:101:202',
+        },
       },
     },
   });
@@ -471,8 +480,8 @@ test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
   expect(harness.area.reads).not.toContainEqual(['key:opencode-go']);
 });
 
-// TR-44: a corrupt stored translation is recorded, not a startup failure.
-test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
+// TR-44, TR-54: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
+test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
   await expect(harness.session.load()).resolves.toBeUndefined();
@@ -480,10 +489,13 @@ test('TestSessionLoad_CorruptStored_Reported_StorageError', async () => {
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      contextStorageError: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'translation:kakuyomu:101:202',
+      contextFailure: {
+        concept: 'episode-record',
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'translation:kakuyomu:101:202',
+        },
       },
     },
   });
@@ -619,13 +631,20 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
   expect(file?.name.length).toBeLessThanOrEqual(120);
 });
 
-// TR-44: a corrupt stored translation rejects the export with its storage failure.
-test('TestSessionHandle_Export_CorruptRecord_ServedStorageError', async () => {
+// TR-44, TR-54: a corrupt stored translation rejects the export with an episode-record failure.
+test('TestSessionHandle_Export_CorruptRecord_ServedFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
   expect(reply).toMatchObject({
-    type: 'storageError',
-    failure: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+    type: 'failure',
+    failure: {
+      concept: 'episode-record',
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'translation:kakuyomu:101:202',
+      },
+    },
   });
 });
 
@@ -684,18 +703,19 @@ test('TestSyncWatch_StoredTranslationCleared_Badge_ReturnedIdle', async () => {
   expect(harness.sent.badges.at(-1)).toBe('idle');
 });
 
-// TR-44: a storage refresh after a run keeps the failure the run reported.
+// TR-44, TR-54: a storage refresh after a run keeps the failure the run reported.
 test('TestSessionHandle_StorageErrorThenRefresh_Reported_Kept', async () => {
   const harness = createHarness(keyed());
-  harness.sent.replies.push({
-    type: 'storageError',
-    failure: {
+  const failure = {
+    concept: 'translation',
+    cause: {
       source: 'storage',
       code: 'quota',
       recordKey: 'checkpoint:kakuyomu:101:202',
       detail: null,
     },
-  });
+  } as const;
+  harness.sent.replies.push({ type: 'failure', failure });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   await flush();
@@ -704,28 +724,23 @@ test('TestSessionHandle_StorageErrorThenRefresh_Reported_Kept', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: {
-      runStorageError: {
-        source: 'storage',
-        code: 'quota',
-        recordKey: 'checkpoint:kakuyomu:101:202',
-      },
-    },
+    state: { runFailure: failure },
   });
 });
 
-// TR-44: a context failure and its repair leave the run's failure shown.
+// TR-44, TR-54: a context failure and its repair leave the run's failure shown.
 test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => {
   const harness = createHarness(keyed());
-  harness.sent.replies.push({
-    type: 'storageError',
-    failure: {
+  const runFailure = {
+    concept: 'translation',
+    cause: {
       source: 'storage',
       code: 'quota',
       recordKey: 'checkpoint:kakuyomu:101:202',
       detail: null,
     },
-  });
+  } as const;
+  harness.sent.replies.push({ type: 'failure', failure: runFailure });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   await flush();
@@ -736,11 +751,15 @@ test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => 
   expect(during).toMatchObject({
     type: 'sessionState',
     state: {
-      runStorageError: { code: 'quota' },
-      contextStorageError: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'catalog:kakuyomu:101',
+      runFailure,
+      contextFailure: {
+        concept: 'catalog',
+        subject: { site: 'kakuyomu', workId: '101' },
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'catalog:kakuyomu:101',
+        },
       },
     },
   });
@@ -750,7 +769,7 @@ test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => 
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { runStorageError: { code: 'quota' }, contextStorageError: null },
+    state: { runFailure, contextFailure: null },
   });
 });
 
@@ -813,17 +832,20 @@ test('TestSessionHandle_StopDuringActiveModel_Handled_NoRunStarted', async () =>
   expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
 });
 
-// TR-44: a new run clears the retained failure, so a later context error can clear again.
+// TR-44, TR-54: a new run clears the retained failure, so a later context error can clear again.
 test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push(
     {
-      type: 'storageError',
+      type: 'failure',
       failure: {
-        source: 'storage',
-        code: 'quota',
-        recordKey: 'checkpoint:kakuyomu:101:202',
-        detail: null,
+        concept: 'translation',
+        cause: {
+          source: 'storage',
+          code: 'quota',
+          recordKey: 'checkpoint:kakuyomu:101:202',
+          detail: null,
+        },
       },
     },
     { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
@@ -841,7 +863,7 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
   harness.fireWatch();
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
-  expect(reply).toMatchObject({ type: 'sessionState', state: { runStorageError: null } });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { runFailure: null } });
 });
 
 // TR-31: a start while the finished run is still writing is ignored.
@@ -953,11 +975,14 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', asyn
     type: 'sessionState',
     state: {
       phase: 'idle',
-      runStorageError: null,
-      contextStorageError: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'translation:kakuyomu:101:202',
+      runFailure: null,
+      contextFailure: {
+        concept: 'episode-record',
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'translation:kakuyomu:101:202',
+        },
       },
     },
   });
@@ -994,7 +1019,12 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
   const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({
     type: 'sessionState',
-    state: { contextStorageError: { source: 'storage', code: 'corrupt', recordKey: 'settings' } },
+    state: {
+      contextFailure: {
+        concept: 'settings',
+        cause: { source: 'storage', code: 'corrupt', recordKey: 'settings' },
+      },
+    },
   });
   expect(harness.watches.at(-1)?.keys).toContain('settings');
   harness.area.values.set('settings', {
@@ -1009,6 +1039,6 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { activeModel: model, keyPresent: true, contextStorageError: null },
+    state: { activeModel: model, keyPresent: true, contextFailure: null },
   });
 });

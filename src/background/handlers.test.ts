@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
-import { ProviderError, type ProviderErrorCode, StorageError } from '@/domain/failure';
+import { ProviderError, StorageError } from '@/domain/failure';
 import type { Settings } from '@/domain/settings';
 import type { StoredTranslation } from '@/domain/translation';
 import { OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE } from '@/providers/opencode';
@@ -112,8 +112,8 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
   });
 });
 
-// TR-06: a provider error returns its code.
-test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
+// TR-06, TR-54: a provider error replies with its concept failure and request ID, not the message.
+test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
     ...messageDeps.providers,
@@ -130,11 +130,35 @@ test('TestHandleMessage_ProviderError_Replied_BatchError', async () => {
       messageDeps,
     ),
   ).resolves.toEqual({
-    type: 'batchError',
+    type: 'failure',
     requestId: 'r1',
-    code: 'rate-limit',
-    message: 'rate limited',
+    failure: {
+      concept: 'translation',
+      cause: { source: 'provider', code: 'rate-limit' },
+    },
   });
+});
+
+// TR-35, NFR-PRIV-02: a failure reply carries no provider message, key or novel text.
+test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
+  const messageDeps = createMessageDeps();
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    translate: () =>
+      Promise.reject(new ProviderError('provider', 'failed with sk-secret-1234 and 原文')),
+  };
+  const reply = await handleMessage(
+    {
+      type: 'translateBatch',
+      requestId: 'r1',
+      model: { provider: 'opencode-go', model: 'm1' },
+      messages: [{ role: 'user', content: '原文' }],
+    },
+    messageDeps,
+  );
+  expect(JSON.stringify(reply)).not.toContain('sk-secret-1234');
+  expect(JSON.stringify(reply)).not.toContain('原文');
+  expect(JSON.stringify(reply)).not.toContain('failed with');
 });
 
 // TR-06, TR-07, TR-32: a cancel routes to the provider.
@@ -201,36 +225,43 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   });
 });
 
-// TR-44: a corrupt key record returns the storage failure with its record.
-test('TestHandleMessage_CorruptKeyRecord_Replied_StorageError', async () => {
+// TR-44, TR-54: a corrupt key record returns the key concept failure with its record.
+test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
   const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
   await expect(
     handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
   ).resolves.toEqual({
-    type: 'storageError',
+    type: 'failure',
     failure: {
-      source: 'storage',
-      code: 'corrupt',
-      recordKey: 'key:opencode-zen',
-      detail: 'value: invalid_type',
+      concept: 'key',
+      subject: { provider: 'opencode-zen' },
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'key:opencode-zen',
+        detail: 'value: invalid_type',
+      },
     },
   });
 });
 
-// TR-44: a store failure returns the storage failure reply.
-test('TestHandleMessage_SaveSettings_AreaRejects_RepliedStorageError', async () => {
+// TR-44, TR-54: a settings write failure replies with the settings concept failure.
+test('TestHandleMessage_SaveSettings_AreaRejects_Replied_SettingsFailure', async () => {
   const area = memoryArea();
   area.set = () => Promise.reject(new StorageError('quota', 'settings', 'storage quota exceeded'));
   await expect(
     handleMessage({ type: 'saveSettings', settings }, createMessageDeps(area)),
   ).resolves.toEqual({
-    type: 'storageError',
-    failure: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+    type: 'failure',
+    failure: {
+      concept: 'settings',
+      cause: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+    },
   });
 });
 
-// TR-44: a storage failure during a batch is not a provider error.
-test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
+// TR-44, TR-54: a key-record storage failure during a batch is a translation concept failure.
+test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
     ...messageDeps.providers,
@@ -248,8 +279,84 @@ test('TestHandleMessage_BatchStorageError_Replied_StorageError', async () => {
       messageDeps,
     ),
   ).resolves.toEqual({
-    type: 'storageError',
-    failure: { source: 'storage', code: 'corrupt', recordKey: 'key:opencode-zen', detail: null },
+    type: 'failure',
+    requestId: 'r1',
+    failure: {
+      concept: 'translation',
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'key:opencode-zen',
+        detail: null,
+      },
+    },
+  });
+});
+
+// TR-54: a corrupt catalog read replies with the catalog concept and its subject.
+test('TestHandleMessage_CorruptCatalog_Replied_CatalogFailure', async () => {
+  const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, version: 2 } });
+  await expect(
+    handleMessage(
+      { type: 'readCatalog', site: 'kakuyomu', workId: '101' },
+      createMessageDeps(area),
+    ),
+  ).resolves.toEqual({
+    type: 'failure',
+    failure: {
+      concept: 'catalog',
+      subject: { site: 'kakuyomu', workId: '101' },
+      cause: {
+        source: 'storage',
+        code: 'corrupt',
+        recordKey: 'catalog:kakuyomu:101',
+        detail: 'version: invalid_value',
+      },
+    },
+  });
+});
+
+// TR-54: a catalog list failure has no single catalog subject and uses the storage concept.
+test('TestHandleMessage_ListCatalogsFailure_Replied_StorageFailure', async () => {
+  const area = memoryArea();
+  area.keys = () => Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
+  await expect(handleMessage({ type: 'listCatalogs' }, createMessageDeps(area))).resolves.toEqual({
+    type: 'failure',
+    failure: {
+      concept: 'storage',
+      cause: { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
+    },
+  });
+});
+
+// TR-54: a clear failure uses the storage concept.
+test('TestHandleMessage_ClearTranslationsFailure_Replied_StorageFailure', async () => {
+  const area = memoryArea();
+  area.keys = () => Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
+  await expect(
+    handleMessage({ type: 'clearTranslations' }, createMessageDeps(area)),
+  ).resolves.toEqual({
+    type: 'failure',
+    failure: {
+      concept: 'storage',
+      cause: { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
+    },
+  });
+});
+
+// TR-54: a storage usage read failure uses the storage concept.
+test('TestHandleMessage_StorageUsageFailure_Replied_StorageFailure', async () => {
+  const area = memoryArea();
+  area.getBytesInUse = () =>
+    Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
+  await expect(
+    handleMessage({ type: 'readStorageUsage' }, createMessageDeps(area)),
+  ).resolves.toEqual({
+    type: 'failure',
+    failure: {
+      concept: 'storage',
+      cause: { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
+    },
   });
 });
 
@@ -411,16 +518,17 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
-const listModelErrors: Array<[string, unknown, ProviderErrorCode]> = [
+const listModelErrors: Array<[string, unknown, string]> = [
   ['InvalidKey', new ProviderError('invalid-key', 'x'), 'invalid-key'],
   ['RateLimit', new ProviderError('rate-limit', 'x'), 'rate-limit'],
-  ['Refused', new ProviderError('refused', 'x'), 'refused'],
+  // `refused` is translation-only, so a list failure maps it to the generic provider code (TR-53).
+  ['Refused', new ProviderError('refused', 'x'), 'provider'],
   ['Unexpected', new Error('boom'), 'provider'],
 ];
 
-// TR-06, TR-21: a model-list failure replies with its mapped code only.
+// TR-06, TR-21, TR-54: a model-list failure replies with its concept failure and provider subject.
 test.each(listModelErrors)(
-  'TestHandleMessage_ListModelsError%s_Rejected_ModelsError',
+  'TestHandleMessage_ListModelsError%s_Rejected_ModelListFailure',
   async (_case, error, code) => {
     const messageDeps = createMessageDeps();
     messageDeps.providers = {
@@ -429,7 +537,14 @@ test.each(listModelErrors)(
     };
     await expect(
       handleMessage({ type: 'listModels', provider: 'opencode-zen' }, messageDeps),
-    ).resolves.toEqual({ type: 'modelsError', code });
+    ).resolves.toEqual({
+      type: 'failure',
+      failure: {
+        concept: 'model-list',
+        subject: { provider: 'opencode-zen' },
+        cause: { source: 'provider', code },
+      },
+    });
   },
 );
 

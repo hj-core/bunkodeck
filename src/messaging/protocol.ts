@@ -3,7 +3,7 @@ import type { CatalogRepair } from '@/domain/catalog';
 import type { ProviderMessage } from '@/domain/provider';
 import { API_KEY_MIN_LENGTH, VIEW_MODES } from '@/domain/settings';
 import { EXPORT_FORMATS } from '@/domain/translation';
-import { ProviderErrorCodeSchema, StorageFailureSchema } from '@/schemas/failure';
+import { FailureSchema } from '@/schemas/failure';
 import {
   CatalogRecordSchema,
   CatalogSchema,
@@ -35,16 +35,11 @@ const TranslateBatchReplySchema = z.object({
   translations: z.array(TranslatedParagraphSchema),
 });
 
-const TranslateBatchErrorReplySchema = z.object({
-  type: z.literal('batchError'),
-  requestId: z.string().min(1),
-  code: ProviderErrorCodeSchema,
-  message: z.string().min(1),
-});
-
-const StorageErrorReplySchema = z.object({
-  type: z.literal('storageError'),
-  failure: StorageFailureSchema,
+/** A failed request reply: one concept failure, and the request ID for a batch request (TR-06, TR-53). */
+const FailureReplySchema = z.object({
+  type: z.literal('failure'),
+  failure: FailureSchema,
+  requestId: z.string().min(1).optional(),
 });
 
 const CancelRequestSchema = z.object({
@@ -182,11 +177,6 @@ const ListModelsReplySchema = z.object({
   models: z.array(z.string().min(1)),
 });
 
-const ModelsErrorReplySchema = z.object({
-  type: z.literal('modelsError'),
-  code: ProviderErrorCodeSchema,
-});
-
 /** A request that opens the options page from a context that cannot. */
 const OpenOptionsRequestSchema = z.object({ type: z.literal('openOptions') });
 
@@ -233,8 +223,7 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
 /** Every reply the extension returns, grouped in the request order. */
 export const WorkerReplySchema = z.discriminatedUnion('type', [
   TranslateBatchReplySchema,
-  TranslateBatchErrorReplySchema,
-  StorageErrorReplySchema,
+  FailureReplySchema,
   CancelReplySchema,
   ReadSettingsReplySchema,
   ReadKeyHintReplySchema,
@@ -245,7 +234,6 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   ReadStorageUsageReplySchema,
   ListProvidersReplySchema,
   ListModelsReplySchema,
-  ModelsErrorReplySchema,
   AckReplySchema,
 ]);
 
@@ -266,7 +254,6 @@ const SessionStateSchema = z.object({
   done: z.number().int().nonnegative(),
   /** The episode paragraph count. */
   total: z.number().int().nonnegative(),
-  error: ProviderErrorCodeSchema.nullable(),
   refusedParagraphIds: z.array(z.string().min(1)),
   // The stored translation of the episode.
   hasStoredTranslation: z.boolean(),
@@ -276,10 +263,9 @@ const SessionStateSchema = z.object({
   activeModel: ModelChoiceSchema.nullable(),
   keyPresent: z.boolean(),
   catalogName: z.string().nullable(),
-  // The run's last storage failure.
-  runStorageError: StorageFailureSchema.nullable(),
-  // The context's last read failure.
-  contextStorageError: StorageFailureSchema.nullable(),
+  // The run's and the context's last failures.
+  runFailure: FailureSchema.nullable(),
+  contextFailure: FailureSchema.nullable(),
 });
 
 /** The state of the content-script session in one tab. */
@@ -332,7 +318,7 @@ export const SessionReplySchema = z.discriminatedUnion('type', [
   PageUnsupportedReplySchema,
   SessionStateReplySchema,
   ExportEpisodeReplySchema,
-  StorageErrorReplySchema,
+  FailureReplySchema,
 ]);
 
 /** One request to the content script. */

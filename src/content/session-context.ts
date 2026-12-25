@@ -1,5 +1,5 @@
 import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
-import { StorageError, type StorageFailure } from '@/domain/failure';
+import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice, ProviderId } from '@/domain/provider';
 import {
   DEFAULT_SETTINGS,
@@ -32,8 +32,8 @@ export interface ContextDeps {
   watch?: WatchStorage;
   /** Whether a run is in flight. */
   isRunning: () => boolean;
-  /** Records or clears the storage failure of a context read (TR-44). */
-  reportStorageError: (failure: StorageFailure | null) => void;
+  /** Records or clears the context's failure (TR-54). */
+  reportFailure: (failure: Failure | null) => void;
   /** Records the stored-translation decision of the session state. */
   reportStored: (hasStoredTranslation: boolean, stale: boolean) => void;
 }
@@ -52,7 +52,7 @@ export interface SessionContext {
   refreshContext(): Promise<void>;
   /** The settled refresh and watch queues, so a snapshot reads the latest watched state. */
   settled(): Promise<void>;
-  /** Re-reads the stored decision, reporting any storage failure like refreshContext (TR-44). */
+  /** Re-reads the stored decision, reporting any failure like refreshContext (TR-54). */
   syncStale(): Promise<void>;
   /** Sets the tab's model without a settings read. */
   setModel(model: ModelChoice): void;
@@ -71,7 +71,7 @@ export function createSessionContext({
   send,
   watch,
   isRunning,
-  reportStorageError,
+  reportFailure,
   reportStored,
 }: ContextDeps): SessionContext {
   let modelReadOnce: Promise<ModelChoice | null> | undefined;
@@ -163,15 +163,15 @@ export function createSessionContext({
 
   /**
    * Reads the key hint through the worker, which heals a corrupt one. Records a
-   * storage failure instead of reading a full key here (TR-24).
+   * failure instead of reading a full key here (TR-24).
    */
   async function readHint(provider: ProviderId): Promise<KeyHint | null> {
     const reply = await send({ type: 'readKeyHint', provider });
     if (reply.type === 'keyHint') {
       return reply.hint;
     }
-    if (reply.type === 'storageError') {
-      reportStorageError(reply.failure);
+    if (reply.type === 'failure') {
+      reportFailure(reply.failure);
     }
     return null;
   }
@@ -181,20 +181,34 @@ export function createSessionContext({
     const next = refreshQueue
       .catch(() => undefined)
       .then(async () => {
-        // Clears only the context's line, never the run's (TR-44).
+        // Clears only the context's line, never the run's (TR-54).
         if (!isRunning()) {
-          reportStorageError(null);
+          reportFailure(null);
         }
         let active: ModelChoice | null = null;
         try {
-          active = await activeModel();
+          try {
+            active = await activeModel();
+          } catch (error) {
+            if (error instanceof StorageError) {
+              reportFailure({ concept: 'settings', cause: error.failure });
+              return;
+            }
+            throw error;
+          }
           const hint = active === null ? null : await readHint(active.provider);
           keyPresent = hint?.present ?? false;
-          catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
-        } catch (error) {
-          if (error instanceof StorageError) {
-            reportStorageError(error.failure);
-          } else {
+          try {
+            catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
+          } catch (error) {
+            if (error instanceof StorageError) {
+              reportFailure({
+                concept: 'catalog',
+                subject: { site: episode.site, workId: episode.workId },
+                cause: error.failure,
+              });
+              return;
+            }
             throw error;
           }
         } finally {
@@ -206,7 +220,7 @@ export function createSessionContext({
     return next;
   }
 
-  /** Re-reads the stored decision, reporting a storage failure like refreshContext (TR-44). */
+  /** Re-reads the stored decision, reporting a failure like refreshContext (TR-54). */
   async function syncStale(): Promise<void> {
     const key = episodeRecordKey({
       kind: 'translation',
@@ -223,7 +237,7 @@ export function createSessionContext({
       reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
     } catch (error) {
       if (error instanceof StorageError) {
-        reportStorageError(error.failure);
+        reportFailure({ concept: 'episode-record', cause: error.failure });
       } else {
         throw error;
       }

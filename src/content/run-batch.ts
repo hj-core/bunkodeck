@@ -1,4 +1,4 @@
-import type { ProviderErrorCode, StorageFailure } from '@/domain/failure';
+import type { Failure } from '@/domain/failure';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -16,8 +16,7 @@ export interface BatchDeps {
 /** What a failed batch reports to the in-page view. */
 export interface BatchView {
   showRefused(id: string): void;
-  showError(code: ProviderErrorCode): void;
-  showStorageError(failure: StorageFailure): void;
+  showFailure(failure: Failure): void;
 }
 
 /** Returns whether the run was cancelled; a call, so a narrowing does not stick. */
@@ -34,7 +33,7 @@ async function sendBatch(
   requestId: string,
   model: ModelChoice,
   messages: ProviderMessage[],
-): Promise<Extract<WorkerReply, { type: 'batch' | 'batchError' | 'storageError' }> | null> {
+): Promise<Extract<WorkerReply, { type: 'batch' | 'failure' }> | null> {
   if (isAborted(deps.signal)) {
     return null;
   }
@@ -47,14 +46,16 @@ async function sendBatch(
     if (isAborted(deps.signal)) {
       return null;
     }
-    return reply.type === 'batch' || reply.type === 'batchError' || reply.type === 'storageError'
-      ? reply
-      : null;
+    return reply.type === 'batch' || reply.type === 'failure' ? reply : null;
   } catch {
     if (isAborted(deps.signal)) {
       return null;
     }
-    return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
+    return {
+      type: 'failure',
+      requestId,
+      failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
+    };
   } finally {
     deps.signal?.removeEventListener('abort', cancel);
   }
@@ -64,8 +65,7 @@ async function sendBatch(
 export type BatchFailure =
   | { kind: 'incomplete'; translations: TranslatedParagraph[]; missingIds: string[] }
   | { kind: 'refused' }
-  | { kind: 'error'; code: ProviderErrorCode }
-  | { kind: 'storage'; failure: StorageFailure }
+  | { kind: 'failure'; failure: Failure }
   | { kind: 'cancelled' };
 
 /** The outcome of one batch, follow-up included. */
@@ -102,11 +102,12 @@ export async function translateBatchWithFollowUp(
     if (reply === null) {
       return { kind: 'cancelled' };
     }
-    if (reply.type === 'storageError') {
-      return { kind: 'storage', failure: reply.failure };
-    }
-    if (reply.type === 'batchError') {
-      return reply.code === 'refused' ? { kind: 'refused' } : { kind: 'error', code: reply.code };
+    if (reply.type === 'failure') {
+      const failed = reply.failure;
+      if (failed.cause.source === 'provider' && failed.cause.code === 'refused') {
+        return { kind: 'refused' };
+      }
+      return { kind: 'failure', failure: failed };
     }
     const validated = validateReply(requested, { translations: reply.translations });
     for (const translation of validated.translations) {
@@ -142,18 +143,18 @@ export function reportFailure(outcome: BatchFailure, batch: Paragraph[], view: B
     case 'cancelled':
       return;
     case 'incomplete':
-      view.showError('provider');
+      view.showFailure({
+        concept: 'translation',
+        cause: { source: 'provider', code: 'provider' },
+      });
       return;
     case 'refused':
       for (const paragraph of batch) {
         view.showRefused(paragraph.id);
       }
       return;
-    case 'error':
-      view.showError(outcome.code);
-      return;
-    case 'storage':
-      view.showStorageError(outcome.failure);
+    case 'failure':
+      view.showFailure(outcome.failure);
       return;
   }
 }

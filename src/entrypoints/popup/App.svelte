@@ -15,11 +15,12 @@
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
   import { download } from '@/ui/download';
-  import { failureMessage, modelListErrorCopy } from '@/ui/error-copy';
+  import { failureText } from '@/ui/error-copy';
   import {
     canExport,
     contextStorageHint,
     exportOutcome,
+    hintIsError,
     hintOf,
     keyPromptOf,
     popupState,
@@ -87,11 +88,8 @@
     if (reply.type === 'models') {
       return reply.models;
     }
-    if (reply.type === 'modelsError') {
-      modelError = modelListErrorCopy(reply.code);
-    }
-    if (reply.type === 'storageError') {
-      modelError = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      modelError = failureText(reply.failure);
     }
     return [];
   }
@@ -212,8 +210,8 @@
     modelError = null;
     try {
       const reply = await requestTab(request);
-      if (reply.type === 'storageError') {
-        actionError = failureMessage(reply.failure);
+      if (reply.type === 'failure') {
+        actionError = failureText(reply.failure);
       }
     } catch {
       actionError = copy.translationFailed;
@@ -354,8 +352,8 @@
       <p role="status">{progressText(session)}</p>
       {#if hintOf(session) !== null}
         <p
-          class={session.error === null ? 'muted' : 'error'}
-          role={session.error === null ? 'status' : 'alert'}
+          class={hintIsError(session) ? 'error' : 'muted'}
+          role={hintIsError(session) ? 'alert' : 'status'}
         >
           {hintOf(session)}
         </p>

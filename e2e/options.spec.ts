@@ -810,12 +810,16 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
     runtime.sendMessage = async (message) => {
       if ((message as { type?: string }).type === 'deleteKey') {
         return {
-          type: 'storageError',
+          type: 'failure',
           failure: {
-            source: 'storage',
-            code: 'unavailable',
-            recordKey: 'key:opencode-go',
-            detail: null,
+            concept: 'key',
+            subject: { provider: 'opencode-go' },
+            cause: {
+              source: 'storage',
+              code: 'unavailable',
+              recordKey: 'key:opencode-go',
+              detail: null,
+            },
           },
         };
       }

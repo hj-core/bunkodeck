@@ -1,5 +1,12 @@
 import type { CatalogStore } from '@/domain/catalog';
-import { ProviderError, StorageError } from '@/domain/failure';
+import {
+  type Failure,
+  type ModelListProviderErrorCode,
+  ProviderError,
+  type ProviderErrorCode,
+  type ProviderFailure,
+  StorageError,
+} from '@/domain/failure';
 import type { ProviderId } from '@/domain/provider';
 import type { KeyHint, SettingsStore } from '@/domain/settings';
 import type { StorageUsageStore } from '@/domain/storage';
@@ -21,7 +28,69 @@ export interface MessageDeps {
   setBadge: (state: BadgeState, tabId?: number) => Promise<void>;
 }
 
-/** Translates one batch and turns a failure into its reply (TR-20, TR-35). */
+/** Converts a low-level provider error at the message boundary (TR-53, TR-54). */
+function providerCause<Code extends ProviderErrorCode>(
+  error: ProviderError,
+  code: Code,
+): ProviderFailure<Code> {
+  return error.retryAfterMs === undefined
+    ? { source: 'provider', code }
+    : { source: 'provider', code, retryAfterMs: error.retryAfterMs };
+}
+
+/** Maps a provider code into the model-list subset, which excludes `refused` (TR-21, TR-53). */
+function modelListCode(code: ProviderErrorCode): ModelListProviderErrorCode {
+  return code === 'refused' ? 'provider' : code;
+}
+
+/** The concept failure of one request's storage error (TR-54). */
+function storageFailureOf(request: WorkerRequest, error: StorageError): Failure {
+  switch (request.type) {
+    case 'translateBatch':
+      return { concept: 'translation', cause: error.failure };
+    case 'listModels':
+      return {
+        concept: 'model-list',
+        subject: { provider: request.provider },
+        cause: error.failure,
+      };
+    case 'saveKey':
+    case 'deleteKey':
+    case 'readKeyHint':
+      return { concept: 'key', subject: { provider: request.provider }, cause: error.failure };
+    case 'readSettings':
+    case 'saveSettings':
+      return { concept: 'settings', cause: error.failure };
+    case 'readCatalog':
+    case 'salvageCatalog':
+    case 'readCatalogRaw':
+    case 'deleteCatalog':
+      return {
+        concept: 'catalog',
+        subject: { site: request.site, workId: request.workId },
+        cause: error.failure,
+      };
+    case 'saveCatalog':
+      return {
+        concept: 'catalog',
+        subject: { site: request.catalog.site, workId: request.catalog.workId },
+        cause: error.failure,
+      };
+    case 'listCatalogs':
+      // A list covers every work and has no single catalog subject (TR-53, TR-54).
+      return { concept: 'storage', cause: error.failure };
+    case 'clearTranslations':
+    case 'readStorageUsage':
+      return { concept: 'storage', cause: error.failure };
+    case 'cancel':
+    case 'listProviders':
+    case 'openOptions':
+    case 'setBadge':
+      return { concept: 'storage', cause: error.failure };
+  }
+}
+
+/** Translates one batch and turns a provider failure into its reply (TR-20, TR-35, TR-54). */
 async function handleTranslateBatch(
   { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
@@ -31,12 +100,20 @@ async function handleTranslateBatch(
     return { type: 'batch', requestId, translations: reply.translations };
   } catch (error) {
     if (error instanceof ProviderError) {
-      return { type: 'batchError', requestId, code: error.code, message: error.message };
+      return {
+        type: 'failure',
+        requestId,
+        failure: { concept: 'translation', cause: providerCause(error, error.code) },
+      };
     }
     if (error instanceof StorageError) {
       throw error;
     }
-    return { type: 'batchError', requestId, code: 'provider', message: 'translation failed' };
+    return {
+      type: 'failure',
+      requestId,
+      failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
+    };
   }
 }
 
@@ -52,7 +129,7 @@ async function readOrDeriveHint(settings: SettingsStore, provider: ProviderId): 
   }
 }
 
-/** Turns a model-list failure into its typed reply, preserving the storage error (TR-06, TR-21). */
+/** Turns a model-list failure into its concept failure reply (TR-06, TR-21, TR-54). */
 async function handleListModels(
   provider: ProviderId,
   providers: ProviderGateway,
@@ -64,9 +141,23 @@ async function handleListModels(
       throw error;
     }
     if (error instanceof ProviderError) {
-      return { type: 'modelsError', code: error.code };
+      return {
+        type: 'failure',
+        failure: {
+          concept: 'model-list',
+          subject: { provider },
+          cause: providerCause(error, modelListCode(error.code)),
+        },
+      };
     }
-    return { type: 'modelsError', code: 'provider' };
+    return {
+      type: 'failure',
+      failure: {
+        concept: 'model-list',
+        subject: { provider },
+        cause: { source: 'provider', code: 'provider' },
+      },
+    };
   }
 }
 
@@ -83,11 +174,15 @@ export async function handleMessage(
   if (!parsed.success) {
     return undefined;
   }
+  const request = parsed.data;
   try {
-    return await route(parsed.data, deps, tabId);
+    return await route(request, deps, tabId);
   } catch (error) {
     if (error instanceof StorageError) {
-      return { type: 'storageError', failure: error.failure };
+      const failure = storageFailureOf(request, error);
+      return request.type === 'translateBatch'
+        ? { type: 'failure', requestId: request.requestId, failure }
+        : { type: 'failure', failure };
     }
     throw error;
   }

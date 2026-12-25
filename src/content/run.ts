@@ -1,5 +1,5 @@
 import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
-import type { ProviderErrorCode, StorageFailure } from '@/domain/failure';
+import type { Failure } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import {
@@ -39,10 +39,8 @@ export interface RunView {
   showRefused(id: string): void;
   /** Shows the hint that the stored translation came from an earlier source. */
   showStale(): void;
-  /** Shows the error of a failed run. */
-  showError(code: ProviderErrorCode): void;
-  /** Shows a storage failure of the run. */
-  showStorageError(failure: StorageFailure): void;
+  /** Shows the failure of a failed run (TR-54). */
+  showFailure(failure: Failure): void;
 }
 
 /** What a run needs from the outside. */

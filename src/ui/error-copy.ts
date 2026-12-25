@@ -1,4 +1,9 @@
-import { type ProviderErrorCode, StorageError, type StorageFailure } from '@/domain/failure';
+import {
+  type Failure,
+  type ProviderErrorCode,
+  StorageError,
+  type StorageFailure,
+} from '@/domain/failure';
 import { copy, fill } from './copy';
 
 /** The copy of each failure code. */
@@ -38,6 +43,13 @@ export function failureMessage(failure: StorageFailure): string {
     return fill(copy.storageFull, { record: failure.recordKey });
   }
   return copy.translationFailed;
+}
+
+/** The message of one concept failure, branching on its cause source (TR-55). */
+export function failureText(failure: Failure): string {
+  return failure.cause.source === 'provider'
+    ? errorCopy(failure.cause.code)
+    : failureMessage(failure.cause);
 }
 
 /** Runs an action and reports its failure message: its storage message, or C-12 (TR-44). */

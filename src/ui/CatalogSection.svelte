@@ -14,7 +14,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { failureMessage, runReporting } from '@/ui/error-copy';
+  import { failureText, runReporting } from '@/ui/error-copy';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -45,9 +45,9 @@
         listFailed = false;
         return;
       }
-      if (reply.type === 'storageError') {
+      if (reply.type === 'failure') {
         listFailed = true;
-        message = failureMessage(reply.failure);
+        message = failureText(reply.failure);
       }
     } catch {
       listFailed = true;
@@ -65,8 +65,8 @@
   async function removeWork(site: SiteId, workId: string): Promise<void> {
     deletionTarget = null;
     const reply = await send({ type: 'deleteCatalog', site, workId });
-    if (reply.type === 'storageError') {
-      message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      message = failureText(reply.failure);
       return;
     }
     await refreshList();
@@ -90,8 +90,11 @@
     }
     const { site, workId } = read.catalog;
     const reply = await send({ type: 'readCatalog', site, workId });
-    if (reply.type === 'storageError' && reply.failure.code !== 'corrupt') {
-      message = failureMessage(reply.failure);
+    if (
+      reply.type === 'failure' &&
+      !(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')
+    ) {
+      message = failureText(reply.failure);
       return;
     }
     message = null;

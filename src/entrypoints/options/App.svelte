@@ -32,7 +32,7 @@
     trimmedKey,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
-  import { failureMessage, modelListErrorCopy, runReporting } from '@/ui/error-copy';
+  import { failureText, runReporting } from '@/ui/error-copy';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);
@@ -56,8 +56,8 @@
   /** Writes the next settings record, applying it only when it is saved. */
   async function writeSettings(next: Settings): Promise<void> {
     const reply = await requestWorker({ type: 'saveSettings', settings: next });
-    if (reply.type === 'storageError') {
-      pageMessage = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      pageMessage = failureText(reply.failure);
       return;
     }
     settings = next;
@@ -76,8 +76,8 @@
       const reply = await requestWorker({ type: 'readKeyHint', provider: id });
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
-      } else if (reply.type === 'storageError') {
-        keyMessage = failureMessage(reply.failure);
+      } else if (reply.type === 'failure') {
+        keyMessage = failureText(reply.failure);
       }
     }
     hints = next;
@@ -90,11 +90,8 @@
       if (reply.type === 'models') {
         return reply.models;
       }
-      if (reply.type === 'modelsError') {
-        modelMessage = modelListErrorCopy(reply.code);
-      }
-      if (reply.type === 'storageError') {
-        modelMessage = failureMessage(reply.failure);
+      if (reply.type === 'failure') {
+        modelMessage = failureText(reply.failure);
       }
     } catch {
       modelMessage = copy.translationFailed;
@@ -173,8 +170,8 @@
     }
     keyMessage = null;
     const reply = await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
-    if (reply.type === 'storageError') {
-      keyMessage = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      keyMessage = failureText(reply.failure);
       return;
     }
     keyDraft = '';

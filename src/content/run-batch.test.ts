@@ -183,9 +183,39 @@ test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
   const refused: string[] = [];
   const result = reportFailure({ kind: 'refused' }, [paragraph('1:0'), paragraph('1:1')], {
     showRefused: (id) => refused.push(id),
-    showError: () => undefined,
-    showStorageError: () => undefined,
+    showFailure: () => undefined,
   });
   expect(result).toBeUndefined();
   expect(refused).toEqual(['1:0', '1:1']);
+});
+
+// TR-53, TR-54: a refused failure reply is the refusal state, not a displayed failure.
+test('TestTranslateBatchWithFollowUp_RefusedFailureReplied_Refused', async () => {
+  const { deps } = harness([
+    {
+      type: 'failure',
+      requestId: 'r:0',
+      failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
+    },
+  ]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'refused' });
+});
+
+// TR-53, TR-54: a non-refusal failure reply keeps its concept failure.
+test('TestTranslateBatchWithFollowUp_StorageFailureReplied_FailureKept', async () => {
+  const failure = {
+    concept: 'translation' as const,
+    cause: {
+      source: 'storage' as const,
+      code: 'quota' as const,
+      recordKey: 'key:opencode-go',
+      detail: null,
+    },
+  };
+  const { deps } = harness([{ type: 'failure', requestId: 'r:0', failure }]);
+  await expect(
+    translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
+  ).resolves.toEqual({ kind: 'failure', failure });
 });

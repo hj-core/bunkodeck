@@ -41,10 +41,14 @@ const replacementCases: Array<[string, WorkerReply, boolean]> = [
   ['StoredCatalog', { type: 'catalog', catalog }, true],
   ['NoStoredCatalog', { type: 'catalog', catalog: null }, false],
   [
-    'StorageError',
+    'StorageFailure',
     {
-      type: 'storageError',
-      failure: { source: 'storage', code: 'corrupt', recordKey: 'x', detail: null },
+      type: 'failure',
+      failure: {
+        concept: 'catalog',
+        subject: { site: 'kakuyomu', workId: '101' },
+        cause: { source: 'storage', code: 'corrupt', recordKey: 'x', detail: null },
+      },
     },
     true,
   ],

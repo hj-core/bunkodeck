@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { StorageError, type StorageFailure } from '@/domain/failure';
+import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '@/domain/settings';
 import type { Episode } from '@/domain/translation';
@@ -44,7 +44,7 @@ function createContext(
   const watched: string[][] = [];
   const watches: Array<{ keys: string[]; fire: () => void; active: boolean }> = [];
   const failures: string[] = [];
-  let lastFailure: StorageFailure | null = null;
+  let lastFailure: Failure | null = null;
   const rawSettings = createSettingsStore(area);
   const context = createSessionContext({
     episode,
@@ -61,10 +61,10 @@ function createContext(
       };
     },
     isRunning: () => false,
-    reportStorageError: (failure) => {
+    reportFailure: (failure) => {
       lastFailure = failure;
       if (failure !== null) {
-        failures.push(failure.code);
+        failures.push(failure.cause.code);
       }
     },
     reportStored: () => undefined,
@@ -97,12 +97,16 @@ test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
   }
 });
 
-// FR-STOR-01, TR-44: a corrupt settings record is reported, and the catalog watch still binds.
+// FR-STOR-01, TR-44, TR-54: a corrupt settings record is reported with its concept, and the catalog watch still binds.
 test('TestSessionContextRefresh_CorruptSettings_ReportsFailure_SyncsWatch', async () => {
   const area = memoryArea({ settings: { version: 99 } });
-  const { context, failures, watched } = createContext(area);
+  const { context, failures, watched, lastFailure } = createContext(area);
   await expect(context.refreshContext()).resolves.toBeUndefined();
   expect(failures).toEqual(['corrupt']);
+  expect(lastFailure()).toMatchObject({
+    concept: 'settings',
+    cause: { source: 'storage', code: 'corrupt', recordKey: 'settings' },
+  });
   expect(watched.at(-1)).toContain('catalog:kakuyomu:101');
 });
 
@@ -131,12 +135,17 @@ test('TestSessionContextDefaultStyle_CorruptSettings_Read_ShippedStyle', async (
   await expect(context.defaultStyle()).resolves.toBe(DEFAULT_SETTINGS.defaultStyle);
 });
 
-// TR-24, TR-44: a corrupt catalog is reported, and the watch still binds.
+// TR-24, TR-44, TR-54: a corrupt catalog is reported with its subject, and the watch still binds.
 test('TestSessionContextRefresh_CorruptCatalog_ReportsFailure_SyncsWatch', async () => {
   const area = memoryArea({ settings, 'catalog:kakuyomu:101': { version: 99 } });
-  const { context, failures, watched } = createContext(area);
+  const { context, failures, watched, lastFailure } = createContext(area);
   await expect(context.refreshContext()).resolves.toBeUndefined();
   expect(failures).toEqual(['corrupt']);
+  expect(lastFailure()).toMatchObject({
+    concept: 'catalog',
+    subject: { site: 'kakuyomu', workId: '101' },
+    cause: { source: 'storage', code: 'corrupt', recordKey: 'catalog:kakuyomu:101' },
+  });
   expect(watched.at(-1)).toContain('catalog:kakuyomu:101');
 });
 
@@ -197,15 +206,18 @@ test('TestSessionContextActiveModel_SettingsSavedWithNewDefault_Fired_KeepsChose
   await expect(context.activeModel()).resolves.toEqual(chosen);
 });
 
-// FR-STOR-01, TR-44: a corrupt stored translation read by syncStale is reported.
+// FR-STOR-01, TR-44, TR-54: a corrupt stored translation read by syncStale is reported as an episode record failure.
 test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
   const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
   const { context, lastFailure } = createContext(area);
   await expect(context.syncStale()).resolves.toBeUndefined();
   expect(lastFailure()).toMatchObject({
-    source: 'storage',
-    code: 'corrupt',
-    recordKey: 'translation:kakuyomu:101:202',
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'translation:kakuyomu:101:202',
+    },
   });
 });
 
@@ -236,6 +248,8 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
   release();
   await pending;
   await flush();
-  expect(lastFailure()?.code).toBe('corrupt');
-  expect(lastFailure()?.recordKey).toBe('translation:kakuyomu:101:202');
+  expect(lastFailure()).toMatchObject({
+    concept: 'episode-record',
+    cause: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
+  });
 });

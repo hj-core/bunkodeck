@@ -47,12 +47,16 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
   [
     'Corrupt',
     {
-      type: 'storageError',
+      type: 'failure',
       failure: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'key:opencode-go',
-        detail: 'value: invalid_type',
+        concept: 'key',
+        subject: { provider: 'opencode-go' },
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'key:opencode-go',
+          detail: 'value: invalid_type',
+        },
       },
     },
     'key:opencode-go無法讀取（value: invalid_type），已略過。',
@@ -60,12 +64,16 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
   [
     'Unavailable',
     {
-      type: 'storageError',
+      type: 'failure',
       failure: {
-        source: 'storage',
-        code: 'unavailable',
-        recordKey: 'key:opencode-go',
-        detail: null,
+        concept: 'key',
+        subject: { provider: 'opencode-go' },
+        cause: {
+          source: 'storage',
+          code: 'unavailable',
+          recordKey: 'key:opencode-go',
+          detail: null,
+        },
       },
     },
     '翻譯失敗，請稍後再試。',
@@ -131,12 +139,15 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
   [
     'Corrupt',
     {
-      type: 'storageError',
+      type: 'failure',
       failure: {
-        source: 'storage',
-        code: 'corrupt',
-        recordKey: 'settings',
-        detail: 'version: bad',
+        concept: 'settings',
+        cause: {
+          source: 'storage',
+          code: 'corrupt',
+          recordKey: 'settings',
+          detail: 'version: bad',
+        },
       },
     },
     { kind: 'corrupt' },
@@ -144,8 +155,16 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
   [
     'Unavailable',
     {
-      type: 'storageError',
-      failure: { source: 'storage', code: 'unavailable', recordKey: 'settings', detail: null },
+      type: 'failure',
+      failure: {
+        concept: 'settings',
+        cause: {
+          source: 'storage',
+          code: 'unavailable',
+          recordKey: 'settings',
+          detail: null,
+        },
+      },
     },
     { kind: 'failed', message: '翻譯失敗，請稍後再試。' },
   ],

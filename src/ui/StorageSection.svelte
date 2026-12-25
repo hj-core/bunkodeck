@@ -3,7 +3,7 @@
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
-  import { failureMessage } from '@/ui/error-copy';
+  import { failureText } from '@/ui/error-copy';
   import { storageRanges, usageText } from '@/ui/storage-section';
 
   interface Props {
@@ -31,9 +31,9 @@
       usedBytes = reply.usedBytes;
       allowedBytes = reply.allowedBytes;
       usageUnreadable = false;
-    } else if (reply.type === 'storageError') {
+    } else if (reply.type === 'failure') {
       usageUnreadable = true;
-      message = failureMessage(reply.failure);
+      message = failureText(reply.failure);
     }
   }
 
@@ -41,8 +41,8 @@
     message = null;
     const cutoffMs = storageRanges(Date.now())[range]?.cutoffMs;
     const reply = await send({ type: 'clearTranslations', cutoffMs });
-    if (reply.type === 'storageError') {
-      message = failureMessage(reply.failure);
+    if (reply.type === 'failure') {
+      message = failureText(reply.failure);
       return;
     }
     await readUsage();

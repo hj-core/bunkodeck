@@ -84,12 +84,25 @@ test.each(invalidRequests)('TestWorkerRequestSchema_%s_Parsed_Rejected', (_case,
 
 const replies: Array<[string, unknown]> = [
   ['Batch', { type: 'batch', requestId: 'r1', translations: [] }],
-  ['BatchError', { type: 'batchError', requestId: 'r1', code: 'provider', message: 'failed' }],
   [
-    'StorageError',
+    'BatchFailure',
     {
-      type: 'storageError',
-      failure: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+      type: 'failure',
+      requestId: 'r1',
+      failure: {
+        concept: 'translation',
+        cause: { source: 'provider', code: 'provider' },
+      },
+    },
+  ],
+  [
+    'SettingsFailure',
+    {
+      type: 'failure',
+      failure: {
+        concept: 'settings',
+        cause: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+      },
     },
   ],
   ['Cancelled', { type: 'cancelled', requestId: 'r1' }],
@@ -118,7 +131,17 @@ const replies: Array<[string, unknown]> = [
   ['StorageUsage', { type: 'storageUsage', usedBytes: 0, allowedBytes: 10485760 }],
   ['Providers', { type: 'providers', providers: ['opencode-zen'] }],
   ['Models', { type: 'models', models: ['m1'] }],
-  ['ModelsError', { type: 'modelsError', code: 'invalid-key' }],
+  [
+    'ModelsFailure',
+    {
+      type: 'failure',
+      failure: {
+        concept: 'model-list',
+        subject: { provider: 'opencode-zen' },
+        cause: { source: 'provider', code: 'invalid-key' },
+      },
+    },
+  ],
   ['Ack', { type: 'ack' }],
 ];
 
@@ -153,7 +176,6 @@ const sessionState = {
   phase: 'idle',
   done: 0,
   total: 0,
-  error: null,
   refusedParagraphIds: [],
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
@@ -161,8 +183,8 @@ const sessionState = {
   activeModel: null,
   keyPresent: false,
   catalogName: null,
-  runStorageError: null,
-  contextStorageError: null,
+  runFailure: null,
+  contextFailure: null,
 };
 
 // TR-06: the session state reply parses.
@@ -203,22 +225,20 @@ test('TestSessionReplySchema_Export_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'export', file: null }).success).toBe(true);
 });
 
-// TR-06, TR-44: the session state reply carries a storage failure.
-test('TestSessionReplySchema_SessionStateStorageError_Parsed_Accepted', () => {
+// TR-06, TR-53: the session state reply carries a concept failure.
+test('TestSessionReplySchema_SessionStateFailure_Parsed_Accepted', () => {
   const state = {
     ...sessionState,
-    runStorageError: {
-      source: 'storage',
-      code: 'corrupt',
-      recordKey: 'catalog:101',
-      detail: 'name: too_small',
+    runFailure: {
+      concept: 'translation',
+      cause: { source: 'provider', code: 'rate-limit', retryAfterMs: 1000 },
     },
   };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(true);
 });
 
-// TR-06, TR-44: a malformed storage failure is rejected.
-test('TestSessionReplySchema_MalformedStorageError_Parsed_Rejected', () => {
-  const state = { ...sessionState, runStorageError: { code: 'corrupt' } };
+// TR-06, TR-53: a malformed failure is rejected.
+test('TestSessionReplySchema_MalformedFailure_Parsed_Rejected', () => {
+  const state = { ...sessionState, runFailure: { concept: 'translation', cause: { code: 'x' } } };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
