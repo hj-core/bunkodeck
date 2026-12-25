@@ -1,6 +1,6 @@
 import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
 import { type Failure, StorageError } from '@/domain/failure';
-import type { ModelChoice, ProviderId } from '@/domain/provider';
+import { type KeyId, keyIdOf, type ModelChoice } from '@/domain/provider';
 import {
   DEFAULT_SETTINGS,
   type KeyHint,
@@ -77,8 +77,8 @@ export function createSessionContext({
   let modelReadOnce: Promise<ModelChoice | null> | undefined;
   let keyPresent = false;
   let catalogName: string | null = null;
-  /** The provider whose key hint is watched; null when none is. */
-  let watchedProvider: ProviderId | null = null;
+  /** The key identity whose hint is watched; null when none is. */
+  let watchedKeyId: KeyId | null = null;
   /** Whether the storage subscription has been set up, which the first sync always does. */
   let watchBound = false;
   let unwatch: (() => void) | undefined;
@@ -127,11 +127,11 @@ export function createSessionContext({
    * settings, the work's catalog, the episode record and, when a provider is
    * known, its key hint.
    */
-  function syncWatch(provider: ProviderId | null): void {
-    if (watchBound && watchedProvider === provider) {
+  function syncWatch(keyId: KeyId | null): void {
+    if (watchBound && watchedKeyId === keyId) {
       return;
     }
-    watchedProvider = provider;
+    watchedKeyId = keyId;
     watchBound = true;
     unwatch?.();
     unwatch = undefined;
@@ -148,8 +148,8 @@ export function createSessionContext({
         episodeId: episode.episodeId,
       }),
     ];
-    if (provider !== null) {
-      keys.push(keyHintRecordKey(provider));
+    if (keyId !== null) {
+      keys.push(keyHintRecordKey(keyId));
     }
     unwatch = watch(keys, () => {
       watchQueue = watchQueue
@@ -165,8 +165,8 @@ export function createSessionContext({
    * Reads the key hint through the worker, which heals a corrupt one. Records a
    * failure instead of reading a full key here (TR-24).
    */
-  async function readHint(provider: ProviderId): Promise<KeyHint | null> {
-    const reply = await send({ type: 'readKeyHint', provider });
+  async function readHint(keyId: KeyId): Promise<KeyHint | null> {
+    const reply = await send({ type: 'readKeyHint', keyId });
     if (reply.type === 'keyHint') {
       return reply.hint;
     }
@@ -196,7 +196,8 @@ export function createSessionContext({
             }
             throw error;
           }
-          const hint = active === null ? null : await readHint(active.provider);
+          const keyId = active === null ? null : keyIdOf(active.provider);
+          const hint = keyId === null ? null : await readHint(keyId);
           keyPresent = hint?.present ?? false;
           try {
             catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
@@ -213,7 +214,7 @@ export function createSessionContext({
           }
         } finally {
           // The catalog watch binds even when the settings or catalog read fails (TR-24).
-          syncWatch(active?.provider ?? null);
+          syncWatch(active === null ? null : keyIdOf(active.provider));
         }
       });
     refreshQueue = next.catch(() => undefined);

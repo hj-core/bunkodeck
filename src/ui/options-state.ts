@@ -1,4 +1,10 @@
-import { isProviderId, type ModelChoice, type ProviderId } from '@/domain/provider';
+import {
+  isProviderId,
+  type KeyId,
+  keyIdOf,
+  type ModelChoice,
+  type ProviderId,
+} from '@/domain/provider';
 import {
   API_KEY_MIN_LENGTH,
   DEFAULT_SETTINGS,
@@ -6,6 +12,7 @@ import {
   type Settings,
 } from '@/domain/settings';
 import type { WorkerReply } from '@/messaging/protocol';
+import { copy } from './copy';
 import { presentFailure } from './error-presentation';
 
 /** What a settings read yields: the stored settings, a corrupt record, or another failure. */
@@ -48,6 +55,11 @@ export function maskedKeyHint(hint: KeyHint | undefined): string {
   return hint?.present === true ? `${'•'.repeat(8)}${hint.last4}` : '';
 }
 
+/** The key row's hint text: the masked hint, or C-76 when no key is set (FR-KEY-02, FR-KEY-01). */
+export function keyHintText(hint: KeyHint | undefined): string {
+  return maskedKeyHint(hint) || copy.notSet;
+}
+
 /** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44). */
 export function keyDeleteOutcome(reply: WorkerReply): string | null {
   return reply.type === 'failure' ? presentFailure(reply.failure, 'options-key').message : null;
@@ -82,12 +94,14 @@ export function parseModelKey(value: string): ModelChoice | null {
 /** The model lists of the providers with a saved key and at least one model, in registry order (TR-21). */
 export function mergedModels(
   providers: ProviderId[],
-  hints: Partial<Record<ProviderId, KeyHint>>,
+  hints: Partial<Record<KeyId, KeyHint>>,
   lists: Partial<Record<ProviderId, string[]>>,
 ): ModelGroup[] {
   return providers.flatMap((provider) => {
     const models = lists[provider] ?? [];
-    return hints[provider]?.present === true && models.length > 0 ? [{ provider, models }] : [];
+    return hints[keyIdOf(provider)]?.present === true && models.length > 0
+      ? [{ provider, models }]
+      : [];
   });
 }
 

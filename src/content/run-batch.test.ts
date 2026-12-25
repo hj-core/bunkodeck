@@ -210,7 +210,7 @@ test('TestTranslateBatchWithFollowUp_StorageFailureReplied_FailureKept', async (
     cause: {
       source: 'storage' as const,
       code: 'quota' as const,
-      recordKey: 'key:opencode-go',
+      recordKey: 'key:opencode',
       detail: null,
     },
   };

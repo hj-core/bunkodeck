@@ -4,7 +4,7 @@ import { FailureSchema, StorageFailureSchema } from './failure';
 const storage = {
   source: 'storage',
   code: 'corrupt',
-  recordKey: 'key:opencode-go',
+  recordKey: 'key:opencode',
   detail: 'value: invalid_type',
 };
 
@@ -13,7 +13,7 @@ const validCases: Array<[string, unknown]> = [
     'KeyProvider',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
+      subject: { keyId: 'opencode' },
       cause: { source: 'provider', code: 'invalid-key' },
     },
   ],
@@ -21,7 +21,7 @@ const validCases: Array<[string, unknown]> = [
     'KeyStorage',
     {
       concept: 'key',
-      subject: { provider: 'opencode-zen' },
+      subject: { keyId: 'gemini' },
       cause: storage,
     },
   ],
@@ -81,6 +81,14 @@ test.each(validCases)('TestFailureSchema_%s_Parsed_Accepted', (_case, value) => 
 const invalidCases: Array<[string, unknown]> = [
   ['UnknownConcept', { concept: 'other', cause: storage }],
   [
+    'KeyProviderSubject',
+    {
+      concept: 'key',
+      subject: { keyId: 'opencode-go' },
+      cause: storage,
+    },
+  ],
+  [
     'ModelListRefused',
     {
       concept: 'model-list',
@@ -92,7 +100,7 @@ const invalidCases: Array<[string, unknown]> = [
     'KeyRateLimit',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
+      subject: { keyId: 'opencode' },
       cause: { source: 'provider', code: 'rate-limit' },
     },
   ],

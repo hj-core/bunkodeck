@@ -194,11 +194,8 @@ test('TestHandleMessage_SaveSettings_Routed_Ack', async () => {
 // TR-06, TR-24: a key save routes, and the hint reply never carries the key.
 test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
   const messageDeps = createMessageDeps();
-  await handleMessage(
-    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
-    messageDeps,
-  );
-  const reply = await handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, messageDeps);
+  await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
+  const reply = await handleMessage({ type: 'readKeyHint', keyId: 'opencode' }, messageDeps);
   expect(reply).toEqual({
     type: 'keyHint',
     hint: { version: 1, present: true, last4: '1234' },
@@ -209,16 +206,16 @@ test('TestHandleMessage_SaveKey_Routed_HintWithoutKey', async () => {
 // TR-24: a corrupt hint is derived from the key record in the worker.
 test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   const area = memoryArea({
-    'key:opencode-zen': 'sk-secret-1234',
-    'keyHint:opencode-zen': { version: 1 },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1 },
   });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
+    handleMessage({ type: 'readKeyHint', keyId: 'opencode' }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'keyHint',
     hint: { version: 1, present: true, last4: '1234' },
   });
-  expect(area.values.get('keyHint:opencode-zen')).toEqual({
+  expect(area.values.get('keyHint:opencode')).toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -227,18 +224,18 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
 
 // TR-44, TR-54: a corrupt key record returns the key concept failure with its record.
 test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
-  const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
+  const area = memoryArea({ 'key:opencode': 42, 'keyHint:opencode': { version: 1 } });
   await expect(
-    handleMessage({ type: 'readKeyHint', provider: 'opencode-zen' }, createMessageDeps(area)),
+    handleMessage({ type: 'readKeyHint', keyId: 'opencode' }, createMessageDeps(area)),
   ).resolves.toEqual({
     type: 'failure',
     failure: {
       concept: 'key',
-      subject: { provider: 'opencode-zen' },
+      subject: { keyId: 'opencode' },
       cause: {
         source: 'storage',
         code: 'corrupt',
-        recordKey: 'key:opencode-zen',
+        recordKey: 'key:opencode',
         detail: 'value: invalid_type',
       },
     },
@@ -266,7 +263,7 @@ test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () 
   messageDeps.providers = {
     ...messageDeps.providers,
     translate: () =>
-      Promise.reject(new StorageError('corrupt', 'key:opencode-zen', 'corrupt stored value')),
+      Promise.reject(new StorageError('corrupt', 'key:opencode', 'corrupt stored value')),
   };
   await expect(
     handleMessage(
@@ -286,7 +283,7 @@ test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () 
       cause: {
         source: 'storage',
         code: 'corrupt',
-        recordKey: 'key:opencode-zen',
+        recordKey: 'key:opencode',
         detail: null,
       },
     },
@@ -364,12 +361,9 @@ test('TestHandleMessage_StorageUsageFailure_Replied_StorageFailure', async () =>
 test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   const area = memoryArea();
   const messageDeps = createMessageDeps(area);
-  await handleMessage(
-    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
-    messageDeps,
-  );
+  await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
   await expect(
-    handleMessage({ type: 'deleteKey', provider: 'opencode-zen' }, messageDeps),
+    handleMessage({ type: 'deleteKey', keyId: 'opencode' }, messageDeps),
   ).resolves.toEqual({ type: 'ack' });
   expect([...area.values.keys()]).toEqual([]);
 });
@@ -377,12 +371,22 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
 // TR-21: a key save or delete drops the cached model list.
 test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   const messageDeps = createMessageDeps();
-  await handleMessage(
-    { type: 'saveKey', provider: 'opencode-zen', key: 'sk-secret-1234' },
-    messageDeps,
-  );
-  await handleMessage({ type: 'deleteKey', provider: 'opencode-zen' }, messageDeps);
-  expect(messageDeps.modelClears).toEqual(['opencode-zen', 'opencode-zen']);
+  await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
+  await handleMessage({ type: 'deleteKey', keyId: 'opencode' }, messageDeps);
+  expect(messageDeps.modelClears).toEqual([
+    'opencode-go',
+    'opencode-zen',
+    'opencode-go',
+    'opencode-zen',
+  ]);
+});
+
+// FR-KEY-01, TR-21, TR-37: a Gemini key save or delete clears only the Gemini model cache.
+test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () => {
+  const messageDeps = createMessageDeps();
+  await handleMessage({ type: 'saveKey', keyId: 'gemini', key: 'sk-secret-1234' }, messageDeps);
+  await handleMessage({ type: 'deleteKey', keyId: 'gemini' }, messageDeps);
+  expect(messageDeps.modelClears).toEqual(['gemini', 'gemini']);
 });
 
 // TR-06, TR-25: a catalog read routes to the store.

@@ -24,8 +24,8 @@ async function openWith(context: BrowserContext, model: string): Promise<Page> {
       activeModel: { provider: 'opencode-go', model },
       defaultStyle: null,
     },
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   return openEpisode(context, { url: kakuyomuUrl, html: episodeHtml });
 }

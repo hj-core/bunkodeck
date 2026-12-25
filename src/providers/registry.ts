@@ -1,5 +1,12 @@
 import { ProviderError } from '@/domain/failure';
-import type { ModelChoice, ProviderId, ProviderMessage, ProviderReply } from '@/domain/provider';
+import {
+  type KeyId,
+  keyIdOf,
+  type ModelChoice,
+  type ProviderId,
+  type ProviderMessage,
+  type ProviderReply,
+} from '@/domain/provider';
 import { GEMINI_ENTRY } from './gemini';
 import { OPENCODE_GO_ENTRY, OPENCODE_ZEN_ENTRY } from './opencode';
 import { withRetry } from './retry';
@@ -53,9 +60,9 @@ async function withController<T>(
   }
 }
 
-/** What the provider gateway needs: a key reader, a fetch function and a sleep. */
+/** What the provider gateway needs: a key reader by key ID, a fetch function and a sleep. */
 export interface ProviderGatewayOptions {
-  readApiKey: (provider: ProviderId) => Promise<string | null>;
+  readApiKey: (keyId: KeyId) => Promise<string | null>;
   fetch: Fetch;
   sleep: (ms: number) => Promise<void>;
 }
@@ -94,7 +101,7 @@ export function createProviderGateway({
       if (handle === undefined) {
         return [];
       }
-      const apiKey = await readApiKey(provider);
+      const apiKey = await readApiKey(keyIdOf(provider));
       return apiKey === null ? [] : handle.listModels(apiKey);
     },
     clearModels(provider) {
@@ -106,7 +113,7 @@ export function createProviderGateway({
         if (handle === undefined) {
           throw new ProviderError('provider', 'provider not available');
         }
-        const apiKey = await readApiKey(model.provider);
+        const apiKey = await readApiKey(keyIdOf(model.provider));
         if (apiKey === null) {
           throw new ProviderError('invalid-key', 'no API key saved');
         }

@@ -51,8 +51,8 @@ async function seedKeyAndModel(context: BrowserContext): Promise<void> {
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
 }
 

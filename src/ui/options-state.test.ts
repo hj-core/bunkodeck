@@ -4,6 +4,7 @@ import type { WorkerReply } from '@/messaging/protocol';
 import {
   isKeyDraftValid,
   keyDeleteOutcome,
+  keyHintText,
   maskedKeyHint,
   mergedModels,
   modelKey,
@@ -34,6 +35,13 @@ test('TestMaskedKeyHint_Hint_Read_Masked', () => {
   expect(maskedKeyHint({ version: 1, present: true, last4: '5678' })).toBe('••••••••5678');
 });
 
+// FR-KEY-01, FR-KEY-02, FR-UI-01: an unset key row shows C-76, and a present hint shows masked.
+test('TestKeyHintText_Hint_Read_NotSetOrMasked', () => {
+  expect(keyHintText(undefined)).toBe('未設定');
+  expect(keyHintText(hint(false))).toBe('未設定');
+  expect(keyHintText(hint(true))).toBe('••••••••1234');
+});
+
 // NFR-PRIV-02: even a hint carrying a key renders only its last 4 characters.
 test('TestMaskedKeyHint_HintCarryingKey_Masked_KeyNotShown', () => {
   const leaky = { version: 1, present: true, last4: '1234', key: 'sk-secret-1234' } as KeyHint;
@@ -50,16 +58,16 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
       type: 'failure',
       failure: {
         concept: 'key',
-        subject: { provider: 'opencode-go' },
+        subject: { keyId: 'opencode' },
         cause: {
           source: 'storage',
           code: 'corrupt',
-          recordKey: 'key:opencode-go',
+          recordKey: 'key:opencode',
           detail: 'value: invalid_type',
         },
       },
     },
-    'key:opencode-go無法讀取（value: invalid_type），已略過。',
+    'key:opencode無法讀取（value: invalid_type），已略過。',
   ],
   [
     'Unavailable',
@@ -67,11 +75,11 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
       type: 'failure',
       failure: {
         concept: 'key',
-        subject: { provider: 'opencode-go' },
+        subject: { keyId: 'opencode' },
         cause: {
           source: 'storage',
           code: 'unavailable',
-          recordKey: 'key:opencode-go',
+          recordKey: 'key:opencode',
           detail: null,
         },
       },
@@ -97,11 +105,22 @@ test('TestModelKey_Choice_Written_Parsed', () => {
 
 // TR-21: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
-  const hints = { 'opencode-go': hint(true), 'opencode-zen': hint(false), gemini: hint(true) };
+  const hints = { opencode: hint(true), gemini: hint(true) };
   const lists = { 'opencode-go': ['m1'], gemini: ['c1', 'c2'], 'opencode-zen': ['g1'] };
   expect(mergedModels(['opencode-go', 'opencode-zen', 'gemini'], hints, lists)).toEqual([
     { provider: 'opencode-go', models: ['m1'] },
+    { provider: 'opencode-zen', models: ['g1'] },
     { provider: 'gemini', models: ['c1', 'c2'] },
+  ]);
+  expect(
+    mergedModels(
+      ['opencode-go', 'opencode-zen', 'gemini'],
+      { opencode: hint(true), gemini: hint(false) },
+      lists,
+    ),
+  ).toEqual([
+    { provider: 'opencode-go', models: ['m1'] },
+    { provider: 'opencode-zen', models: ['g1'] },
   ]);
   expect(mergedModels(['opencode-go'], hints, {})).toEqual([]);
 });

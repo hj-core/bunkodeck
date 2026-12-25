@@ -157,8 +157,8 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
 // NFR-UI-01, TR-49: saved key rows align, and the options content is centered.
 test('TestOptionsPage_Layout_AlignedAndCentered', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
     'key:gemini': 'sk-test-9876543210',
     'keyHint:gemini': { version: 1, present: true, last4: '3210' },
   });
@@ -177,6 +177,9 @@ test('TestOptionsPage_Layout_AlignedAndCentered', async ({ extensionContext }) =
     .getByRole('button', { name: /^編輯/ })
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
   expect(editLefts[0]).toBe(editLefts[1]);
+  await rows.nth(1).getByRole('button', { name: '刪除 gemini' }).click();
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('確定刪除 gemini 的 API 金鑰？');
+  await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
 
   const mainBox = await page.locator('main').boundingBox();
   if (mainBox === null) {
@@ -689,8 +692,8 @@ test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ exte
 // FR-UI-02, TR-21, TR-49: a failed model list shows the model alert.
 test('TestOptionsPage_ModelListFailed_Opened_ShowsModelAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   await workerOf(extensionContext).evaluate(() => {
@@ -717,8 +720,8 @@ test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionCo
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   await workerOf(extensionContext).evaluate(() => {
@@ -740,16 +743,17 @@ test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionCo
 // FR-UI-02, TR-24, TR-49: an unreadable key hint shows the key alert.
 test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
-    'key:opencode-go': 42,
-    'keyHint:opencode-go': 42,
+    'key:opencode': 42,
+    'keyHint:opencode': 42,
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
 
-  await expect(page.getByRole('alert')).toContainText('key:opencode-go');
+  await expect(page.getByRole('alert')).toContainText('key:opencode');
 
   // A successful save clears the earlier message.
-  await page.locator('input[type=password]').fill('sk-test-0123456789');
+  await page.getByRole('button', { name: '編輯 opencode' }).click();
+  await page.getByLabel('API 金鑰 opencode').fill('sk-test-0123456789');
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
@@ -761,41 +765,90 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
 test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   const page = await openOptions(extensionContext);
-  const keyInput = page.locator('input[type=password]');
   await expect(page.getByText('••••••••6789')).toBeVisible();
-  await expect(page.getByRole('button', { name: '編輯 opencode-go' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '刪除 opencode-go' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '編輯 opencode' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '刪除 opencode' })).toBeEnabled();
+
+  await page.getByRole('button', { name: '編輯 opencode' }).click();
+  const keyInput = page.getByLabel('API 金鑰 opencode');
+  await expect(keyInput).toBeFocused();
+  await expect(keyInput).toHaveValue('');
   // The password field is guarded against the password manager and spell check.
   await expect(keyInput).toHaveAttribute('autocomplete', 'off');
   await expect(keyInput).toHaveAttribute('spellcheck', 'false');
 
-  await page.getByRole('button', { name: '編輯 opencode-go' }).click();
-  await expect(keyInput).toBeFocused();
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(keyInput).toHaveCount(0);
+  await expect(page.getByText('••••••••6789')).toBeVisible();
 
-  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('button', { name: '刪除 opencode' }).click();
   const confirmDialog = page.getByRole('dialog');
-  await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode-go 的 API 金鑰？');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode 的 API 金鑰？');
   await confirmDialog.getByRole('button', { name: '取消' }).click();
   await expect(confirmDialog).toBeHidden();
-  expect((await readStorage(extensionContext))['key:opencode-go']).toBeDefined();
+  expect((await readStorage(extensionContext))['key:opencode']).toBeDefined();
 
-  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('button', { name: '刪除 opencode' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect
-    .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
+    .poll(async () => (await readStorage(extensionContext))['key:opencode'])
     .toBeUndefined();
+});
+
+// FR-KEY-01, FR-KEY-02, FR-KEY-03: the two fixed key rows show order, C-76, disabled
+// delete when unset, single-row editing, outside click retention and save validation.
+test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openOptions(extensionContext);
+  const rows = page.locator('.key-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('span')).toHaveText('opencode');
+  await expect(rows.nth(1).locator('span')).toHaveText('gemini');
+  await expect(rows.nth(0)).toContainText('••••••••6789');
+  await expect(rows.nth(1)).toContainText('未設定');
+  await expect(rows.nth(1).getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+
+  await rows.nth(0).getByRole('button', { name: '編輯 opencode' }).click();
+  const input = page.getByLabel('API 金鑰 opencode');
+  await expect(input).toHaveValue('');
+  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeDisabled();
+  await expect(rows.nth(0).getByRole('button', { name: '取消' })).toBeVisible();
+  await expect(rows.nth(1).getByRole('button', { name: '編輯 gemini' })).toBeDisabled();
+  await expect(rows.nth(1).getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+
+  await input.fill('abc');
+  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeDisabled();
+  await input.fill('sk-new-0123456789');
+  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeEnabled();
+
+  // Clicking outside keeps the edit row and its draft.
+  await page.getByRole('heading', { name: '預設模型' }).click();
+  await expect(input).toHaveValue('sk-new-0123456789');
+  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeEnabled();
+
+  await rows.nth(0).getByRole('button', { name: '取消' }).click();
+  await expect(page.getByLabel('API 金鑰 opencode')).toHaveCount(0);
+  await expect(rows.nth(0)).toContainText('••••••••6789');
+  expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
 // FR-KEY-03, FR-STOR-01, TR-44: a failed key delete is reported in the API key section.
 test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   const page = await openOptions(extensionContext);
   await expect(page.getByText('••••••••6789')).toBeVisible();
@@ -813,11 +866,11 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
           type: 'failure',
           failure: {
             concept: 'key',
-            subject: { provider: 'opencode-go' },
+            subject: { keyId: 'opencode' },
             cause: {
               source: 'storage',
               code: 'unavailable',
-              recordKey: 'key:opencode-go',
+              recordKey: 'key:opencode',
               detail: null,
             },
           },
@@ -826,7 +879,7 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
       return original(message);
     };
   });
-  await page.getByRole('button', { name: '刪除 opencode-go' }).click();
+  await page.getByRole('button', { name: '刪除 opencode' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   const keySection = page
     .locator('section')
@@ -844,8 +897,8 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
@@ -884,22 +937,22 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
-    'key:opencode-zen': 'sk-test-9876543210',
-    'keyHint:opencode-zen': { version: 1, present: true, last4: '3210' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
   });
   await installProviderMock(extensionContext, {
     replies: [{ kind: 'translate' }],
     modelsFailFor: ['/inference/go/v1/models'],
   });
   const page = await openOptions(extensionContext);
-  // The go list fails, the zen list succeeds, and the failure is still reported.
+  // The go list fails, the zen and gemini lists succeed, and the failure is still reported.
   await expect(page.getByRole('alert')).toContainText('翻譯失敗');
 
-  // A delete re-reads the lists; with only zen left, the message clears.
-  const goRow = page.locator('.key-row').filter({ hasText: '••••••••6789' });
-  await goRow.getByRole('button', { name: '刪除' }).click();
+  // Deleting the OpenCode key clears both OpenCode lists; Gemini's later successful read clears the message.
+  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  await opencodeRow.getByRole('button', { name: '刪除 opencode' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -914,19 +967,19 @@ test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) 
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': 'sk-test-0123456789',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   const page = await openOptions(extensionContext);
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
 
-  await page.getByRole('button', { name: '編輯' }).click();
-  await page.locator('input[type=password]').fill('sk-replaced-9876543210');
+  await page.getByRole('button', { name: '編輯 opencode' }).click();
+  await page.getByLabel('API 金鑰 opencode').fill('sk-replaced-9876543210');
   await keySection.getByRole('button', { name: '儲存' }).click();
   await expect
-    .poll(async () => (await readStorage(extensionContext))['key:opencode-go'])
+    .poll(async () => (await readStorage(extensionContext))['key:opencode'])
     .toBe('sk-replaced-9876543210');
 
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });

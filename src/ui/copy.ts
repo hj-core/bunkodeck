@@ -71,6 +71,7 @@ export const copy = {
   termsHeader: '詞彙表', // C-69
   translation: '翻譯', // C-70
   actionHeader: '動作', // C-75
+  notSet: '未設定', // C-76
 } as const;
 
 /** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */

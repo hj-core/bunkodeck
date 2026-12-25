@@ -1,5 +1,5 @@
 import { StorageError } from '@/domain/failure';
-import type { ProviderId } from '@/domain/provider';
+import type { KeyId } from '@/domain/provider';
 import {
   API_KEY_MIN_LENGTH,
   apiKeyRecordKey,
@@ -26,19 +26,19 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
   return {
     read: () => readRecord(area, SETTINGS_KEY, SettingsSchema),
     write: (settings) => area.set({ [SETTINGS_KEY]: settings }),
-    async writeKey(provider, key) {
+    async writeKey(keyId, key) {
       const hint = keyHintOf(key);
-      await area.set({ [apiKeyRecordKey(provider)]: key, [keyHintRecordKey(provider)]: hint });
+      await area.set({ [apiKeyRecordKey(keyId)]: key, [keyHintRecordKey(keyId)]: hint });
     },
-    deleteKey: (provider) => area.remove([apiKeyRecordKey(provider), keyHintRecordKey(provider)]),
-    async readKeyHint(provider) {
-      const key = keyHintRecordKey(provider);
+    deleteKey: (keyId) => area.remove([apiKeyRecordKey(keyId), keyHintRecordKey(keyId)]),
+    async readKeyHint(keyId) {
+      const key = keyHintRecordKey(keyId);
       const values = await area.get([key]);
       const value = values[key];
       return value === undefined ? keyHintOf(null) : parseStored(KeyHintSchema, value, key);
     },
-    async deriveKeyHint(provider) {
-      const keyRecord = apiKeyRecordKey(provider);
+    async deriveKeyHint(keyId) {
+      const keyRecord = apiKeyRecordKey(keyId);
       const values = await area.get([keyRecord]);
       const value = values[keyRecord];
       if (value === undefined) {
@@ -52,7 +52,7 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
         throw corruptStored(keyRecord, 'value: too_small');
       }
       try {
-        await area.set({ [keyHintRecordKey(provider)]: hint });
+        await area.set({ [keyHintRecordKey(keyId)]: hint });
       } catch {
         // Best effort: the derived hint is returned even when it cannot be stored.
       }
@@ -62,11 +62,11 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
 }
 
 /**
- * Reads one provider's full API key. Only the service worker's provider path
- * calls it; every other context reads the hint (TR-24).
+ * Reads one key identity's full API key. Only the service worker's provider
+ * path calls it; every other context reads the hint (TR-24).
  */
-export async function readApiKey(area: StorageArea, provider: ProviderId): Promise<string | null> {
-  const key = apiKeyRecordKey(provider);
+export async function readApiKey(area: StorageArea, keyId: KeyId): Promise<string | null> {
+  const key = apiKeyRecordKey(keyId);
   const values = await area.get([key]);
   const value = values[key];
   if (value === undefined) {

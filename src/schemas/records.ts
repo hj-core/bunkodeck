@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { ISSUE_CODE_PARAM, issueCode, issueText } from '@/domain/failure';
-import { type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
+import { KEY_IDS, type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
 import {
   isValidKeyHint,
   KEY_HINT_RECORD_VERSION,
@@ -38,6 +38,9 @@ const KeyHintVersionSchema = z.literal(KEY_HINT_RECORD_VERSION);
 
 /** A supported provider. */
 export const ProviderSchema = z.enum(PROVIDER_IDS);
+
+/** A supported API-key identity. */
+export const KeyIdSchema = z.enum(KEY_IDS);
 
 /** A supported novel site. */
 export const SiteSchema = z.enum(SITE_IDS);

@@ -11,6 +11,27 @@ export function isProviderId(value: string): value is ProviderId {
   return (PROVIDER_IDS as readonly string[]).includes(value);
 }
 
+/** The API-key identities, in Options row order (FR-KEY-01). */
+export const KEY_IDS = ['opencode', 'gemini'] as const;
+
+/** One API-key identity (FR-KEY-01). */
+export type KeyId = (typeof KEY_IDS)[number];
+
+/** Whether a value is a supported key ID. */
+export function isKeyId(value: string): value is KeyId {
+  return (KEY_IDS as readonly string[]).includes(value);
+}
+
+/** The key identity a provider uses: the OpenCode entries share `opencode` (FR-KEY-01). */
+export function keyIdOf(provider: ProviderId): KeyId {
+  return provider === 'gemini' ? 'gemini' : 'opencode';
+}
+
+/** The providers a key identity serves, in provider order (FR-KEY-01, FR-KEY-03). */
+export function providerIdsOfKey(keyId: KeyId): readonly ProviderId[] {
+  return keyId === 'opencode' ? ['opencode-go', 'opencode-zen'] : ['gemini'];
+}
+
 /** One provider's selected model. */
 export interface ModelChoice {
   readonly provider: ProviderId;

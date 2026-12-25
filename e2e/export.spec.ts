@@ -57,7 +57,7 @@ async function exportTab(
 test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     [translationKey]: storedTranslation,
-    'key:opencode-go': apiKey,
+    'key:opencode': apiKey,
   });
   const page = await extensionContext.newPage();
   await page.route(kakuyomuUrl, (route) =>
@@ -106,7 +106,7 @@ test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensio
       ...storedTranslation,
       paragraphs: [...storedTranslation.paragraphs, { id: '2:3', text: '空白的段落譯文。' }],
     },
-    'key:opencode-go': apiKey,
+    'key:opencode': apiKey,
   });
   const page = await extensionContext.newPage();
   await page.route(kakuyomuUrl, (route) =>
@@ -156,7 +156,7 @@ test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', 
 }) => {
   await seedStorage(extensionContext, {
     [translationKey]: storedTranslation,
-    'key:opencode-go': apiKey,
+    'key:opencode': apiKey,
   });
   const page = await openEpisodePage(extensionContext);
   const popup = await openPopup(extensionContext, { target: page });

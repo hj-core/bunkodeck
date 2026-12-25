@@ -1,4 +1,5 @@
-import type { ModelChoice, ProviderId } from './provider';
+import type { KeyId, ModelChoice, ProviderId } from './provider';
+import { keyIdOf } from './provider';
 import { isBlankText } from './text';
 
 /** The schema version of the settings record. */
@@ -52,28 +53,28 @@ export function withoutDefaultModel(settings: Settings): Settings {
 }
 
 /**
- * The settings without the default model of a deleted provider's key (FR-KEY-03).
+ * The settings without the default model of a deleted key's providers (FR-KEY-03).
  * It returns a copy even when the key was not active.
  */
-export function withoutModelOfDeletedKey(
-  settings: Settings,
-  deletedProvider: ProviderId,
-): Settings {
+export function withoutModelOfDeletedKey(settings: Settings, deletedKey: KeyId): Settings {
   const activeModel =
-    settings.activeModel?.provider === deletedProvider ? null : settings.activeModel;
+    settings.activeModel !== null && keyIdOf(settings.activeModel.provider) === deletedKey
+      ? null
+      : settings.activeModel;
   return { ...settings, activeModel };
 }
 
 /**
- * The settings without an active model whose provider has no saved key (FR-KEY-03).
+ * The settings without an active model whose key has no saved key (FR-KEY-03).
  * It returns a copy even when the model is backed or absent.
  */
 export function withoutModelWithoutKey(
   settings: Settings,
-  keyHints: Partial<Record<ProviderId, KeyHint>>,
+  keyHints: Partial<Record<KeyId, KeyHint>>,
 ): Settings {
   const activeModel = settings.activeModel;
-  const unbacked = activeModel !== null && keyHints[activeModel.provider]?.present !== true;
+  const unbacked =
+    activeModel !== null && keyHints[keyIdOf(activeModel.provider)]?.present !== true;
   return { ...settings, activeModel: unbacked ? null : activeModel };
 }
 
@@ -130,18 +131,18 @@ export function isValidKeyHint(hint: KeyHint): boolean {
 /** The storage key of the settings record. */
 export const SETTINGS_KEY = 'settings';
 
-/** Derives the storage key of one provider's API key. */
-export function apiKeyRecordKey(provider: ProviderId): string {
-  return `key:${provider}`;
+/** Derives the storage key of one key identity's API key. */
+export function apiKeyRecordKey(keyId: KeyId): string {
+  return `key:${keyId}`;
 }
 
-/** Derives the storage key of one provider's key hint. */
-export function keyHintRecordKey(provider: ProviderId): string {
-  return `keyHint:${provider}`;
+/** Derives the storage key of one key identity's hint. */
+export function keyHintRecordKey(keyId: KeyId): string {
+  return `keyHint:${keyId}`;
 }
 
 /**
- * Reads and writes settings, writes and deletes API keys, and reads the key hint.
+ * Reads and writes settings, writes and deletes API keys by key ID, and reads the key hint.
  * Only the service worker's storage implementation reads a full key; this port exposes the hint.
  * @throws A storage failure when the storage operation fails (TR-44).
  */
@@ -149,11 +150,11 @@ export interface SettingsStore {
   /** Returns the stored settings, or null when none are stored. */
   read(): Promise<Settings | null>;
   write(settings: Settings): Promise<void>;
-  writeKey(provider: ProviderId, key: string): Promise<void>;
-  deleteKey(provider: ProviderId): Promise<void>;
-  readKeyHint(provider: ProviderId): Promise<KeyHint>;
+  writeKey(keyId: KeyId, key: string): Promise<void>;
+  deleteKey(keyId: KeyId): Promise<void>;
+  readKeyHint(keyId: KeyId): Promise<KeyHint>;
   /** Derives the hint from the key record and writes it back, best effort; the worker only. */
-  deriveKeyHint(provider: ProviderId): Promise<KeyHint>;
+  deriveKeyHint(keyId: KeyId): Promise<KeyHint>;
 }
 
 /**

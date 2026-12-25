@@ -53,8 +53,8 @@ async function seed(
   options: { catalogs?: CatalogSeed[]; settingsRecord?: Record<string, unknown> } = {},
 ): Promise<void> {
   const items: Record<string, unknown> = {
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   };
   if (options.settingsRecord !== undefined) {
     items.settings = options.settingsRecord;

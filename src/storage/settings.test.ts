@@ -37,9 +37,9 @@ test('TestSettingsStoreWrite_Settings_Written_ReadBack', async () => {
 test('TestSettingsStoreWriteKey_Key_Written_HintOnly', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
-  await store.writeKey('opencode-zen', 'sk-secret-1234');
-  expect(area.values.get(apiKeyRecordKey('opencode-zen'))).toBe('sk-secret-1234');
-  await expect(store.readKeyHint('opencode-zen')).resolves.toEqual({
+  await store.writeKey('opencode', 'sk-secret-1234');
+  expect(area.values.get(apiKeyRecordKey('opencode'))).toBe('sk-secret-1234');
+  await expect(store.readKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -50,20 +50,20 @@ test('TestSettingsStoreWriteKey_Key_Written_HintOnly', async () => {
 test('TestSettingsStoreReadKeyHint_KeySaved_Read_HintKeyOnly', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
-  await store.writeKey('opencode-zen', 'sk-secret-1234');
+  await store.writeKey('opencode', 'sk-secret-1234');
   area.reads.length = 0;
-  await store.readKeyHint('opencode-zen');
-  expect(area.reads).toEqual([[keyHintRecordKey('opencode-zen')]]);
+  await store.readKeyHint('opencode');
+  expect(area.reads).toEqual([[keyHintRecordKey('opencode')]]);
 });
 
 // TR-37: deleting a key removes the key and its hint.
 test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);
-  await store.writeKey('opencode-zen', 'sk-secret-1234');
-  await store.deleteKey('opencode-zen');
-  expect(area.values.has(apiKeyRecordKey('opencode-zen'))).toBe(false);
-  await expect(store.readKeyHint('opencode-zen')).resolves.toEqual({
+  await store.writeKey('opencode', 'sk-secret-1234');
+  await store.deleteKey('opencode');
+  expect(area.values.has(apiKeyRecordKey('opencode'))).toBe(false);
+  await expect(store.readKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: false,
     last4: '',
@@ -86,15 +86,15 @@ test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
 // TR-24: a corrupt hint is derived from the key record, and the hint is written.
 test('TestSettingsStoreDeriveKeyHint_KeySaved_Derived_HintWritten', async () => {
   const area = memoryArea({
-    'key:opencode-zen': 'sk-secret-1234',
-    'keyHint:opencode-zen': { version: 1 },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1 },
   });
-  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: true,
     last4: '1234',
   });
-  expect(area.values.get(keyHintRecordKey('opencode-zen'))).toEqual({
+  expect(area.values.get(keyHintRecordKey('opencode'))).toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -103,9 +103,9 @@ test('TestSettingsStoreDeriveKeyHint_KeySaved_Derived_HintWritten', async () => 
 
 // TR-24: a failed hint write still returns the derived hint.
 test('TestSettingsStoreDeriveKeyHint_WriteFails_Derived_HintReturned', async () => {
-  const area = memoryArea({ 'key:opencode-zen': 'sk-secret-1234' });
+  const area = memoryArea({ 'key:opencode': 'sk-secret-1234' });
   area.set = () => Promise.reject(new Error('boom'));
-  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: true,
     last4: '1234',
@@ -114,31 +114,31 @@ test('TestSettingsStoreDeriveKeyHint_WriteFails_Derived_HintReturned', async () 
 
 // TR-24, TR-44: a corrupt key record is a corrupt error naming the key, and nothing is written.
 test('TestSettingsStoreDeriveKeyHint_KeyCorrupt_Derived_ThrowsCorrupt', async () => {
-  const area = memoryArea({ 'key:opencode-zen': 42, 'keyHint:opencode-zen': { version: 1 } });
+  const area = memoryArea({ 'key:opencode': 42, 'keyHint:opencode': { version: 1 } });
   const failure: unknown = await createSettingsStore(area)
-    .deriveKeyHint('opencode-zen')
+    .deriveKeyHint('opencode')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
-  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('opencode-zen'));
-  expect(area.values.get('keyHint:opencode-zen')).toEqual({ version: 1 });
+  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('opencode'));
+  expect(area.values.get('keyHint:opencode')).toEqual({ version: 1 });
 });
 
 // TR-24, TR-44: a key shorter than 4 characters cannot produce a valid hint and is corrupt.
 test('TestSettingsStoreDeriveKeyHint_KeyShort_Derived_ThrowsCorrupt', async () => {
-  const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode-zen': 'abc' }))
-    .deriveKeyHint('opencode-zen')
+  const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode': 'abc' }))
+    .deriveKeyHint('opencode')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
-  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('opencode-zen'));
+  expect((failure as StorageError).recordKey).toBe(apiKeyRecordKey('opencode'));
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
 // TR-24, TR-44: an empty key record cannot produce a valid hint and is corrupt.
 test('TestSettingsStoreDeriveKeyHint_KeyEmpty_Derived_ThrowsCorrupt', async () => {
-  const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode-zen': '' }))
-    .deriveKeyHint('opencode-zen')
+  const failure: unknown = await createSettingsStore(memoryArea({ 'key:opencode': '' }))
+    .deriveKeyHint('opencode')
     .catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
@@ -154,7 +154,7 @@ test('TestSettingsStoreDeriveKeyHint_KeyAbsent_Derived_AbsentHintNoWrite', async
     writes.push(...Object.keys(items));
     return originalSet(items);
   };
-  await expect(createSettingsStore(area).deriveKeyHint('opencode-zen')).resolves.toEqual({
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: false,
     last4: '',
@@ -173,21 +173,19 @@ test('TestSettingsStoreWrite_AreaRejects_Write_Propagates', async () => {
 // TR-24: the worker path reads a saved key.
 test('TestReadAPIKey_KeySaved_Read_Key', async () => {
   const area = memoryArea();
-  await createSettingsStore(area).writeKey('opencode-zen', 'sk-secret-1234');
-  await expect(readApiKey(area, 'opencode-zen')).resolves.toBe('sk-secret-1234');
+  await createSettingsStore(area).writeKey('opencode', 'sk-secret-1234');
+  await expect(readApiKey(area, 'opencode')).resolves.toBe('sk-secret-1234');
 });
 
 // TR-24: an absent key reads as null.
 test('TestReadAPIKey_Absent_Read_Null', async () => {
-  await expect(readApiKey(memoryArea(), 'opencode-zen')).resolves.toBeNull();
+  await expect(readApiKey(memoryArea(), 'opencode')).resolves.toBeNull();
 });
 
 // TR-44: a non-string stored key is corrupt.
 test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
-  const area = memoryArea({ 'key:opencode-zen': 42 });
-  const failure: unknown = await readApiKey(area, 'opencode-zen').catch(
-    (reason: unknown) => reason,
-  );
+  const area = memoryArea({ 'key:opencode': 42 });
+  const failure: unknown = await readApiKey(area, 'opencode').catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).detail).toBe('value: invalid_type');
@@ -196,10 +194,9 @@ test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
 
 // TR-44: an empty stored key is corrupt for its length, not its type.
 test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
-  const failure: unknown = await readApiKey(
-    memoryArea({ 'key:opencode-zen': '' }),
-    'opencode-zen',
-  ).catch((reason: unknown) => reason);
+  const failure: unknown = await readApiKey(memoryArea({ 'key:opencode': '' }), 'opencode').catch(
+    (reason: unknown) => reason,
+  );
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).code).toBe('corrupt');
   expect((failure as StorageError).detail).toBe('value: too_small');
@@ -208,8 +205,8 @@ test('TestReadAPIKey_EmptyValue_Read_ThrowsCorruptTooSmall', async () => {
 // TR-24: a key shorter than the minimum is corrupt for its length.
 test('TestReadAPIKey_ShortValue_Read_ThrowsCorruptTooSmall', async () => {
   const failure: unknown = await readApiKey(
-    memoryArea({ 'key:opencode-zen': 'abc' }),
-    'opencode-zen',
+    memoryArea({ 'key:opencode': 'abc' }),
+    'opencode',
   ).catch((reason: unknown) => reason);
   expect(failure).toBeInstanceOf(StorageError);
   expect((failure as StorageError).detail).toBe('value: too_small');
@@ -217,7 +214,7 @@ test('TestReadAPIKey_ShortValue_Read_ThrowsCorruptTooSmall', async () => {
 
 // TR-24: a key of the minimum length reads.
 test('TestReadAPIKey_MinimumLength_Read_Key', async () => {
-  await expect(
-    readApiKey(memoryArea({ 'key:opencode-zen': 'abcd' }), 'opencode-zen'),
-  ).resolves.toBe('abcd');
+  await expect(readApiKey(memoryArea({ 'key:opencode': 'abcd' }), 'opencode')).resolves.toBe(
+    'abcd',
+  );
 });

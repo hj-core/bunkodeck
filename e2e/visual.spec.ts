@@ -152,8 +152,8 @@ test('TestInPageStyle_InPageBlocks_Styled_HostAdaptiveAndSourceSized', async ({
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const html = kakuyomuEpisodeHtml(['一番目', '二番目']).replace(

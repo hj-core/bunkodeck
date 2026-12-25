@@ -127,7 +127,7 @@ function createHarness(
         return Promise.resolve({ type: 'ack' });
       }
       if (request.type === 'readKeyHint') {
-        const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.provider}`));
+        const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.keyId}`));
         return Promise.resolve({
           type: 'keyHint',
           hint: parsed.success ? parsed.data : { version: 1, present: false, last4: '' },
@@ -152,8 +152,8 @@ function createHarness(
 function keyed(): Record<string, unknown> {
   return {
     settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: '預設風格' },
-    'key:opencode-go': 'sk-secret-1234',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
   };
 }
 
@@ -199,8 +199,8 @@ test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
 test('TestSessionHandle_StartRunNoModel_Sent_OpenOptions', async () => {
   const harness = createHarness({
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
-    'key:opencode-go': 'sk-secret-1234',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -242,8 +242,8 @@ test('TestSessionHandle_NullDefaultStyle_Sent_OmitsStyle', async () => {
 // FR-CAT-06: an absent settings record resolves the default to the shipped text.
 test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async () => {
   const harness = createHarness({
-    'key:opencode-go': 'sk-secret-1234',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
   });
   await harness.session.handle({ type: 'setModel', model });
   harness.sent.replies.push({
@@ -286,8 +286,8 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
 test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const harness = createHarness({
     settings: { version: 1 },
-    'key:opencode-go': 'sk-secret-1234',
-    'keyHint:opencode-go': { version: 1, present: true, last4: '1234' },
+    'key:opencode': 'sk-secret-1234',
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -476,8 +476,8 @@ test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
   const harness = createHarness(keyed());
   await flush();
   expect(harness.sent.requests.map((request) => request.type)).toContain('readKeyHint');
-  expect(harness.area.reads).not.toContainEqual(['keyHint:opencode-go']);
-  expect(harness.area.reads).not.toContainEqual(['key:opencode-go']);
+  expect(harness.area.reads).not.toContainEqual(['keyHint:opencode']);
+  expect(harness.area.reads).not.toContainEqual(['key:opencode']);
 });
 
 // TR-44, TR-54: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
@@ -507,7 +507,7 @@ test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
   await flush();
   await harness.session.handle({ type: 'setModel', model });
   await flush();
-  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode');
   expect(harness.watches.at(-2)?.active).toBe(false);
 });
 
@@ -516,7 +516,7 @@ test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
   const harness = createHarness();
   await harness.session.handle({ type: 'setModel', model });
   await flush();
-  await harness.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
   harness.fireWatch();
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
@@ -559,7 +559,7 @@ test('TestSessionHandle_ReadSessionStateAfterModelSet_Reads_NoStorage', async ()
 test('TestSessionHandle_SetModelThenRead_Reports_NewKeyPresent', async () => {
   const harness = createHarness();
   await flush();
-  await harness.stores.settings.writeKey('opencode-go', 'sk-secret-1234');
+  await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
   await harness.session.handle({ type: 'setModel', model });
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
@@ -1001,7 +1001,7 @@ test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsKeyPresentWithoutRelo
     activeModel: model,
     defaultStyle: '預設風格',
   });
-  harness.area.values.set('keyHint:opencode-go', { version: 1, present: true, last4: '1234' });
+  harness.area.values.set('keyHint:opencode', { version: 1, present: true, last4: '1234' });
   harness.fireWatch();
   await flush();
   const after = await harness.session.handle({ type: 'readSessionState' });
@@ -1009,7 +1009,7 @@ test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsKeyPresentWithoutRelo
     type: 'sessionState',
     state: { activeModel: model, keyPresent: true },
   });
-  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode-go');
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode');
 });
 
 // FR-STOR-01, FR-KEY-01, TR-24, TR-44: repairing a corrupt settings record reaches the popup state.
@@ -1033,7 +1033,7 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
     activeModel: model,
     defaultStyle: '預設風格',
   });
-  harness.area.values.set('keyHint:opencode-go', { version: 1, present: true, last4: '1234' });
+  harness.area.values.set('keyHint:opencode', { version: 1, present: true, last4: '1234' });
   harness.fireWatch();
   await flush();
   const after = await harness.session.handle({ type: 'readSessionState' });

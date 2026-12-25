@@ -8,6 +8,7 @@ import {
   CatalogRecordSchema,
   CatalogSchema,
   KeyHintSchema,
+  KeyIdSchema,
   ModelChoiceSchema,
   ProviderSchema,
   SettingsSchema,
@@ -66,18 +67,18 @@ const SaveSettingsRequestSchema = z.object({
 
 const SaveKeyRequestSchema = z.object({
   type: z.literal('saveKey'),
-  provider: ProviderSchema,
+  keyId: KeyIdSchema,
   key: z.string().min(API_KEY_MIN_LENGTH),
 });
 
 const DeleteKeyRequestSchema = z.object({
   type: z.literal('deleteKey'),
-  provider: ProviderSchema,
+  keyId: KeyIdSchema,
 });
 
 const ReadKeyHintRequestSchema = z.object({
   type: z.literal('readKeyHint'),
-  provider: ProviderSchema,
+  keyId: KeyIdSchema,
 });
 
 const ReadKeyHintReplySchema = z.object({

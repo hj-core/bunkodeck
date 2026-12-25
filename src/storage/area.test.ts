@@ -33,8 +33,8 @@ test('TestChromeStorageArea_Calls_Forwarded_KeepsArguments', async () => {
 
 // TR-24, TR-44: keys come from getKeys, and no stored value is read.
 test('TestChromeStorageArea_Keys_Read_WithoutReadingValues', async () => {
-  const local = spyLocal({ 'key:opencode-go': 'sk-secret' }, ['key:opencode-go']);
-  await expect(chromeStorageArea(local).keys()).resolves.toEqual(['key:opencode-go']);
+  const local = spyLocal({ 'key:opencode': 'sk-secret' }, ['key:opencode']);
+  await expect(chromeStorageArea(local).keys()).resolves.toEqual(['key:opencode']);
   expect(local.getKeys).toHaveBeenCalledWith();
   expect(local.get).not.toHaveBeenCalled();
 });
@@ -129,9 +129,9 @@ test('TestChromeStorageArea_SetOneItem_Rejected_RecordIsKey', async () => {
 // TR-44: a failed many-item write names every key it targeted.
 test('TestChromeStorageArea_SetTwoItems_Rejected_RecordIsKeys', async () => {
   const failure: unknown = await chromeStorageArea(failingLocal('set', new Error('boom')))
-    .set({ 'key:opencode-zen': 'sk', 'keyHint:opencode-zen': {} })
+    .set({ 'key:opencode': 'sk', 'keyHint:opencode': {} })
     .catch((reason: unknown) => reason);
-  expect((failure as StorageError).recordKey).toBe('key:opencode-zen, keyHint:opencode-zen');
+  expect((failure as StorageError).recordKey).toBe('key:opencode, keyHint:opencode');
 });
 
 // TR-44: a failed remove names every key it targeted.

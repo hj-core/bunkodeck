@@ -7,7 +7,7 @@ import {
   type ProviderFailure,
   StorageError,
 } from '@/domain/failure';
-import type { ProviderId } from '@/domain/provider';
+import { type KeyId, type ProviderId, providerIdsOfKey } from '@/domain/provider';
 import type { KeyHint, SettingsStore } from '@/domain/settings';
 import type { StorageUsageStore } from '@/domain/storage';
 import type { EpisodeStore } from '@/domain/translation';
@@ -57,7 +57,7 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
     case 'saveKey':
     case 'deleteKey':
     case 'readKeyHint':
-      return { concept: 'key', subject: { provider: request.provider }, cause: error.failure };
+      return { concept: 'key', subject: { keyId: request.keyId }, cause: error.failure };
     case 'readSettings':
     case 'saveSettings':
       return { concept: 'settings', cause: error.failure };
@@ -118,14 +118,21 @@ async function handleTranslateBatch(
 }
 
 /** Reads a key hint, deriving a corrupt one in the worker (TR-24). */
-async function readOrDeriveHint(settings: SettingsStore, provider: ProviderId): Promise<KeyHint> {
+async function readOrDeriveHint(settings: SettingsStore, keyId: KeyId): Promise<KeyHint> {
   try {
-    return await settings.readKeyHint(provider);
+    return await settings.readKeyHint(keyId);
   } catch (error) {
     if (error instanceof StorageError && error.code === 'corrupt') {
-      return settings.deriveKeyHint(provider);
+      return settings.deriveKeyHint(keyId);
     }
     throw error;
+  }
+}
+
+/** Clears the cached model lists of every provider a key identity serves (TR-21, TR-37). */
+function clearKeyModels(providers: ProviderGateway, keyId: KeyId): void {
+  for (const provider of providerIdsOfKey(keyId)) {
+    providers.clearModels(provider);
   }
 }
 
@@ -206,17 +213,17 @@ async function route(
       await deps.settings.write(request.settings);
       return { type: 'ack' };
     case 'saveKey':
-      await deps.settings.writeKey(request.provider, request.key);
-      deps.providers.clearModels(request.provider);
+      await deps.settings.writeKey(request.keyId, request.key);
+      clearKeyModels(deps.providers, request.keyId);
       return { type: 'ack' };
     case 'deleteKey':
-      await deps.settings.deleteKey(request.provider);
-      deps.providers.clearModels(request.provider);
+      await deps.settings.deleteKey(request.keyId);
+      clearKeyModels(deps.providers, request.keyId);
       return { type: 'ack' };
     case 'readKeyHint':
       return {
         type: 'keyHint',
-        hint: await readOrDeriveHint(deps.settings, request.provider),
+        hint: await readOrDeriveHint(deps.settings, request.keyId),
       };
     case 'readCatalog':
       return {

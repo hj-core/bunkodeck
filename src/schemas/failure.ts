@@ -12,8 +12,7 @@ import {
   type StorageErrorCode,
   type StorageFailure,
 } from '@/domain/failure';
-import { PROVIDER_IDS } from '@/domain/provider';
-import { SITE_IDS } from '@/domain/site';
+import { KeyIdSchema, ProviderSchema, SiteSchema } from './records';
 
 /** Validates a provider failure code. */
 export const ProviderErrorCodeSchema: z.ZodType<ProviderErrorCode> = z.enum(PROVIDER_ERROR_CODES);
@@ -63,12 +62,6 @@ export const StorageFailureSchema: z.ZodType<StorageFailure> = z.object({
   detail: z.string().nullable(),
 });
 
-/** Validates a provider. */
-const ProviderSchema = z.enum(PROVIDER_IDS);
-
-/** Validates a site. */
-const SiteSchema = z.enum(SITE_IDS);
-
 /** Validates a catalog subject. */
 const CatalogSubjectSchema = z.object({
   site: SiteSchema,
@@ -78,11 +71,14 @@ const CatalogSubjectSchema = z.object({
 /** Validates the provider subject. */
 const ProviderSubjectSchema = z.object({ provider: ProviderSchema });
 
+/** Validates the key subject. */
+const KeySubjectSchema = z.object({ keyId: KeyIdSchema });
+
 /** Validates one concept failure (TR-53). */
 export const FailureSchema: z.ZodType<Failure> = z.discriminatedUnion('concept', [
   z.object({
     concept: z.literal('key'),
-    subject: ProviderSubjectSchema,
+    subject: KeySubjectSchema,
     cause: z.union([KeyProviderFailureSchema, StorageFailureSchema]),
   }),
   z.object({

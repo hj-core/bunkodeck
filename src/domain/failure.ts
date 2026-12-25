@@ -1,4 +1,4 @@
-import type { ProviderId } from './provider';
+import type { KeyId, ProviderId } from './provider';
 import type { SiteId } from './site';
 
 /** The provider failure codes, in reporting order. */
@@ -97,7 +97,7 @@ export type FailureConcept = (typeof FAILURE_CONCEPTS)[number];
 export type Failure =
   | {
       readonly concept: 'key';
-      readonly subject: { readonly provider: ProviderId };
+      readonly subject: { readonly keyId: KeyId };
       readonly cause: ProviderFailure<KeyProviderErrorCode> | StorageFailure;
     }
   | {

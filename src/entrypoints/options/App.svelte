@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
   import {
     DEFAULT_SETTINGS,
@@ -13,7 +13,7 @@
     withoutModelOfDeletedKey,
     withoutModelWithoutKey,
   } from '@/domain/settings';
-  import type { ProviderId } from '@/domain/provider';
+  import { KEY_IDS, type KeyId, keyIdOf, type ProviderId } from '@/domain/provider';
   import { parseCatalogFile, serializeCatalogFile } from '@/export/catalog-file';
   import { type WorkerReply, WorkerReplySchema, type WorkerRequest } from '@/messaging/protocol';
   import { parseCatalogAnchor } from '@/ui/catalog-state';
@@ -23,7 +23,7 @@
   import {
     isKeyDraftValid,
     keyDeleteOutcome,
-    maskedKeyHint,
+    keyHintText,
     mergedModels,
     modelKey,
     modelOptions,
@@ -36,17 +36,17 @@
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);
-  let hints: Partial<Record<ProviderId, KeyHint>> = $state({});
+  let hints: Partial<Record<KeyId, KeyHint>> = $state({});
   let modelLists: Partial<Record<ProviderId, string[]>> = $state({});
   let settings: Settings = $state(DEFAULT_SETTINGS);
-  let provider: ProviderId | null = $state(null);
   let styleDraft = $state('');
   let keyDraft = $state('');
   let keyMessage = $state<string | null>(null);
   let pageMessage = $state<string | null>(null);
   let modelMessage = $state<string | null>(null);
   let keyInput: HTMLInputElement | undefined = $state();
-  let keyDeleteTarget = $state<ProviderId | null>(null);
+  let editingKey = $state<KeyId | null>(null);
+  let keyDeleteTarget = $state<KeyId | null>(null);
   let loaded = $state(false);
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
@@ -69,11 +69,11 @@
     await reportAction(action, 'options-page', (message) => (pageMessage = message));
   }
 
-  /** Reads every provider's key hint. */
+  /** Reads every key identity's hint. */
   async function readHints(): Promise<void> {
-    const next: Partial<Record<ProviderId, KeyHint>> = {};
-    for (const id of providers) {
-      const reply = await requestWorker({ type: 'readKeyHint', provider: id });
+    const next: Partial<Record<KeyId, KeyHint>> = {};
+    for (const id of KEY_IDS) {
+      const reply = await requestWorker({ type: 'readKeyHint', keyId: id });
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
       } else if (reply.type === 'failure') {
@@ -104,7 +104,7 @@
     modelMessage = null;
     const next: Partial<Record<ProviderId, string[]>> = {};
     for (const id of providers) {
-      if (hints[id]?.present === true) {
+      if (hints[keyIdOf(id)]?.present === true) {
         next[id] = await readModels(id);
       }
     }
@@ -121,16 +121,16 @@
     settings.activeModel === null ? '' : modelKey(settings.activeModel),
   );
 
-  function selectProvider(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    provider = value === '' ? null : (value as ProviderId);
+  async function editKey(id: KeyId): Promise<void> {
+    editingKey = id;
     keyDraft = '';
+    await tick();
+    keyInput?.focus();
   }
 
-  function editKey(id: ProviderId): void {
-    provider = id;
+  function cancelKeyEdit(): void {
+    editingKey = null;
     keyDraft = '';
-    keyInput?.focus();
   }
 
   function selectModel(event: Event): void {
@@ -165,24 +165,29 @@
   }
 
   async function saveKey(): Promise<void> {
-    if (provider === null || !isKeyDraftValid(keyDraft)) {
+    if (editingKey === null || !isKeyDraftValid(keyDraft)) {
       return;
     }
     keyMessage = null;
-    const reply = await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
+    const reply = await requestWorker({
+      type: 'saveKey',
+      keyId: editingKey,
+      key: trimmedKey(keyDraft),
+    });
     if (reply.type === 'failure') {
       keyMessage = presentFailure(reply.failure, 'options-key').message;
       return;
     }
+    editingKey = null;
     keyDraft = '';
     await readHints();
     await readAllModels();
   }
 
-  async function deleteKey(id: ProviderId): Promise<void> {
+  async function deleteKey(id: KeyId): Promise<void> {
     keyDeleteTarget = null;
     keyMessage = null;
-    const reply = await requestWorker({ type: 'deleteKey', provider: id });
+    const reply = await requestWorker({ type: 'deleteKey', keyId: id });
     const failure = keyDeleteOutcome(reply);
     if (failure !== null) {
       keyMessage = failure;
@@ -217,7 +222,6 @@
         await writeSettings(reconciled);
       }
       await readAllModels();
-      provider = settings.activeModel?.provider ?? providers[0] ?? null;
     }).finally(() => {
       loaded = true;
     });
@@ -263,46 +267,41 @@
       {#if keyMessage !== null}
         <p class="error" role="alert">{keyMessage}</p>
       {/if}
-      {#each providers as id}
-        {#if maskedKeyHint(hints[id]) !== ''}
-          <div class="key-row">
-            <span>{id}</span>
-            <code>{maskedKeyHint(hints[id])}</code>
-            <button aria-label={`${copy.edit} ${id}`} onclick={() => editKey(id)}>
+      {#each KEY_IDS as id}
+        <div class="key-row">
+          <span>{id}</span>
+          {#if editingKey === id}
+            <input
+              bind:this={keyInput}
+              bind:value={keyDraft}
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label={`${copy.apiKey} ${id}`}
+            />
+            <button onclick={() => void report(saveKey)} disabled={!isKeyDraftValid(keyDraft)}>
+              {copy.save}
+            </button>
+            <button onclick={cancelKeyEdit}>{copy.cancel}</button>
+          {:else}
+            <code>{keyHintText(hints[id])}</code>
+            <button
+              aria-label={`${copy.edit} ${id}`}
+              disabled={editingKey !== null}
+              onclick={() => void editKey(id)}
+            >
               {copy.edit}
             </button>
-            <button aria-label={`${copy.delete} ${id}`} onclick={() => (keyDeleteTarget = id)}>
+            <button
+              aria-label={`${copy.delete} ${id}`}
+              disabled={editingKey !== null || hints[id]?.present !== true}
+              onclick={() => (keyDeleteTarget = id)}
+            >
               {copy.delete}
             </button>
-          </div>
-        {/if}
+          {/if}
+        </div>
       {/each}
-      <div class="row">
-        <label>
-          {copy.provider}
-          <select value={provider ?? ''} onchange={selectProvider}>
-            {#each providers as id}
-              <option value={id}>{id}</option>
-            {/each}
-          </select>
-        </label>
-        <label>
-          {copy.apiKey}
-          <input
-            bind:this={keyInput}
-            bind:value={keyDraft}
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </label>
-        <button
-          onclick={() => void report(saveKey)}
-          disabled={provider === null || !isKeyDraftValid(keyDraft)}
-        >
-          {copy.save}
-        </button>
-      </div>
     </section>
 
     <section>
@@ -365,11 +364,16 @@
     align-items: center;
     display: grid;
     gap: var(--bd-space-sm);
-    grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 5rem 5rem;
   }
 
-  .key-row code {
+  .key-row code,
+  .key-row input {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .key-row button {
+    width: 100%;
   }
 </style>

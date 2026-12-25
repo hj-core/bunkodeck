@@ -45,8 +45,8 @@ async function seedKeyAndModel(context: BrowserContext): Promise<void> {
       activeModel: { provider: 'opencode-go', model: 'mock-model' },
       defaultStyle: null,
     },
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '9876' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '9876' },
   });
 }
 
@@ -133,9 +133,9 @@ test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
     expect(call.body ?? '').not.toContain(apiKey);
   }
   const stored = await readStorage(extensionContext);
-  expect(stored['key:opencode-go']).toBe(apiKey);
+  expect(stored['key:opencode']).toBe(apiKey);
   for (const [key, value] of Object.entries(stored)) {
-    if (key === 'key:opencode-go') {
+    if (key === 'key:opencode') {
       continue;
     }
     expect(JSON.stringify(value)).not.toContain(apiKey);

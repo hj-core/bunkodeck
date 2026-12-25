@@ -82,15 +82,15 @@ test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
   const keys = [
     'settings',
     'catalog:kakuyomu:101',
-    'keyHint:opencode-go',
+    'keyHint:opencode',
     'translation:kakuyomu:101:202',
   ];
   const cases: Array<[string, boolean]> = [
-    ['keyHint:opencode-go', true],
+    ['keyHint:opencode', true],
     ['settings', true],
     ['catalog:kakuyomu:101', true],
     ['translation:kakuyomu:101:202', true],
-    ['key:opencode-go', false],
+    ['key:opencode', false],
   ];
   for (const [changed, expected] of cases) {
     expect(touchesWatchedKey(keys, [changed]), changed).toBe(expected);
@@ -189,7 +189,7 @@ test('TestSessionContextRefresh_SettingsSavedWithModel_Fired_ReportsKeyPresentAn
   await flush();
   expect(context.keyPresent()).toBe(true);
   expect(watched.at(-1)).toContain('settings');
-  expect(watched.at(-1)).toContain('keyHint:opencode-go');
+  expect(watched.at(-1)).toContain('keyHint:opencode');
 });
 
 // TR-21: a chosen tab model is kept when the saved default model changes.
@@ -252,4 +252,14 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
     concept: 'episode-record',
     cause: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
   });
+});
+
+// FR-KEY-01, TR-24: Zen and Go watch the same shared opencode hint record.
+test('TestSyncWatch_ZenModelSelected_Watches_SharedOpenCodeHint', async () => {
+  const area = memoryArea({
+    settings: { ...settings, activeModel: { provider: 'opencode-zen', model: 'm1' } },
+  });
+  const { context, watched } = createContext(area);
+  await context.refreshContext();
+  expect(watched.at(-1)).toContain('keyHint:opencode');
 });

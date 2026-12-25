@@ -104,21 +104,27 @@ test('TestWithInitialView_View_Read_Initial', () => {
   expect(mergeSettings(written, {}).view).toBe('translation');
 });
 
-// FR-KEY-03: deleting the active key clears the default model.
+// FR-KEY-03: deleting the shared OpenCode key clears a Go or Zen default, not Gemini.
 test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
-  const current: Settings = {
+  const go: Settings = {
     ...settings,
     activeModel: { provider: 'opencode-go', model: 'm1' },
   };
-  expect(withoutModelOfDeletedKey(current, 'opencode-go')).toEqual({
-    ...current,
-    activeModel: null,
-  });
-  const unchanged = withoutModelOfDeletedKey(current, 'opencode-zen');
-  expect(unchanged).toEqual(current);
-  expect(unchanged).not.toBe(current);
-  const withoutActive = { ...current, activeModel: null };
-  expect(withoutModelOfDeletedKey(withoutActive, 'opencode-go')).toEqual(withoutActive);
+  expect(withoutModelOfDeletedKey(go, 'opencode')).toEqual({ ...go, activeModel: null });
+  expect(withoutModelOfDeletedKey(go, 'gemini')).toEqual(go);
+  const zen: Settings = {
+    ...settings,
+    activeModel: { provider: 'opencode-zen', model: 'm1' },
+  };
+  expect(withoutModelOfDeletedKey(zen, 'opencode')).toEqual({ ...zen, activeModel: null });
+  const gemini: Settings = {
+    ...settings,
+    activeModel: { provider: 'gemini', model: 'g1' },
+  };
+  expect(withoutModelOfDeletedKey(gemini, 'opencode')).toEqual(gemini);
+  expect(withoutModelOfDeletedKey(gemini, 'gemini')).toEqual({ ...gemini, activeModel: null });
+  const withoutActive = { ...go, activeModel: null };
+  expect(withoutModelOfDeletedKey(withoutActive, 'opencode')).toEqual(withoutActive);
 });
 
 // FR-KEY-03: an active model whose provider has no saved key is cleared.
@@ -129,13 +135,17 @@ test('TestWithoutModelWithoutKey_KeylessActive_Read_Cleared', () => {
     activeModel: { provider: 'opencode-go', model: 'm1' },
     defaultStyle: DEFAULT_TRANSLATION_STYLE,
   };
-  expect(withoutModelWithoutKey(current, { 'opencode-go': hint(false) })).toEqual({
+  expect(withoutModelWithoutKey(current, { opencode: hint(false) })).toEqual({
     ...current,
     activeModel: null,
   });
-  const unchanged = withoutModelWithoutKey(current, { 'opencode-go': hint(true) });
+  const unchanged = withoutModelWithoutKey(current, { opencode: hint(true) });
   expect(unchanged).toEqual(current);
   expect(unchanged).not.toBe(current);
+  expect(withoutModelWithoutKey(current, { gemini: hint(true) })).toEqual({
+    ...current,
+    activeModel: null,
+  });
   const withoutActive = { ...current, activeModel: null };
   expect(withoutModelWithoutKey(withoutActive, {})).toEqual(withoutActive);
 });
@@ -178,12 +188,14 @@ test('TestSettingsKey_NoInput_Read_IsSettings', () => {
   expect(SETTINGS_KEY).toBe('settings');
 });
 
-// TR-22: an API key is stored under its provider.
-test('TestAPIKeyRecordKey_Provider_Computed_Prefixed', () => {
-  expect(apiKeyRecordKey('opencode-go')).toBe('key:opencode-go');
+// TR-22, FR-KEY-01: an API key is stored under its key ID.
+test('TestAPIKeyRecordKey_KeyId_Computed_Prefixed', () => {
+  expect(apiKeyRecordKey('opencode')).toBe('key:opencode');
+  expect(apiKeyRecordKey('gemini')).toBe('key:gemini');
 });
 
-// TR-22: a key hint is stored under its provider.
-test('TestKeyHintRecordKey_Provider_Computed_Prefixed', () => {
-  expect(keyHintRecordKey('opencode-zen')).toBe('keyHint:opencode-zen');
+// TR-22, FR-KEY-01: a key hint is stored under its key ID.
+test('TestKeyHintRecordKey_KeyId_Computed_Prefixed', () => {
+  expect(keyHintRecordKey('opencode')).toBe('keyHint:opencode');
+  expect(keyHintRecordKey('gemini')).toBe('keyHint:gemini');
 });

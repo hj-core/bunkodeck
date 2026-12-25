@@ -28,7 +28,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'KeyProviderInvalid',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
+      subject: { keyId: 'opencode' },
       cause: { source: 'provider', code: 'invalid-key' },
     },
     'options-key',
@@ -39,19 +39,19 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'KeyStorageCorrupt',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
-      cause: storageCause('corrupt', 'key:opencode-go', 'value: invalid_type'),
+      subject: { keyId: 'opencode' },
+      cause: storageCause('corrupt', 'key:opencode', 'value: invalid_type'),
     },
     'options-key',
-    'key:opencode-go無法讀取（value: invalid_type），已略過。',
+    'key:opencode無法讀取（value: invalid_type），已略過。',
     'options-key',
   ],
   [
     'KeyStorageCorruptNoDetail',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
-      cause: storageCause('corrupt', 'key:opencode-go'),
+      subject: { keyId: 'opencode' },
+      cause: storageCause('corrupt', 'key:opencode'),
     },
     'options-key',
     '翻譯失敗，請稍後再試。',
@@ -61,7 +61,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'KeyStorageQuota',
     {
       concept: 'key',
-      subject: { provider: 'gemini' },
+      subject: { keyId: 'gemini' },
       cause: storageCause('quota', 'key:gemini'),
     },
     'options-key',
@@ -72,7 +72,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'KeyStorageUnavailable',
     {
       concept: 'key',
-      subject: { provider: 'gemini' },
+      subject: { keyId: 'gemini' },
       cause: unavailable,
     },
     'options-key',
@@ -414,7 +414,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'OptionsPageProviderInvalid',
     {
       concept: 'key',
-      subject: { provider: 'opencode-go' },
+      subject: { keyId: 'opencode' },
       cause: { source: 'provider', code: 'invalid-key' },
     },
     'options-page',
@@ -435,7 +435,7 @@ const cases: Array<[string, Failure, FailureSurface, string, FailurePlacement]> 
     'StorageProviderInvalid',
     {
       concept: 'key',
-      subject: { provider: 'gemini' },
+      subject: { keyId: 'gemini' },
       cause: { source: 'provider', code: 'invalid-key' },
     },
     'storage',

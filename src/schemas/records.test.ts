@@ -4,6 +4,7 @@ import {
   CatalogSchema,
   CheckpointSchema,
   KeyHintSchema,
+  KeyIdSchema,
   SettingsSchema,
   StoredTranslationSchema,
   salvageCatalogRecord,
@@ -42,6 +43,14 @@ const storedTranslation = {
   sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
 } as const;
+
+// TR-03, TR-22: a key identity schema accepts only the two key IDs.
+test('TestKeyIdSchema_KeyIds_Parsed_KeepsIdsAndRejectsProviders', () => {
+  expect(KeyIdSchema.parse('opencode')).toBe('opencode');
+  expect(KeyIdSchema.parse('gemini')).toBe('gemini');
+  expect(KeyIdSchema.safeParse('opencode-go').success).toBe(false);
+  expect(KeyIdSchema.safeParse('opencode-zen').success).toBe(false);
+});
 
 // TR-03: a term pair parses with its fields.
 test('TestTermPairSchema_ValidRecord_Parsed_KeepsSource', () => {

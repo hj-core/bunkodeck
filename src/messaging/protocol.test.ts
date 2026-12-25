@@ -36,9 +36,9 @@ const requests: Array<[string, unknown]> = [
       settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: '預設風格' },
     },
   ],
-  ['SaveKey', { type: 'saveKey', provider: 'opencode-zen', key: 'sk-test' }],
-  ['DeleteKey', { type: 'deleteKey', provider: 'opencode-zen' }],
-  ['ReadKeyHint', { type: 'readKeyHint', provider: 'opencode-zen' }],
+  ['SaveKey', { type: 'saveKey', keyId: 'opencode', key: 'sk-test' }],
+  ['DeleteKey', { type: 'deleteKey', keyId: 'gemini' }],
+  ['ReadKeyHint', { type: 'readKeyHint', keyId: 'opencode' }],
   ['ReadCatalog', { type: 'readCatalog', site: 'kakuyomu', workId: '101' }],
   ['SalvageCatalog', { type: 'salvageCatalog', site: 'narou', workId: 'n1234ab' }],
   ['ReadCatalogRaw', { type: 'readCatalogRaw', site: 'kakuyomu', workId: '101' }],
@@ -64,7 +64,8 @@ const invalidRequests: Array<[string, unknown]> = [
   ['MissingWorkID', { type: 'readCatalog', site: 'kakuyomu' }],
   ['UnknownSite', { type: 'readCatalog', site: 'unknown', workId: '101' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
-  ['ShortKey', { type: 'saveKey', provider: 'opencode-zen', key: 'abc' }],
+  ['ShortKey', { type: 'saveKey', keyId: 'opencode', key: 'abc' }],
+  ['ProviderForKey', { type: 'saveKey', keyId: 'opencode-zen', key: 'sk-test' }],
   [
     'EmptyMessages',
     {
@@ -235,6 +236,20 @@ test('TestSessionReplySchema_SessionStateFailure_Parsed_Accepted', () => {
     },
   };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(true);
+});
+
+// TR-06: a failure with a provider ID as its key subject is rejected.
+test('TestWorkerReplySchema_KeyFailureProviderSubject_Parsed_Rejected', () => {
+  expect(
+    WorkerReplySchema.safeParse({
+      type: 'failure',
+      failure: {
+        concept: 'key',
+        subject: { keyId: 'opencode-go' },
+        cause: { source: 'storage', code: 'unavailable', recordKey: 'key:opencode', detail: null },
+      },
+    }).success,
+  ).toBe(false);
 });
 
 // TR-06, TR-53: a malformed failure is rejected.

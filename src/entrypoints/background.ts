@@ -15,7 +15,7 @@ import { createStorageUsageStore } from '@/storage/usage';
 export default defineBackground(() => {
   const area = chromeStorageArea(browser.storage.local);
   const providers = createProviderGateway({
-    readApiKey: (provider) => readApiKey(area, provider),
+    readApiKey: (keyId) => readApiKey(area, keyId),
     fetch: (input, init) => fetch(input, init),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });

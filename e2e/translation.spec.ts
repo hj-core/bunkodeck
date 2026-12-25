@@ -43,8 +43,8 @@ interface SessionStateReply {
 async function openEpisodeWithKey(context: BrowserContext): Promise<Page> {
   await seedStorage(context, {
     settings,
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   return openEpisode(context, { url: kakuyomuUrl, html: episodeHtml });
 }
@@ -117,8 +117,8 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   const shortUrl = 'https://ncode.syosetu.com/n1234ab/';
   await seedStorage(extensionContext, {
     settings,
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   const page = await openEpisode(extensionContext, {
     url: shortUrl,
@@ -139,8 +139,8 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   const episodeUrl = 'https://ncode.syosetu.com/n1234ab/1/';
   await seedStorage(extensionContext, {
     settings,
-    'key:opencode-go': apiKey,
-    'keyHint:opencode-go': { version: 1, present: true, last4: '6789' },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
   });
   const page = await openEpisode(extensionContext, {
     url: episodeUrl,

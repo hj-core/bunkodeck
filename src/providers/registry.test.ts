@@ -294,3 +294,40 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   ).rejects.toMatchObject({ code: 'provider' });
   expect(calls).toBe(0);
 });
+
+// FR-KEY-01, TR-19, TR-24: Go and Zen read the shared opencode key, and Gemini reads gemini.
+test('TestProviderGatewayListModels_Providers_Read_KeysByKeyId', async () => {
+  const reads: string[] = [];
+  const providers = createProviderGateway({
+    readApiKey: (keyId) => {
+      reads.push(keyId);
+      return Promise.resolve(apiKey);
+    },
+    fetch: () => Promise.resolve(response()),
+    sleep: () => Promise.resolve(),
+  });
+  await providers.listModels('opencode-go');
+  await providers.listModels('opencode-zen');
+  await providers.listModels('gemini');
+  expect(reads).toEqual(['opencode', 'opencode', 'gemini']);
+});
+
+// FR-KEY-01, TR-19, TR-24: Go and Zen translation requests read the shared opencode key.
+test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
+  const reads: string[] = [];
+  const providers = createProviderGateway({
+    readApiKey: (keyId) => {
+      reads.push(keyId);
+      return Promise.resolve(apiKey);
+    },
+    fetch: () => Promise.resolve(chatReply('{"translations":[]}')),
+    sleep: () => Promise.resolve(),
+  });
+  await providers.translate({ requestId: 'r1', model, messages });
+  await providers.translate({
+    requestId: 'r2',
+    model: { provider: 'opencode-zen', model: 'm1' },
+    messages,
+  });
+  expect(reads).toEqual(['opencode', 'opencode']);
+});
