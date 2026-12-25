@@ -125,6 +125,12 @@
   <h2>{copy.catalog}</h2>
   <div class="scroll">
     <table class="list">
+      <colgroup>
+        <col />
+        <col class="action-column" />
+        <col class="action-column" />
+        <col class="action-column" />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col">{copy.catalogName}</th>
@@ -143,8 +149,8 @@
             <tr>
               <td>
                 <div class="identity">
-                  <span>{catalog.name}</span>
                   <span class="muted">{catalog.site} / {catalog.workId}</span>
+                  <span>{catalog.name}</span>
                 </div>
               </td>
               <td class="action">
@@ -256,14 +262,18 @@
   }
 
   .list th {
-    background: var(--bd-surface);
+    background: var(--bd-background);
     position: sticky;
     top: 0;
   }
 
-  .action {
+  .list .action {
     text-align: right;
     white-space: nowrap;
+  }
+
+  .list col.action-column {
+    width: 5rem;
   }
 
   .empty {
@@ -290,6 +300,14 @@
   .import:focus-within {
     outline: 2px solid var(--bd-accent);
     outline-offset: 2px;
+  }
+
+  .import:hover {
+    background: var(--bd-background);
+  }
+
+  .import:active {
+    background: var(--bd-border);
   }
 
   /* Visually hidden but focusable: the label is the only visible trigger. */

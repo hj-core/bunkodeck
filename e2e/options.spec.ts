@@ -12,6 +12,7 @@ import {
   sendToTab,
   tabIdOf,
 } from './harness';
+import { resolvedBackground } from './tokens';
 
 const translationKey = 'translation:kakuyomu:101:7';
 const checkpointKey = 'checkpoint:kakuyomu:101:7';
@@ -68,20 +69,6 @@ async function resolvedColour(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-/** A background colour token of the options page, resolved to its computed form. */
-async function resolvedBackground(page: Page, token: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = getComputedStyle(document.documentElement)
-      .getPropertyValue(name)
-      .trim();
-    document.body.append(probe);
-    const value = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return value;
-  }, token);
-}
-
 // NFR-UI-01, TR-49: deleting a catalog row opens the confirm modal with action before cancel.
 test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
@@ -114,6 +101,108 @@ test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext
   await expect
     .poll(async () => (await readStorage(extensionContext))['catalog:kakuyomu:101'])
     .toBeUndefined();
+});
+
+// NFR-UI-01, TR-49: the sticky catalog header uses the page background and the
+// three action columns keep fixed widths as rows are added and removed.
+test('TestCatalogSection_TableLayout_Opened_BackgroundAndFixedActionColumns', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  const section = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '譯文規則' }) });
+  const table = section.locator('table.list');
+  const header = table.getByRole('columnheader', { name: '動作' });
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+
+  const measureActionColumns = async (): Promise<number[]> => {
+    const cells = table.locator('tbody tr').first().locator('td.action');
+    const boxes = [];
+    for (let index = 0; index < (await cells.count()); index++) {
+      const box = await cells.nth(index).boundingBox();
+      if (box === null) {
+        throw new Error('missing action cell');
+      }
+      boxes.push(box);
+    }
+    const headerBox = await header.boundingBox();
+    if (headerBox === null || boxes.length !== 3) {
+      throw new Error('missing catalog action layout');
+    }
+    const first = boxes[0];
+    const last = boxes[2];
+    if (first === undefined || last === undefined) {
+      throw new Error('missing action column');
+    }
+    expect(Math.abs(headerBox.x - first.x)).toBeLessThan(1);
+    expect(Math.abs(headerBox.x + headerBox.width - (last.x + last.width))).toBeLessThan(1);
+    const buttons = table.locator('tbody tr').first().locator('td.action button');
+    for (let index = 0; index < boxes.length; index++) {
+      const box = boxes[index];
+      const button = await buttons.nth(index).boundingBox();
+      if (box === undefined || button === null) {
+        throw new Error('missing action control');
+      }
+      expect(Math.abs(box.width - first.width)).toBeLessThan(1);
+      expect(button.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(Math.abs(button.x + button.width - (box.x + box.width))).toBeLessThan(2);
+    }
+    return boxes.map((box) => box.width);
+  };
+
+  const initialWidths = await measureActionColumns();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const background = await resolvedBackground(page, '--bd-background');
+    const surface = await resolvedBackground(page, '--bd-surface');
+    expect(background).not.toBe(surface);
+    await expect(header).toHaveCSS('background-color', background);
+    await expect(header).not.toHaveCSS('background-color', surface);
+  }
+
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '102', name: '作品二' }))),
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  const addedWidths = await measureActionColumns();
+  for (let index = 0; index < initialWidths.length; index++) {
+    expect(Math.abs((addedWidths[index] ?? 0) - (initialWidths[index] ?? 0))).toBeLessThan(1);
+  }
+
+  await page.getByRole('button', { name: '刪除 作品二' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: '刪除' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  const removedWidths = await measureActionColumns();
+  for (let index = 0; index < initialWidths.length; index++) {
+    expect(Math.abs((removedWidths[index] ?? 0) - (initialWidths[index] ?? 0))).toBeLessThan(1);
+  }
+
+  await page.getByRole('button', { name: '刪除 作品一' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: '刪除' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(table.locator('tbody td.action')).toHaveCount(0);
+  const emptyHeaderBox = await header.boundingBox();
+  const tableBox = await table.boundingBox();
+  if (emptyHeaderBox === null || tableBox === null) {
+    throw new Error('missing empty catalog layout');
+  }
+  const actionWidth = initialWidths.reduce((total, width) => total + width, 0);
+  expect(Math.abs(emptyHeaderBox.width - actionWidth)).toBeLessThan(1);
+  expect(
+    Math.abs(emptyHeaderBox.x + emptyHeaderBox.width - (tableBox.x + tableBox.width)),
+  ).toBeLessThan(2);
 });
 
 // FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.

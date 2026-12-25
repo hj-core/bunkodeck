@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, optionsPage, test } from './fixtures';
 import { seedStorage } from './harness';
+import { resolvedBackground } from './tokens';
 
 /** The catalog file the test imports. */
 const catalogFile = {
@@ -73,6 +74,48 @@ test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionCont
   const chooser = page.waitForEvent('filechooser');
   await page.getByText('匯入').click();
   await chooser;
+});
+
+// NFR-UI-01, TR-49: the row shows the work identity above the catalog name and
+// the import label takes the shared button hover and active fills while keeping focus.
+test('TestCatalogSection_RowAndImport_Opened_IdentityAndStates', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogFile });
+  const page = await optionsPage(extensionContext);
+  const row = page.locator('table.list tbody tr').first();
+  const parts = row.locator('.identity span');
+  await expect(parts).toHaveText(['kakuyomu / 101', '作品']);
+  const identityBox = await parts.nth(0).boundingBox();
+  const nameBox = await parts.nth(1).boundingBox();
+  if (identityBox === null || nameBox === null) {
+    throw new Error('missing catalog identity box');
+  }
+  expect(identityBox.y + identityBox.height).toBeLessThanOrEqual(nameBox.y + 1);
+  expect(Math.abs(identityBox.x - nameBox.x)).toBeLessThan(1);
+
+  const label = page.locator('label.import');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const surface = await resolvedBackground(page, '--bd-surface');
+    const hover = await resolvedBackground(page, '--bd-background');
+    const active = await resolvedBackground(page, '--bd-border');
+    await page.mouse.move(0, 0);
+    await expect(label).toHaveCSS('background-color', surface);
+    await label.hover();
+    await expect(label).toHaveCSS('background-color', hover);
+    const box = await label.boundingBox();
+    if (box === null) {
+      throw new Error('missing import label');
+    }
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(label).toHaveCSS('background-color', active);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+  const file = page.locator('input[type=file]');
+  await file.focus();
+  await expect(file).toBeFocused();
+  await expect(label).toHaveCSS('outline-style', 'solid');
 });
 
 // TR-51: there is no term-count cap, so a 1001-term catalog still imports.
