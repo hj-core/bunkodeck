@@ -1,5 +1,6 @@
 import type { CatalogStore } from '@/domain/catalog';
 import { type Failure, StorageError } from '@/domain/failure';
+import { keyIdOf } from '@/domain/provider';
 import type { SettingsStore, ViewMode } from '@/domain/settings';
 import {
   type Episode,
@@ -19,7 +20,7 @@ import type {
 import { SessionRequestSchema } from '@/messaging/protocol';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
-import { createSessionContext, type WatchStorage } from './session-context';
+import { createSessionContext, type TabSelection, type WatchStorage } from './session-context';
 
 /** The storage subscription the session accepts; re-exported for the entrypoint. */
 export type { WatchStorage };
@@ -184,7 +185,7 @@ export function createSession({
     reportStored,
   });
 
-  /** Runs the episode, or asks for a key first (TR-38). */
+  /** Runs the episode when a keyed provider and active model are selected (FR-KEY-04). */
   async function startRun(mode: RunMode): Promise<void> {
     if (running !== null || finishing) {
       return;
@@ -199,12 +200,11 @@ export function createSession({
       if (controller.signal.aborted) {
         return;
       }
-      const active = await context.activeModel();
+      const active = (await context.selection()).activeModel;
       if (controller.signal.aborted) {
         return;
       }
-      if (active === null || !context.keyPresent()) {
-        await send({ type: 'openOptions' });
+      if (active === null || context.keyHints()[keyIdOf(active.provider)]?.present !== true) {
         return;
       }
       const defaultStyle = await context.defaultStyle();
@@ -264,8 +264,11 @@ export function createSession({
   /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<SessionState> {
     await context.settled();
-    // A corrupt settings record falls back to no model; the context keeps its failure.
-    const active = await context.activeModel().catch(() => null);
+    // A corrupt settings record falls back to no selection; the context keeps its failure.
+    const current: TabSelection = await context.selection().catch(() => ({
+      selectedProvider: null,
+      activeModel: null,
+    }));
     return {
       site: episode.site,
       workId: episode.workId,
@@ -276,8 +279,9 @@ export function createSession({
       hasStoredTranslation,
       storedTranslationIsStale: progress.storedTranslationIsStale,
       view,
-      activeModel: active,
-      keyPresent: context.keyPresent(),
+      selectedProvider: current.selectedProvider,
+      activeModel: current.activeModel,
+      keyHints: context.keyHints(),
       catalogName: context.catalogName(),
       runFailure: progress.runFailure,
       contextFailure: lastContextFailure,
@@ -323,8 +327,11 @@ export function createSession({
           view = request.view;
           inPage?.setView(view);
           return { type: 'ack' };
-        case 'setModel':
-          context.setModel(request.model);
+        case 'setSelection':
+          context.setSelection({
+            selectedProvider: request.selectedProvider,
+            activeModel: request.activeModel,
+          });
           return { type: 'ack' };
         case 'exportEpisode': {
           const key = episodeRecordKey({

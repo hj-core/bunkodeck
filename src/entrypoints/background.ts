@@ -28,9 +28,6 @@ export default defineBackground(() => {
     episodes: createEpisodeStore(area),
     usage: createStorageUsageStore(area),
     providers: keepAliveProviderCalls(providers, keepAlive),
-    async openOptions() {
-      await browser.runtime.openOptionsPage();
-    },
     setBadge(state, tabId) {
       return setBadge(browser.action, state, tabId);
     },

@@ -2,9 +2,11 @@ import { expect, test } from 'vitest';
 import type { Failure } from '@/domain/failure';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import {
+  availableProviders,
   canExport,
   contextStorageHint,
   exportOutcome,
+  hasAnyKey,
   hintIsError,
   hintOf,
   keyPromptOf,
@@ -17,6 +19,16 @@ import {
   unreachableText,
 } from './popup-state';
 
+const absentHints: SessionState['keyHints'] = {
+  opencode: { version: 1, present: false, last4: '' },
+  gemini: { version: 1, present: false, last4: '' },
+};
+
+const opencodeHint: SessionState['keyHints'] = {
+  opencode: { version: 1, present: true, last4: '1234' },
+  gemini: { version: 1, present: false, last4: '' },
+};
+
 const idle: SessionState = {
   site: 'kakuyomu',
   workId: '101',
@@ -27,8 +39,9 @@ const idle: SessionState = {
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
   view: 'bilingual',
-  activeModel: null,
-  keyPresent: true,
+  selectedProvider: 'opencode-go',
+  activeModel: { provider: 'opencode-go', model: 'm1' },
+  keyHints: opencodeHint,
   catalogName: null,
   runFailure: null,
   contextFailure: null,
@@ -63,12 +76,17 @@ test.each(labelCases)('TestPrimaryLabel_%s_Read_Label', (_case, session, expecte
   expect(primaryLabel(session)).toBe(expected);
 });
 
-// TR-31: the primary control is disabled while a finished run is still writing.
-test('TestStartDisabled_Finishing_Read_Disabled', () => {
+// TR-31, D-6: the primary control is disabled without a key, selection or with an
+// invalid-key failure; Stop stays enabled during a run, and finishing disables it.
+test('TestStartDisabled_States_Read_DisabledRules', () => {
   expect(startDisabled(idle)).toBe(false);
-  expect(startDisabled({ ...idle, phase: 'running' })).toBe(false);
+  expect(startDisabled({ ...idle, phase: 'running' }, true)).toBe(false);
   expect(startDisabled({ ...idle, phase: 'finishing' })).toBe(true);
   expect(startDisabled({ ...idle, phase: 'finishing', hasStoredTranslation: true })).toBe(true);
+  expect(startDisabled({ ...idle, keyHints: absentHints })).toBe(true);
+  expect(startDisabled({ ...idle, selectedProvider: null, activeModel: null })).toBe(true);
+  expect(startDisabled({ ...idle, activeModel: null })).toBe(true);
+  expect(startDisabled(idle, true)).toBe(true);
 });
 
 // TR-45: the translation hint is a provider failure, then the stale hint while no run is in flight.
@@ -86,7 +104,35 @@ test('TestHintOf_States_Read_OneHint', () => {
 // FR-KEY-04, TR-38: the key prompt shows only when no key is set.
 test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   expect(keyPromptOf(idle)).toBeNull();
-  expect(keyPromptOf({ ...idle, keyPresent: false })).toBe('請先設定 API 金鑰。');
+  expect(keyPromptOf({ ...idle, keyHints: absentHints })).toBe('請先設定 API 金鑰。');
+  expect(
+    keyPromptOf({
+      ...idle,
+      keyHints: { ...absentHints, gemini: { version: 1, present: true, last4: '5678' } },
+    }),
+  ).toBeNull();
+});
+
+// FR-KEY-04, FR-KEY-05: a key hint is present when either key is saved.
+test('TestHasAnyKey_Hints_Read_Presence', () => {
+  expect(hasAnyKey(absentHints)).toBe(false);
+  expect(hasAnyKey(opencodeHint)).toBe(true);
+  expect(hasAnyKey({ ...absentHints, gemini: { version: 1, present: true, last4: '5678' } })).toBe(
+    true,
+  );
+});
+
+// FR-KEY-05, D-5: the popup provider list keeps only keyed providers in order.
+test('TestAvailableProviders_Hints_Read_KeyedProvidersInOrder', () => {
+  const providers = ['opencode-go', 'opencode-zen', 'gemini'] as const;
+  expect(availableProviders(providers, opencodeHint)).toEqual(['opencode-go', 'opencode-zen']);
+  expect(
+    availableProviders(providers, {
+      opencode: { version: 1, present: false, last4: '' },
+      gemini: { version: 1, present: true, last4: '5678' },
+    }),
+  ).toEqual(['gemini']);
+  expect(availableProviders(providers, absentHints)).toEqual([]);
 });
 
 const storageCases: Array<[string, Failure | null, string | null]> = [

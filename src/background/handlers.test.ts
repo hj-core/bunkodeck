@@ -47,13 +47,11 @@ function createMessageDeps(area = memoryArea()): MessageDeps & {
   modelCalls: string[];
   modelClears: string[];
   cancels: string[];
-  options: { calls: number };
   badges: string[];
 } {
   const modelCalls: string[] = [];
   const modelClears: string[] = [];
   const cancels: string[] = [];
-  const options = { calls: 0 };
   const badges: string[] = [];
   const providers: ProviderGateway = {
     list: () => [OPENCODE_GO_PROFILE, OPENCODE_ZEN_PROFILE],
@@ -75,17 +73,12 @@ function createMessageDeps(area = memoryArea()): MessageDeps & {
     modelCalls,
     modelClears,
     cancels,
-    options,
     badges,
     settings: createSettingsStore(area),
     catalogs: createCatalogStore(area),
     episodes: createEpisodeStore(area),
     usage: createStorageUsageStore(area),
     providers,
-    openOptions() {
-      options.calls += 1;
-      return Promise.resolve();
-    },
     setBadge(state, tabId) {
       badges.push(`${state}:${String(tabId)}`);
       return Promise.resolve();
@@ -568,15 +561,6 @@ test.each(listModelErrors)(
     });
   },
 );
-
-// TR-38: opening the options page routes to the worker.
-test('TestHandleMessage_OpenOptions_Routed_Ack', async () => {
-  const messageDeps = createMessageDeps();
-  await expect(handleMessage({ type: 'openOptions' }, messageDeps)).resolves.toEqual({
-    type: 'ack',
-  });
-  expect(messageDeps.options.calls).toBe(1);
-});
 
 // TR-45: the badge request routes with the sender's tab.
 test('TestHandleMessage_SetBadge_Routed_Ack', async () => {

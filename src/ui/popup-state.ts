@@ -1,4 +1,6 @@
 import type { Failure } from '@/domain/failure';
+import { type KeyId, keyIdOf, type ProviderId } from '@/domain/provider';
+import type { KeyHint } from '@/domain/settings';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
 import { presentFailure } from './error-presentation';
@@ -23,14 +25,43 @@ export function primaryLabel(session: SessionState): string {
   return session.hasStoredTranslation ? copy.refresh : copy.translate;
 }
 
-/** Whether the primary control is disabled: a finished run is still writing (TR-31). */
-export function startDisabled(session: SessionState): boolean {
-  return session.phase === 'finishing';
+/** Whether any API key is saved (FR-KEY-04). */
+export function hasAnyKey(keyHints: Record<KeyId, KeyHint>): boolean {
+  return keyHints.opencode.present || keyHints.gemini.present;
+}
+
+/** The providers with a saved key, in provider order (FR-KEY-05). */
+export function availableProviders(
+  providers: readonly ProviderId[],
+  keyHints: Record<KeyId, KeyHint>,
+): ProviderId[] {
+  return providers.filter((provider) => keyHints[keyIdOf(provider)]?.present === true);
+}
+
+/**
+ * Whether the primary control is disabled: no key, no selected provider or
+ * model, a selected provider's invalid-key failure, or a finished run still
+ * writing; Stop stays enabled during a run (TR-31, D-6).
+ */
+export function startDisabled(session: SessionState, invalidKeyFailure = false): boolean {
+  if (session.phase === 'running') {
+    return false;
+  }
+  if (session.phase === 'finishing') {
+    return true;
+  }
+  if (!hasAnyKey(session.keyHints)) {
+    return true;
+  }
+  if (session.selectedProvider === null || session.activeModel === null) {
+    return true;
+  }
+  return invalidKeyFailure;
 }
 
 /** The key prompt at the end of the model section, or null when a key is set (TR-38). */
 export function keyPromptOf(session: SessionState): string | null {
-  return session.keyPresent ? null : copy.keyPrompt;
+  return hasAnyKey(session.keyHints) ? null : copy.keyPrompt;
 }
 
 /** The provider-caused hint failure of the run or context, or null (TR-55). */

@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
   import { findSiteAdapterEntry } from '@/adapters/registry';
-  import type { ProviderId } from '@/domain/provider';
+  import type { Failure } from '@/domain/failure';
+  import type { ModelChoice, ProviderId } from '@/domain/provider';
   import {
     type SessionReply,
     type SessionRequest,
@@ -17,6 +18,7 @@
   import { download } from '@/ui/download';
   import { presentFailure, presentUnexpectedFailure } from '@/ui/error-presentation';
   import {
+    availableProviders,
     canExport,
     contextStorageHint,
     exportOutcome,
@@ -27,8 +29,8 @@
     progressText,
     primaryLabel,
     refusalText,
-    startDisabled,
     runStorageHint,
+    startDisabled,
     unreachableText,
     type PopupState,
   } from '@/ui/popup-state';
@@ -44,6 +46,7 @@
   let exportError = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let modelError = $state<string | null>(null);
+  let modelErrorInvalidKey = $state(false);
   let tabSupported = $state(false);
   let notEpisode = $state(false);
 
@@ -53,12 +56,14 @@
   let busy = false;
   let refreshQueued = false;
 
-  // The provider list, the selected provider and its models.
+  // The provider list, the selected provider's model list and its state.
   let providers: ProviderId[] = $state([]);
   let providersLoaded = false;
-  let selectedProvider = $state<ProviderId | null>(null);
   let models: string[] = $state([]);
   let modelsProvider: ProviderId | null = null;
+  let modelsLoading = $state(false);
+  let modelListFailed = $state(false);
+  let autoSelectProvider: ProviderId | null = null;
 
   async function requestTab(request: SessionRequest): Promise<SessionReply> {
     if (tabId === undefined) {
@@ -82,73 +87,177 @@
     return WorkerReplySchema.parse(await browser.runtime.sendMessage(request));
   }
 
-  /** Reads the models of one provider, or reports why it cannot. */
-  async function readModels(provider: ProviderId): Promise<string[]> {
-    const reply = await requestWorker({ type: 'listModels', provider });
-    if (reply.type === 'models') {
-      return reply.models;
-    }
-    if (reply.type === 'failure') {
-      modelError = presentFailure(reply.failure, 'popup-model').message;
-    }
-    return [];
+  /** Clears the model-list error of the popup model section. */
+  function clearModelError(): void {
+    modelError = null;
+    modelErrorInvalidKey = false;
   }
 
-  /** The provider of a popup state's tab model, or null. */
-  function providerOf(value: PopupState): ProviderId | null {
-    return value.kind === 'episode' ? (value.session.activeModel?.provider ?? null) : null;
+  /** Resets the local model-list state for a provider, or for no provider. */
+  function resetModelList(provider: ProviderId | null): void {
+    modelsProvider = provider;
+    models = [];
+    modelsLoading = false;
+    modelListFailed = false;
+    clearModelError();
   }
 
-  /** The provider of the tab's model, or null. */
-  let currentProvider = $derived(providerOf(popup));
-
-  /** Reads one provider's models and applies them only if it is still selected. */
-  async function syncModels(provider: ProviderId | null): Promise<void> {
-    if (provider === null || provider === modelsProvider) {
-      return;
-    }
+  /** Sends one nullable selection to the tab and records a tab failure. */
+  async function sendSelection(
+    selectedProvider: ProviderId | null,
+    activeModel: ModelChoice | null,
+  ): Promise<boolean> {
+    actionError = null;
     try {
-      const list = await readModels(provider);
-      if (selectedProvider === provider) {
-        models = list;
-        modelsProvider = provider;
+      const reply = await requestTab({
+        type: 'setSelection',
+        selectedProvider,
+        activeModel,
+      });
+      if (reply.type === 'failure') {
+        actionError = presentFailure(reply.failure, 'popup-action').message;
+        return false;
+      }
+      return true;
+    } catch {
+      actionError = presentUnexpectedFailure('popup-action').message;
+      return false;
+    }
+  }
+
+  /** One provider's model-list reply outcome. */
+  type ModelListOutcome =
+    | { readonly kind: 'ok'; readonly models: string[] }
+    | { readonly kind: 'failure'; readonly failure: Failure }
+    | { readonly kind: 'unexpected' };
+
+  /** Reads one provider's models from the worker. */
+  async function fetchModels(provider: ProviderId): Promise<ModelListOutcome> {
+    try {
+      const reply = await requestWorker({ type: 'listModels', provider });
+      if (reply.type === 'models') {
+        return { kind: 'ok', models: reply.models };
+      }
+      if (reply.type === 'failure') {
+        return { kind: 'failure', failure: reply.failure };
       }
     } catch {
-      if (selectedProvider === provider) {
+      return { kind: 'unexpected' };
+    }
+    return { kind: 'unexpected' };
+  }
+
+  /** The episode session of a popup state, or null. */
+  function sessionOf(state: PopupState): SessionState | null {
+    return state.kind === 'episode' ? state.session : null;
+  }
+
+  /**
+   * Syncs the selected provider's model list: failed lists keep the current
+   * selection and show the error, empty lists stay enabled and blank, and a
+   * successful list that omits the active model clears the active model while
+   * keeping the provider (TR-21, D-7, D-9).
+   */
+  async function syncModelsFor(session: SessionState): Promise<void> {
+    const provider = session.selectedProvider;
+    if (provider === null) {
+      if (
+        modelsProvider !== null ||
+        models.length > 0 ||
+        modelsLoading ||
+        modelListFailed ||
+        modelError !== null ||
+        modelErrorInvalidKey
+      ) {
+        resetModelList(null);
+      }
+      autoSelectProvider = null;
+      return;
+    }
+    if (modelsProvider === provider) {
+      return;
+    }
+    modelsProvider = provider;
+    models = [];
+    modelsLoading = true;
+    modelListFailed = false;
+    clearModelError();
+    const outcome = await fetchModels(provider);
+    if (modelsProvider !== provider) {
+      return;
+    }
+    modelsLoading = false;
+    const current = sessionOf(popup);
+    if (current === null || current.selectedProvider !== provider) {
+      return;
+    }
+    if (outcome.kind !== 'ok') {
+      modelListFailed = true;
+      if (outcome.kind === 'failure') {
+        modelError = presentFailure(outcome.failure, 'popup-model').message;
+        modelErrorInvalidKey =
+          outcome.failure.cause.source === 'provider' &&
+          outcome.failure.cause.code === 'invalid-key';
+      } else {
         modelError = presentUnexpectedFailure('popup-model').message;
-        models = [];
-        modelsProvider = provider;
+        modelErrorInvalidKey = false;
+      }
+      if (autoSelectProvider === provider) {
+        autoSelectProvider = null;
+      }
+      return;
+    }
+    models = outcome.models;
+    modelListFailed = false;
+    clearModelError();
+    if (current.activeModel !== null && !outcome.models.includes(current.activeModel.model)) {
+      autoSelectProvider = null;
+      if (await sendSelection(provider, null)) {
+        await readSessionState();
+      }
+      return;
+    }
+    if (current.activeModel === null && autoSelectProvider === provider) {
+      autoSelectProvider = null;
+      const first = outcome.models[0];
+      if (first !== undefined && (await sendSelection(provider, { provider, model: first }))) {
+        await readSessionState();
       }
     }
   }
 
-  /** Selects a provider and, when it has models, its first model. */
+  /** Selects a provider or clears the tab's selection, then syncs its models. */
   async function chooseProvider(event: Event): Promise<void> {
     const value = (event.currentTarget as HTMLSelectElement).value;
-    const provider = value === '' ? null : (value as ProviderId);
-    if (provider === null) {
-      // 未選擇 is a display, not an action: restore the tab's provider at once.
-      (event.currentTarget as HTMLSelectElement).value = currentProvider ?? '';
-      selectedProvider = currentProvider;
-      await syncModels(currentProvider);
+    if (value === '') {
+      autoSelectProvider = null;
+      resetModelList(null);
+      await sendSelection(null, null);
+      await refreshState();
       return;
     }
-    selectedProvider = provider;
-    modelsProvider = null;
-    models = [];
-    await syncModels(provider);
-    if (selectedProvider !== provider) {
+    const provider = value as ProviderId;
+    autoSelectProvider = provider;
+    resetModelList(null);
+    await sendSelection(provider, null);
+    await refreshState();
+  }
+
+  /** Selects one model of the current provider for this tab. */
+  async function chooseModel(event: Event): Promise<void> {
+    const current = sessionOf(popup);
+    const model = (event.currentTarget as HTMLSelectElement).value;
+    if (current === null || current.selectedProvider === null || model === '') {
       return;
     }
-    const first = models[0];
-    if (first === undefined) {
-      // No models: restore the tab's provider and say so instead of snapping back silently.
-      modelError ??= presentUnexpectedFailure('popup-model').message;
-      selectedProvider = currentProvider;
-      await syncModels(currentProvider);
-      return;
+    const ok = await sendSelection(current.selectedProvider, {
+      provider: current.selectedProvider,
+      model,
+    });
+    if (ok) {
+      clearModelError();
     }
-    await applyAction({ type: 'setModel', model: { provider, model: first } });
+    await refreshState();
   }
 
   async function refreshState(): Promise<void> {
@@ -184,19 +293,16 @@
         } catch {
           providers = [];
           modelError = presentUnexpectedFailure('popup-model').message;
+          modelErrorInvalidKey = false;
         }
       }
-      const session = popup.session;
-      if (selectedProvider === null && session.activeModel !== null) {
-        selectedProvider = session.activeModel.provider;
-      }
-      await syncModels(selectedProvider);
+      await syncModelsFor(popup.session);
     } catch {
       popup = popupState(null);
     } finally {
       busy = false;
       loaded = true;
-      syncTimer(popup.kind === 'episode' && popup.session.phase !== 'idle');
+      syncTimer(popup.kind === 'episode');
       if (refreshQueued && !destroyed) {
         refreshQueued = false;
         void refreshState();
@@ -207,7 +313,6 @@
   /** Sends one action and re-reads the state it changed. */
   async function applyAction(request: SessionRequest): Promise<void> {
     actionError = null;
-    modelError = null;
     try {
       const reply = await requestTab(request);
       if (reply.type === 'failure') {
@@ -217,11 +322,6 @@
       actionError = presentUnexpectedFailure('popup-action').message;
     }
     await refreshState();
-  }
-
-  /** The episode session of a popup state, or null. */
-  function sessionOf(state: PopupState): SessionState | null {
-    return state.kind === 'episode' ? state.session : null;
   }
 
   /** The episode session, or null when the popup is not on an episode. */
@@ -249,14 +349,14 @@
     }
   }
 
-  /** Polls only while a run is in flight; the actions refresh the rest. */
-  function syncTimer(running: boolean): void {
+  /** Polls the tab state while the popup is open; the actions refresh the rest. */
+  function syncTimer(active: boolean): void {
     if (destroyed) {
       return;
     }
-    if (running && timer === undefined) {
+    if (active && timer === undefined) {
       timer = setInterval(() => void refreshState(), 500);
-    } else if (!running && timer !== undefined) {
+    } else if (!active && timer !== undefined) {
       clearInterval(timer);
       timer = undefined;
     }
@@ -305,9 +405,9 @@
       <h2>{copy.model}</h2>
       <label>
         <span class="field-label">{copy.provider}</span>
-        <select value={selectedProvider ?? ''} onchange={chooseProvider}>
+        <select value={session.selectedProvider ?? ''} onchange={chooseProvider}>
           <option value="">{copy.unset}</option>
-          {#each providers as provider}
+          {#each availableProviders(providers, session.keyHints) as provider}
             <option value={provider}>{provider}</option>
           {/each}
         </select>
@@ -316,22 +416,12 @@
         <span class="field-label">{copy.model}</span>
         <select
           value={session.activeModel === null ? '' : session.activeModel.model}
-          disabled={selectedProvider === null || models.length === 0}
-          onchange={(event) => {
-            const model = (event.currentTarget as HTMLSelectElement).value;
-            if (selectedProvider === null || model === '') {
-              return;
-            }
-            void applyAction({
-              type: 'setModel',
-              model: { provider: selectedProvider, model },
-            });
-          }}
+          disabled={session.selectedProvider === null || modelsLoading || modelListFailed}
+          onchange={chooseModel}
         >
           {#if session.activeModel === null}
-            <option value="">{copy.unset}</option>
-          {/if}
-          {#if session.activeModel !== null && !models.includes(session.activeModel.model)}
+            <option value=""></option>
+          {:else if !models.includes(session.activeModel.model)}
             <option value={session.activeModel.model}>{session.activeModel.model}</option>
           {/if}
           {#each models as name}
@@ -372,7 +462,7 @@
       {/if}
       <button
         class="full"
-        disabled={startDisabled(session)}
+        disabled={startDisabled(session, modelErrorInvalidKey)}
         onclick={() =>
           applyAction({
             type:

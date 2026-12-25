@@ -1,9 +1,10 @@
 import { type CatalogStore, catalogRecordKey } from '@/domain/catalog';
 import { type Failure, StorageError } from '@/domain/failure';
-import { type KeyId, keyIdOf, type ModelChoice } from '@/domain/provider';
+import { KEY_IDS, type KeyId, keyIdOf, type ModelChoice, type ProviderId } from '@/domain/provider';
 import {
   DEFAULT_SETTINGS,
   type KeyHint,
+  keyHintOf,
   keyHintRecordKey,
   SETTINGS_KEY,
   type SettingsStore,
@@ -18,6 +19,12 @@ export type WatchStorage = (keys: string[], listener: () => void) => () => void;
 /** Whether a storage change touches one of the watched keys (TR-24). */
 export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
   return changed.some((key) => keys.includes(key));
+}
+
+/** The nullable provider/model selection of one tab (TR-21). */
+export interface TabSelection {
+  readonly selectedProvider: ProviderId | null;
+  readonly activeModel: ModelChoice | null;
 }
 
 /** What the cached context reads and reports. */
@@ -40,12 +47,14 @@ export interface ContextDeps {
 
 /** The cached context of one episode tab and its storage watch. */
 export interface SessionContext {
-  /** The per-tab model, read once from the settings default. */
+  /** The per-tab nullable selection, seeded once from the settings default (TR-21). */
+  selection(): Promise<TabSelection>;
+  /** The active model of the selection, or null. */
   activeModel(): Promise<ModelChoice | null>;
   /** The default style, read at each run (FR-CAT-06). */
   defaultStyle(): Promise<string | null>;
-  /** Whether a key is saved for the active provider. */
-  keyPresent(): boolean;
+  /** The current key presence and hint of both key identities (TR-24). */
+  keyHints(): Record<KeyId, KeyHint>;
   /** The name of the work's catalog, or null. */
   catalogName(): string | null;
   /** Re-reads the cached context in call order, then realigns the watch. */
@@ -54,14 +63,22 @@ export interface SessionContext {
   settled(): Promise<void>;
   /** Re-reads the stored decision, reporting any failure like refreshContext (TR-54). */
   syncStale(): Promise<void>;
-  /** Sets the tab's model without a settings read. */
-  setModel(model: ModelChoice): void;
+  /** Sets the tab's nullable selection without a settings read (TR-21). */
+  setSelection(selection: TabSelection): void;
 }
 
+/** The absent hint of both key identities. */
+function absentKeyHints(): Record<KeyId, KeyHint> {
+  return { opencode: keyHintOf(null), gemini: keyHintOf(null) };
+}
+
+/** The cleared selection state; it is cached so a clear persists for the tab (TR-21). */
+const EMPTY_SELECTION: TabSelection = { selectedProvider: null, activeModel: null };
+
 /**
- * Creates the cached context of one episode: the per-tab model, the key
- * presence, the catalog name and the stored decision, kept current by the
- * storage watch.
+ * Creates the cached context of one episode: the per-tab selection, the key
+ * hints, the catalog name and the stored decision, kept current by the storage
+ * watch.
  */
 export function createSessionContext({
   episode,
@@ -74,40 +91,55 @@ export function createSessionContext({
   reportFailure,
   reportStored,
 }: ContextDeps): SessionContext {
-  let modelReadOnce: Promise<ModelChoice | null> | undefined;
-  let keyPresent = false;
+  let cachedSelection: TabSelection | null = null;
+  let selectionRequest: Promise<TabSelection> | undefined;
+  let keyHints: Record<KeyId, KeyHint> = absentKeyHints();
   let catalogName: string | null = null;
-  /** The key identity whose hint is watched; null when none is. */
-  let watchedKeyId: KeyId | null = null;
   /** Whether the storage subscription has been set up, which the first sync always does. */
   let watchBound = false;
-  let unwatch: (() => void) | undefined;
   let refreshQueue: Promise<void> = Promise.resolve();
   let watchQueue: Promise<void> = Promise.resolve();
 
-  /** The per-tab model, read once from the settings default. */
-  function activeModel(): Promise<ModelChoice | null> {
-    if (modelReadOnce === undefined) {
-      const request = settingsStore.read().then(
-        (settings) => {
-          const model = settings?.activeModel ?? null;
-          // A null is not cached: a key or model saved later must reach an open tab.
-          if (model === null && modelReadOnce === request) {
-            modelReadOnce = undefined;
-          }
-          return model;
-        },
-        (error: unknown) => {
-          // A failed read is retried on the next call.
-          if (modelReadOnce === request) {
-            modelReadOnce = undefined;
-          }
-          throw error;
-        },
-      );
-      modelReadOnce = request;
+  /** The per-tab selection, read once from the settings default when non-null. */
+  function selection(): Promise<TabSelection> {
+    if (cachedSelection !== null) {
+      return Promise.resolve(cachedSelection);
     }
-    return modelReadOnce;
+    if (selectionRequest !== undefined) {
+      return selectionRequest;
+    }
+    const request = settingsStore.read().then(
+      (settings) => {
+        const model = settings?.activeModel ?? null;
+        // A null default is not cached: a selection saved later can reach an open tab.
+        if (model === null) {
+          if (selectionRequest === request) {
+            selectionRequest = undefined;
+          }
+          return EMPTY_SELECTION;
+        }
+        const seeded: TabSelection = { selectedProvider: model.provider, activeModel: model };
+        if (selectionRequest === request) {
+          cachedSelection = seeded;
+          selectionRequest = undefined;
+        }
+        return seeded;
+      },
+      (error: unknown) => {
+        // A failed read is retried on the next call.
+        if (selectionRequest === request) {
+          selectionRequest = undefined;
+        }
+        throw error;
+      },
+    );
+    selectionRequest = request;
+    return request;
+  }
+
+  /** The active model of the selection, or null. */
+  async function activeModel(): Promise<ModelChoice | null> {
+    return (await selection()).activeModel;
   }
 
   /**
@@ -124,17 +156,13 @@ export function createSessionContext({
 
   /**
    * Keeps the storage subscription on the records the session caches: the
-   * settings, the work's catalog, the episode record and, when a provider is
-   * known, its key hint.
+   * settings, the work's catalog, the episode record and both key hints.
    */
-  function syncWatch(keyId: KeyId | null): void {
-    if (watchBound && watchedKeyId === keyId) {
+  function syncWatch(): void {
+    if (watchBound) {
       return;
     }
-    watchedKeyId = keyId;
     watchBound = true;
-    unwatch?.();
-    unwatch = undefined;
     if (watch === undefined) {
       return;
     }
@@ -147,11 +175,9 @@ export function createSessionContext({
         workId: episode.workId,
         episodeId: episode.episodeId,
       }),
+      ...KEY_IDS.map((keyId) => keyHintRecordKey(keyId)),
     ];
-    if (keyId !== null) {
-      keys.push(keyHintRecordKey(keyId));
-    }
-    unwatch = watch(keys, () => {
+    watch(keys, () => {
       watchQueue = watchQueue
         .catch(() => undefined)
         .then(async () => {
@@ -162,7 +188,7 @@ export function createSessionContext({
   }
 
   /**
-   * Reads the key hint through the worker, which heals a corrupt one. Records a
+   * Reads one key hint through the worker, which heals a corrupt one. Records a
    * failure instead of reading a full key here (TR-24).
    */
   async function readHint(keyId: KeyId): Promise<KeyHint | null> {
@@ -185,20 +211,29 @@ export function createSessionContext({
         if (!isRunning()) {
           reportFailure(null);
         }
-        let active: ModelChoice | null = null;
         try {
-          try {
-            active = await activeModel();
-          } catch (error) {
-            if (error instanceof StorageError) {
-              reportFailure({ concept: 'settings', cause: error.failure });
-              return;
+          let current = await selection();
+          const hints = absentKeyHints();
+          for (const keyId of KEY_IDS) {
+            const hint = await readHint(keyId);
+            if (hint === null) {
+              // A failed hint read keeps the last known hint and never clears the selection.
+              hints[keyId] = keyHints[keyId];
+            } else {
+              hints[keyId] = hint;
+              // Key deletion clears a selection whose provider belongs to that key (TR-37).
+              if (
+                hint.present !== true &&
+                current.selectedProvider !== null &&
+                keyIdOf(current.selectedProvider) === keyId
+              ) {
+                current = EMPTY_SELECTION;
+                cachedSelection = EMPTY_SELECTION;
+                selectionRequest = undefined;
+              }
             }
-            throw error;
           }
-          const keyId = active === null ? null : keyIdOf(active.provider);
-          const hint = keyId === null ? null : await readHint(keyId);
-          keyPresent = hint?.present ?? false;
+          keyHints = hints;
           try {
             catalogName = (await catalogs.read(episode.site, episode.workId))?.name ?? null;
           } catch (error) {
@@ -212,9 +247,15 @@ export function createSessionContext({
             }
             throw error;
           }
+        } catch (error) {
+          if (error instanceof StorageError) {
+            reportFailure({ concept: 'settings', cause: error.failure });
+            return;
+          }
+          throw error;
         } finally {
-          // The catalog watch binds even when the settings or catalog read fails (TR-24).
-          syncWatch(active === null ? null : keyIdOf(active.provider));
+          // The watch binds even when the settings or catalog read fails (TR-24).
+          syncWatch();
         }
       });
     refreshQueue = next.catch(() => undefined);
@@ -245,16 +286,21 @@ export function createSessionContext({
     }
   }
 
-  /** Sets the tab's model and realigns the context without a settings read. */
-  function setModel(model: ModelChoice): void {
-    modelReadOnce = Promise.resolve(model);
+  /** Sets the nullable selection and realigns the context without a settings read. */
+  function setSelection(next: TabSelection): void {
+    cachedSelection = {
+      selectedProvider: next.selectedProvider,
+      activeModel: next.activeModel,
+    };
+    selectionRequest = undefined;
     void refreshContext().catch(() => undefined);
   }
 
   return {
+    selection,
     activeModel,
     defaultStyle,
-    keyPresent: () => keyPresent,
+    keyHints: () => ({ ...keyHints }),
     catalogName: () => catalogName,
     refreshContext,
     async settled() {
@@ -262,6 +308,6 @@ export function createSessionContext({
       await watchQueue;
     },
     syncStale,
-    setModel,
+    setSelection,
   };
 }

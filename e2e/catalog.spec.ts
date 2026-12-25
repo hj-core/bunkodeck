@@ -198,8 +198,9 @@ test('TestEffectiveStyle_NoSettingsRecord_Resolved_ShippedStyle', async ({ exten
   await seed(extensionContext);
   const tabId = await openTab(extensionContext);
   await sendToTab(extensionContext, tabId, {
-    type: 'setModel',
-    model: { provider: 'opencode-go', model: 'mock-model' },
+    type: 'setSelection',
+    selectedProvider: 'opencode-go',
+    activeModel: { provider: 'opencode-go', model: 'mock-model' },
   });
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);

@@ -123,9 +123,6 @@ function createHarness(
         sent.badges.push(request.state);
         return Promise.resolve({ type: 'ack' });
       }
-      if (request.type === 'openOptions') {
-        return Promise.resolve({ type: 'ack' });
-      }
       if (request.type === 'readKeyHint') {
         const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.keyId}`));
         return Promise.resolve({
@@ -185,18 +182,17 @@ function batchPrompt(requests: WorkerRequest[]): string {
   return batch.messages[0]?.content ?? '';
 }
 
-// TR-38: with no key, Start sends the options open and no batch.
-test('TestSessionHandle_StartRunNoKey_Sent_OpenOptions', async () => {
+// FR-KEY-04, TR-38: with no key, Start sends no batch and opens no options page.
+test('TestSessionHandle_StartRunNoKey_Starts_NoRun', async () => {
   const harness = createHarness();
   await harness.session.handle({ type: 'startRun' });
   await flush();
   const types = harness.sent.requests.map((request) => request.type);
-  expect(types).toContain('openOptions');
   expect(types).not.toContain('translateBatch');
 });
 
-// TR-21, FR-KEY-01: with a key but no default model, Start sends the options open and no batch.
-test('TestSessionHandle_StartRunNoModel_Sent_OpenOptions', async () => {
+// FR-KEY-05, TR-21: with a key but no default model, Start sends no batch.
+test('TestSessionHandle_StartRunNoModel_Starts_NoRun', async () => {
   const harness = createHarness({
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
     'key:opencode': 'sk-secret-1234',
@@ -205,7 +201,6 @@ test('TestSessionHandle_StartRunNoModel_Sent_OpenOptions', async () => {
   await harness.session.handle({ type: 'startRun' });
   await flush();
   const types = harness.sent.requests.map((request) => request.type);
-  expect(types).toContain('openOptions');
   expect(types).not.toContain('translateBatch');
 });
 
@@ -245,7 +240,11 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
     'key:opencode': 'sk-secret-1234',
     'keyHint:opencode': { version: 1, present: true, last4: '1234' },
   });
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
@@ -366,12 +365,21 @@ test('TestSessionHandle_SetView_Applied_Panel', async () => {
   expect(harness.inPage.views).toEqual(['bilingual', 'original']);
 });
 
-// FR-KEY-05: a model set for the tab is reported without a settings read.
-test('TestSessionHandle_SetModelThenRead_Reports_PerTabModel', async () => {
-  const harness = createHarness();
-  await harness.session.handle({ type: 'setModel', model });
+// FR-KEY-05: a selection set for the tab is reported without a settings read.
+test('TestSessionHandle_SetSelectionThenRead_Reports_PerTabModel', async () => {
+  const harness = createHarness({
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
+  });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   const reply = await harness.session.handle({ type: 'readSessionState' });
-  expect(reply).toMatchObject({ type: 'sessionState', state: { activeModel: model } });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { selectedProvider: model.provider, activeModel: model },
+  });
 });
 
 // TR-31: the session state reports progress after a run.
@@ -501,26 +509,38 @@ test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   });
 });
 
-// TR-31: the subscription follows the active provider's hint record.
-test('TestSyncWatch_SetModel_Subscribed_HintKey', async () => {
+// TR-31: both key hint records are watched and stay bound across selections.
+test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   const harness = createHarness();
   await flush();
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   await flush();
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode');
-  expect(harness.watches.at(-2)?.active).toBe(false);
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:gemini');
+  expect(harness.watches.at(-1)?.active).toBe(true);
 });
 
 // TR-31: a key saved while the tab is open is reported by the next read.
-test('TestSyncWatch_KeySaved_Fired_ReportsKeyPresent', async () => {
+test('TestSyncWatch_KeySaved_Fired_ReportsKeyHints', async () => {
   const harness = createHarness();
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   await flush();
   await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
   harness.fireWatch();
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
-  expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { keyHints: { opencode: { present: true } } },
+  });
 });
 
 // TR-31: a catalog saved while the tab is open is reported by the next read.
@@ -536,7 +556,11 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
     updatedAtMs: 1,
   };
   const harness = createHarness();
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   await flush();
   await harness.stores.catalogs.write(catalog);
   harness.fireWatch();
@@ -546,23 +570,34 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
 });
 
 // TR-31: the popup's read is served from the cache, not from storage.
-test('TestSessionHandle_ReadSessionStateAfterModelSet_Reads_NoStorage', async () => {
+test('TestSessionHandle_ReadSessionStateAfterSelection_Reads_NoStorage', async () => {
   const harness = createHarness();
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   await flush();
   harness.area.reads.length = 0;
   await harness.session.handle({ type: 'readSessionState' });
   expect(harness.area.reads).toEqual([]);
 });
 
-// TR-31: a read right after setModel waits for the queued refresh.
-test('TestSessionHandle_SetModelThenRead_Reports_NewKeyPresent', async () => {
+// TR-31: a read right after setSelection waits for the queued refresh.
+test('TestSessionHandle_SetSelectionThenRead_Reports_NewKeyHints', async () => {
   const harness = createHarness();
   await flush();
   await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
-  await harness.session.handle({ type: 'setModel', model });
+  await harness.session.handle({
+    type: 'setSelection',
+    selectedProvider: model.provider,
+    activeModel: model,
+  });
   const reply = await harness.session.handle({ type: 'readSessionState' });
-  expect(reply).toMatchObject({ type: 'sessionState', state: { keyPresent: true } });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { keyHints: { opencode: { present: true } } },
+  });
 });
 
 // TR-31: the session works without an injected subscription.
@@ -573,7 +608,10 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { keyPresent: false, catalogName: null },
+    state: {
+      keyHints: { opencode: { present: false }, gemini: { present: false } },
+      catalogName: null,
+    },
   });
 });
 
@@ -828,7 +866,6 @@ test('TestSessionHandle_StopDuringActiveModel_Handled_NoRunStarted', async () =>
   release();
   await flush();
   expect(harness.sent.badges).not.toContain('running');
-  expect(harness.sent.requests.map((request) => request.type)).not.toContain('openOptions');
   expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
 });
 
@@ -902,7 +939,7 @@ test('TestSessionHandle_StartRunWhileFinishing_Second_Ignored', async () => {
   release();
   await flush();
   await flush();
-  expect(sent.filter((request) => request.type === 'openOptions')).toHaveLength(1);
+  expect(sent.filter((request) => request.type === 'translateBatch')).toHaveLength(0);
 });
 
 // TR-31: the session state reports the finishing phase while a finished run writes.
@@ -989,11 +1026,18 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', asyn
 });
 
 // FR-KEY-01, FR-KEY-04, FR-KEY-05, TR-21, TR-24: settings saved in Options reach an open tab without reload.
-test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsKeyPresentWithoutReload', async () => {
+test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsSelectionAndHintsWithoutReload', async () => {
   const harness = createHarness();
   await flush();
   const before = await harness.session.handle({ type: 'readSessionState' });
-  expect(before).toMatchObject({ type: 'sessionState', state: { keyPresent: false } });
+  expect(before).toMatchObject({
+    type: 'sessionState',
+    state: {
+      selectedProvider: null,
+      activeModel: null,
+      keyHints: { opencode: { present: false } },
+    },
+  });
   expect(harness.watches.at(-1)?.keys).toContain('settings');
   harness.area.values.set('settings', {
     version: 2,
@@ -1007,9 +1051,14 @@ test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsKeyPresentWithoutRelo
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { activeModel: model, keyPresent: true },
+    state: {
+      selectedProvider: model.provider,
+      activeModel: model,
+      keyHints: { opencode: { present: true } },
+    },
   });
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode');
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:gemini');
 });
 
 // FR-STOR-01, FR-KEY-01, TR-24, TR-44: repairing a corrupt settings record reaches the popup state.
@@ -1039,6 +1088,11 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { activeModel: model, keyPresent: true, contextFailure: null },
+    state: {
+      selectedProvider: model.provider,
+      activeModel: model,
+      keyHints: { opencode: { present: true } },
+      contextFailure: null,
+    },
   });
 });

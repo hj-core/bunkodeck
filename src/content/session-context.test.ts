@@ -149,61 +149,152 @@ test('TestSessionContextRefresh_CorruptCatalog_ReportsFailure_SyncsWatch', async
   expect(watched.at(-1)).toContain('catalog:kakuyomu:101');
 });
 
-// TR-21: a model set while a settings read is pending is kept when it settles null.
-test('TestSessionContextActiveModel_ModelSetDuringPendingNull_Read_KeepsSetModel', async () => {
+// TR-21: a selection set while a settings read is pending is kept when it settles null.
+test('TestSessionContextSelection_SelectionSetDuringPendingNull_Read_KeepsSelection', async () => {
   const area = memoryArea();
   const { context } = createContext(area);
   const pending = context.activeModel();
-  context.setModel(model);
+  context.setSelection({ selectedProvider: 'opencode-go', activeModel: model });
   await pending;
   await expect(context.activeModel()).resolves.toEqual(model);
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: 'opencode-go',
+    activeModel: model,
+  });
 });
 
-// TR-21: a model set while a settings read is pending is kept when it fails.
-test('TestSessionContextActiveModel_ModelSetDuringPendingFailure_Read_KeepsSetModel', async () => {
+// TR-21: a selection set while a settings read is pending is kept when it fails.
+test('TestSessionContextSelection_SelectionSetDuringPendingFailure_Read_KeepsSelection', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context } = createContext(area);
   const pending = context.activeModel();
-  context.setModel(model);
+  context.setSelection({ selectedProvider: 'opencode-go', activeModel: model });
   await expect(pending).rejects.toBeInstanceOf(StorageError);
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// FR-KEY-01, FR-KEY-04, TR-21, TR-24: settings saved in Options reach an open tab and rebind the hint watch.
-test('TestSessionContextRefresh_SettingsSavedWithModel_Fired_ReportsKeyPresentAndHint', async () => {
+// FR-KEY-01, FR-KEY-04, TR-21, TR-24: both key hints are watched and updated live.
+test('TestSessionContextRefresh_KeySaved_Fired_ReportsBothKeyHints', async () => {
   const area = memoryArea();
   const { context, watched, fireWatch } = createContext(area, {
     send: (request) =>
       request.type === 'readKeyHint'
         ? Promise.resolve({
             type: 'keyHint',
-            hint: { version: 1, present: true, last4: '1234' },
+            hint:
+              area.values.get(`keyHint:${request.keyId}`) !== undefined
+                ? { version: 1, present: true, last4: '1234' }
+                : { version: 1, present: false, last4: '' },
           })
         : Promise.resolve({ type: 'ack' }),
   });
   await context.refreshContext();
-  expect(context.keyPresent()).toBe(false);
-  expect(watched.at(-1)).toContain('settings');
-  await area.set({ settings });
+  expect(context.keyHints().opencode.present).toBe(false);
+  expect(context.keyHints().gemini.present).toBe(false);
+  expect(watched.at(-1)).toContain('keyHint:opencode');
+  expect(watched.at(-1)).toContain('keyHint:gemini');
+  await area.set({
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
+    'keyHint:gemini': { version: 1, present: true, last4: '5678' },
+  });
   fireWatch();
   await flush();
-  expect(context.keyPresent()).toBe(true);
-  expect(watched.at(-1)).toContain('settings');
-  expect(watched.at(-1)).toContain('keyHint:opencode');
+  expect(context.keyHints().opencode.present).toBe(true);
+  expect(context.keyHints().gemini.present).toBe(true);
 });
 
-// TR-21: a chosen tab model is kept when the saved default model changes.
-test('TestSessionContextActiveModel_SettingsSavedWithNewDefault_Fired_KeepsChosenModel', async () => {
+// TR-21: a chosen tab selection is kept when the saved default model changes.
+test('TestSessionContextSelection_SettingsSavedWithNewDefault_Fired_KeepsChosenSelection', async () => {
   const area = memoryArea({ settings });
   const { context, fireWatch } = createContext(area);
   await context.refreshContext();
   const chosen: ModelChoice = { provider: 'opencode-zen', model: 'z1' };
-  context.setModel(chosen);
+  context.setSelection({ selectedProvider: chosen.provider, activeModel: chosen });
   await context.settled();
   await area.set({ settings: { ...settings, activeModel: { provider: 'gemini', model: 'g1' } } });
   fireWatch();
   await flush();
   await expect(context.activeModel()).resolves.toEqual(chosen);
+});
+
+// TR-21: an explicit clear persists across settings refreshes and does not re-seed.
+test('TestSessionContextSelection_Cleared_Refresh_StaysCleared', async () => {
+  const area = memoryArea({
+    settings,
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
+  });
+  const { context, fireWatch } = createContext(area, {
+    send: (request) =>
+      request.type === 'readKeyHint'
+        ? Promise.resolve({
+            type: 'keyHint',
+            hint:
+              area.values.get(`keyHint:${request.keyId}`) !== undefined
+                ? { version: 1, present: true, last4: '1234' }
+                : { version: 1, present: false, last4: '' },
+          })
+        : Promise.resolve({ type: 'ack' }),
+  });
+  await context.refreshContext();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: 'opencode-go',
+    activeModel: model,
+  });
+  context.setSelection({ selectedProvider: null, activeModel: null });
+  await context.settled();
+  fireWatch();
+  await flush();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: null,
+    activeModel: null,
+  });
+});
+
+// FR-KEY-03, TR-37: deleting the selected provider's key clears the tab selection; another key is unaffected.
+test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async () => {
+  const area = memoryArea({
+    settings,
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
+    'keyHint:gemini': { version: 1, present: true, last4: '5678' },
+  });
+  const { context, fireWatch } = createContext(area, {
+    send: (request) =>
+      request.type === 'readKeyHint'
+        ? Promise.resolve({
+            type: 'keyHint',
+            hint:
+              area.values.get(`keyHint:${request.keyId}`) !== undefined
+                ? { version: 1, present: true, last4: '1234' }
+                : { version: 1, present: false, last4: '' },
+          })
+        : Promise.resolve({ type: 'ack' }),
+  });
+  await context.refreshContext();
+  area.values.delete('keyHint:opencode');
+  fireWatch();
+  await flush();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: null,
+    activeModel: null,
+  });
+
+  const gemini: ModelChoice = { provider: 'gemini', model: 'g1' };
+  context.setSelection({ selectedProvider: 'gemini', activeModel: gemini });
+  await context.settled();
+  area.values.delete('keyHint:opencode');
+  fireWatch();
+  await flush();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: 'gemini',
+    activeModel: gemini,
+  });
+  area.values.delete('keyHint:gemini');
+  fireWatch();
+  await flush();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: null,
+    activeModel: null,
+  });
 });
 
 // FR-STOR-01, TR-44, TR-54: a corrupt stored translation read by syncStale is reported as an episode record failure.
@@ -254,12 +345,13 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
   });
 });
 
-// FR-KEY-01, TR-24: Zen and Go watch the same shared opencode hint record.
-test('TestSyncWatch_ZenModelSelected_Watches_SharedOpenCodeHint', async () => {
+// FR-KEY-01, TR-24: both shared key hints are watched together.
+test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
   const area = memoryArea({
     settings: { ...settings, activeModel: { provider: 'opencode-zen', model: 'm1' } },
   });
   const { context, watched } = createContext(area);
   await context.refreshContext();
   expect(watched.at(-1)).toContain('keyHint:opencode');
+  expect(watched.at(-1)).toContain('keyHint:gemini');
 });

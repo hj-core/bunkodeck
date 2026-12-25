@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
-import type { ProviderMessage } from '@/domain/provider';
-import { API_KEY_MIN_LENGTH, VIEW_MODES } from '@/domain/settings';
+import type { KeyId, ProviderMessage } from '@/domain/provider';
+import { API_KEY_MIN_LENGTH, type KeyHint, VIEW_MODES } from '@/domain/settings';
 import { EXPORT_FORMATS } from '@/domain/translation';
 import { FailureSchema } from '@/schemas/failure';
 import {
@@ -179,9 +179,6 @@ const ListModelsReplySchema = z.object({
   models: z.array(z.string().min(1)),
 });
 
-/** A request that opens the options page from a context that cannot. */
-const OpenOptionsRequestSchema = z.object({ type: z.literal('openOptions') });
-
 /** The badge states of the toolbar icon (TR-45). */
 const BadgeStateSchema = z.enum(['idle', 'running', 'stale']);
 
@@ -218,7 +215,6 @@ export const WorkerRequestSchema = z.discriminatedUnion('type', [
   ReadStorageUsageRequestSchema,
   ListProvidersRequestSchema,
   ListModelsRequestSchema,
-  OpenOptionsRequestSchema,
   SetBadgeRequestSchema,
 ]);
 
@@ -245,30 +241,53 @@ export type WorkerRequest = z.infer<typeof WorkerRequestSchema>;
 /** One reply. */
 export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
-/** The state of the content-script session in one tab. */
-const SessionStateSchema = z.object({
-  // The open episode.
-  site: SiteSchema,
-  workId: z.string().min(1),
-  // The run.
-  phase: z.enum(['idle', 'running', 'finishing']),
-  /** The translated paragraph count. */
-  done: z.number().int().nonnegative(),
-  /** The episode paragraph count. */
-  total: z.number().int().nonnegative(),
-  refusedParagraphIds: z.array(z.string().min(1)),
-  // The stored translation of the episode.
-  hasStoredTranslation: z.boolean(),
-  storedTranslationIsStale: z.boolean(),
-  // The tab.
-  view: z.enum(VIEW_MODES),
-  activeModel: ModelChoiceSchema.nullable(),
-  keyPresent: z.boolean(),
-  catalogName: z.string().nullable(),
-  // The run's and the context's last failures.
-  runFailure: FailureSchema.nullable(),
-  contextFailure: FailureSchema.nullable(),
+/** The key presence and hint of both key identities (TR-06, TR-24). */
+const KeyHintsSchema: z.ZodType<Record<KeyId, KeyHint>> = z.object({
+  opencode: KeyHintSchema,
+  gemini: KeyHintSchema,
 });
+
+/** Whether the nullable selection is in an allowed state (TR-21). */
+function isValidSelection(selection: {
+  selectedProvider: string | null;
+  activeModel: { provider: string } | null;
+}): boolean {
+  return (
+    selection.activeModel === null ||
+    (selection.selectedProvider !== null &&
+      selection.selectedProvider === selection.activeModel.provider)
+  );
+}
+
+/** The state of the content-script session in one tab. */
+const SessionStateSchema = z
+  .object({
+    // The open episode.
+    site: SiteSchema,
+    workId: z.string().min(1),
+    // The run.
+    phase: z.enum(['idle', 'running', 'finishing']),
+    /** The translated paragraph count. */
+    done: z.number().int().nonnegative(),
+    /** The episode paragraph count. */
+    total: z.number().int().nonnegative(),
+    refusedParagraphIds: z.array(z.string().min(1)),
+    // The stored translation of the episode.
+    hasStoredTranslation: z.boolean(),
+    storedTranslationIsStale: z.boolean(),
+    // The tab.
+    view: z.enum(VIEW_MODES),
+    selectedProvider: ProviderSchema.nullable(),
+    activeModel: ModelChoiceSchema.nullable(),
+    keyHints: KeyHintsSchema,
+    catalogName: z.string().nullable(),
+    // The run's and the context's last failures.
+    runFailure: FailureSchema.nullable(),
+    contextFailure: FailureSchema.nullable(),
+  })
+  .refine(isValidSelection, {
+    message: 'activeModel requires a matching selectedProvider',
+  });
 
 /** The state of the content-script session in one tab. */
 export type SessionState = z.infer<typeof SessionStateSchema>;
@@ -280,10 +299,15 @@ const SetViewRequestSchema = z.object({
   type: z.literal('setView'),
   view: z.enum(VIEW_MODES),
 });
-const SetModelRequestSchema = z.object({
-  type: z.literal('setModel'),
-  model: ModelChoiceSchema,
-});
+const SetSelectionRequestSchema = z
+  .object({
+    type: z.literal('setSelection'),
+    selectedProvider: ProviderSchema.nullable(),
+    activeModel: ModelChoiceSchema.nullable(),
+  })
+  .refine(isValidSelection, {
+    message: 'activeModel requires a matching selectedProvider',
+  });
 const ExportEpisodeRequestSchema = z.object({
   type: z.literal('exportEpisode'),
   format: z.enum(EXPORT_FORMATS),
@@ -309,7 +333,7 @@ export const SessionRequestSchema = z.discriminatedUnion('type', [
   StopRunRequestSchema,
   RefreshRunRequestSchema,
   SetViewRequestSchema,
-  SetModelRequestSchema,
+  SetSelectionRequestSchema,
   ExportEpisodeRequestSchema,
   ReadSessionStateRequestSchema,
 ]);

@@ -169,11 +169,9 @@ test('TestPopup_NarouWorkTOCPage_Opened_ShowsC15', async ({ extensionContext }) 
   await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
 });
 
-// FR-KEY-04, TR-38: with no key the popup shows C-27 and Translate opens the
-// options page without a translation request.
-test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
-  extensionContext,
-}) => {
+// FR-KEY-04, TR-38: with no key the popup shows C-27, keeps Translate disabled and
+// opens no options page.
+test('TestPopup_NoKey_Opened_ShowsC27AndDisabledTranslate', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { settings });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openEpisode(extensionContext, {
@@ -190,19 +188,21 @@ test('TestPopup_NoKey_TranslateClicked_OpenedOptionsWithoutRequest', async ({
   await expect(modelSection.getByText('請先設定 API 金鑰。')).toHaveAttribute('role', 'status');
   await expect(modelSection.locator(':scope > *').last()).toHaveText('請先設定 API 金鑰。');
   await expect(translationSection.getByText('請先設定 API 金鑰。')).toHaveCount(0);
-
-  const [options] = await Promise.all([
-    extensionContext.waitForEvent('page'),
-    popup.getByRole('button', { name: '翻譯此章節' }).click(),
-  ]);
-
-  // Chromium opens the options entry either as options.html or as the extensions page's options view.
-  await expect(options).toHaveURL(/(options\.html|options=)/);
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toBeEnabled();
+  await expect(provider.locator('option')).toHaveText(['未選擇']);
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  const translate = popup.getByRole('button', { name: '翻譯此章節' });
+  await expect(translate).toBeDisabled();
+  const pageCount = extensionContext.pages().length;
+  await translate.dispatchEvent('click');
+  await popup.waitForTimeout(200);
+  expect(extensionContext.pages().length).toBe(pageCount);
   expect(await providerCalls(extensionContext)).toHaveLength(0);
 });
 
-// FR-KEY-05: 未選擇 restores the tab's provider at once.
-test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => {
+// FR-KEY-05: 未選擇 clears the tab's provider and model selection.
+test('TestPopup_ProviderUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openEpisode(extensionContext, {
@@ -214,12 +214,28 @@ test('TestPopup_ProviderUnset_Chosen_Restored', async ({ extensionContext }) => 
   await expect(provider).toHaveValue('opencode-go');
 
   await provider.selectOption('');
-  await expect(provider).toHaveValue('opencode-go');
+  await expect(provider).toHaveValue('');
+  await expect(popup.getByLabel('模型')).toHaveValue('');
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+    state: { selectedProvider: unknown; activeModel: unknown };
+  };
+  expect(state.state.selectedProvider).toBeNull();
+  expect(state.state.activeModel).toBeNull();
 });
 
-// FR-KEY-05: a provider with no models restores the tab's provider and reports C-77.
-test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC77', async ({ extensionContext }) => {
+// FR-KEY-05: a keyed provider with a successful empty list stays selected, shows no error,
+// enables a blank model select and disables translation.
+test('TestPopup_ProviderEmptyList_Chosen_SelectedBlankWithoutError', async ({
+  extensionContext,
+}) => {
   await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], models: [] });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
@@ -230,14 +246,28 @@ test('TestPopup_ProviderEmptyList_Chosen_RestoredWithC77', async ({ extensionCon
   await expect(provider).toHaveValue('opencode-go');
 
   await provider.selectOption('gemini');
-  await expect(popup.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
-  await expect(provider).toHaveValue('opencode-go');
+  await expect(provider).toHaveValue('gemini');
+  await expect(popup.getByRole('alert')).toHaveCount(0);
+  const model = popup.getByLabel('模型');
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('');
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+    state: { selectedProvider: unknown; activeModel: unknown };
+  };
+  expect(state.state.selectedProvider).toBe('gemini');
+  expect(state.state.activeModel).toBeNull();
 });
 
-// TR-44: a specific model-list storage failure survives an empty model list when a provider is chosen.
+// TR-44, D-7: a new provider selection whose list read hits a corrupt key keeps the
+// attempted provider with no model, disables its model select and shows C-43 on the model section.
 test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
-  await seedStorage(extensionContext, { 'key:gemini': 42 });
+  await seedStorage(extensionContext, {
+    'key:gemini': 42,
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
@@ -248,13 +278,135 @@ test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extens
   await expect(provider).toHaveValue('opencode-go');
 
   await provider.selectOption('gemini');
+  await expect(provider).toHaveValue('gemini');
   await expect(popup.getByRole('alert')).toHaveText(
     'key:gemini無法讀取（value: invalid_type），已略過。',
   );
-  await expect(provider).toHaveValue('opencode-go');
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  await expect(popup.getByLabel('模型')).toHaveValue('');
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
 });
 
-// FR-ERR-01, TR-21: an invalid key list failure shows C-13 in the popup.
+// FR-KEY-05, TR-21, D-9: a successful changed list omitting the active model clears the
+// tab's active model, keeps the provider and leaves the stored default unchanged.
+test('TestPopup_ModelListChanged_Opened_ClearsUnavailableActiveModel', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'removed-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: ['mock-model'],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+  const model = popup.getByLabel('模型');
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('');
+  const modelValues = await model
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(modelValues).toEqual(['', 'mock-model']);
+  await expect(popup.getByRole('alert')).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+    state: { selectedProvider: unknown; activeModel: unknown };
+  };
+  expect(state.state.selectedProvider).toBe('opencode-go');
+  expect(state.state.activeModel).toBeNull();
+  expect((await readStorage(extensionContext)).settings).toMatchObject({
+    activeModel: { provider: 'opencode-go', model: 'removed-model' },
+  });
+});
+
+// FR-KEY-01, FR-KEY-03, FR-KEY-05, TR-24: key hint changes update live presence, deletion
+// clears an affected open tab selection, and a later key save does not re-seed it.
+test('TestPopup_KeyDeleted_Live_ClearsSelectionAndPresence', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  await expect(provider).toHaveValue('opencode-go');
+  await expect(provider.locator('option')).toHaveText([
+    '未選擇',
+    'opencode-go',
+    'opencode-zen',
+    'gemini',
+  ]);
+
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await workerOf(extensionContext).evaluate(async () => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { storage: { local: { remove(keys: string[]): Promise<void> } } };
+    };
+    await chrome.storage.local.remove(['key:opencode', 'keyHint:opencode']);
+  });
+  await expect
+    .poll(async () => {
+      const reply = (await sendToTab(extensionContext, tabId, {
+        type: 'readSessionState',
+      })) as {
+        state: {
+          selectedProvider: unknown;
+          activeModel: unknown;
+          keyHints: { opencode: { present: boolean } };
+        };
+      };
+      return `${String(reply.state.selectedProvider)}/${String(reply.state.activeModel)}/${String(reply.state.keyHints.opencode.present)}`;
+    })
+    .toBe('null/null/false');
+
+  await expect(provider).toHaveValue('');
+  await expect(provider.locator('option')).toHaveText(['未選擇', 'gemini']);
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  await expect(popup.getByLabel('模型')).toHaveValue('');
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+
+  await seedStorage(extensionContext, {
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await expect
+    .poll(async () => {
+      const reply = (await sendToTab(extensionContext, tabId, {
+        type: 'readSessionState',
+      })) as { state: { keyHints: { opencode: { present: boolean } } } };
+      return reply.state.keyHints.opencode.present;
+    })
+    .toBe(true);
+  await expect(provider).toHaveValue('');
+  await expect(provider.locator('option')).toHaveText([
+    '未選擇',
+    'opencode-go',
+    'opencode-zen',
+    'gemini',
+  ]);
+});
+
+// FR-ERR-01, TR-21: an invalid key list failure shows C-13 in the popup and
+// keeps the existing provider and active model while disabling translation.
 test('TestPopup_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -278,6 +430,9 @@ test('TestPopup_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext 
     .filter({ has: popup.getByRole('heading', { name: '模型' }) });
   await expect(modelSection.getByRole('alert')).toHaveText('API 金鑰無效。');
   await expect(popup.getByLabel('服務提供者')).toHaveValue('opencode-go');
+  await expect(popup.getByLabel('模型')).toHaveValue('mock-model');
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
 });
 
 // TR-31: the primary control shows Stop while a run is in flight and Translate once it stops.
@@ -387,6 +542,7 @@ test('TestPopup_StoredTranslation_Opened_RefreshExportAndCatalog', async ({ exte
 // FR-UI-01, FR-UI-02, TR-31: a failed popup action reports C-12 in an alert.
 test('TestPopup_FailedAction_Clicked_ShowsRequestError', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openEpisode(extensionContext, {
     url: kakuyomuUrl,
     fixture: kakuyomuFixture,

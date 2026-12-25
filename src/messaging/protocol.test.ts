@@ -51,7 +51,6 @@ const requests: Array<[string, unknown]> = [
   ['ListProviders', { type: 'listProviders' }],
   ['ListModels', { type: 'listModels', provider: 'opencode-zen' }],
   ['ListModelsRefresh', { type: 'listModels', provider: 'opencode-go', refresh: true }],
-  ['OpenOptions', { type: 'openOptions' }],
   ['SetBadge', { type: 'setBadge', state: 'stale' }],
 ];
 
@@ -158,7 +157,19 @@ const sessionRequests: Array<[string, unknown]> = [
   ['Stop', { type: 'stopRun' }],
   ['Refresh', { type: 'refreshRun' }],
   ['SetView', { type: 'setView', view: 'original' }],
-  ['SetModel', { type: 'setModel', model: { provider: 'opencode-go', model: 'm1' } }],
+  [
+    'SetSelectionProvider',
+    { type: 'setSelection', selectedProvider: 'opencode-go', activeModel: null },
+  ],
+  [
+    'SetSelectionModel',
+    {
+      type: 'setSelection',
+      selectedProvider: 'opencode-go',
+      activeModel: { provider: 'opencode-go', model: 'm1' },
+    },
+  ],
+  ['SetSelectionClear', { type: 'setSelection', selectedProvider: null, activeModel: null }],
   ['ExportEpisode', { type: 'exportEpisode', format: 'html' }],
   ['ReadSessionState', { type: 'readSessionState' }],
 ];
@@ -168,10 +179,39 @@ test.each(sessionRequests)('TestSessionRequestSchema_%s_Parsed_Accepted', (_case
   expect(SessionRequestSchema.safeParse(request).success).toBe(true);
 });
 
+// TR-06, TR-21: a selection must be one of the allowed nullable provider/model states.
+const invalidSelections: Array<[string, unknown]> = [
+  [
+    'ActiveWithoutProvider',
+    {
+      type: 'setSelection',
+      selectedProvider: null,
+      activeModel: { provider: 'opencode-go', model: 'm1' },
+    },
+  ],
+  [
+    'ProviderMismatch',
+    {
+      type: 'setSelection',
+      selectedProvider: 'opencode-go',
+      activeModel: { provider: 'gemini', model: 'm1' },
+    },
+  ],
+];
+
+test.each(invalidSelections)('TestSessionRequestSchema_%s_Parsed_Rejected', (_case, request) => {
+  expect(SessionRequestSchema.safeParse(request).success).toBe(false);
+});
+
 // TR-06: a worker request is not a session request.
 test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
   expect(SessionRequestSchema.safeParse({ type: 'readSettings' }).success).toBe(false);
 });
+
+const absentHints = {
+  opencode: { version: 1, present: false, last4: '' },
+  gemini: { version: 1, present: false, last4: '' },
+};
 
 const sessionState = {
   site: 'kakuyomu',
@@ -183,8 +223,9 @@ const sessionState = {
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
   view: 'bilingual',
+  selectedProvider: null,
   activeModel: null,
-  keyPresent: false,
+  keyHints: absentHints,
   catalogName: null,
   runFailure: null,
   contextFailure: null,
@@ -200,6 +241,34 @@ test('TestSessionReplySchema_SessionState_Parsed_Accepted', () => {
 // TR-06: the non-episode page reply parses.
 test('TestSessionReplySchema_PageUnsupported_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'pageUnsupported' }).success).toBe(true);
+});
+
+// TR-06, TR-21: the session state accepts every allowed nullable selection state.
+test('TestSessionReplySchema_SessionStateSelection_Parsed_Allowed', () => {
+  const providerOnly = {
+    ...sessionState,
+    selectedProvider: 'opencode-go',
+    activeModel: null,
+  };
+  const model = {
+    ...sessionState,
+    selectedProvider: 'opencode-go',
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+  };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state: providerOnly }).success).toBe(
+    true,
+  );
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state: model }).success).toBe(true);
+});
+
+// TR-06, TR-21: an active model without a matching selected provider is rejected.
+test('TestSessionReplySchema_SessionStateActiveWithoutProvider_Parsed_Rejected', () => {
+  const state = {
+    ...sessionState,
+    selectedProvider: null,
+    activeModel: { provider: 'opencode-go', model: 'm1' },
+  };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
 // TR-32: the session state names a known site only.

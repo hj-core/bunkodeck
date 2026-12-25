@@ -22,8 +22,6 @@ export interface MessageDeps {
   episodes: EpisodeStore;
   usage: StorageUsageStore;
   providers: ProviderGateway;
-  /** Opens the options page, which a content script cannot do itself. */
-  openOptions: () => Promise<void>;
   /** Sets the toolbar badge of one tab (TR-45). */
   setBadge: (state: BadgeState, tabId?: number) => Promise<void>;
 }
@@ -84,7 +82,6 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
       return { concept: 'storage', cause: error.failure };
     case 'cancel':
     case 'listProviders':
-    case 'openOptions':
     case 'setBadge':
       return { concept: 'storage', cause: error.failure };
   }
@@ -262,9 +259,6 @@ async function route(
       return { type: 'providers', providers: deps.providers.list().map((entry) => entry.id) };
     case 'listModels':
       return handleListModels(request.provider, deps.providers, request.refresh === true);
-    case 'openOptions':
-      await deps.openOptions();
-      return { type: 'ack' };
     case 'setBadge':
       await deps.setBadge(request.state, tabId);
       return { type: 'ack' };

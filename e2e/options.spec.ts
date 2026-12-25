@@ -930,8 +930,10 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
     html: kakuyomuEpisodeHtml(['これはテストの段落です。']),
   });
   const popup = await openPopup(extensionContext, { target: episode });
+  await expect(popup.getByLabel('服務提供者')).toHaveValue('');
   await expect(popup.getByLabel('模型')).toHaveValue('');
-  await expect(popup.getByLabel('模型')).toHaveText('未選擇');
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
   expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
