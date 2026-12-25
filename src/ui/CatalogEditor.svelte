@@ -399,23 +399,23 @@
           </button>
         </div>
       {/each}
-    </div>
-    <div class="term-grid new-term">
-      <input
-        aria-label={copy.sourceTerm}
-        required
-        value={newTerm[0]}
-        oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
-      />
-      <input
-        aria-label={copy.targetTerm}
-        required
-        value={newTerm[1]}
-        oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
-      />
-      <button onclick={addTerm} disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}>
-        {copy.addTerm}
-      </button>
+      <div class="term-grid new-term">
+        <input
+          aria-label={copy.sourceTerm}
+          required
+          value={newTerm[0]}
+          oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
+        />
+        <input
+          aria-label={copy.targetTerm}
+          required
+          value={newTerm[1]}
+          oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
+        />
+        <button onclick={addTerm} disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}>
+          {copy.addTerm}
+        </button>
+      </div>
     </div>
 
     <label class="field">
@@ -502,6 +502,13 @@
     padding: 0;
   }
 
+  .new-term {
+    background: var(--bd-surface);
+    bottom: 0;
+    position: sticky;
+    z-index: 1;
+  }
+
   .new-term button {
     grid-column: 3 / -1;
   }
@@ -545,7 +552,15 @@
 
   .field {
     display: grid;
+    font-size: inherit;
+    font-weight: 600;
     gap: var(--bd-space-xs);
+    margin: 0;
+  }
+
+  .field input,
+  .field textarea {
+    font-weight: 400;
   }
 
   .head {

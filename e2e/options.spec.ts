@@ -618,8 +618,78 @@ test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext
   expect(stored?.updatedAtMs).toBe(0);
 });
 
+// NFR-UI-01, TR-49: the editor field labels share the section-header typography
+// while input and textarea text stays normal weight.
+test('TestCatalogEditor_SectionHeaders_Opened_ShareTypographyWithNormalControls', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
+  const headers = dialog.locator('h3, label.field');
+  await expect(headers).toHaveCount(4);
+  const styles = await headers.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return { weight: style.fontWeight, size: style.fontSize, margin: style.margin };
+    }),
+  );
+  const base = styles[0];
+  if (base === undefined) {
+    throw new Error('missing editor header');
+  }
+  for (const style of styles) {
+    expect(style.weight).toBe('600');
+    expect(style.size).toBe(base.size);
+    expect(style.margin).toBe('0px');
+  }
+  const controls = await dialog
+    .locator('input, textarea')
+    .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fontWeight));
+  expect(controls.length).toBeGreaterThan(0);
+  for (const weight of controls) {
+    expect(weight).toBe('400');
+  }
+});
+
+// NFR-UI-01, TR-49: the new-term row shares the term list scroll area and
+// stays at its bottom while the existing rows scroll.
+test('TestCatalogEditor_NewTermRow_Scrolled_StaysInsideScrollBottom', async ({
+  extensionContext,
+}) => {
+  const terms = Array.from({ length: 20 }, (_, index) => [`原文${index + 1}`, `譯文${index + 1}`]);
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ terms }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  const scroll = dialog.locator('.scroll');
+  const newTerm = dialog.getByLabel('原文', { exact: true });
+
+  const expectAtScrollBottom = async (): Promise<void> => {
+    const scrollBox = await scroll.boundingBox();
+    const inputBox = await newTerm.boundingBox();
+    if (scrollBox === null || inputBox === null) {
+      throw new Error('missing scroll box');
+    }
+    expect(inputBox.y).toBeGreaterThanOrEqual(scrollBox.y - 1);
+    expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 1);
+  };
+
+  await expectAtScrollBottom();
+  await scroll.evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await expectAtScrollBottom();
+  await expect(newTerm).toBeVisible();
+});
+
 // NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both
-// schemes, its term inputs fit the dialog, and an empty term list shows one head.
+// schemes, its term inputs fit the dialog, the new-term row aligns with the
+// term grid, and an empty term list shows one head.
 test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
   extensionContext,
 }) => {
@@ -643,29 +713,52 @@ test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
     await expect(dialog).toHaveCSS('color', await resolvedColour(page, '--bd-text'));
   }
 
-  await dialog.getByLabel('原文', { exact: true }).fill('長'.repeat(200));
-  await dialog.getByLabel('譯文', { exact: true }).fill('譯');
+  const sourceHeading = await dialog.locator('.head span').nth(0).boundingBox();
+  const targetHeading = await dialog.locator('.head span').nth(1).boundingBox();
+  const newSource = dialog.getByLabel('原文', { exact: true });
+  const newTarget = dialog.getByLabel('譯文', { exact: true });
+  const emptyNewSource = await newSource.boundingBox();
+  const emptyNewTarget = await newTarget.boundingBox();
+  if (
+    sourceHeading === null ||
+    targetHeading === null ||
+    emptyNewSource === null ||
+    emptyNewTarget === null
+  ) {
+    throw new Error('missing new-term box');
+  }
+  expect(Math.abs(emptyNewSource.x - sourceHeading.x)).toBeLessThan(1);
+  expect(Math.abs(emptyNewSource.width - sourceHeading.width)).toBeLessThan(1);
+  expect(Math.abs(emptyNewTarget.x - targetHeading.x)).toBeLessThan(1);
+  expect(Math.abs(emptyNewTarget.width - targetHeading.width)).toBeLessThan(1);
+
+  await newSource.fill('長'.repeat(200));
+  await newTarget.fill('譯');
   await dialog.getByRole('button', { name: '新增詞彙' }).click();
   expect(await dialog.locator('.head').count()).toBe(1);
   expect(await dialog.locator('.scroll .head').count()).toBe(1);
   const term = dialog.getByLabel('原文 1');
   await term.fill('長'.repeat(200));
-  const sourceHeading = await dialog.locator('.head span').nth(0).boundingBox();
-  const targetHeading = await dialog.locator('.head span').nth(1).boundingBox();
   const sourceTerm = await dialog.getByLabel('原文 1').boundingBox();
   const targetTerm = await dialog.getByLabel('譯文 1').boundingBox();
+  const filledNewSource = await newSource.boundingBox();
+  const filledNewTarget = await newTarget.boundingBox();
   if (
-    sourceHeading === null ||
-    targetHeading === null ||
     sourceTerm === null ||
-    targetTerm === null
+    targetTerm === null ||
+    filledNewSource === null ||
+    filledNewTarget === null
   ) {
     throw new Error('missing term box');
   }
   expect(Math.abs(sourceHeading.x - sourceTerm.x)).toBeLessThan(1);
   expect(Math.abs(targetHeading.x - targetTerm.x)).toBeLessThan(1);
-  await dialog.getByLabel('原文', { exact: true }).fill('二');
-  await dialog.getByLabel('譯文', { exact: true }).fill('貳');
+  expect(Math.abs(filledNewSource.x - sourceTerm.x)).toBeLessThan(1);
+  expect(Math.abs(filledNewSource.width - sourceTerm.width)).toBeLessThan(1);
+  expect(Math.abs(filledNewTarget.x - targetTerm.x)).toBeLessThan(1);
+  expect(Math.abs(filledNewTarget.width - targetTerm.width)).toBeLessThan(1);
+  await newSource.fill('二');
+  await newTarget.fill('貳');
   await dialog.getByRole('button', { name: '新增詞彙' }).click();
   const rows = dialog.locator('.term-row');
   await expect(rows).toHaveCount(2);
