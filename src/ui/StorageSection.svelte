@@ -11,9 +11,11 @@
     send: (request: WorkerRequest) => Promise<WorkerReply>;
     /** Reports a successful clear after usage is re-read, so the surface can refresh its state. */
     onCleared?: () => void | Promise<void>;
+    /** Whether the range select fills the remaining row width. */
+    fillRange?: boolean;
   }
 
-  let { send, onCleared }: Props = $props();
+  let { send, onCleared, fillRange = false }: Props = $props();
 
   const ranges = storageRanges(Date.now());
 
@@ -80,7 +82,7 @@
     {#if message !== null}
       <p class="error" role="alert">{message}</p>
     {/if}
-    <div class="row">
+    <div class={{ row: true, 'fill-range': fillRange }}>
       <select aria-label={copy.clearRange} bind:value={range}>
         {#each ranges as option, index}
           <option value={index}>{option.label}</option>
@@ -113,5 +115,10 @@
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
+  }
+
+  .row.fill-range select {
+    flex: 1;
+    min-width: 0;
   }
 </style>

@@ -50,6 +50,27 @@ async function seedKeyAndModel(context: BrowserContext): Promise<void> {
   });
 }
 
+/** Checks the export controls split their row into equal columns. */
+async function expectExportRowLayout(popup: Page): Promise<void> {
+  const row = popup.locator('.export-row');
+  await expect(row).toBeVisible();
+  const buttons = row.getByRole('button');
+  await expect(buttons).toHaveCount(2);
+  const [rowBox, firstBox, secondBox] = await Promise.all([
+    row.boundingBox(),
+    buttons.nth(0).boundingBox(),
+    buttons.nth(1).boundingBox(),
+  ]);
+  if (rowBox === null || firstBox === null || secondBox === null) {
+    throw new Error('missing export row');
+  }
+  const gap = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+  expect(Math.abs(firstBox.width - secondBox.width)).toBeLessThan(1);
+  expect(Math.abs(firstBox.x - rowBox.x)).toBeLessThan(1);
+  expect(Math.abs(secondBox.x + secondBox.width - (rowBox.x + rowBox.width))).toBeLessThan(1);
+  expect(Math.abs(firstBox.width + gap + secondBox.width - rowBox.width)).toBeLessThan(1);
+}
+
 /** Opens an arbitrary page from this HTML. */
 async function openPage(context: BrowserContext, url: string, html: string): Promise<Page> {
   const page = await context.newPage();
@@ -130,6 +151,9 @@ test('TestPopup_Episode_Opened_SectionsAlignedAndFullWidth', async ({ extensionC
     .boundingBox();
   const catalogSectionBox = await section('譯文規則').boundingBox();
   expect(Math.abs((catalogBox?.width ?? 0) - (catalogSectionBox?.width ?? 0))).toBeLessThan(1);
+  await expect(popup.getByRole('button', { name: '匯出 HTML' })).toBeDisabled();
+  await expect(popup.getByRole('button', { name: '匯出 Markdown' })).toBeDisabled();
+  await expectExportRowLayout(popup);
 });
 
 // FR-SITE-01, TR-31: another page shows C-15.
@@ -530,6 +554,7 @@ test('TestPopup_StoredTranslation_Opened_RefreshExportAndCatalog', async ({ exte
   await expect(translationSection.getByRole('button', { name: '匯出 HTML' })).toBeEnabled();
   await expect(translationSection.getByRole('button', { name: '匯出 Markdown' })).toBeEnabled();
   await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+  await expectExportRowLayout(popup);
 
   const catalogSection = popup
     .locator('section')
@@ -728,6 +753,40 @@ test('TestPopupStorageSection_StoredTranslation_Cleared_RefreshesUsageAndState',
   await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toHaveCount(0);
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
   await expect.poll(async () => storage.getByRole('status').textContent()).not.toBe(usageBefore);
+});
+
+// FR-UI-02, NFR-UI-01, TR-49: the popup storage row lets the range select fill the
+// remaining width and places the clear control at the row end.
+test('TestPopupStorageSection_Layout_Opened_SelectFillsRowAndClearEndAligned', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const storage = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '儲存空間' }) });
+  const row = storage.locator('.row');
+  const select = row.getByLabel('清除範圍');
+  const clear = row.getByRole('button', { name: '清除翻譯' });
+  await expect(select).toBeVisible();
+  await expect(clear).toBeVisible();
+  const [rowBox, selectBox, clearBox] = await Promise.all([
+    row.boundingBox(),
+    select.boundingBox(),
+    clear.boundingBox(),
+  ]);
+  if (rowBox === null || selectBox === null || clearBox === null) {
+    throw new Error('missing storage row');
+  }
+  const gap = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+  expect(Math.abs(selectBox.x - rowBox.x)).toBeLessThan(1);
+  expect(Math.abs(selectBox.x + selectBox.width + gap - clearBox.x)).toBeLessThan(1);
+  expect(Math.abs(clearBox.x + clearBox.width - (rowBox.x + rowBox.width))).toBeLessThan(1);
+  expect(Math.abs(selectBox.width - (rowBox.width - gap - clearBox.width))).toBeLessThan(1);
 });
 
 // FR-KEY-05, TR-21: a provider chosen in the popup applies to the next run of the tab,

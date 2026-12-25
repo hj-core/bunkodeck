@@ -475,7 +475,7 @@
       >
         {primaryLabel(session)}
       </button>
-      <div class="row">
+      <div class="export-row">
         <button disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
           {copy.exportHtml}
         </button>
@@ -503,6 +503,7 @@
 
     <StorageSection
       send={requestWorker}
+      fillRange
       onCleared={() => {
         if (popup.kind === 'episode' && popup.session.phase === 'idle') {
           return refreshState();
@@ -550,6 +551,12 @@
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
+  }
+
+  .export-row {
+    display: grid;
+    gap: var(--bd-space-sm);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .full {

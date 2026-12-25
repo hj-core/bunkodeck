@@ -817,6 +817,33 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   expect((await readStorage(extensionContext))[checkpointKey]).toBeUndefined();
 });
 
+// FR-UI-02, NFR-UI-01, TR-49: the options storage row keeps the range select
+// at its intrinsic width beside the clear control with the shared gap.
+test('TestStorageSection_Layout_Opened_OptionsSelectKeepsIntrinsicWidth', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+  const row = storage.locator('.row');
+  const select = row.getByLabel('清除範圍');
+  const clear = row.getByRole('button', { name: '清除翻譯' });
+  await expect(select).toBeVisible();
+  await expect(clear).toBeVisible();
+  const [rowBox, selectBox, clearBox] = await Promise.all([
+    row.boundingBox(),
+    select.boundingBox(),
+    clear.boundingBox(),
+  ]);
+  if (rowBox === null || selectBox === null || clearBox === null) {
+    throw new Error('missing storage row');
+  }
+  const gap = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+  expect(Math.abs(selectBox.x - rowBox.x)).toBeLessThan(1);
+  expect(Math.abs(selectBox.x + selectBox.width + gap - clearBox.x)).toBeLessThan(1);
+  expect(selectBox.width).toBeLessThan(rowBox.width - gap - clearBox.width - 1);
+  expect(clearBox.x + clearBox.width).toBeLessThan(rowBox.x + rowBox.width - 1);
+});
+
 // FR-STOR-01, TR-44, TR-49: a rejected clear shows its storage message and keeps the record.
 test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
   extensionContext,
