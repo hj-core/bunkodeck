@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.26 |
+| Version | 1.27 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-24 |
+| Last Updated | 2026-12-25 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -46,15 +46,15 @@ src/
 | `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the shared storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
-| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, plus its own errors where it has them. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
-| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`. It imports `domain/` and Zod only. |
+| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions: the `Failure` types, the provider and storage failure causes and code vocabularies, and the low-level `ProviderError` and `StorageError` classes. The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
+| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: rendered-source shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
 | `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
-| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog and storage section. |
+| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog and storage section, and the failure presentation resolver. |
 
 A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
@@ -62,7 +62,7 @@ A checkpoint is a partial stored translation, written when the completed leading
 
 Dependencies point toward `domain/`, never away from it.
 
-1. `domain/` imports no browser API, no Svelte and no provider module.
+1. `domain/` imports no browser API, no Svelte and no provider module. Within `domain/`, concept modules never import the `failure` module; the `failure` module may import domain concept types.
 2. `pipeline/` imports `domain/` only.
 3. `schemas/` imports `domain/` and Zod only.
 4. `adapters/` imports `domain/` only and may use browser APIs. `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs; they may also import `schemas/`. The adapters extract raw parts and do not import `pipeline/`; `entrypoints/content.ts` shapes the raw episode into rendered source text through the pipeline before the session. `export/` imports `domain/` and `schemas/`, plus the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
