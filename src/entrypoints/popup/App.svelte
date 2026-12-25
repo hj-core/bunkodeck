@@ -15,7 +15,7 @@
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
   import { download } from '@/ui/download';
-  import { failureText } from '@/ui/error-copy';
+  import { presentFailure, presentUnexpectedFailure } from '@/ui/error-presentation';
   import {
     canExport,
     contextStorageHint,
@@ -89,7 +89,7 @@
       return reply.models;
     }
     if (reply.type === 'failure') {
-      modelError = failureText(reply.failure);
+      modelError = presentFailure(reply.failure, 'popup-model').message;
     }
     return [];
   }
@@ -115,7 +115,7 @@
       }
     } catch {
       if (selectedProvider === provider) {
-        modelError = copy.translationFailed;
+        modelError = presentUnexpectedFailure('popup-model').message;
         models = [];
         modelsProvider = provider;
       }
@@ -143,7 +143,7 @@
     const first = models[0];
     if (first === undefined) {
       // No models: restore the tab's provider and say so instead of snapping back silently.
-      modelError ??= copy.translationFailed;
+      modelError ??= presentUnexpectedFailure('popup-model').message;
       selectedProvider = currentProvider;
       await syncModels(currentProvider);
       return;
@@ -183,7 +183,7 @@
           providersLoaded = true;
         } catch {
           providers = [];
-          modelError = copy.translationFailed;
+          modelError = presentUnexpectedFailure('popup-model').message;
         }
       }
       const session = popup.session;
@@ -211,10 +211,10 @@
     try {
       const reply = await requestTab(request);
       if (reply.type === 'failure') {
-        actionError = failureText(reply.failure);
+        actionError = presentFailure(reply.failure, 'popup-action').message;
       }
     } catch {
-      actionError = copy.translationFailed;
+      actionError = presentUnexpectedFailure('popup-action').message;
     }
     await refreshState();
   }
@@ -237,7 +237,7 @@
     try {
       reply = await requestTab({ type: 'exportEpisode', format });
     } catch {
-      exportError = copy.translationFailed;
+      exportError = presentUnexpectedFailure('popup-export').message;
       return;
     }
     const outcome = exportOutcome(reply);

@@ -32,7 +32,7 @@
     trimmedKey,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
-  import { failureText, runReporting } from '@/ui/error-copy';
+  import { presentFailure, presentUnexpectedFailure, reportAction } from '@/ui/error-presentation';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);
@@ -57,16 +57,16 @@
   async function writeSettings(next: Settings): Promise<void> {
     const reply = await requestWorker({ type: 'saveSettings', settings: next });
     if (reply.type === 'failure') {
-      pageMessage = failureText(reply.failure);
+      pageMessage = presentFailure(reply.failure, 'options-page').message;
       return;
     }
     settings = next;
   }
 
-  /** Runs an action and shows its failure message (TR-44). */
+  /** Runs an action and shows its unexpected C-12 fallback (TR-55). */
   async function report(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
-    await runReporting(action, (message) => (pageMessage = message));
+    await reportAction(action, 'options-page', (message) => (pageMessage = message));
   }
 
   /** Reads every provider's key hint. */
@@ -77,7 +77,7 @@
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
       } else if (reply.type === 'failure') {
-        keyMessage = failureText(reply.failure);
+        keyMessage = presentFailure(reply.failure, 'options-key').message;
       }
     }
     hints = next;
@@ -91,10 +91,10 @@
         return reply.models;
       }
       if (reply.type === 'failure') {
-        modelMessage = failureText(reply.failure);
+        modelMessage = presentFailure(reply.failure, 'options-model').message;
       }
     } catch {
-      modelMessage = copy.translationFailed;
+      modelMessage = presentUnexpectedFailure('options-model').message;
     }
     return [];
   }
@@ -171,7 +171,7 @@
     keyMessage = null;
     const reply = await requestWorker({ type: 'saveKey', provider, key: trimmedKey(keyDraft) });
     if (reply.type === 'failure') {
-      keyMessage = failureText(reply.failure);
+      keyMessage = presentFailure(reply.failure, 'options-key').message;
       return;
     }
     keyDraft = '';

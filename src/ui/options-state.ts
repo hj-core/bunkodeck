@@ -6,7 +6,7 @@ import {
   type Settings,
 } from '@/domain/settings';
 import type { WorkerReply } from '@/messaging/protocol';
-import { failureText } from './error-copy';
+import { presentFailure } from './error-presentation';
 
 /** What a settings read yields: the stored settings, a corrupt record, or another failure. */
 export type SettingsOutcome =
@@ -23,7 +23,7 @@ export function settingsOutcome(reply: WorkerReply): SettingsOutcome {
   if (reply.type === 'failure') {
     return reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt'
       ? { kind: 'corrupt' }
-      : { kind: 'failed', message: failureText(reply.failure) };
+      : { kind: 'failed', message: presentFailure(reply.failure, 'options-page').message };
   }
   return {
     kind: 'stored',
@@ -50,7 +50,7 @@ export function maskedKeyHint(hint: KeyHint | undefined): string {
 
 /** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44). */
 export function keyDeleteOutcome(reply: WorkerReply): string | null {
-  return reply.type === 'failure' ? failureText(reply.failure) : null;
+  return reply.type === 'failure' ? presentFailure(reply.failure, 'options-key').message : null;
 }
 
 // The model dropdown

@@ -14,7 +14,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { failureText, runReporting } from '@/ui/error-copy';
+  import { presentFailure, presentUnexpectedFailure, reportAction } from '@/ui/error-presentation';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -47,11 +47,11 @@
       }
       if (reply.type === 'failure') {
         listFailed = true;
-        message = failureText(reply.failure);
+        message = presentFailure(reply.failure, 'options-catalog').message;
       }
     } catch {
       listFailed = true;
-      message = copy.translationFailed;
+      message = presentUnexpectedFailure('options-catalog').message;
     }
   }
 
@@ -66,7 +66,7 @@
     deletionTarget = null;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'failure') {
-      message = failureText(reply.failure);
+      message = presentFailure(reply.failure, 'options-catalog').message;
       return;
     }
     await refreshList();
@@ -94,7 +94,7 @@
       reply.type === 'failure' &&
       !(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')
     ) {
-      message = failureText(reply.failure);
+      message = presentFailure(reply.failure, 'options-catalog').message;
       return;
     }
     message = null;
@@ -111,8 +111,9 @@
       await refreshList();
       const target = anchor;
       if (target !== null) {
-        await runReporting(
+        await reportAction(
           () => editWork(target.site, target.workId),
+          'options-catalog',
           (text) => (message = text),
         );
       }
@@ -150,8 +151,9 @@
                 <button
                   aria-label={`${copy.edit} ${catalog.name}`}
                   onclick={() =>
-                    void runReporting(
+                    void reportAction(
                       () => editWork(catalog.site, catalog.workId),
+                      'options-catalog',
                       (text) => (message = text),
                     )}
                 >
@@ -190,8 +192,9 @@
         type="file"
         accept="application/json,.json"
         onchange={(event) =>
-          void runReporting(
+          void reportAction(
             () => openSelected(event.currentTarget as HTMLInputElement),
+            'options-catalog',
             (text) => (message = text),
           )}
       />
@@ -213,8 +216,9 @@
   onConfirm={() => {
     const target = deletionTarget;
     if (target !== null) {
-      void runReporting(
+      void reportAction(
         () => removeWork(target.site, target.workId),
+        'options-catalog',
         (text) => (message = text),
       );
     }

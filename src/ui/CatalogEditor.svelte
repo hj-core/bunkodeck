@@ -26,7 +26,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { failureText, runReporting } from '@/ui/error-copy';
+  import { presentFailure, reportAction } from '@/ui/error-presentation';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -111,19 +111,19 @@
     hasStoredCatalog = isReplacementReply(reply);
     if (reply.type === 'failure') {
       if (!(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')) {
-        message = failureText(reply.failure);
+        message = presentFailure(reply.failure, 'options-catalog').message;
         showEditor();
         return;
       }
       const repaired = await send({ type: 'salvageCatalog', site, workId });
       if (repaired.type === 'failure') {
-        message = failureText(repaired.failure);
+        message = presentFailure(repaired.failure, 'options-catalog').message;
         showEditor();
         return;
       }
       if (repaired.type !== 'salvagedCatalog' || repaired.repair === null) {
         discardOnly = true;
-        message = failureText(reply.failure);
+        message = presentFailure(reply.failure, 'options-catalog').message;
         showEditor();
         return;
       }
@@ -171,7 +171,7 @@
     const { site, workId } = editorTarget;
     const reply = await send({ type: 'readCatalogRaw', site, workId });
     if (reply.type === 'failure') {
-      message = failureText(reply.failure);
+      message = presentFailure(reply.failure, 'options-catalog').message;
       return;
     }
     if (reply.type !== 'rawCatalog' || reply.text === null) {
@@ -189,7 +189,7 @@
     needConfirmDelete = false;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'failure') {
-      message = failureText(reply.failure);
+      message = presentFailure(reply.failure, 'options-catalog').message;
       return;
     }
     await onChanged();
@@ -204,7 +204,7 @@
     const record = { ...draft, updatedAtMs: draft.updatedAtMs ?? Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
     if (reply.type === 'failure') {
-      message = failureText(reply.failure);
+      message = presentFailure(reply.failure, 'options-catalog').message;
       return;
     }
     await onChanged();
@@ -435,7 +435,10 @@
     <div class="row">
       {#if discardOnly || hasStoredCatalog}
         {#if discardOnly}
-          <button onclick={() => void runReporting(exportCatalogRaw, (text) => (message = text))}>
+          <button
+            onclick={() =>
+              void reportAction(exportCatalogRaw, 'options-catalog', (text) => (message = text))}
+          >
             {copy.exportCatalog}
           </button>
         {/if}
@@ -446,7 +449,8 @@
       {#if !discardOnly}
         <button
           class={saveControlCopy(replacesStoredCatalog) === 'replace' ? 'danger' : undefined}
-          onclick={() => void runReporting(saveDraft, (text) => (message = text))}
+          onclick={() =>
+            void reportAction(saveDraft, 'options-catalog', (text) => (message = text))}
           disabled={!isDraftValid()}
         >
           {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
@@ -463,7 +467,7 @@
     ? copy.deleteCatalogOnlyQuestion
     : fill(copy.deleteCatalogQuestion, { name: draft?.name ?? '' })}
   confirmLabel={copy.delete}
-  onConfirm={() => void runReporting(removeDraft, (text) => (message = text))}
+  onConfirm={() => void reportAction(removeDraft, 'options-catalog', (text) => (message = text))}
   onCancel={() => (needConfirmDelete = false)}
 />
 
