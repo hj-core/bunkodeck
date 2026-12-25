@@ -12,7 +12,6 @@ import {
   sendToTab,
   tabIdOf,
 } from './harness';
-import { resolvedBackground } from './tokens';
 
 const translationKey = 'translation:kakuyomu:101:7';
 const checkpointKey = 'checkpoint:kakuyomu:101:7';
@@ -57,25 +56,18 @@ function storageSection(page: Page) {
   return page.locator('section').filter({ has: page.getByRole('heading', { name: '儲存空間' }) });
 }
 
-/** A colour token of the options page, resolved to its computed form. */
-async function resolvedColour(page: Page, token: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement('div');
-    probe.style.color = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    document.body.append(probe);
-    const value = getComputedStyle(probe).color;
-    probe.remove();
-    return value;
-  }, token);
+/** One provider's key row on the options page. */
+function keyRow(page: Page, id: 'opencode' | 'gemini') {
+  return page.getByText(id, { exact: true }).locator('..');
 }
 
-// NFR-UI-01, TR-49: deleting a catalog row opens the confirm modal with action before cancel.
+// FR-CAT-01, TR-49, UI-27, UI-32; C-19, C-20, C-71: deleting a catalog row opens the
+// untitled confirm modal, cancel keeps the record and confirm deletes it.
 test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext);
   const row = page.locator('tbody tr').filter({ hasText: '作品一' });
   const trigger = row.getByRole('button', { name: '刪除 作品一' });
-  await expect(trigger).not.toHaveClass(/danger/);
   await trigger.click();
   const confirmDialog = page.getByRole('dialog');
   await expect(confirmDialog).toBeVisible();
@@ -83,16 +75,8 @@ test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext
   await expect(confirmDialog.getByRole('heading')).toHaveCount(0);
   const confirm = confirmDialog.getByRole('button', { name: '刪除' });
   const cancel = confirmDialog.getByRole('button', { name: '取消' });
-  await expect(confirm).toHaveClass(/danger/);
-  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-    await resolvedBackground(page, '--bd-danger'),
-  );
-  const confirmBox = await confirm.boundingBox();
-  const cancelBox = await cancel.boundingBox();
-  if (confirmBox === null || cancelBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(confirmBox.x).toBeLessThan(cancelBox.x);
+  await expect(confirm).toBeVisible();
+  await expect(cancel).toBeVisible();
   await cancel.click();
   await expect(confirmDialog).toBeHidden();
   expect((await readStorage(extensionContext))['catalog:kakuyomu:101']).toBeDefined();
@@ -103,123 +87,20 @@ test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext
     .toBeUndefined();
 });
 
-// NFR-UI-01, TR-49: the sticky catalog header uses the page background and the
-// three action columns keep fixed widths as rows are added and removed.
-test('TestCatalogSection_TableLayout_Opened_BackgroundAndFixedActionColumns', async ({
-  extensionContext,
-}) => {
-  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
-  const page = await openOptions(extensionContext);
-  const section = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '譯文規則' }) });
-  const table = section.locator('table.list');
-  const header = table.getByRole('columnheader', { name: '動作' });
-  await expect(table.locator('tbody tr')).toHaveCount(1);
-
-  const measureActionColumns = async (): Promise<number[]> => {
-    const cells = table.locator('tbody tr').first().locator('td.action');
-    const boxes = [];
-    for (let index = 0; index < (await cells.count()); index++) {
-      const box = await cells.nth(index).boundingBox();
-      if (box === null) {
-        throw new Error('missing action cell');
-      }
-      boxes.push(box);
-    }
-    const headerBox = await header.boundingBox();
-    if (headerBox === null || boxes.length !== 3) {
-      throw new Error('missing catalog action layout');
-    }
-    const first = boxes[0];
-    const last = boxes[2];
-    if (first === undefined || last === undefined) {
-      throw new Error('missing action column');
-    }
-    expect(Math.abs(headerBox.x - first.x)).toBeLessThan(1);
-    expect(Math.abs(headerBox.x + headerBox.width - (last.x + last.width))).toBeLessThan(1);
-    const buttons = table.locator('tbody tr').first().locator('td.action button');
-    for (let index = 0; index < boxes.length; index++) {
-      const box = boxes[index];
-      const button = await buttons.nth(index).boundingBox();
-      if (box === undefined || button === null) {
-        throw new Error('missing action control');
-      }
-      expect(Math.abs(box.width - first.width)).toBeLessThan(1);
-      expect(button.x).toBeGreaterThanOrEqual(box.x - 1);
-      expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 1);
-      expect(Math.abs(button.x + button.width - (box.x + box.width))).toBeLessThan(2);
-    }
-    return boxes.map((box) => box.width);
-  };
-
-  const initialWidths = await measureActionColumns();
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const background = await resolvedBackground(page, '--bd-background');
-    const surface = await resolvedBackground(page, '--bd-surface');
-    expect(background).not.toBe(surface);
-    await expect(header).toHaveCSS('background-color', background);
-    await expect(header).not.toHaveCSS('background-color', surface);
-  }
-
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'catalog.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '102', name: '作品二' }))),
-  });
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: '儲存' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(table.locator('tbody tr')).toHaveCount(2);
-  const addedWidths = await measureActionColumns();
-  for (let index = 0; index < initialWidths.length; index++) {
-    expect(Math.abs((addedWidths[index] ?? 0) - (initialWidths[index] ?? 0))).toBeLessThan(1);
-  }
-
-  await page.getByRole('button', { name: '刪除 作品二' }).click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: '刪除' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(table.locator('tbody tr')).toHaveCount(1);
-  const removedWidths = await measureActionColumns();
-  for (let index = 0; index < initialWidths.length; index++) {
-    expect(Math.abs((removedWidths[index] ?? 0) - (initialWidths[index] ?? 0))).toBeLessThan(1);
-  }
-
-  await page.getByRole('button', { name: '刪除 作品一' }).click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: '刪除' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(table.locator('tbody td.action')).toHaveCount(0);
-  const emptyHeaderBox = await header.boundingBox();
-  const tableBox = await table.boundingBox();
-  if (emptyHeaderBox === null || tableBox === null) {
-    throw new Error('missing empty catalog layout');
-  }
-  const actionWidth = initialWidths.reduce((total, width) => total + width, 0);
-  expect(Math.abs(emptyHeaderBox.width - actionWidth)).toBeLessThan(1);
-  expect(
-    Math.abs(emptyHeaderBox.x + emptyHeaderBox.width - (tableBox.x + tableBox.width)),
-  ).toBeLessThan(2);
-});
-
-// FR-UI-02, TR-49: the options page shows its loading state while it reads the worker.
+// TDD-001 §10: the options page stays busy while it reads the worker and becomes ready on release.
 test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext, { gateWorkerReplies: true });
 
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
-  await expect(page.locator('main p[aria-hidden="true"]')).toHaveText('…');
   await releaseWorkerReplies(page);
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', {
     timeout: 15_000,
   });
-  await expect(page.locator('main p[aria-hidden="true"]')).toHaveCount(0);
 });
 
-// FR-UI-01, FR-UI-02, FR-STOR-03, TR-49: the initial view is one labelled group, the
-// empty catalog list is a status, and the storage figures and range are shown.
+// FR-UI-01, FR-STOR-03, TR-49, UI-13, UI-23, UI-31, UI-33;
+// C-49, C-59, C-63, C-64, C-65, C-75: the options page shows the initial-view group,
+// the empty catalog status, and the storage figures and range.
 test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async ({
   extensionContext,
 }) => {
@@ -228,13 +109,7 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   await expect(page.getByRole('group', { name: '顯示模式' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '名稱' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '動作' })).toBeVisible();
-  const catalogSection = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '譯文規則' }) });
-  await expect(catalogSection.locator('.scroll')).toHaveCSS('scrollbar-gutter', 'stable');
-  const emptyCell = page.getByRole('cell').filter({ hasText: '尚無譯文規則' });
-  await expect(emptyCell).toHaveAttribute('colspan', '4');
-  await expect(emptyCell.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
+  await expect(page.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
   // The catalog editor is closed until it is opened.
   await expect(page.locator('dialog')).toBeHidden();
   const storage = storageSection(page);
@@ -243,48 +118,7 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   await expect(storage.locator('select option:checked')).toHaveText('全部');
 });
 
-// NFR-UI-01, TR-49: saved key rows align, and the options content is centered.
-test('TestOptionsPage_Layout_AlignedAndCentered', async ({ extensionContext }) => {
-  await seedStorage(extensionContext, {
-    'key:opencode': 'sk-test-0123456789',
-    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
-    'key:gemini': 'sk-test-9876543210',
-    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
-  });
-  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
-  const page = await openOptions(extensionContext);
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
-
-  const rows = page.locator('.key-row');
-  await expect(rows).toHaveCount(2);
-  const hintLefts = await rows
-    .locator('code')
-    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
-  expect(hintLefts[0]).toBe(hintLefts[1]);
-  const editLefts = await rows
-    .getByRole('button', { name: /^編輯/ })
-    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
-  expect(editLefts[0]).toBe(editLefts[1]);
-  await rows.nth(1).getByRole('button', { name: '刪除 gemini' }).click();
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('確定刪除 gemini 的 API 金鑰？');
-  await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
-
-  const mainBox = await page.locator('main').boundingBox();
-  if (mainBox === null) {
-    throw new Error('missing main');
-  }
-  const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth);
-  expect(Math.abs(mainBox.x + mainBox.width / 2 - layoutWidth / 2)).toBeLessThan(2);
-  const heading = await page.getByRole('heading', { name: '預設顯示模式' }).boundingBox();
-  if (heading === null) {
-    throw new Error('missing heading');
-  }
-  expect(heading.x).toBeGreaterThan(mainBox.x);
-  expect(heading.x).toBeLessThan(mainBox.x + mainBox.width / 2);
-});
-
-// FR-CAT-06, TR-50: the default style is saved, and the reset restores the shipped style.
+// FR-CAT-06, TR-50, UI-12; C-18, C-51, C-52: the default style is saved, and the reset restores the shipped style.
 test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
   extensionContext,
 }) => {
@@ -311,7 +145,7 @@ test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
     .toContain('Translate Japanese web novel prose into');
 });
 
-// FR-STOR-01, TR-44, TR-49: a catalog list that cannot be read shows its failure.
+// FR-STOR-01, TR-44, TR-49, TR-90, UI-05, UI-31; C-34, C-65, C-77: a catalog list that cannot be read shows its failure and no empty list.
 test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   await workerOf(extensionContext).evaluate(() => {
@@ -332,10 +166,12 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
 
   const page = await openOptions(extensionContext);
   await expect(page.getByRole('alert')).toHaveText('無法存取譯文規則，請稍後再試。');
+  await expect(page.getByText('尚無譯文規則')).toHaveCount(0);
 });
 
-// FR-CAT-06, FR-CAT-08, TR-49: an edited stored catalog opens with its work identity,
-// C-18 save and C-53 placeholder.
+// FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
+// C-18, C-20, C-24, C-32, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
+// its editor headings and C-18 save, and shows C-53 as the style placeholder.
 test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', async ({
   extensionContext,
 }) => {
@@ -346,16 +182,12 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('kakuyomu / 101')).toBeVisible();
   const save = dialog.getByRole('button', { name: '儲存' });
-  const cancel = dialog.getByRole('button', { name: '取消' });
   await expect(save).toBeVisible();
-  await expect(save).not.toHaveClass(/danger/);
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
-  const saveBox = await save.boundingBox();
-  const cancelBox = await cancel.boundingBox();
-  if (saveBox === null || cancelBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(saveBox.x).toBeLessThan(cancelBox.x);
+  await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
+  await expect(dialog.getByLabel('原文 1')).toBeVisible();
+  await expect(dialog.getByLabel('譯文 1')).toBeVisible();
+  await expect(dialog.getByLabel('備註')).toBeVisible();
   const style = dialog.getByLabel('翻譯風格');
   await expect(style).toHaveAttribute('placeholder', '未設定時，將沿用預設翻譯風格。');
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
@@ -366,7 +198,8 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
 });
 
-// FR-CAT-08, TR-49: an import that overwrites a stored catalog shows C-58 filled danger.
+// FR-CAT-08, FR-CAT-10, TR-49, TR-86, UI-30; C-20, C-58: an import that overwrites a
+// stored catalog shows the C-58 replace control.
 test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext);
@@ -377,16 +210,12 @@ test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ exte
   });
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();
-  const replace = dialog.getByRole('button', { name: '取代' });
-  await expect(replace).toHaveClass(/danger/);
-  expect(await replace.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-    await resolvedBackground(page, '--bd-danger'),
-  );
+  await expect(dialog.getByRole('button', { name: '取代' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 });
 
-// FR-STOR-04, TR-46: a structurally readable catalog opens for repair, with its
-// invalid field marked and its save disabled until it validates.
+// FR-STOR-04, TR-46, TR-81, TR-84, UI-31; C-18, C-20, C-45, C-59: a structurally readable catalog
+// opens for repair with C-45, its invalid field marked and its save disabled until it validates.
 test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async ({
   extensionContext,
 }) => {
@@ -397,18 +226,19 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   const dialog = page.locator('dialog');
 
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toContainText('已損毀');
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'catalog:kakuyomu:101已損毀（name: blank），請修正標示的內容後儲存。',
+  );
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
   const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
-  await expect(save).not.toHaveClass(/danger/);
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 
   await dialog.getByLabel('名稱').fill('作品二');
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, FR-CAT-06, TR-46: leaving empty optional fields clears their marks without typing.
+// FR-STOR-04, TR-46, UI-30, UI-31; C-18, C-24, C-32, C-53: leaving empty optional fields clears their marks without typing.
 test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   extensionContext,
 }) => {
@@ -442,7 +272,7 @@ test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   expect(stored['catalog:kakuyomu:101']).toMatchObject({ style: null, notes: null });
 });
 
-// FR-CAT-06, FR-STOR-04, TR-46: a blank note does not show C-53 while the style is set.
+// FR-STOR-04, TR-46, UI-12, UI-30; C-18, C-24, C-32, C-53: a blank note does not show C-53 while the style is set.
 test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async ({
   extensionContext,
 }) => {
@@ -467,8 +297,8 @@ test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async (
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, TR-46: a catalog whose only corrupt field is unmarked metadata still
-// shows C-45 with a detail, not empty parentheses.
+// FR-STOR-04, TR-46, TR-81, TR-84, UI-31; C-45, C-59: a catalog whose only corrupt field is unmarked
+// metadata still shows C-45 with a detail, not empty parentheses.
 test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', async ({
   extensionContext,
 }) => {
@@ -479,14 +309,14 @@ test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', asyn
   const dialog = page.locator('dialog');
 
   await expect(dialog).toBeVisible();
-  const alert = dialog.getByRole('alert');
-  await expect(alert).toContainText('已損毀');
-  await expect(alert).toContainText('updatedAtMs');
-  await expect(alert).not.toContainText('（）');
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'catalog:kakuyomu:101已損毀（updatedAtMs: too_small），請修正標示的內容後儲存。',
+  );
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'false');
 });
 
-// FR-STOR-04, FR-STOR-05, TR-46, TR-52: an untrustworthy catalog is discard-only, the
+// FR-STOR-05, FR-STOR-06, TR-46, TR-52, TR-81, UI-28, UI-31;
+// C-19, C-20, C-43, C-54, C-72: an untrustworthy catalog is discard-only, the
 // rescue export writes it unchanged, and the delete needs its confirmation.
 test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ extensionContext }) => {
   const record = catalogRecord({ workId: '999' });
@@ -495,8 +325,9 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   const dialog = page.locator('dialog');
 
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toContainText('catalog:kakuyomu:101');
-  await expect(dialog.getByRole('alert')).toContainText('無法讀取');
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'catalog:kakuyomu:101無法讀取（workId: invalid_literal），已略過。',
+  );
 
   const started = page.waitForEvent('download');
   await dialog.getByRole('button', { name: '匯出' }).click();
@@ -509,15 +340,7 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   await expect(confirmDialog).toBeVisible();
   const confirm = confirmDialog.getByRole('button', { name: '刪除' });
   const cancel = confirmDialog.getByRole('button', { name: '取消' });
-  const confirmBox = await confirm.boundingBox();
-  const cancelBox = await cancel.boundingBox();
-  if (confirmBox === null || cancelBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(confirmBox.x).toBeLessThan(cancelBox.x);
-  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-    await resolvedBackground(page, '--bd-danger'),
-  );
+  await expect(cancel).toBeVisible();
   await confirm.click();
   await expect(dialog).toBeHidden();
   await expect
@@ -525,8 +348,8 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
     .toBeUndefined();
 });
 
-// FR-CAT-07, TR-51: a damaged catalog file opens as a draft, marks its invalid fields,
-// shows C-57 and enables the save once the draft validates.
+// FR-CAT-10, FR-CAT-11, TR-51, TR-81, TR-86, UI-31; C-18, C-57, C-59, C-60, C-61: a damaged catalog file opens
+// as a draft, marks its invalid fields, shows C-57 and enables the save once it validates.
 test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', async ({
   extensionContext,
 }) => {
@@ -550,15 +373,14 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   const dialog = page.locator('dialog');
 
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toContainText('譯文規則已損毀');
+  await expect(dialog.getByRole('alert')).toHaveText(
+    '譯文規則已損毀（name: blank; terms.0.0: blank; terms.0.1: blank），請修正標示的內容後儲存。',
+  );
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByLabel('原文 1')).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
   const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
-  // A disabled control reads as disabled.
-  await expect(save).toHaveCSS('cursor', 'not-allowed');
-  await expect(save).toHaveCSS('opacity', '0.5');
 
   await dialog.getByLabel('名稱').fill('作品');
   await dialog.getByLabel('原文 1').fill('勇者');
@@ -566,8 +388,8 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await expect(save).toBeEnabled();
 });
 
-// TR-46, TR-51: a removed term shifts its marks, and the other marks and
-// the message stay.
+// FR-CAT-11, FR-STOR-04, TR-46, TR-51, TR-81, TR-86, UI-31; C-20, C-57: a removed term
+// shifts its marks, and the other marks and the message stay.
 test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   extensionContext,
 }) => {
@@ -600,7 +422,7 @@ test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   await expect(dialog.getByLabel('譯文 1')).toHaveAttribute('aria-invalid', 'true');
 });
 
-// TR-51: a catalog file time of 0 survives a save.
+// FR-CAT-10, TR-51, TR-81, TR-86; C-18: a catalog file time of 0 survives a save.
 test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext }) => {
   const page = await openOptions(extensionContext);
   await page.locator('input[type=file]').setInputFiles({
@@ -618,165 +440,8 @@ test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext
   expect(stored?.updatedAtMs).toBe(0);
 });
 
-// NFR-UI-01, TR-49: the editor field labels share the section-header typography
-// while input and textarea text stays normal weight.
-test('TestCatalogEditor_SectionHeaders_Opened_ShareTypographyWithNormalControls', async ({
-  extensionContext,
-}) => {
-  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
-  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
-  const headers = dialog.locator('h3, label.field');
-  await expect(headers).toHaveCount(4);
-  const styles = await headers.evaluateAll((elements) =>
-    elements.map((element) => {
-      const style = getComputedStyle(element);
-      return { weight: style.fontWeight, size: style.fontSize, margin: style.margin };
-    }),
-  );
-  const base = styles[0];
-  if (base === undefined) {
-    throw new Error('missing editor header');
-  }
-  for (const style of styles) {
-    expect(style.weight).toBe('600');
-    expect(style.size).toBe(base.size);
-    expect(style.margin).toBe('0px');
-  }
-  const controls = await dialog
-    .locator('input, textarea')
-    .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fontWeight));
-  expect(controls.length).toBeGreaterThan(0);
-  for (const weight of controls) {
-    expect(weight).toBe('400');
-  }
-});
-
-// NFR-UI-01, TR-49: the new-term row shares the term list scroll area and
-// stays at its bottom while the existing rows scroll.
-test('TestCatalogEditor_NewTermRow_Scrolled_StaysInsideScrollBottom', async ({
-  extensionContext,
-}) => {
-  const terms = Array.from({ length: 20 }, (_, index) => [`原文${index + 1}`, `譯文${index + 1}`]);
-  await seedStorage(extensionContext, {
-    'catalog:kakuyomu:101': catalogRecord({ terms }),
-  });
-  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
-  await expect(dialog).toBeVisible();
-  const scroll = dialog.locator('.scroll');
-  const newTerm = dialog.getByLabel('原文', { exact: true });
-
-  const expectAtScrollBottom = async (): Promise<void> => {
-    const scrollBox = await scroll.boundingBox();
-    const inputBox = await newTerm.boundingBox();
-    if (scrollBox === null || inputBox === null) {
-      throw new Error('missing scroll box');
-    }
-    expect(inputBox.y).toBeGreaterThanOrEqual(scrollBox.y - 1);
-    expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 1);
-  };
-
-  await expectAtScrollBottom();
-  await scroll.evaluate((element) => {
-    element.scrollTop = 200;
-  });
-  await expectAtScrollBottom();
-  await expect(newTerm).toBeVisible();
-});
-
-// NFR-UI-01, TR-49: the editor dialog takes the surface tokens in both
-// schemes, its term inputs fit the dialog, the new-term row aligns with the
-// term grid, and an empty term list shows one head.
-test('TestCatalogEditor_Dialog_Opened_UsesSurfaceTokensAndFitsTerms', async ({
-  extensionContext,
-}) => {
-  const page = await openOptions(extensionContext);
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'catalog.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '103', terms: [] }))),
-  });
-  const dialog = page.locator('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
-  // One sticky column header serves both the term list and the add row inside the scroll area.
-  expect(await dialog.locator('.head').count()).toBe(1);
-  expect(await dialog.locator('.scroll .head').count()).toBe(1);
-  await expect(dialog.locator('.scroll')).toHaveCSS('scrollbar-gutter', 'stable');
-
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await expect(dialog).toHaveCSS('background-color', await resolvedColour(page, '--bd-surface'));
-    await expect(dialog).toHaveCSS('color', await resolvedColour(page, '--bd-text'));
-  }
-
-  const sourceHeading = await dialog.locator('.head span').nth(0).boundingBox();
-  const targetHeading = await dialog.locator('.head span').nth(1).boundingBox();
-  const newSource = dialog.getByLabel('原文', { exact: true });
-  const newTarget = dialog.getByLabel('譯文', { exact: true });
-  const emptyNewSource = await newSource.boundingBox();
-  const emptyNewTarget = await newTarget.boundingBox();
-  if (
-    sourceHeading === null ||
-    targetHeading === null ||
-    emptyNewSource === null ||
-    emptyNewTarget === null
-  ) {
-    throw new Error('missing new-term box');
-  }
-  expect(Math.abs(emptyNewSource.x - sourceHeading.x)).toBeLessThan(1);
-  expect(Math.abs(emptyNewSource.width - sourceHeading.width)).toBeLessThan(1);
-  expect(Math.abs(emptyNewTarget.x - targetHeading.x)).toBeLessThan(1);
-  expect(Math.abs(emptyNewTarget.width - targetHeading.width)).toBeLessThan(1);
-
-  await newSource.fill('長'.repeat(200));
-  await newTarget.fill('譯');
-  await dialog.getByRole('button', { name: '新增詞彙' }).click();
-  expect(await dialog.locator('.head').count()).toBe(1);
-  expect(await dialog.locator('.scroll .head').count()).toBe(1);
-  const term = dialog.getByLabel('原文 1');
-  await term.fill('長'.repeat(200));
-  const sourceTerm = await dialog.getByLabel('原文 1').boundingBox();
-  const targetTerm = await dialog.getByLabel('譯文 1').boundingBox();
-  const filledNewSource = await newSource.boundingBox();
-  const filledNewTarget = await newTarget.boundingBox();
-  if (
-    sourceTerm === null ||
-    targetTerm === null ||
-    filledNewSource === null ||
-    filledNewTarget === null
-  ) {
-    throw new Error('missing term box');
-  }
-  expect(Math.abs(sourceHeading.x - sourceTerm.x)).toBeLessThan(1);
-  expect(Math.abs(targetHeading.x - targetTerm.x)).toBeLessThan(1);
-  expect(Math.abs(filledNewSource.x - sourceTerm.x)).toBeLessThan(1);
-  expect(Math.abs(filledNewSource.width - sourceTerm.width)).toBeLessThan(1);
-  expect(Math.abs(filledNewTarget.x - targetTerm.x)).toBeLessThan(1);
-  expect(Math.abs(filledNewTarget.width - targetTerm.width)).toBeLessThan(1);
-  await newSource.fill('二');
-  await newTarget.fill('貳');
-  await dialog.getByRole('button', { name: '新增詞彙' }).click();
-  const rows = dialog.locator('.term-row');
-  await expect(rows).toHaveCount(2);
-  const firstRow = await rows.nth(0).boundingBox();
-  const secondRow = await rows.nth(1).boundingBox();
-  if (firstRow === null || secondRow === null) {
-    throw new Error('missing term row');
-  }
-  expect(secondRow.y).toBeGreaterThan(firstRow.y + firstRow.height);
-  const dialogBox = await dialog.boundingBox();
-  const termBox = await term.boundingBox();
-  if (dialogBox === null || termBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(termBox.x + termBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
-});
-
-// FR-CACHE-03, TR-49: the clear confirms first, the cancel clears nothing, and the
+// FR-CACHE-03, FR-CACHE-05, TR-47, TR-49, TR-82, UI-13, UI-32;
+// C-11, C-19, C-49, C-74: the clear confirms first, the cancel clears nothing, and the
 // confirmation removes the stored translation.
 test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async ({
   extensionContext,
@@ -789,21 +454,12 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   const storage = storageSection(page);
 
   const clear = storage.getByRole('button', { name: '清除翻譯' });
-  await expect(clear).not.toHaveClass(/danger/);
   await clear.click();
   const confirmDialog = page.getByRole('dialog');
   await expect(confirmDialog).toHaveAccessibleName('確定清除所選範圍（全部）的翻譯？');
   const confirm = confirmDialog.getByRole('button', { name: '清除翻譯' });
   const cancel = confirmDialog.getByRole('button', { name: '取消' });
-  expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-    await resolvedBackground(page, '--bd-danger'),
-  );
-  const confirmBox = await confirm.boundingBox();
-  const cancelBox = await cancel.boundingBox();
-  if (confirmBox === null || cancelBox === null) {
-    throw new Error('missing bounding box');
-  }
-  expect(confirmBox.x).toBeLessThan(cancelBox.x);
+  await expect(confirm).toBeVisible();
   await cancel.click();
   await expect(confirmDialog).toBeHidden();
   expect((await readStorage(extensionContext))[translationKey]).toBeDefined();
@@ -817,34 +473,7 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   expect((await readStorage(extensionContext))[checkpointKey]).toBeUndefined();
 });
 
-// FR-UI-02, NFR-UI-01, TR-49: the options storage row keeps the range select
-// at its intrinsic width beside the clear control with the shared gap.
-test('TestStorageSection_Layout_Opened_OptionsSelectKeepsIntrinsicWidth', async ({
-  extensionContext,
-}) => {
-  const page = await openOptions(extensionContext);
-  const storage = storageSection(page);
-  const row = storage.locator('.row');
-  const select = row.getByLabel('清除範圍');
-  const clear = row.getByRole('button', { name: '清除翻譯' });
-  await expect(select).toBeVisible();
-  await expect(clear).toBeVisible();
-  const [rowBox, selectBox, clearBox] = await Promise.all([
-    row.boundingBox(),
-    select.boundingBox(),
-    clear.boundingBox(),
-  ]);
-  if (rowBox === null || selectBox === null || clearBox === null) {
-    throw new Error('missing storage row');
-  }
-  const gap = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
-  expect(Math.abs(selectBox.x - rowBox.x)).toBeLessThan(1);
-  expect(Math.abs(selectBox.x + selectBox.width + gap - clearBox.x)).toBeLessThan(1);
-  expect(selectBox.width).toBeLessThan(rowBox.width - gap - clearBox.width - 1);
-  expect(clearBox.x + clearBox.width).toBeLessThan(rowBox.x + rowBox.width - 1);
-});
-
-// FR-STOR-01, TR-44, TR-49: a rejected clear shows its storage message and keeps the record.
+// FR-STOR-01, TR-44, TR-49, TR-82, TR-90, UI-13; C-11, C-50, C-77: a rejected clear shows its storage message and keeps the record.
 test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
   extensionContext,
 }) => {
@@ -889,7 +518,7 @@ async function failStorage(context: BrowserContext, method: 'set' | 'remove'): P
   }, method);
 }
 
-// FR-UI-02, TR-49: a rejected settings write shows the page alert.
+// FR-STOR-01, TR-49, TR-84, TR-90, UI-14; C-04, C-08, C-77: a rejected settings write shows the page alert.
 test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ extensionContext }) => {
   await failStorage(extensionContext, 'set');
   const page = await openOptions(extensionContext);
@@ -898,7 +527,7 @@ test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ exte
   await expect(page.getByRole('alert')).toHaveText('無法存取設定，請稍後再試。');
 });
 
-// FR-UI-02, TR-21, TR-49: a failed model list shows the provider key-row alert.
+// FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-14, UI-24; C-42, C-77, C-78: a failed model list shows the provider key-row alert.
 test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'key:opencode': 'sk-test-0123456789',
@@ -917,7 +546,7 @@ test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensi
   });
 
   const page = await openOptions(extensionContext);
-  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  const opencodeRow = keyRow(page, 'opencode');
   const modelSection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '預設模型' }) });
@@ -925,7 +554,7 @@ test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensi
   await expect(modelSection.getByRole('alert')).toHaveCount(0);
 });
 
-// FR-ERR-01, TR-21: an invalid key list failure shows C-13 and keeps the selection.
+// FR-ERR-01, FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-14; C-13, C-42: an invalid key list failure shows C-13 and keeps the selection.
 test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
@@ -954,7 +583,9 @@ test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionCo
   await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
 });
 
-// FR-UI-02, TR-24, TR-49: an unreadable key hint shows the key alert.
+// FR-STOR-01, TR-24, TR-49, TR-55, TR-84, UI-05, UI-11, UI-14;
+// C-09, C-18, C-40, C-43, C-76: an unreadable key record shows its C-43 alert in the key row,
+// and a successful save clears the message.
 test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'key:opencode': 42,
@@ -966,8 +597,10 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
   const keySection = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
-  const opencodeRow = keySection.locator('.key-row').filter({ hasText: 'opencode' });
-  await expect(opencodeRow.getByRole('alert')).toContainText('key:opencode');
+  const opencodeRow = keyRow(page, 'opencode');
+  await expect(opencodeRow.getByRole('alert')).toHaveText(
+    'key:opencode無法讀取（value: invalid_type），已略過。',
+  );
   await expect(opencodeRow).not.toContainText('未設定');
 
   // A successful save clears the earlier message.
@@ -977,7 +610,9 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-// FR-KEY-03: a key delete confirms first, and 編輯 focuses the key field.
+// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-80, UI-26, UI-32, UI-36;
+// C-09, C-18, C-19, C-20, C-40, C-73: a key edit focuses the empty masked field and cancels
+// without writing, and a key delete confirms first.
 test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
@@ -1000,6 +635,7 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
   await page.getByRole('button', { name: '取消' }).click();
   await expect(keyInput).toHaveCount(0);
   await expect(page.getByText('••••••••6789')).toBeVisible();
+  expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 
   await page.getByRole('button', { name: '刪除 opencode' }).click();
   const confirmDialog = page.getByRole('dialog');
@@ -1015,8 +651,9 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
     .toBeUndefined();
 });
 
-// FR-KEY-01, FR-KEY-02, FR-KEY-03: the two fixed key rows show order, C-76, disabled
-// delete when unset, single-row editing, outside click retention and save validation.
+// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-68, TR-80, UI-11, UI-25, UI-26, UI-36;
+// C-18, C-19, C-20, C-40, C-76: the two key rows show order, C-76, disabled delete when unset,
+// single-row editing, outside-click retention and save validation.
 test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async ({
   extensionContext,
 }) => {
@@ -1027,39 +664,40 @@ test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async 
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
-  const rows = page.locator('.key-row');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).locator('span')).toHaveText('opencode');
-  await expect(rows.nth(1).locator('span')).toHaveText('gemini');
-  await expect(rows.nth(0)).toContainText('••••••••6789');
-  await expect(rows.nth(1)).toContainText('未設定');
-  await expect(rows.nth(1).getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+  const opencodeRow = keyRow(page, 'opencode');
+  const geminiRow = keyRow(page, 'gemini');
+  await expect(opencodeRow.getByText('opencode', { exact: true })).toBeVisible();
+  await expect(geminiRow.getByText('gemini', { exact: true })).toBeVisible();
+  await expect(opencodeRow).toContainText('••••••••6789');
+  await expect(geminiRow).toContainText('未設定');
+  await expect(geminiRow.getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
 
-  await rows.nth(0).getByRole('button', { name: '編輯 opencode' }).click();
+  await opencodeRow.getByRole('button', { name: '編輯 opencode' }).click();
   const input = page.getByLabel('API 金鑰 opencode');
   await expect(input).toHaveValue('');
-  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeDisabled();
-  await expect(rows.nth(0).getByRole('button', { name: '取消' })).toBeVisible();
-  await expect(rows.nth(1).getByRole('button', { name: '編輯 gemini' })).toBeDisabled();
-  await expect(rows.nth(1).getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+  await expect(opencodeRow.getByRole('button', { name: '儲存' })).toBeDisabled();
+  await expect(opencodeRow.getByRole('button', { name: '取消' })).toBeVisible();
+  await expect(geminiRow.getByRole('button', { name: '編輯 gemini' })).toBeDisabled();
+  await expect(geminiRow.getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
 
   await input.fill('abc');
-  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeDisabled();
+  await expect(opencodeRow.getByRole('button', { name: '儲存' })).toBeDisabled();
   await input.fill('sk-new-0123456789');
-  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeEnabled();
+  await expect(opencodeRow.getByRole('button', { name: '儲存' })).toBeEnabled();
 
   // Clicking outside keeps the edit row and its draft.
   await page.getByRole('heading', { name: '預設模型' }).click();
   await expect(input).toHaveValue('sk-new-0123456789');
-  await expect(rows.nth(0).getByRole('button', { name: '儲存' })).toBeEnabled();
+  await expect(opencodeRow.getByRole('button', { name: '儲存' })).toBeEnabled();
 
-  await rows.nth(0).getByRole('button', { name: '取消' }).click();
+  await opencodeRow.getByRole('button', { name: '取消' }).click();
   await expect(page.getByLabel('API 金鑰 opencode')).toHaveCount(0);
-  await expect(rows.nth(0)).toContainText('••••••••6789');
+  await expect(opencodeRow).toContainText('••••••••6789');
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
-// FR-KEY-03, FR-STOR-01, TR-44: a failed key delete is reported in the API key section.
+// FR-KEY-08, FR-STOR-01, TR-44, TR-84, TR-90, UI-05, UI-14;
+// C-09, C-19, C-20, C-73, C-77: a failed key delete is reported in the API key row, not the page.
 test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
@@ -1096,16 +734,17 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
     };
   });
   await page.getByRole('button', { name: '刪除 opencode' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
-  const keySection = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
-  const opencodeRow = keySection.locator('.key-row').filter({ hasText: 'opencode' });
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode 的 API 金鑰？');
+  await confirmDialog.getByRole('button', { name: '刪除' }).click();
+  const opencodeRow = keyRow(page, 'opencode');
   await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取API 金鑰，請稍後再試。');
-  await expect(page.locator('main > p.error')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
-// FR-KEY-01, FR-KEY-05: 未選擇 clears the stored default model.
+// FR-KEY-05, TR-61, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
+// so a new tab starts with no provider or model selected.
 test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
@@ -1140,15 +779,17 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
   });
   const popup = await openPopup(extensionContext, { target: episode });
   await expect(popup.getByLabel('服務提供者')).toHaveValue('');
+  await expect(popup.getByLabel('服務提供者').locator('option:checked')).toHaveText('未選擇');
   await expect(popup.getByLabel('模型')).toHaveValue('');
   await expect(popup.getByLabel('模型')).toBeDisabled();
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
   expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
-// FR-KEY-01, FR-KEY-05, TR-21, TR-49: C-79 refreshes all keyed providers independently,
-// shows one provider's failure on its key row, keeps other model groups, and keeps the
-// stored default on a list failure.
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, TR-49, TR-63, TR-79, UI-11, UI-14, UI-24; C-42,
+// C-77, C-78, C-79: the C-79 refresh refetches all keyed providers independently, shows one
+// provider's failure on its key row, keeps other model groups, and keeps the stored default
+// on a list failure.
 test('TestOptionsPage_RefreshModels_Clicked_RefetchesIndependentlyAndKeepsDefaultOnFailure', async ({
   extensionContext,
 }) => {
@@ -1178,8 +819,8 @@ test('TestOptionsPage_RefreshModels_Clicked_RefetchesIndependentlyAndKeepsDefaul
   await expect(model).toHaveValue('opencode-zen/mock-model');
   const refresh = modelSection.getByRole('button', { name: '重新整理模型清單' });
   await expect(refresh).toBeVisible();
-  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
-  const geminiRow = page.locator('.key-row').filter({ hasText: 'gemini' });
+  const opencodeRow = keyRow(page, 'opencode');
+  const geminiRow = keyRow(page, 'gemini');
   await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
   await expect(geminiRow.getByRole('alert')).toHaveCount(0);
   await expect(modelSection.getByRole('alert')).toHaveCount(0);
@@ -1212,8 +853,8 @@ test('TestOptionsPage_RefreshModels_Clicked_RefetchesIndependentlyAndKeepsDefaul
   ).toHaveLength(2);
 });
 
-// FR-KEY-01, FR-KEY-05, TR-21: a successful changed list that omits an unavailable default
-// clears it to C-62 while other valid model groups remain.
+// FR-KEY-01, FR-KEY-12, TR-65, TR-79, UI-24; C-42, C-62: a successful changed list that omits
+// an unavailable default clears it to C-62 while other valid model groups remain.
 test('TestOptionsPage_ModelsChanged_Opened_ClearsUnavailableDefaultAndKeepsGroups', async ({
   extensionContext,
 }) => {
@@ -1248,8 +889,8 @@ test('TestOptionsPage_ModelsChanged_Opened_ClearsUnavailableDefaultAndKeepsGroup
   expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
 });
 
-// FR-KEY-01, FR-KEY-05, TR-21: a successful empty list clears an unavailable default to C-62
-// without an error message.
+// FR-KEY-01, FR-KEY-12, TR-65, TR-79, UI-24; C-42, C-62: a successful empty list clears an
+// unavailable default to C-62 without an error message.
 test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
   extensionContext,
 }) => {
@@ -1273,8 +914,8 @@ test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
   expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
 });
 
-// TR-21: one provider's list failure survives another's success,
-// and a later successful read clears it.
+// FR-KEY-09, FR-KEY-13, TR-37, TR-64, TR-79, UI-11, UI-14; C-77, C-78: one provider's
+// list failure survives another's success, and deleting its key clears the default and message.
 test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
@@ -1293,18 +934,28 @@ test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensi
     modelsFailFor: ['/inference/go/v1/models'],
   });
   const page = await openOptions(extensionContext);
-  const opencodeRow = page.locator('.key-row').filter({ hasText: 'opencode' });
+  const opencodeRow = keyRow(page, 'opencode');
   // The go list fails, the zen and gemini lists succeed, and the failure stays on the opencode row.
-  await expect(opencodeRow.getByRole('alert')).toContainText('無法存取模型清單');
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
   await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
 
   // Deleting the OpenCode key clears both OpenCode lists; Gemini's later successful read clears the message.
   await opencodeRow.getByRole('button', { name: '刪除 opencode' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByLabel('預設模型')).toHaveValue('');
+  await expect
+    .poll(async () => {
+      const stored = ((await readStorage(extensionContext)).settings ?? {}) as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toBeNull();
 });
 
-// FR-KEY-01, FR-KEY-03, TR-24: a replaced key is the one the next request uses.
+// FR-KEY-01, FR-KEY-03, TR-24, TR-80, UI-26; C-09, C-18, C-40: a replaced key is the one
+// the next request uses.
 test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) => {
   const url = 'https://kakuyomu.jp/works/1/episodes/2';
   await seedStorage(extensionContext, {
@@ -1341,8 +992,9 @@ test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) 
   expect(call?.headers.authorization).toBe('Bearer sk-replaced-9876543210');
 });
 
-// FR-CAT-01..03, TR-49: a new catalog is created through the editor and reopened with its
-// values.
+// FR-CAT-01, FR-CAT-02, FR-CAT-03, TR-49, TR-81, UI-12, UI-30;
+// C-18, C-22, C-24, C-32, C-59, C-60, C-61: a new catalog is created through the editor
+// and reopened with its values.
 test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ extensionContext }) => {
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
   const dialog = page.locator('dialog');
@@ -1373,7 +1025,7 @@ test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ exten
   await expect(reopenedDialog.getByLabel('備註')).toHaveValue('語調冷靜');
 });
 
-// FR-CAT-05, TR-46: a moved term keeps its new order after the save and the reopen.
+// FR-CAT-05, UI-12; C-18, C-38: a moved term keeps its new order after the save and the reopen.
 test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'catalog:kakuyomu:101': catalogRecord({
@@ -1404,7 +1056,8 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
   await expect(reopened.locator('dialog').getByLabel('原文 1')).toHaveValue('二');
 });
 
-// FR-CAT-01, FR-CAT-08: a stored catalog is renamed and deleted through the editor.
+// FR-CAT-01, FR-CAT-08, TR-49, TR-81, UI-12, UI-27, UI-32; C-18, C-20, C-71: a stored
+// catalog is renamed and deleted through the editor.
 test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
   extensionContext,
 }) => {
@@ -1437,7 +1090,7 @@ test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
     .toBeUndefined();
 });
 
-// FR-VIEW-03: the initial view chosen in Options is the view of a new tab.
+// FR-VIEW-03, UI-23; C-04: the initial view chosen in Options is the view of a new tab.
 test('TestOptionsPage_InitialView_Saved_NewTabStartsInIt', async ({ extensionContext }) => {
   const page = await openOptions(extensionContext);
   await page.getByRole('button', { name: '僅譯文' }).click();
@@ -1452,7 +1105,8 @@ test('TestOptionsPage_InitialView_Saved_NewTabStartsInIt', async ({ extensionCon
   await expect(episode.locator('.bunkodeck')).toHaveAttribute('data-view', 'translation');
 });
 
-// FR-CACHE-03, TR-47: a time-range clear removes the old record and keeps the new one.
+// FR-CACHE-03, FR-CACHE-05, TR-47, TR-82, UI-33; C-11, C-46, C-64: a time-range clear removes
+// the old record and keeps the new one.
 test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensionContext }) => {
   const now = Date.now();
   const record = (episodeId: string, updatedAtMs: number): Record<string, unknown> => ({

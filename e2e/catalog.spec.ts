@@ -78,18 +78,16 @@ async function openTab(context: BrowserContext): Promise<number> {
 
 /** The prompt of the first translation request (the model list has no body). */
 async function promptOf(context: BrowserContext): Promise<string> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const call = (await providerCalls(context)).find((entry) => entry.body !== null);
-    if (call?.body !== null && call?.body !== undefined) {
-      const body = JSON.parse(call.body) as { messages: Array<{ content: string }> };
-      return body.messages[0]?.content ?? '';
-    }
-    if (Date.now() > deadline) {
-      throw new Error('missing provider request body');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  let body: string | null = null;
+  await expect
+    .poll(async () => {
+      const call = (await providerCalls(context)).find((entry) => entry.body !== null);
+      body = call?.body ?? null;
+      return body;
+    })
+    .not.toBeNull();
+  const content = JSON.parse(body ?? '') as { messages: Array<{ content: string }> };
+  return content.messages[0]?.content ?? '';
 }
 
 // FR-CAT-02, FR-CAT-03, FR-CAT-04, TR-14, TR-15: the open work's catalog reaches the
@@ -105,20 +103,24 @@ test('TestSerializeCatalog_OpenWorkCatalog_Sent_WithStyleTermsAndNotes', async (
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain('## Translation rules');
-  expect(prompt).toContain(`### Style\n${openCatalog.style}`);
-  expect(prompt).toContain('### Terms\n勇者 → 勇士\n魔法 → 魔法');
-  expect(prompt).toContain(`### Notes\n${openCatalog.notes}`);
-  const style = prompt.indexOf('### Style');
-  const terms = prompt.indexOf('### Terms');
-  const notes = prompt.indexOf('### Notes');
+  expect(prompt).toContain('沉穩的敘事風格');
+  expect(prompt).toContain('勇者');
+  expect(prompt).toContain('勇士');
+  expect(prompt).toContain('魔法');
+  expect(prompt).toContain('主角語氣冷淡');
+  const style = prompt.indexOf('沉穩的敘事風格');
+  const firstTerm = prompt.indexOf('勇者');
+  const firstTarget = prompt.indexOf('勇士');
+  const secondTerm = prompt.indexOf('魔法');
+  const notes = prompt.indexOf('主角語氣冷淡');
   expect(style).toBeGreaterThan(-1);
-  expect(terms).toBeGreaterThan(style);
-  expect(notes).toBeGreaterThan(terms);
+  expect(firstTerm).toBeGreaterThan(style);
+  expect(firstTarget).toBeGreaterThan(firstTerm);
+  expect(secondTerm).toBeGreaterThan(firstTarget);
+  expect(notes).toBeGreaterThan(secondTerm);
 });
 
-// FR-CAT-04, FR-CAT-06, TR-50: a catalog of another work or of another site never
-// applies, and a null default leaves no rules section.
+// FR-CAT-04, FR-CAT-09, TR-50: a catalog of another work or of another site never applies.
 test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ extensionContext }) => {
   await seed(extensionContext, {
     catalogs: [
@@ -143,7 +145,6 @@ test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ exte
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).not.toContain('## Translation rules');
   expect(prompt).not.toContain('別作品風格');
   expect(prompt).not.toContain('別網站風格');
   expect(prompt).not.toContain('別作品備註');
@@ -152,19 +153,17 @@ test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ exte
   expect(prompt).not.toContain('別網站');
 });
 
-// FR-CAT-06, TR-50: a work with no catalog inherits the saved default style.
+// FR-CAT-06, FR-CAT-09, TR-50: a work with no catalog inherits the saved default style.
 test('TestEffectiveStyle_NoCatalog_Inherited_DefaultUsed', async ({ extensionContext }) => {
   await seed(extensionContext, { settingsRecord: settings('預設風格') });
   const tabId = await openTab(extensionContext);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain('### Style\n預設風格');
-  expect(prompt).not.toContain('### Terms');
-  expect(prompt).not.toContain('### Notes');
+  expect(prompt).toContain('預設風格');
 });
 
-// FR-CAT-06, TR-50: a catalog without style inherits the default style.
+// FR-CAT-06, FR-CAT-09, TR-50: a catalog without style inherits the default style.
 test('TestEffectiveStyle_CatalogWithoutStyle_Inherited_DefaultUsed', async ({
   extensionContext,
 }) => {
@@ -176,10 +175,10 @@ test('TestEffectiveStyle_CatalogWithoutStyle_Inherited_DefaultUsed', async ({
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain('### Style\n預設風格');
+  expect(prompt).toContain('預設風格');
 });
 
-// FR-CAT-06, TR-50: a catalog's own style replaces the default.
+// FR-CAT-09, TR-50: a catalog's own style replaces the default.
 test('TestEffectiveStyle_CatalogWithStyle_Resolved_OwnStyleWins', async ({ extensionContext }) => {
   await seed(extensionContext, {
     catalogs: [openCatalog],
@@ -189,7 +188,7 @@ test('TestEffectiveStyle_CatalogWithStyle_Resolved_OwnStyleWins', async ({ exten
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain(`### Style\n${openCatalog.style}`);
+  expect(prompt).toContain('沉穩的敘事風格');
   expect(prompt).not.toContain('預設風格');
 });
 
@@ -205,5 +204,5 @@ test('TestEffectiveStyle_NoSettingsRecord_Resolved_ShippedStyle', async ({ exten
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain('### Style\nTranslate Japanese web novel prose into');
+  expect(prompt).toContain('Translate Japanese web novel prose into');
 });

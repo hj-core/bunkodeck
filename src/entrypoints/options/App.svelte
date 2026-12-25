@@ -49,7 +49,7 @@
   let keyDeleteTarget = $state<KeyId | null>(null);
   let loaded = $state(false);
 
-  /** The row's provider-scoped error, or null (TR-55). */
+  /** The row's provider-scoped error, or null (TR-55, TR-90, UI-14). */
   function rowErrorOf(id: KeyId): string | null {
     return keyErrors[id] ?? listErrors[id] ?? null;
   }
@@ -87,7 +87,7 @@
     settings = next;
   }
 
-  /** Runs an action and shows its unexpected C-77 (C-12 inside translation) fallback (TR-55). */
+  /** Runs an action and shows its unexpected C-77 (C-12 inside translation) fallback (TR-90, UI-14). */
   async function report(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
     await reportAction(action, 'options-page', (message) => (pageMessage = message));
