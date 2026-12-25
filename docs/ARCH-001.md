@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.28 |
+| Version | 1.29 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001 |
@@ -42,19 +42,19 @@ src/
 | --- | --- |
 | `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
 | `entrypoints/content.ts` | Runs on a Kakuyomu or 小説家になろう episode. It extracts paragraphs, injects each translation next to its paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
-| `entrypoints/popup/` | The toolbar popup. It holds the translation controls, the shared storage section, and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, provider and model - by reading the tab through messages. |
-| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, and manages models, catalogs, the style and the shared storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
+| `entrypoints/popup/` | The toolbar popup. It holds the translation controls, the shared storage section, and shows the run's state - progress, view, errors, refusal, key prompt, stale hint, catalog row, keyed provider list, nullable provider and model selection, key presence - by reading the tab through messages. |
+| `entrypoints/options/` | The options page. It writes API keys, reads a masked hint, shows the two key rows with inline editing, refreshes model lists, and manages the default model, catalogs, the style and the shared storage section (usage and range clear); a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
 | `background/` | The service worker's message dispatcher and the toolbar badge mapping, composed by `entrypoints/background.ts`. |
-| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
+| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. The provider concept holds `ProviderId`, `KeyId` and their mapping; key records and key hints are keyed by `KeyId`. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
 | `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: rendered-source shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
-| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter; Gemini has its own. |
-| `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. |
+| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter and resolve the shared `opencode` key; Gemini has its own and resolves `gemini`. Successful model lists are cached for 5 minutes and can be refreshed; failed lists are not cached. |
+| `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Key and key-hint records are keyed by `KeyId`. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
-| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog and storage section, and the failure presentation resolver. |
+| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure presentation resolver with the resource fallback. |
 
 A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
@@ -77,8 +77,8 @@ A module in an inner layer never imports an outer one, except the documented `ex
 | Port | Purpose | Adapters in the first version |
 | --- | --- | --- |
 | `SiteAdapter` | Match a page and read its episode | Kakuyomu, 小説家になろう |
-| `Provider` | Translate one batch and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini |
-| `SettingsStore` | Read and write provider, model and view settings; write API keys; read the key hint | `chrome.storage.local` |
+| `Provider` | Translate one batch, list models and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini |
+| `SettingsStore` | Read and write provider, model and view settings; write API keys keyed by `KeyId`; read the key hint | `chrome.storage.local` |
 | `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
 | `StorageUsageStore` | Read the storage usage and the allowed bytes | `chrome.storage.local` |
@@ -97,7 +97,7 @@ A translation of an open episode:
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the validated paragraphs.
 7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.
 8. It injects each returned paragraph next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
-9. The popup reaches the content script for the run controls and the run state, and reads the key hint and the model list from the service worker; the options page reaches the stores through `messaging/`.
+9. The popup reaches the content script for the run controls and the run state, and reads key presence and model lists from the service worker; saving or deleting a key clears affected model caches and updates presence live; the options page reaches the stores through `messaging/` and has the refresh control for keyed providers.
 
 ## 6. Manifest V3 constraints
 
