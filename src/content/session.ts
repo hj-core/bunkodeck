@@ -185,7 +185,7 @@ export function createSession({
     reportStored,
   });
 
-  /** Runs the episode when a keyed provider and active model are selected (FR-KEY-04). */
+  /** Runs the episode when a keyed provider and active model are selected (FR-KEY-04, FR-KEY-11). */
   async function startRun(mode: RunMode): Promise<void> {
     if (running !== null || finishing) {
       return;

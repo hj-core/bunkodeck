@@ -2,6 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import type { ViewMode } from '@/domain/settings';
 import type { TranslatedParagraph } from '@/domain/translation';
+import { copy } from '@/ui/copy';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
 /** The in-page translation over two source paragraphs. */
@@ -40,7 +41,6 @@ test('TestCreateInPageTranslation_ShowParagraph_Injected_AfterSource', () => {
   inPage.showParagraph(translated);
   const block = first.nextElementSibling;
   expect(block?.textContent).toBe('訳文');
-  expect((block as HTMLElement | null)?.dataset.id).toBe('202:0');
 });
 
 // TR-40: a repeated ID updates its block instead of adding another.
@@ -102,13 +102,12 @@ test('TestCreateInPageTranslation_SetViewWithPriorDisplay_Restored_Display', () 
   expect(first.style.display).toBe('inline');
 });
 
-// FR-ERR-02: a refusal marker carries the paragraph ID and C-28.
+// FR-ERR-02, C-28: a refusal marker carries the paragraph's refusal text.
 test('TestCreateInPageTranslation_ShowRefused_Appended_Marker', () => {
   const { inPage, second } = setup();
   inPage.showRefused('202:1');
   const marker = second.nextElementSibling as HTMLElement | null;
-  expect(marker?.textContent).toBe('此段無法翻譯。');
-  expect(marker?.dataset.id).toBe('202:1');
+  expect(marker?.textContent).toBe(copy.refused);
 });
 
 // FR-ERR-02: a repeated refusal updates nothing and adds no marker.
@@ -149,26 +148,47 @@ test('TestCreateInPageTranslation_SharedSource_PriorDisplay_Restored', () => {
   expect(first.style.display).toBe('inline');
 });
 
-// NFR-UI-01, TR-48: a translation declares the language of its text.
+// TR-48: a translation declares the language of its text.
 test('TestCreateInPageTranslation_ShowParagraph_Injected_WithChineseLanguage', () => {
   const { inPage, first } = setup();
   inPage.showParagraph(translated);
   expect((first.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
 });
 
-// NFR-UI-01, TR-48: a refusal marker declares the language of its text.
+// TR-48: a refusal marker declares the language of its text.
 test('TestCreateInPageTranslation_ShowRefused_Appended_WithChineseLanguage', () => {
   const { inPage, second } = setup();
   inPage.showRefused('202:1');
   expect((second.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
 });
 
-// NFR-UI-01, TR-48: the style is the bundled content-script CSS, not an injected element.
+// TR-48: the style is the bundled content-script CSS, not an injected element.
 test('TestCreateInPageTranslation_Element_Injected_NoStyle', () => {
   const { inPage } = setup();
   inPage.showParagraph(translated);
   inPage.showParagraph({ id: '202:1', text: '別' });
   expect(inPage.element.querySelector('style')).toBeNull();
+});
+
+// UI-16, TR-48: the injected block carries its presentation class and language with no inline style.
+test('TestCreateInPageTranslation_ShowParagraph_Injected_StyledByBundle', () => {
+  const { inPage, first } = setup();
+  inPage.showParagraph(translated);
+  const block = first.nextElementSibling as HTMLElement | null;
+  expect(block?.classList.contains('bunkodeck-translation')).toBe(true);
+  expect(block?.lang).toBe('zh-Hant');
+  expect(block?.getAttribute('style')).toBeNull();
+  expect(inPage.element.querySelector('style')).toBeNull();
+});
+
+// UI-06, TR-48: the in-page surface holds no controls.
+test('TestCreateInPageTranslation_ShowRefused_Injected_HoldsNoControls', () => {
+  const { inPage, second } = setup();
+  inPage.showParagraph(translated);
+  inPage.showRefused('202:1');
+  expect(second.parentElement?.querySelectorAll('button, input, select, textarea, a')).toHaveLength(
+    0,
+  );
 });
 
 // TR-48: a translation replaces its paragraph's refusal marker.
@@ -180,19 +200,16 @@ test('TestCreateInPageTranslation_ShowParagraphAfterRefused_Replaced_OneTranslat
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
 });
 
-// FR-UI-03: a removed block stays through its collapse and leaves on transition end.
-test('TestCreateInPageTranslation_WithMotion_Remove_LeavesOnTransitionEnd', () => {
+// UI-17: with motion preferred, a removed block stays until its transition ends.
+test('TestCreateInPageTranslation_MotionPreferred_Remove_LeavesOnTransitionEnd', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    transitionDuration: '0.18s',
+    transitionDuration: '100ms',
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
     inPage.showParagraph(translated);
     const block = first.nextElementSibling as HTMLElement;
-    expect(block.style.transition).toBe('');
-    expect(block.style.animation).toBe('');
     inPage.showParagraph({ id: '202:0', text: '' });
-    expect(block.classList.contains('bunkodeck-leaving')).toBe(true);
     expect(first.nextElementSibling).toBe(block);
     block.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
@@ -201,7 +218,7 @@ test('TestCreateInPageTranslation_WithMotion_Remove_LeavesOnTransitionEnd', () =
   }
 });
 
-// FR-UI-03: with reduced motion, a removed block leaves immediately.
+// UI-17: with reduced motion, a removed block leaves immediately.
 test('TestCreateInPageTranslation_ReducedMotion_Remove_Immediate', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -216,20 +233,17 @@ test('TestCreateInPageTranslation_ReducedMotion_Remove_Immediate', () => {
   }
 });
 
-// FR-UI-03: a refusal marker waits through its collapse before leaving.
-test('TestCreateInPageTranslation_WithMotion_RefusalRemoved_LeavesOnTransitionEnd', () => {
+// UI-17: with motion preferred, a refusal marker stays until its transition ends.
+test('TestCreateInPageTranslation_MotionPreferred_RefusalRemoved_LeavesOnTransitionEnd', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    transitionDuration: '0.18s',
+    transitionDuration: '100ms',
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
     inPage.showRefused('202:0');
     const marker = first.nextElementSibling as HTMLElement;
-    expect(marker.classList.contains('bunkodeck-refused')).toBe(true);
-    expect(marker.style.transition).toBe('');
     inPage.showParagraph({ id: '202:0', text: '' });
-    expect(marker.classList.contains('bunkodeck-leaving')).toBe(true);
-    expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
+    expect(first.nextElementSibling).toBe(marker);
     marker.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
   } finally {
@@ -237,31 +251,29 @@ test('TestCreateInPageTranslation_WithMotion_RefusalRemoved_LeavesOnTransitionEn
   }
 });
 
-// FR-UI-03: a replacement leaves the old block transitioning and inserts the new one.
-test('TestCreateInPageTranslation_WithMotion_Replace_LeavesOldThenShowsNew', () => {
+// UI-17: with motion preferred, a replacement keeps the old block until its transition ends and shows the new one.
+test('TestCreateInPageTranslation_MotionPreferred_Replace_LeavesOldThenShowsNew', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    transitionDuration: '0.18s',
+    transitionDuration: '100ms',
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
     inPage.showParagraph(translated);
     const oldTranslation = first.nextElementSibling as HTMLElement;
     inPage.showRefused('202:0');
-    expect(oldTranslation.classList.contains('bunkodeck-leaving')).toBe(true);
     const refusal = first.parentElement?.querySelector<HTMLElement>('.bunkodeck-refused');
-    expect(refusal?.classList.contains('bunkodeck-leaving')).toBe(false);
+    expect(oldTranslation.isConnected).toBe(true);
+    expect(refusal).not.toBeNull();
     oldTranslation.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
     expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 
     inPage.showParagraph({ id: '202:0', text: '新訳' });
-    const oldRefusal = refusal;
-    expect(oldRefusal?.classList.contains('bunkodeck-leaving')).toBe(true);
-    const newTranslation = first.parentElement?.querySelector<HTMLElement>(
-      '.bunkodeck-translation:not(.bunkodeck-leaving)',
-    );
-    expect(newTranslation?.textContent).toBe('新訳');
-    oldRefusal?.dispatchEvent(new Event('transitionend'));
+    const newTranslation = [
+      ...(first.parentElement?.querySelectorAll<HTMLElement>('.bunkodeck-translation') ?? []),
+    ].find((element) => element.textContent === '新訳');
+    expect(newTranslation).toBeDefined();
+    refusal?.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
   } finally {

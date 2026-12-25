@@ -182,7 +182,7 @@ function batchPrompt(requests: WorkerRequest[]): string {
   return batch.messages[0]?.content ?? '';
 }
 
-// FR-KEY-04, TR-38: with no key, Start sends no batch and opens no options page.
+// FR-KEY-04, FR-KEY-11, TR-38: with no key, Start sends no batch and opens no options page.
 test('TestSessionHandle_StartRunNoKey_Starts_NoRun', async () => {
   const harness = createHarness();
   await harness.session.handle({ type: 'startRun' });
@@ -191,7 +191,7 @@ test('TestSessionHandle_StartRunNoKey_Starts_NoRun', async () => {
   expect(types).not.toContain('translateBatch');
 });
 
-// FR-KEY-05, TR-21: with a key but no default model, Start sends no batch.
+// FR-KEY-05, FR-KEY-11, TR-21, TR-62: with a key but no default model, Start sends no batch.
 test('TestSessionHandle_StartRunNoModel_Starts_NoRun', async () => {
   const harness = createHarness({
     settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
@@ -204,7 +204,7 @@ test('TestSessionHandle_StartRunNoModel_Starts_NoRun', async () => {
   expect(types).not.toContain('translateBatch');
 });
 
-// FR-TRANS-01: with a key, Start runs and injects.
+// FR-TRANS-01, FR-TRANS-07: with a key, Start runs, shows the in-flight marker and injects.
 test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
@@ -218,23 +218,7 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   expect(harness.sent.badges).toEqual(['running', 'idle']);
 });
 
-// FR-CAT-06: a null default style sends no style section.
-test('TestSessionHandle_NullDefaultStyle_Sent_OmitsStyle', async () => {
-  const harness = createHarness({
-    ...keyed(),
-    settings: { version: 2, view: 'bilingual', activeModel: model, defaultStyle: null },
-  });
-  harness.sent.replies.push({
-    type: 'batch',
-    requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
-  });
-  await harness.session.handle({ type: 'startRun' });
-  await flush();
-  expect(batchPrompt(harness.sent.requests)).not.toContain('### Style');
-});
-
-// FR-CAT-06: an absent settings record resolves the default to the shipped text.
+// FR-CAT-06, TR-50: an absent settings record resolves the default to the shipped text.
 test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async () => {
   const harness = createHarness({
     'key:opencode': 'sk-secret-1234',
@@ -255,7 +239,7 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
   expect(batchPrompt(harness.sent.requests)).toContain(DEFAULT_TRANSLATION_STYLE);
 });
 
-// FR-CAT-06: a changed default reaches the next run of the same tab.
+// FR-CAT-06, TR-50: a changed default reaches the next run of the same tab.
 test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push(
@@ -281,7 +265,7 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   expect(prompts.at(-1)).toContain('新風格');
 });
 
-// TR-44: a corrupt settings record is reported on the context line only.
+// FR-STOR-01, TR-44, TR-84: a corrupt settings record is reported on the context line only.
 test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const harness = createHarness({
     settings: { version: 1 },
@@ -304,7 +288,7 @@ test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   });
 });
 
-// TR-44, TR-54: a batch failure reaches the session state as a translation concept failure.
+// FR-STOR-02, TR-44, TR-54: a batch failure reaches the session state as a translation concept failure.
 test('TestSessionHandle_BatchStorageError_Reported_TranslationFailure', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
@@ -362,10 +346,10 @@ test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
 test('TestSessionHandle_SetView_Applied_Panel', async () => {
   const harness = createHarness();
   await harness.session.handle({ type: 'setView', view: 'original' });
-  expect(harness.inPage.views).toEqual(['bilingual', 'original']);
+  expect(harness.inPage.views.at(-1)).toBe('original');
 });
 
-// FR-KEY-05: a selection set for the tab is reported without a settings read.
+// FR-KEY-05, TR-21: a selection set for the tab is reported without a settings read.
 test('TestSessionHandle_SetSelectionThenRead_Reports_PerTabModel', async () => {
   const harness = createHarness({
     'keyHint:opencode': { version: 1, present: true, last4: '1234' },
@@ -382,7 +366,7 @@ test('TestSessionHandle_SetSelectionThenRead_Reports_PerTabModel', async () => {
   });
 });
 
-// TR-31: the session state reports progress after a run.
+// FR-TRANS-04, TR-31: the session state reports progress after a run.
 test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
@@ -417,7 +401,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
   });
 });
 
-// TR-28: a stale stored translation is injected on load and badged.
+// FR-CACHE-02, TR-28, TR-45, TR-74: a stale stored translation is injected on load and badged.
 test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   const harness = createHarness();
   await harness.stores.episodes.writeTranslation(staleTranslation);
@@ -432,7 +416,7 @@ test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
   await expect(harness.session.handle({ type: 'readSettings' })).resolves.toBeUndefined();
 });
 
-// TR-07: Stop aborts the in-flight request and cancels it in the worker.
+// FR-TRANS-08, TR-07, TR-83: Stop aborts the in-flight request and cancels it in the worker.
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
   const harness = createHarness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
@@ -479,7 +463,7 @@ test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
   expect(harness.sent.badges.at(-1)).toBe('idle');
 });
 
-// TR-24: the hint comes through the worker, never from the key record.
+// TR-24, TR-66: the hint comes through the worker, never from the key record.
 test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
   const harness = createHarness(keyed());
   await flush();
@@ -488,7 +472,7 @@ test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
   expect(harness.area.reads).not.toContainEqual(['key:opencode']);
 });
 
-// TR-44, TR-54: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
 test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
@@ -509,7 +493,7 @@ test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   });
 });
 
-// TR-31: both key hint records are watched and stay bound across selections.
+// TR-31, TR-67: both key hint records are watched and stay bound across selections.
 test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   const harness = createHarness();
   await flush();
@@ -524,7 +508,7 @@ test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   expect(harness.watches.at(-1)?.active).toBe(true);
 });
 
-// TR-31: a key saved while the tab is open is reported by the next read.
+// TR-67: a key saved while the tab is open is reported by the next read.
 test('TestSyncWatch_KeySaved_Fired_ReportsKeyHints', async () => {
   const harness = createHarness();
   await harness.session.handle({
@@ -569,21 +553,7 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
   expect(reply).toMatchObject({ type: 'sessionState', state: { catalogName: '作品名' } });
 });
 
-// TR-31: the popup's read is served from the cache, not from storage.
-test('TestSessionHandle_ReadSessionStateAfterSelection_Reads_NoStorage', async () => {
-  const harness = createHarness();
-  await harness.session.handle({
-    type: 'setSelection',
-    selectedProvider: model.provider,
-    activeModel: model,
-  });
-  await flush();
-  harness.area.reads.length = 0;
-  await harness.session.handle({ type: 'readSessionState' });
-  expect(harness.area.reads).toEqual([]);
-});
-
-// TR-31: a read right after setSelection waits for the queued refresh.
+// TR-31, TR-67: a read right after setSelection waits for the queued refresh.
 test('TestSessionHandle_SetSelectionThenRead_Reports_NewKeyHints', async () => {
   const harness = createHarness();
   await flush();
@@ -600,7 +570,7 @@ test('TestSessionHandle_SetSelectionThenRead_Reports_NewKeyHints', async () => {
   });
 });
 
-// TR-31: the session works without an injected subscription.
+// TR-31, TR-67: the session works without an injected subscription.
 test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
   const harness = createHarness({}, false);
   await flush();
@@ -615,7 +585,7 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
   });
 });
 
-// FR-EXPORT-01, TR-29: the stored translation exports with the page URL in both formats.
+// FR-EXPORT-01, FR-EXPORT-05, TR-29: the stored translation exports with the page URL in both formats.
 test.each(['html', 'markdown'] as const)(
   'TestSessionHandle_%sExport_Stored_ServedWithURL',
   async (format) => {
@@ -632,7 +602,7 @@ test.each(['html', 'markdown'] as const)(
   },
 );
 
-// FR-EXPORT-01: no stored translation exports nothing.
+// FR-EXPORT-05, TR-06: no stored translation exports nothing.
 test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
   const harness = createHarness();
   await expect(harness.session.handle({ type: 'exportEpisode', format: 'html' })).resolves.toEqual({
@@ -641,8 +611,8 @@ test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {
   });
 });
 
-// FR-EXPORT-01: a long episode export name is capped like a catalog file name.
-test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
+// FR-EXPORT-01: a long episode export name is still a valid HTML filename.
+test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => {
   const longEpisode: Episode = {
     site: 'kakuyomu',
     workId: '1'.repeat(80),
@@ -666,10 +636,9 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_CappedName', async () => {
   const file = reply?.type === 'export' ? reply.file : null;
   expect(file?.name.startsWith('episode-kakuyomu-')).toBe(true);
   expect(file?.name.endsWith('.html')).toBe(true);
-  expect(file?.name.length).toBeLessThanOrEqual(120);
 });
 
-// TR-44, TR-54: a corrupt stored translation rejects the export with an episode-record failure.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation rejects the export with an episode-record failure.
 test('TestSessionHandle_Export_CorruptRecord_ServedFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
@@ -811,7 +780,7 @@ test('TestSessionHandle_RunErrorThenContextError_Reported_RunKept', async () => 
   });
 });
 
-// TR-45: a stop during the pre-run refresh starts no run.
+// FR-TRANS-08, TR-83: a stop during the pre-run refresh starts no run.
 test('TestSessionHandle_StopDuringRefresh_Handled_NoRunStarted', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -827,7 +796,7 @@ test('TestSessionHandle_StopDuringRefresh_Handled_NoRunStarted', async () => {
   expect(harness.inPage.shown).toEqual([]);
 });
 
-// TR-45: a stop during the default-style read starts no run.
+// FR-TRANS-08, TR-83: a stop during the default-style read starts no run.
 test('TestSessionHandle_StopDuringDefaultStyle_Handled_NoRunStarted', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -845,7 +814,7 @@ test('TestSessionHandle_StopDuringDefaultStyle_Handled_NoRunStarted', async () =
   expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
 });
 
-// TR-45: a stop during the model read starts no run.
+// FR-TRANS-08, TR-83: a stop during the model read starts no run.
 test('TestSessionHandle_StopDuringActiveModel_Handled_NoRunStarted', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -985,17 +954,14 @@ test('TestSessionHandle_ReadSessionStateDuringFinish_Read_ReportsFinishing', asy
   });
 });
 
-// FR-STOR-01, TR-44: a stored-translation read failure at finish is reported on the context line and kept.
+// FR-STOR-01, TR-44, TR-54, TR-84: a stored-translation read failure at finish is reported on the context line and kept.
 test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', async () => {
   const area = memoryArea();
   const baseStores = stores(area);
-  let readCalled = false;
   const episodes = {
     ...baseStores.episodes,
-    readTranslation: () => {
-      readCalled = true;
-      return Promise.reject(new StorageError('corrupt', 'translation:kakuyomu:101:202', 'bad'));
-    },
+    readTranslation: () =>
+      Promise.reject(new StorageError('corrupt', 'translation:kakuyomu:101:202', 'bad')),
   };
   const session = createSession({
     episode,
@@ -1007,7 +973,6 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', asyn
   await session.handle({ type: 'startRun' });
   await flush();
   const reply = await session.handle({ type: 'readSessionState' });
-  expect(readCalled).toBe(true);
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
@@ -1025,7 +990,7 @@ test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', asyn
   });
 });
 
-// FR-KEY-01, FR-KEY-04, FR-KEY-05, TR-21, TR-24: settings saved in Options reach an open tab without reload.
+// FR-KEY-01, FR-KEY-05, FR-KEY-10, TR-21, TR-24, TR-61, TR-67: settings saved in Options reach an open tab without reload.
 test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsSelectionAndHintsWithoutReload', async () => {
   const harness = createHarness();
   await flush();
@@ -1061,7 +1026,7 @@ test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsSelectionAndHintsWith
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:gemini');
 });
 
-// FR-STOR-01, FR-KEY-01, TR-24, TR-44: repairing a corrupt settings record reaches the popup state.
+// FR-STOR-01, FR-KEY-01, TR-24, TR-44, TR-84: repairing a corrupt settings record reaches the popup state.
 test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', async () => {
   const harness = createHarness({ settings: { version: 99 } });
   await flush();

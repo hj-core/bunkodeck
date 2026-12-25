@@ -16,7 +16,7 @@ import { decideStoredTranslation } from '@/pipeline/lookup';
 /** Subscribes to changes of stored keys and returns an unsubscribe function. */
 export type WatchStorage = (keys: string[], listener: () => void) => () => void;
 
-/** Whether a storage change touches one of the watched keys (TR-24). */
+/** Whether a storage change touches one of the watched keys (TR-24, TR-67). */
 export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
   return changed.some((key) => keys.includes(key));
 }
@@ -47,13 +47,13 @@ export interface ContextDeps {
 
 /** The cached context of one episode tab and its storage watch. */
 export interface SessionContext {
-  /** The per-tab nullable selection, seeded once from the settings default (TR-21). */
+  /** The per-tab nullable selection, seeded once from the settings default (TR-21, TR-61). */
   selection(): Promise<TabSelection>;
   /** The active model of the selection, or null. */
   activeModel(): Promise<ModelChoice | null>;
-  /** The default style, read at each run (FR-CAT-06). */
+  /** The default style, read at each run (FR-CAT-06, FR-CAT-09). */
   defaultStyle(): Promise<string | null>;
-  /** The current key presence and hint of both key identities (TR-24). */
+  /** The current key presence and hint of both key identities (TR-24, TR-67). */
   keyHints(): Record<KeyId, KeyHint>;
   /** The name of the work's catalog, or null. */
   catalogName(): string | null;
@@ -221,7 +221,7 @@ export function createSessionContext({
               hints[keyId] = keyHints[keyId];
             } else {
               hints[keyId] = hint;
-              // Key deletion clears a selection whose provider belongs to that key (TR-37).
+              // Key deletion clears a selection whose provider belongs to that key (TR-37, FR-KEY-09, TR-62).
               if (
                 hint.present !== true &&
                 current.selectedProvider !== null &&

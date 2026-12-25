@@ -71,7 +71,7 @@ export type BatchFailure =
 /** The outcome of one batch, follow-up included. */
 export type BatchOutcome = { kind: 'complete'; translations: TranslatedParagraph[] } | BatchFailure;
 
-/** The rounds of one batch: the first request and one follow-up (TR-17). */
+/** The rounds of one batch: the first request and one follow-up (FR-TRANS-05, TR-17). */
 const BATCH_ROUNDS = 2;
 
 /** The marker before a follow-up round number in a request ID (TR-17). */

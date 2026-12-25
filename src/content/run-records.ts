@@ -73,7 +73,7 @@ export interface ResumeDeps {
 /**
  * The translated prefix a matching checkpoint already holds, injected again
  * after a reload. A checkpoint that is not a prefix of the episode is
- * truncated to one (TR-26).
+ * truncated to one (TR-26, TR-71).
  */
 export async function resumeFromCheckpoint(
   deps: ResumeDeps,

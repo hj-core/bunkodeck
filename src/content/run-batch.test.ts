@@ -48,7 +48,7 @@ test('TestTranslateBatchWithFollowUp_UnknownID_Replied_Dropped', async () => {
   ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
 });
 
-// TR-17: a follow-up fills an ID whose first reply was empty.
+// FR-TRANS-05, TR-17: a follow-up fills an ID whose first reply was empty.
 test('TestTranslateBatchWithFollowUp_EmptyFirstRound_FollowedUp_Accepted', async () => {
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '']]),
@@ -97,7 +97,7 @@ test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted',
   });
 });
 
-// TR-16: a whitespace-only translation of a non-blank source is a miss.
+// FR-TRANS-05, TR-16, TR-17: a whitespace-only translation of a non-blank source is a miss.
 test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', async () => {
   const { deps, requests } = harness([
     batchReply('r:0', [['1:0', '   ']]),
@@ -127,7 +127,7 @@ test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmp
   expect(requests).toHaveLength(1);
 });
 
-// TR-17: a batch that still misses an ID after its follow-up is incomplete.
+// FR-TRANS-05, TR-17: a batch that still misses an ID after its follow-up is incomplete.
 test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async () => {
   const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f1', [])]);
   await expect(
@@ -135,7 +135,7 @@ test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async 
   ).resolves.toEqual({ kind: 'incomplete', translations: [], missingIds: ['1:0'] });
 });
 
-// TR-16: a rendered ruby source is not blank, so an empty translation is a miss.
+// FR-TRANS-05, TR-16, TR-17: a rendered ruby source is not blank, so an empty translation is a miss.
 test('TestTranslateBatchWithFollowUp_RenderedRubySource_EmptyReplied_FollowedUp', async () => {
   const ruby: Paragraph = { id: '1:0', text: '強敵（とも）' };
   const { deps, requests } = harness([
@@ -149,7 +149,7 @@ test('TestTranslateBatchWithFollowUp_RenderedRubySource_EmptyReplied_FollowedUp'
   expect(requests).toHaveLength(2);
 });
 
-// TR-07, TR-17: cancelling a follow-up sends the cancel with its round-numbered ID.
+// FR-TRANS-05, TR-07, TR-17: cancelling a follow-up sends the cancel with its round-numbered ID.
 test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUpID', async () => {
   const controller = new AbortController();
   const requests: WorkerRequest[] = [];
@@ -178,7 +178,7 @@ test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUp
   expect(requests).toContainEqual({ type: 'cancel', requestId: 'r:0:f1' });
 });
 
-// FR-ERR-02, TR-18: a refused outcome marks every paragraph and returns nothing.
+// FR-ERR-02, TR-60: a refused outcome marks every paragraph and returns nothing.
 test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
   const refused: string[] = [];
   const result = reportFailure({ kind: 'refused' }, [paragraph('1:0'), paragraph('1:1')], {

@@ -149,7 +149,7 @@ export function createInPageTranslation({
 
   /**
    * Removes one injected element: immediately when it has no transition, or
-   * after its collapse transition finishes (FR-UI-03).
+   * after its collapse transition finishes (UI-17).
    */
   function dismiss(element: HTMLElement): void {
     const duration = transitionDurationMs(element);

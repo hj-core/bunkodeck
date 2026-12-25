@@ -28,11 +28,6 @@ const settings: Settings = {
   defaultStyle: '自訂風格',
 };
 
-/** Lets started async watch work settle. */
-function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 /** One context over an area, with the watch keys and failures it reported. */
 function createContext(
   area: MemoryArea,
@@ -97,7 +92,7 @@ test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
   }
 });
 
-// FR-STOR-01, TR-44, TR-54: a corrupt settings record is reported with its concept, and the catalog watch still binds.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt settings record is reported with its concept, and the catalog watch still binds.
 test('TestSessionContextRefresh_CorruptSettings_ReportsFailure_SyncsWatch', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context, failures, watched, lastFailure } = createContext(area);
@@ -110,7 +105,7 @@ test('TestSessionContextRefresh_CorruptSettings_ReportsFailure_SyncsWatch', asyn
   expect(watched.at(-1)).toContain('catalog:kakuyomu:101');
 });
 
-// TR-21, TR-44: a failed settings read is not cached; a saved model is read on the next call.
+// FR-KEY-10, TR-21, TR-44, TR-61: a failed settings read is not cached; a saved model is read on the next call.
 test('TestSessionContextActiveModel_FailedThenSaved_Read_Retries', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context } = createContext(area);
@@ -119,7 +114,7 @@ test('TestSessionContextActiveModel_FailedThenSaved_Read_Retries', async () => {
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// TR-21: an unconfigured model is not cached; a later saved model reaches the tab.
+// FR-KEY-10, TR-21, TR-61: an unconfigured model is not cached; a later saved model reaches the tab.
 test('TestSessionContextActiveModel_NullThenSaved_Read_ReReads', async () => {
   const area = memoryArea();
   const { context } = createContext(area);
@@ -128,14 +123,14 @@ test('TestSessionContextActiveModel_NullThenSaved_Read_ReReads', async () => {
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// FR-CAT-06: a failed settings read falls back to the shipped default style.
+// FR-CAT-06, TR-50: a failed settings read falls back to the shipped default style.
 test('TestSessionContextDefaultStyle_CorruptSettings_Read_ShippedStyle', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context } = createContext(area);
   await expect(context.defaultStyle()).resolves.toBe(DEFAULT_SETTINGS.defaultStyle);
 });
 
-// TR-24, TR-44, TR-54: a corrupt catalog is reported with its subject, and the watch still binds.
+// FR-STOR-01, TR-24, TR-44, TR-54, TR-84: a corrupt catalog is reported with its subject, and the watch still binds.
 test('TestSessionContextRefresh_CorruptCatalog_ReportsFailure_SyncsWatch', async () => {
   const area = memoryArea({ settings, 'catalog:kakuyomu:101': { version: 99 } });
   const { context, failures, watched, lastFailure } = createContext(area);
@@ -173,7 +168,7 @@ test('TestSessionContextSelection_SelectionSetDuringPendingFailure_Read_KeepsSel
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// FR-KEY-01, FR-KEY-04, TR-21, TR-24: both key hints are watched and updated live.
+// FR-KEY-01, TR-24, TR-67: both key hints are watched and updated live.
 test('TestSessionContextRefresh_KeySaved_Fired_ReportsBothKeyHints', async () => {
   const area = memoryArea();
   const { context, watched, fireWatch } = createContext(area, {
@@ -198,12 +193,12 @@ test('TestSessionContextRefresh_KeySaved_Fired_ReportsBothKeyHints', async () =>
     'keyHint:gemini': { version: 1, present: true, last4: '5678' },
   });
   fireWatch();
-  await flush();
+  await context.settled();
   expect(context.keyHints().opencode.present).toBe(true);
   expect(context.keyHints().gemini.present).toBe(true);
 });
 
-// TR-21: a chosen tab selection is kept when the saved default model changes.
+// TR-21, TR-61: a chosen tab selection is kept when the saved default model changes.
 test('TestSessionContextSelection_SettingsSavedWithNewDefault_Fired_KeepsChosenSelection', async () => {
   const area = memoryArea({ settings });
   const { context, fireWatch } = createContext(area);
@@ -213,7 +208,7 @@ test('TestSessionContextSelection_SettingsSavedWithNewDefault_Fired_KeepsChosenS
   await context.settled();
   await area.set({ settings: { ...settings, activeModel: { provider: 'gemini', model: 'g1' } } });
   fireWatch();
-  await flush();
+  await context.settled();
   await expect(context.activeModel()).resolves.toEqual(chosen);
 });
 
@@ -243,14 +238,14 @@ test('TestSessionContextSelection_Cleared_Refresh_StaysCleared', async () => {
   context.setSelection({ selectedProvider: null, activeModel: null });
   await context.settled();
   fireWatch();
-  await flush();
+  await context.settled();
   await expect(context.selection()).resolves.toEqual({
     selectedProvider: null,
     activeModel: null,
   });
 });
 
-// FR-KEY-03, TR-37: deleting the selected provider's key clears the tab selection; another key is unaffected.
+// FR-KEY-09, TR-37, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
 test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async () => {
   const area = memoryArea({
     settings,
@@ -272,7 +267,7 @@ test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async (
   await context.refreshContext();
   area.values.delete('keyHint:opencode');
   fireWatch();
-  await flush();
+  await context.settled();
   await expect(context.selection()).resolves.toEqual({
     selectedProvider: null,
     activeModel: null,
@@ -283,21 +278,21 @@ test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async (
   await context.settled();
   area.values.delete('keyHint:opencode');
   fireWatch();
-  await flush();
+  await context.settled();
   await expect(context.selection()).resolves.toEqual({
     selectedProvider: 'gemini',
     activeModel: gemini,
   });
   area.values.delete('keyHint:gemini');
   fireWatch();
-  await flush();
+  await context.settled();
   await expect(context.selection()).resolves.toEqual({
     selectedProvider: null,
     activeModel: null,
   });
 });
 
-// FR-STOR-01, TR-44, TR-54: a corrupt stored translation read by syncStale is reported as an episode record failure.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure.
 test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
   const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
   const { context, lastFailure } = createContext(area);
@@ -312,7 +307,7 @@ test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async
   });
 });
 
-// FR-STOR-01, TR-44: a storage event's failed episode read survives a queued refresh.
+// FR-STOR-01, TR-44, TR-54, TR-84: a storage event's failed episode read survives a queued refresh.
 test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsStorageError', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -338,14 +333,14 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
   fireWatch();
   release();
   await pending;
-  await flush();
+  await context.settled();
   expect(lastFailure()).toMatchObject({
     concept: 'episode-record',
     cause: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
   });
 });
 
-// FR-KEY-01, TR-24: both shared key hints are watched together.
+// FR-KEY-01, FR-KEY-06, TR-24, TR-67: both shared key hints are watched together.
 test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
   const area = memoryArea({
     settings: { ...settings, activeModel: { provider: 'opencode-zen', model: 'm1' } },

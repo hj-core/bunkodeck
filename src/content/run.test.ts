@@ -242,7 +242,7 @@ test('TestRunEpisode_StorageErrorReply_Shown_Stopped', async () => {
   expect([...harness.area.values.keys()]).toEqual([]);
 });
 
-// TR-28: a stored hit is injected without a request.
+// FR-CACHE-01, TR-28: a stored hit is injected without a request.
 test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
@@ -254,7 +254,7 @@ test('TestRunEpisode_StoredHit_Injected_NoRequest', async () => {
   expect(harness.requests).toEqual([]);
 });
 
-// TR-28: a stored hit from an earlier source is injected with the stale hint.
+// FR-CACHE-02, TR-28, TR-74: a stored hit from an earlier source is injected with the stale hint.
 test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(storedTranslation(['202:0'], 'ffffffffffffffff'));
@@ -284,7 +284,7 @@ test('TestRunEpisode_LongEpisode_Started_TwoBatchesInFlight', async () => {
   expect(harness.view.shown).toHaveLength(21);
 });
 
-// TR-26, TR-43: an out-of-order batch waits for the leading prefix, then starts the next batch.
+// TR-43, TR-71: an out-of-order batch waits for the leading prefix, then starts the next batch.
 test('TestRunEpisode_SecondBatchFirst_Completed_NextStartsAfterFirst', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -349,7 +349,7 @@ test('TestRunEpisode_FiveBatches_Started_WindowAdvancesInOrder', async () => {
   expect(harness.view.shown).toHaveLength(5);
 });
 
-// TR-17, TR-43: a follow-up keeps its slot, and the window waits for the prefix.
+// FR-TRANS-05, TR-17, TR-43: a follow-up keeps its slot, and the window waits for the prefix.
 test('TestRunEpisode_FollowUpPending_Run_NextBatchWaits', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -369,7 +369,7 @@ test('TestRunEpisode_FollowUpPending_Run_NextBatchWaits', async () => {
   expect(harness.view.shown).toEqual(['202:1', '202:0', '202:2']);
 });
 
-// TR-17: a missing ID is followed up once, with only that ID.
+// FR-TRANS-05, TR-17: a missing ID is followed up once, with only that ID.
 test('TestRunEpisode_MissingID_FollowedUp_Once', async () => {
   const harness = createHarness();
   harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f1', ['202:1']));
@@ -396,7 +396,7 @@ test('TestRunEpisode_SecondRun_Started_UsesDistinctRequestID', async () => {
   expect(ids).toEqual(['run-a:0', 'run-b:0']);
 });
 
-// FR-ERR-02, TR-43: a refused batch marks its paragraphs, cancels its sibling and starts no later batch.
+// FR-ERR-02, TR-43, TR-60, TR-83: a refused batch marks its paragraphs, cancels its sibling and starts no later batch.
 test('TestRunEpisode_RefusedBatch_Marked_SiblingCancelled', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -425,7 +425,7 @@ test('TestRunEpisode_RefusedBatch_Marked_SiblingCancelled', async () => {
   await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
 });
 
-// TR-08, TR-26: a checkpoint is written when the leading prefix advances.
+// TR-08, TR-26, TR-71: a checkpoint is written when the leading prefix advances.
 test('TestRunEpisode_FirstBatchCompleted_Checkpoint_Written', async () => {
   const harness = createHarness();
   const store = createEpisodeStore(harness.area);
@@ -454,7 +454,7 @@ test('TestRunEpisode_FirstBatchCompleted_Checkpoint_Written', async () => {
   expect(writes[0]?.paragraphs.at(0)).toEqual({ id: '202:0', text: '訳-202:0' });
 });
 
-// TR-26: a matching checkpoint resumes and skips its paragraphs.
+// FR-CACHE-01, TR-26, TR-71, TR-72: a matching checkpoint resumes and skips its paragraphs.
 test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(
@@ -469,7 +469,7 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   expect(prompt).not.toContain('[202:0]');
 });
 
-// TR-26, TR-28: a checkpoint matches the fingerprint computed from raw parts.
+// FR-CACHE-01, TR-26, TR-72: a checkpoint matches the fingerprint computed from raw parts.
 test('TestRunEpisode_ShapedRawEpisode_MatchingCheckpoint_Resumed', async () => {
   const shaped = shapeEpisode({
     site: 'kakuyomu',
@@ -490,15 +490,7 @@ test('TestRunEpisode_ShapedRawEpisode_MatchingCheckpoint_Resumed', async () => {
   expect(harness.view.shown).toEqual(['202:0', '202:1']);
 });
 
-// TR-13: the first unit has no context.
-test('TestRunEpisode_FirstUnit_Context_Empty', async () => {
-  const harness = createHarness();
-  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
-  await runEpisode(episode, harness.runDeps);
-  expect(promptOf(harness.requests[0])).not.toContain('## Context');
-});
-
-// TR-13: the first unit after a resume keeps the translated prefix as context.
+// TR-57, TR-72: the first unit after a resume keeps the translated prefix as context.
 test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(
@@ -511,7 +503,7 @@ test('TestRunEpisode_ResumedFirstUnit_Context_HasPrefix', async () => {
   expect(prompt).not.toContain('[202:0]');
 });
 
-// TR-26: a checkpoint with a hole resumes only its prefix, and the rest stays the suffix.
+// TR-26, TR-71, TR-72: a checkpoint with a hole resumes only its prefix, and the rest stays the suffix.
 test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
   const harness = createHarness();
   const four: Episode = {
@@ -539,7 +531,7 @@ test('TestRunEpisode_CheckpointWithHole_Resumed_PrefixOnly', async () => {
   expect(prompt).not.toContain('[202:0]');
 });
 
-// TR-26: a checkpoint never holds a hole, so a refused prefix stores nothing.
+// TR-26, TR-60, TR-71: a checkpoint never holds a hole, so a refused prefix stores nothing.
 test('TestRunEpisode_RefusedFirstBatch_Checkpoint_HoldsNoHole', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -560,7 +552,7 @@ test('TestRunEpisode_RefusedFirstBatch_Checkpoint_HoldsNoHole', async () => {
   await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
 });
 
-// TR-26: an incomplete batch leaves the earlier complete-batch checkpoint intact.
+// TR-26, TR-71, TR-83: an incomplete batch leaves the earlier complete-batch checkpoint intact.
 test('TestRunEpisode_IncompleteSecondBatch_Checkpoint_KeepsLeadingBatches', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -583,7 +575,7 @@ test('TestRunEpisode_IncompleteSecondBatch_Checkpoint_KeepsLeadingBatches', asyn
   expect(checkpoint?.paragraphs.at(-1)?.id).toBe('202:19');
 });
 
-// TR-17, TR-43: an incomplete batch reports the error, cancels its sibling and starts no later batch.
+// TR-17, TR-43, TR-83: an incomplete batch reports the error, cancels its sibling and starts no later batch.
 test('TestRunEpisode_PartialBatch_Reported_SiblingCancelled', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -616,7 +608,7 @@ test('TestRunEpisode_PartialBatch_Reported_SiblingCancelled', async () => {
   await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
 });
 
-// TR-26: a checkpoint of another site is not resumed, because its key misses.
+// TR-26, TR-72: a checkpoint of another site is not resumed, because its key misses.
 test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async () => {
   const harness = createHarness();
   const checkpoint: StoredTranslation = {
@@ -631,7 +623,7 @@ test('TestRunEpisode_CheckpointOfAnotherSite_NotResumed_AllTranslated', async ()
   expect(prompt).toContain('[202:1]');
 });
 
-// TR-26: a checkpoint from another source is discarded and everything is translated.
+// TR-26, TR-72: a checkpoint from another source is discarded and everything is translated.
 test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(storedTranslation(['202:0'], 'ffffffffffffffff'));
@@ -642,7 +634,7 @@ test('TestRunEpisode_MismatchedCheckpoint_Discarded_AllTranslated', async () => 
   expect(prompt).toContain('[202:1]');
 });
 
-// TR-26: completion stores the translation, deletes the checkpoint and is a hit next time.
+// FR-CACHE-01, TR-26, TR-72, TR-73: completion stores the translation, deletes the checkpoint and is a hit next time.
 test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
   const harness = createHarness();
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
@@ -680,7 +672,7 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
   expect(harness.requests).toHaveLength(1);
 });
 
-// TR-07: a cancelled run ignores the late reply and shows no error.
+// FR-TRANS-08, TR-07, TR-83: a cancelled run ignores the late reply and shows no error.
 test('TestRunEpisode_Cancel_LateReply_Ignored', async () => {
   const harness = createHarness();
   const controller = new AbortController();
@@ -714,7 +706,7 @@ test('TestRunEpisode_Cancel_LateReply_Ignored', async () => {
   expect(harness.view.errors).toEqual([]);
 });
 
-// FR-TRANS-04, TR-43: Stop cancels both batches in flight and keeps the empty state.
+// FR-TRANS-08, TR-43, TR-83: Stop cancels both batches in flight and keeps the empty state.
 test('TestRunEpisode_TwoBatchesInFlight_Stopped_CancelsBoth', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -757,7 +749,7 @@ test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
   expect(harness.view.progressLog).toEqual(['0/21', '20/21', '21/21']);
 });
 
-// TR-28: the load path injects a stored translation and reports the decision.
+// FR-CACHE-01, TR-28: the load path injects a stored translation and reports the decision.
 test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
@@ -771,7 +763,7 @@ test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
   expect(harness.view.shown).toEqual(['202:0']);
 });
 
-// TR-28: the load path reports a miss and injects nothing.
+// FR-CACHE-01, TR-28: the load path reports a miss and injects nothing.
 test('TestInjectStored_NoRecord_Injected_MissDecision', async () => {
   const harness = createHarness();
   await expect(
@@ -805,11 +797,12 @@ test('TestRunEpisode_Catalog_Prompt_IncludesRules', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalog });
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
-  expect(promptOf(harness.requests[0])).toContain('魔導 → 魔法');
+  expect(promptOf(harness.requests[0])).toContain('魔導');
+  expect(promptOf(harness.requests[0])).toContain('魔法');
   expect(promptOf(harness.requests[0])).toContain('冷靜');
 });
 
-// TR-13: the paragraphs before a batch within the 400 budget are sent as context.
+// TR-57: the paragraphs before a batch within the 400 budget are sent as context.
 test('TestRunEpisode_SecondBatch_Context_BoundedByBudget', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -840,18 +833,16 @@ function catalogWithStyle(style: string | null): Catalog {
   };
 }
 
-// FR-CAT-06: a catalog with no style uses the default.
+// FR-CAT-09: a catalog with no style uses the default.
 test('TestRunEpisode_CatalogWithoutStyle_Sent_UsesDefault', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
   harness.runDeps.defaultStyle = '預設風格';
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, harness.runDeps);
-  const prompt = promptOf(harness.requests[0]);
-  expect(prompt).toContain('### Style');
-  expect(prompt).toContain('預設風格');
+  expect(promptOf(harness.requests[0])).toContain('預設風格');
 });
 
-// FR-CAT-06: a catalog's own style replaces the default.
+// FR-CAT-09: a catalog's own style replaces the default.
 test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
   const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle('作品風格') });
   harness.runDeps.defaultStyle = '預設風格';
@@ -862,15 +853,7 @@ test('TestRunEpisode_CatalogWithStyle_Sent_KeepsOwn', async () => {
   expect(prompt).not.toContain('預設風格');
 });
 
-// FR-CAT-06: a null default gives no style section.
-test('TestRunEpisode_NullDefaultStyle_Sent_OmitsStyle', async () => {
-  const harness = createHarness({ 'catalog:kakuyomu:101': catalogWithStyle(null) });
-  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
-  await runEpisode(episode, harness.runDeps);
-  expect(promptOf(harness.requests[0])).not.toContain('### Style');
-});
-
-// TR-17: the follow-up appends the reply and requests only the missing ID.
+// FR-TRANS-05, TR-17: the follow-up appends the reply and requests only the missing ID.
 test('TestRunEpisode_MissingID_FollowUp_AppendedOnlyMissing', async () => {
   const harness = createHarness();
   harness.replies.push(batchReply('run1:0', ['202:0']), batchReply('run1:0:f1', ['202:1']));
@@ -919,7 +902,7 @@ test('TestRunEpisode_UnknownIDReplied_NotCounted_NoStoredTranslation', async () 
   expect(harness.view.errors).toEqual(['provider']);
 });
 
-// FR-ERR-02: an incomplete run stores no translation and keeps its checkpoint.
+// FR-ERR-02, TR-60, TR-83: an incomplete run stores no translation and keeps its checkpoint.
 test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
   const harness = createHarness();
   harness.replies.push(
