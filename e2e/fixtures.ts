@@ -46,6 +46,10 @@ export function workerOf(context: BrowserContext): Worker {
 export interface OptionsPageOptions {
   /** Holds every worker message until the test releases it, for the loading state. */
   gateWorkerReplies?: boolean;
+  /** Records the worker request types the options page sends. */
+  trackWorkerRequests?: boolean;
+  /** Holds listModels worker requests until the test resolves or fails them. */
+  gateWorkerModels?: boolean;
 }
 
 /** Opens the options page of the loaded extension. */
@@ -85,6 +89,77 @@ export async function optionsPage(
       };
     });
   }
+  if (options.gateWorkerModels === true || options.trackWorkerRequests === true) {
+    await page.addInitScript(
+      (config) => {
+        const { chrome } = globalThis as unknown as {
+          chrome?: {
+            runtime?: { sendMessage(message: unknown): Promise<unknown> };
+          };
+        };
+        if (chrome?.runtime === undefined) {
+          return;
+        }
+        const runtime = chrome.runtime;
+        const original = runtime.sendMessage.bind(runtime);
+        const workerRequests: string[] = [];
+        const modelRequests: Array<{
+          provider: string;
+          resolve(reply: unknown): void;
+        }> = [];
+        (
+          globalThis as unknown as { __optionsWorkerRequests?: () => string[] }
+        ).__optionsWorkerRequests = () => workerRequests.slice();
+        (
+          globalThis as unknown as { __optionsModelRequests?: () => string[] }
+        ).__optionsModelRequests = () => modelRequests.map((request) => request.provider);
+        (
+          globalThis as unknown as {
+            __resolveOptionsModelRequest?: (index: number, models: string[]) => void;
+          }
+        ).__resolveOptionsModelRequest = (index, models) => {
+          const request = modelRequests[index];
+          if (request === undefined) {
+            throw new Error(`options model request ${index} is not pending`);
+          }
+          request.resolve({ type: 'models', models });
+        };
+        (
+          globalThis as unknown as {
+            __failOptionsModelRequest?: (index: number) => void;
+          }
+        ).__failOptionsModelRequest = (index) => {
+          const request = modelRequests[index];
+          if (request === undefined) {
+            throw new Error(`options model request ${index} is not pending`);
+          }
+          request.resolve({
+            type: 'failure',
+            failure: {
+              concept: 'model-list',
+              subject: { provider: request.provider },
+              cause: { source: 'provider', code: 'provider' },
+            },
+          });
+        };
+        runtime.sendMessage = async (message: unknown) => {
+          const type =
+            typeof message === 'object' && message !== null && 'type' in message
+              ? String((message as { type?: unknown }).type)
+              : '';
+          workerRequests.push(type);
+          if (type === 'listModels' && config.gateWorkerModels) {
+            const provider = (message as { provider?: unknown }).provider;
+            return new Promise((resolve) => {
+              modelRequests.push({ provider: String(provider), resolve });
+            });
+          }
+          return original(message);
+        };
+      },
+      { gateWorkerModels: options.gateWorkerModels === true },
+    );
+  }
   await page.goto(`${url.protocol}//${url.host}/options.html`);
   return page;
 }
@@ -99,4 +174,59 @@ export async function releaseWorkerReplies(page: Page): Promise<void> {
     }
     release();
   });
+}
+
+/** The worker request types the options page sent. */
+export async function optionsWorkerRequests(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const read = (globalThis as unknown as { __optionsWorkerRequests?: () => string[] })
+      .__optionsWorkerRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** The providers named by the options page's listModels requests, in order. */
+export async function optionsModelRequests(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const read = (globalThis as unknown as { __optionsModelRequests?: () => string[] })
+      .__optionsModelRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** Resolves one held options listModels request with these models. */
+export async function resolveOptionsModelRequest(
+  page: Page,
+  index: number,
+  models: string[],
+): Promise<void> {
+  await page.evaluate(
+    ({ index, models }) => {
+      const resolve = (
+        globalThis as unknown as {
+          __resolveOptionsModelRequest?: (index: number, models: string[]) => void;
+        }
+      ).__resolveOptionsModelRequest;
+      if (resolve === undefined) {
+        throw new Error('options model gate is not installed');
+      }
+      resolve(index, models);
+    },
+    { index, models },
+  );
+}
+
+/** Fails one held options listModels request with a model-list provider failure. */
+export async function failOptionsModelRequest(page: Page, index: number): Promise<void> {
+  await page.evaluate((index) => {
+    const fail = (
+      globalThis as unknown as {
+        __failOptionsModelRequest?: (index: number) => void;
+      }
+    ).__failOptionsModelRequest;
+    if (fail === undefined) {
+      throw new Error('options model gate is not installed');
+    }
+    fail(index);
+  }, index);
 }

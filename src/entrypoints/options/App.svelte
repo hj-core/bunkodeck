@@ -48,6 +48,8 @@
   let editingKey = $state<KeyId | null>(null);
   let keyDeleteTarget = $state<KeyId | null>(null);
   let loaded = $state(false);
+  let modelReadBusy = $state(false);
+  let modelRequestToken = 0;
 
   /** The row's provider-scoped error, or null (TR-55, TR-90, UI-14). */
   function rowErrorOf(id: KeyId): string | null {
@@ -63,14 +65,6 @@
       next[id] = message;
     }
     keyErrors = next;
-  }
-
-  /** Records the first model-list failure for a provider's key row. */
-  function recordListError(provider: ProviderId, message: string): void {
-    const keyId = keyIdOf(provider);
-    if (listErrors[keyId] === undefined) {
-      listErrors = { ...listErrors, [keyId]: message };
-    }
   }
 
   async function requestWorker(request: WorkerRequest): Promise<WorkerReply> {
@@ -109,46 +103,82 @@
     keyErrors = errors;
   }
 
-  /** Reads one provider's models, or records its row error and returns null. */
-  async function readModels(id: ProviderId, refresh: boolean): Promise<string[] | null> {
+  /** One provider's model-list read outcome. */
+  type ModelListRead =
+    | { readonly kind: 'ok'; readonly models: string[] }
+    | { readonly kind: 'failure'; readonly message: string };
+
+  /** Reads one provider's models, or returns its row failure message. */
+  async function readModels(id: ProviderId, refresh: boolean): Promise<ModelListRead> {
     try {
       const request: WorkerRequest = refresh
         ? { type: 'listModels', provider: id, refresh: true }
         : { type: 'listModels', provider: id };
       const reply = await requestWorker(request);
       if (reply.type === 'models') {
-        return reply.models;
+        return { kind: 'ok', models: reply.models };
       }
       if (reply.type === 'failure') {
-        recordListError(id, failureCopy(reply.failure));
+        return { kind: 'failure', message: failureCopy(reply.failure) };
       }
     } catch {
-      recordListError(id, unexpectedFailureCopy('model-list'));
+      return { kind: 'failure', message: unexpectedFailureCopy('model-list') };
     }
-    return null;
+    return { kind: 'failure', message: unexpectedFailureCopy('model-list') };
   }
 
-  /** Reads every keyed provider's models independently and clears an unavailable default. */
+  /**
+   * Reads every keyed provider's models concurrently (M-02, TR-63, TR-64, TR-65, TR-79):
+   * a newer read supersedes an older one, a failed provider keeps its previous list,
+   * and only a fresh successful list can clear an unavailable default.
+   */
   async function readAllModels(refresh = false): Promise<void> {
-    listErrors = {};
-    const next: Partial<Record<ProviderId, string[]>> = {};
-    for (const id of providers) {
-      if (hints[keyIdOf(id)]?.present !== true) {
-        continue;
+    const token = ++modelRequestToken;
+    modelReadBusy = true;
+    const readProviders = providers;
+    const hintsSnapshot = hints;
+    const keyed = readProviders.filter((id) => hintsSnapshot[keyIdOf(id)]?.present === true);
+    try {
+      const results = await Promise.all(
+        keyed.map(async (id) => ({ id, outcome: await readModels(id, refresh) })),
+      );
+      if (token !== modelRequestToken) {
+        return;
       }
-      const list = await readModels(id, refresh);
-      if (list !== null) {
-        next[id] = list;
+      const next: Partial<Record<ProviderId, string[]>> = {};
+      for (const id of readProviders) {
+        const previous = modelLists[id];
+        if (hintsSnapshot[keyIdOf(id)]?.present === true && previous !== undefined) {
+          next[id] = previous;
+        }
       }
-    }
-    modelLists = next;
-    const active = settings.activeModel;
-    if (active === null) {
-      return;
-    }
-    const list = next[active.provider];
-    if (list !== undefined && !list.includes(active.model)) {
-      await writeSettings(withoutDefaultModel(settings));
+      const errors: Partial<Record<KeyId, string>> = {};
+      const successful = new Map<ProviderId, string[]>();
+      for (const { id, outcome } of results) {
+        if (outcome.kind === 'ok') {
+          next[id] = outcome.models;
+          successful.set(id, outcome.models);
+        } else {
+          const keyId = keyIdOf(id);
+          if (errors[keyId] === undefined) {
+            errors[keyId] = outcome.message;
+          }
+        }
+      }
+      listErrors = errors;
+      modelLists = next;
+      const active = settings.activeModel;
+      if (active === null) {
+        return;
+      }
+      const available = successful.get(active.provider);
+      if (available !== undefined && !available.includes(active.model)) {
+        await writeSettings(withoutDefaultModel(settings));
+      }
+    } finally {
+      if (token === modelRequestToken) {
+        modelReadBusy = false;
+      }
     }
   }
 
@@ -191,6 +221,14 @@
 
   function selectView(view: Settings['view']): void {
     void report(async () => writeSettings(withInitialView(settings, view)));
+  }
+
+  /** Refreshes every keyed provider's model list unless a read is already in flight. */
+  function refreshModels(): void {
+    if (modelReadBusy) {
+      return;
+    }
+    void report(() => readAllModels(true));
   }
 
   /** Saves the default style draft, storing a blank value as null (FR-CAT-06). */
@@ -263,9 +301,15 @@
       if (reconciled.activeModel !== settings.activeModel) {
         await writeSettings(reconciled);
       }
-      await readAllModels();
     }).finally(() => {
       loaded = true;
+      void reportAction(
+        () => readAllModels(),
+        'settings',
+        (message) => {
+          pageMessage = message;
+        },
+      );
     });
   });
 </script>
@@ -300,7 +344,7 @@
         {/each}
       </select>
       <div class="row">
-        <button onclick={() => void report(() => readAllModels(true))}>
+        <button onclick={refreshModels} disabled={modelReadBusy} aria-busy={modelReadBusy}>
           {copy.refreshModels}
         </button>
       </div>

@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, optionsPage, releaseWorkerReplies, test, workerOf } from './fixtures';
+import {
+  expect,
+  failOptionsModelRequest,
+  optionsModelRequests,
+  optionsPage,
+  releaseWorkerReplies,
+  resolveOptionsModelRequest,
+  test,
+  workerOf,
+} from './fixtures';
 import {
   installProviderMock,
   kakuyomuEpisodeHtml,
@@ -1149,4 +1158,194 @@ test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensio
     .poll(async () => (await readStorage(extensionContext))['translation:kakuyomu:101:1'])
     .toBeUndefined();
   expect((await readStorage(extensionContext))['translation:kakuyomu:101:2']).toBeDefined();
+});
+
+// FR-KEY-01, FR-KEY-07, FR-KEY-12, TR-49, TR-63, TR-79, UI-03, UI-11, UI-24; C-42, C-62, C-79:
+// options is ready while keyed model reads are pending, starts them concurrently, and
+// disables C-79 while busy so repeated activations start no extra reads.
+test('TestOptionsPage_SlowModelLists_Opened_ReadyConcurrentAndBusyRefresh', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-zen', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  const page = await optionsPage(extensionContext, { gateWorkerModels: true });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByRole('group', { name: '顯示模式' })).toBeVisible();
+  await expect(page.getByLabel('預設模型')).toBeVisible();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(3);
+  expect(await optionsModelRequests(page)).toEqual(['opencode-go', 'opencode-zen', 'gemini']);
+  const refresh = page.getByRole('button', { name: '重新整理模型清單' });
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await refresh.dispatchEvent('click');
+  await refresh.dispatchEvent('click');
+  expect(await optionsModelRequests(page)).toHaveLength(3);
+
+  await resolveOptionsModelRequest(page, 0, ['go-model']);
+  await resolveOptionsModelRequest(page, 1, ['mock-model']);
+  await resolveOptionsModelRequest(page, 2, ['gemini-model']);
+  await expect(refresh).toBeEnabled();
+  await expect(refresh).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByLabel('預設模型')).toHaveValue('opencode-zen/mock-model');
+
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(6);
+  await expect(refresh).toBeDisabled();
+  await refresh.dispatchEvent('click');
+  expect(await optionsModelRequests(page)).toHaveLength(6);
+  await resolveOptionsModelRequest(page, 3, ['go-new']);
+  await resolveOptionsModelRequest(page, 4, ['mock-model']);
+  await resolveOptionsModelRequest(page, 5, ['gemini-new']);
+  await expect(refresh).toBeEnabled();
+});
+
+// FR-KEY-06, TR-49, TR-61, TR-65, UI-24; C-42, C-62:
+// local mount reconciliation completes before ready while model reads remain pending.
+test('TestOptionsPage_ReconciledDefault_Opened_ReadyBeforeModelReplies', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'stale-model' },
+      defaultStyle: null,
+    },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  const page = await optionsPage(extensionContext, { gateWorkerModels: true });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  const model = page.getByLabel('預設模型');
+  await expect(model).toHaveValue('');
+  await expect(model.locator('option:checked')).toHaveText('未選擇');
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(1);
+  expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
+  await resolveOptionsModelRequest(page, 0, ['gemini-model']);
+});
+
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, TR-49, TR-63, TR-79, UI-11, UI-14; C-77, C-78:
+// partial model-list failures keep a failed provider's previous models while other
+// providers update on refresh.
+test('TestOptionsPage_PartialModelListFailure_Retried_KeepsPreviousLists', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-zen', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  const page = await optionsPage(extensionContext, { gateWorkerModels: true });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(3);
+  await failOptionsModelRequest(page, 0);
+  await resolveOptionsModelRequest(page, 1, ['mock-model']);
+  await resolveOptionsModelRequest(page, 2, ['gem-old']);
+  const model = page.getByLabel('預設模型');
+  const opencodeRow = keyRow(page, 'opencode');
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(model.locator('option[value="gemini/gem-old"]')).toHaveCount(1);
+  await expect(model.locator('option[value="opencode-go/go-old"]')).toHaveCount(0);
+  const refresh = page.getByRole('button', { name: '重新整理模型清單' });
+
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(6);
+  await resolveOptionsModelRequest(page, 3, ['go-old']);
+  await resolveOptionsModelRequest(page, 4, ['mock-model']);
+  await resolveOptionsModelRequest(page, 5, ['gem-old']);
+  await expect(opencodeRow.getByRole('alert')).toHaveCount(0);
+  await expect(model.locator('option[value="opencode-go/go-old"]')).toHaveCount(1);
+  await expect(refresh).toBeEnabled();
+
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(9);
+  await failOptionsModelRequest(page, 6);
+  await resolveOptionsModelRequest(page, 7, ['mock-model', 'zen-new']);
+  await resolveOptionsModelRequest(page, 8, ['gem-new']);
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(model.locator('option[value="opencode-go/go-old"]')).toHaveCount(1);
+  await expect(model.locator('option[value="opencode-zen/zen-new"]')).toHaveCount(1);
+  await expect(model.locator('option[value="gemini/gem-new"]')).toHaveCount(1);
+  await expect(model.locator('option[value="gemini/gem-old"]')).toHaveCount(0);
+});
+
+// FR-KEY-12, FR-KEY-13, TR-63, TR-65, TR-79, UI-24; C-42, C-62, C-77, C-78:
+// a failed refresh leaves the stored default unchanged while a fresh successful list
+// omitting the default clears it.
+test('TestOptionsPage_DefaultModel_FailedRefreshKeeps_SuccessfulOmissionClears', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-zen', model: 'old-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:gemini': 'sk-test-9876543210',
+    'keyHint:gemini': { version: 1, present: true, last4: '3210' },
+  });
+  const page = await optionsPage(extensionContext, { gateWorkerModels: true });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(3);
+  await resolveOptionsModelRequest(page, 0, ['go-model']);
+  await resolveOptionsModelRequest(page, 1, ['old-model']);
+  await resolveOptionsModelRequest(page, 2, ['gem-model']);
+  const model = page.getByLabel('預設模型');
+  await expect(model).toHaveValue('opencode-zen/old-model');
+  const refresh = page.getByRole('button', { name: '重新整理模型清單' });
+  await expect(refresh).toBeEnabled();
+
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(6);
+  await resolveOptionsModelRequest(page, 3, ['go-model']);
+  await failOptionsModelRequest(page, 4);
+  await resolveOptionsModelRequest(page, 5, ['gem-model']);
+  await expect(refresh).toBeEnabled();
+  await expect(model).toHaveValue('opencode-zen/old-model');
+  await expect
+    .poll(async () => {
+      const stored = (await readStorage(extensionContext)).settings as {
+        activeModel?: { provider: string; model: string } | null;
+      };
+      return stored.activeModel;
+    })
+    .toEqual({ provider: 'opencode-zen', model: 'old-model' });
+
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(9);
+  await resolveOptionsModelRequest(page, 6, ['go-model']);
+  await resolveOptionsModelRequest(page, 7, ['new-model']);
+  await resolveOptionsModelRequest(page, 8, ['gem-model']);
+  await expect(refresh).toBeEnabled();
+  await expect(model).toHaveValue('');
+  await expect(model.locator('option:checked')).toHaveText('未選擇');
+  await expect
+    .poll(async () => {
+      const stored = (await readStorage(extensionContext)).settings as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toBeNull();
 });
