@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { ParagraphPart } from '@/domain/translation';
+import type { ParagraphPart } from '@/domain/site';
 import { createPageBuilder } from './fixtures/page.fixture';
 import { kakuyomuAdapter, kakuyomuPage, kakuyomuPageKind, parseEpisodeUrl } from './kakuyomu';
 

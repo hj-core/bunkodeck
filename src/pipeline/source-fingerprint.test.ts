@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ParagraphPart, RawEpisode } from '@/domain/translation';
+import type { ParagraphPart, RawEpisode } from '@/domain/site';
 import { shapeEpisode } from './paragraph';
 import { sourceFingerprint } from './source-fingerprint';
 

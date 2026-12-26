@@ -1,4 +1,4 @@
-import type { ParagraphPart, RawParagraph } from '@/domain/translation';
+import type { ParagraphPart, RawParagraph } from '@/domain/site';
 
 // Paragraph parts
 

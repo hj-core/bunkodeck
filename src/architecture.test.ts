@@ -259,3 +259,47 @@ test('TestDomainConceptDefinitions_ErrorTypes_Read_NoDefinitions', () => {
   }
   expect(violations).toEqual([]);
 });
+
+/** The domain concept modules one concept file imports. */
+function importedConceptModules(path: string): string[] {
+  const file = join(sourceRoot, path);
+  return importsOf(readFileSync(file, 'utf8')).flatMap((specifier) => {
+    const target = importedPath(file, specifier);
+    if (target === null) {
+      return [];
+    }
+    const concept = `${target}.ts`;
+    return domainConceptModules.includes(concept) ? [concept] : [];
+  });
+}
+
+// TDD-001 §2: the domain concept import graph is acyclic; site and provider are leaves.
+test('TestDomainImportGraph_ConceptModules_Read_Acyclic', () => {
+  const graph = new Map(domainConceptModules.map((path) => [path, importedConceptModules(path)]));
+  expect(graph.get('domain/site.ts')).toEqual([]);
+  expect(graph.get('domain/provider.ts')).toEqual([]);
+  expect(new Set(graph.get('domain/translation.ts') ?? [])).toEqual(
+    new Set(['domain/site.ts', 'domain/provider.ts']),
+  );
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const hasCycle = (path: string): boolean => {
+    if (visiting.has(path)) {
+      return true;
+    }
+    if (visited.has(path)) {
+      return false;
+    }
+    visiting.add(path);
+    for (const next of graph.get(path) ?? []) {
+      if (hasCycle(next)) {
+        return true;
+      }
+    }
+    visiting.delete(path);
+    visited.add(path);
+    return false;
+  };
+  const cycles = domainConceptModules.filter((path) => hasCycle(path));
+  expect(cycles).toEqual([]);
+});

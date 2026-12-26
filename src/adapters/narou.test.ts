@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { EpisodeUrl } from '@/domain/translation';
+import type { EpisodeUrl } from '@/domain/site';
 import { createPageBuilder } from './fixtures/page.fixture';
 import { narouAdapter, narouPage, narouPageKind, parseEpisodeUrl } from './narou';
 

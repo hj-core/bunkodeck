@@ -1,5 +1,4 @@
-import type { SiteAdapter } from '@/domain/site';
-import type { EpisodeUrl, RawEpisode } from '@/domain/translation';
+import type { EpisodeUrl, RawEpisode, SiteAdapter } from '@/domain/site';
 import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './reading';
 
 /**

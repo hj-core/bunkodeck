@@ -1,6 +1,6 @@
 import type { Failure } from '@/domain/failure';
-import type { ModelChoice, ProviderMessage } from '@/domain/provider';
-import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
+import type { ModelChoice, ProviderMessage, TranslatedParagraph } from '@/domain/provider';
+import type { Paragraph } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { followUpMissing } from '@/pipeline/prompt';
 import { validateReply } from '@/pipeline/validate';

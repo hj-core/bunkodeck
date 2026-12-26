@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { ISSUE_CODE_PARAM, issueCode, issueText } from '@/domain/failure';
-import { KEY_IDS, type ModelChoice, PROVIDER_IDS } from '@/domain/provider';
+import {
+  KEY_IDS,
+  type ModelChoice,
+  PROVIDER_IDS,
+  type TranslatedParagraph,
+} from '@/domain/provider';
 import {
   isValidKeyHint,
   KEY_HINT_RECORD_VERSION,
@@ -18,7 +23,6 @@ import {
   type Checkpoint,
   EPISODE_RECORD_VERSION,
   type StoredTranslation,
-  type TranslatedParagraph,
 } from '@/domain/translation';
 
 /** An epoch-millisecond time. */

@@ -1,32 +1,5 @@
-import type { ModelChoice } from './provider';
-import type { SiteId } from './site';
-
-/** A run of plain text in a paragraph. */
-export interface TextPart {
-  readonly kind: 'text';
-  readonly text: string;
-}
-
-/** A ruby base with its reading. */
-export interface RubyPart {
-  readonly kind: 'ruby';
-  readonly base: string;
-  readonly reading: string;
-}
-
-/** One piece of a paragraph: plain text, or a base with its ruby reading. */
-export type ParagraphPart = TextPart | RubyPart;
-
-/** One raw body paragraph as extracted from the page, before shaping. */
-export interface RawParagraph {
-  /**
-   * The episode ID, a separator and the 0-based document index. A divider is an
-   * ordinary paragraph and keeps its ID.
-   */
-  readonly id: string;
-  /** The Japanese source as raw parts, keeping each ruby pair as base and reading. */
-  readonly parts: ParagraphPart[];
-}
+import type { ModelChoice, TranslatedParagraph } from './provider';
+import type { EpisodeUrl } from './site';
 
 /** One body paragraph of a shaped episode: its ID and rendered Japanese source text. */
 export interface Paragraph {
@@ -34,20 +7,6 @@ export interface Paragraph {
   readonly id: string;
   /** The shaped source text, as the prompt and export render it. */
   readonly text: string;
-}
-
-/** The identity of an episode from its URL: its site, work and episode IDs. */
-export interface EpisodeUrl {
-  /** The site the episode was read from. */
-  readonly site: SiteId;
-  readonly workId: string;
-  readonly episodeId: string;
-}
-
-/** A raw episode extracted from a supported page, before shaping. */
-export interface RawEpisode extends EpisodeUrl {
-  readonly title: string;
-  readonly paragraphs: RawParagraph[];
 }
 
 /** An episode read from a supported page and shaped into rendered source text. */
@@ -58,12 +17,6 @@ export interface Episode extends EpisodeUrl {
   readonly sourceFingerprint: string;
 }
 
-/** One translated paragraph. */
-export interface TranslatedParagraph {
-  readonly id: string;
-  readonly text: string;
-}
-
 /** The schema version of the episode records: the translation and the checkpoint. */
 export const EPISODE_RECORD_VERSION = 3 as const;
 
@@ -71,12 +24,8 @@ export const EPISODE_RECORD_VERSION = 3 as const;
 export type EpisodeRecordVersion = typeof EPISODE_RECORD_VERSION;
 
 /** A completed translation of one episode. */
-export interface StoredTranslation {
+export interface StoredTranslation extends EpisodeUrl {
   readonly version: EpisodeRecordVersion;
-  /** The site of the episode, which with its work and episode ID identifies the record. */
-  readonly site: SiteId;
-  readonly workId: string;
-  readonly episodeId: string;
   /** The provider and model that produced the translation. */
   readonly translatedBy: ModelChoice;
   readonly paragraphs: TranslatedParagraph[];
@@ -105,11 +54,8 @@ export interface Checkpoint extends StoredTranslation {}
 export type EpisodeRecordKind = 'translation' | 'checkpoint';
 
 /** The fields that identify one stored record of an episode. */
-export interface EpisodeRecordKeyInput {
+export interface EpisodeRecordKeyInput extends EpisodeUrl {
   readonly kind: EpisodeRecordKind;
-  readonly site: SiteId;
-  readonly workId: string;
-  readonly episodeId: string;
 }
 
 /** Derives the storage key of an episode record. */

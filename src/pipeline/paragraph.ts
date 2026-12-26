@@ -1,4 +1,5 @@
-import type { Episode, ParagraphPart, RawEpisode } from '@/domain/translation';
+import type { ParagraphPart, RawEpisode } from '@/domain/site';
+import type { Episode } from '@/domain/translation';
 import { sourceFingerprint } from './source-fingerprint';
 
 /** Renders one raw part: text as is; ruby with trimmed base and reading, or its base when blank. */

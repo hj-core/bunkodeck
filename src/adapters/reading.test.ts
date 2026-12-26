@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import type { ParagraphPart } from '@/domain/translation';
+import type { ParagraphPart } from '@/domain/site';
 import { readParagraphParts } from './reading';
 
 /** Reads one paragraph built from the HTML. */

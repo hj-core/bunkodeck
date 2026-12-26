@@ -1,5 +1,3 @@
-import type { TranslatedParagraph } from './translation';
-
 /** The providers the extension supports, in support order. */
 export const PROVIDER_IDS = ['opencode-go', 'opencode-zen', 'gemini'] as const;
 
@@ -54,6 +52,12 @@ export interface ProviderRequest {
   readonly model: string;
   readonly messages: ProviderMessage[];
   readonly signal?: AbortSignal;
+}
+
+/** One translated paragraph. */
+export interface TranslatedParagraph {
+  readonly id: string;
+  readonly text: string;
 }
 
 /** A provider reply carrying one entry per translated paragraph. */

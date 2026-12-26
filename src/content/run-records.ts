@@ -1,10 +1,9 @@
-import type { ModelChoice } from '@/domain/provider';
+import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
 import {
   EPISODE_RECORD_VERSION,
   type Episode,
   type EpisodeStore,
   type StoredTranslation,
-  type TranslatedParagraph,
 } from '@/domain/translation';
 import {
   decideCheckpointResume,

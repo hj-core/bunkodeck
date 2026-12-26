@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { ProviderReply } from '@/domain/provider';
-import type { Paragraph, TranslatedParagraph } from '@/domain/translation';
+import type { ProviderReply, TranslatedParagraph } from '@/domain/provider';
+import type { Paragraph } from '@/domain/translation';
 import type { ValidatedReply } from './validate';
 import { validateReply } from './validate';
 

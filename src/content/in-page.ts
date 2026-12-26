@@ -1,5 +1,5 @@
+import type { TranslatedParagraph } from '@/domain/provider';
 import type { ViewMode } from '@/domain/settings';
-import type { TranslatedParagraph } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
 /** What the in-page surface shows. */

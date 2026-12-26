@@ -1,4 +1,4 @@
-import type { ParagraphPart, RawEpisode } from '@/domain/translation';
+import type { ParagraphPart, RawEpisode } from '@/domain/site';
 
 const FNV_OFFSET_BASIS = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
