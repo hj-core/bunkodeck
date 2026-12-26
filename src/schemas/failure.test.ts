@@ -59,6 +59,7 @@ const validCases: Array<[string, unknown]> = [
     'CatalogStorage',
     { concept: 'catalog', subject: { site: 'kakuyomu', workId: '101' }, cause: storage },
   ],
+  ['CatalogStorageNoSubject', { concept: 'catalog', cause: storage }],
   ['SettingsStorage', { concept: 'settings', cause: { ...storage, recordKey: 'settings' } }],
   [
     'EpisodeRecordStorage',
@@ -106,6 +107,11 @@ const invalidCases: Array<[string, unknown]> = [
   ],
   ['KeyMissingSubject', { concept: 'key', cause: storage }],
   ['CatalogMissingWorkId', { concept: 'catalog', subject: { site: 'kakuyomu' }, cause: storage }],
+  ['CatalogMissingSite', { concept: 'catalog', subject: { workId: '101' }, cause: storage }],
+  [
+    'CatalogWrongSubjectField',
+    { concept: 'catalog', subject: { site: 'kakuyomu', workId: 101 }, cause: storage },
+  ],
   [
     'CatalogProviderCause',
     {

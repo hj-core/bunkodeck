@@ -75,8 +75,8 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
         cause: error.failure,
       };
     case 'listCatalogs':
-      // A list covers every work and has no single catalog subject (TR-53, TR-54, TR-88).
-      return { concept: 'storage', cause: error.failure };
+      // A list covers every work and has no single catalog subject (TR-53, TR-87, TR-88).
+      return { concept: 'catalog', cause: error.failure };
     case 'clearTranslations':
     case 'readStorageUsage':
       return { concept: 'storage', cause: error.failure };

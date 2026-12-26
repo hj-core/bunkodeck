@@ -111,7 +111,7 @@ export type Failure =
     }
   | {
       readonly concept: 'catalog';
-      readonly subject: { readonly site: SiteId; readonly workId: string };
+      readonly subject?: { readonly site: SiteId; readonly workId: string };
       readonly cause: StorageFailure;
     }
   | { readonly concept: 'settings'; readonly cause: StorageFailure }

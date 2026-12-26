@@ -92,7 +92,7 @@ export const FailureSchema: z.ZodType<Failure> = z.discriminatedUnion('concept',
   }),
   z.object({
     concept: z.literal('catalog'),
-    subject: CatalogSubjectSchema,
+    subject: CatalogSubjectSchema.optional(),
     cause: StorageFailureSchema,
   }),
   z.object({ concept: z.literal('settings'), cause: StorageFailureSchema }),

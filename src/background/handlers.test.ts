@@ -306,14 +306,14 @@ test('TestHandleMessage_CorruptCatalog_Replied_CatalogFailure', async () => {
   });
 });
 
-// TR-53, TR-54, TR-88: a catalog list failure has no single catalog subject and uses the storage concept.
-test('TestHandleMessage_ListCatalogsFailure_Replied_StorageFailure', async () => {
+// TR-53, TR-54, TR-87, TR-88: a catalog list failure has no single catalog subject and uses the catalog concept.
+test('TestHandleMessage_ListCatalogsFailure_Replied_CatalogFailure', async () => {
   const area = memoryArea();
   area.keys = () => Promise.reject(new StorageError('unavailable', 'storage', 'unavailable'));
   await expect(handleMessage({ type: 'listCatalogs' }, createMessageDeps(area))).resolves.toEqual({
     type: 'failure',
     failure: {
-      concept: 'storage',
+      concept: 'catalog',
       cause: { source: 'storage', code: 'unavailable', recordKey: 'storage', detail: null },
     },
   });
