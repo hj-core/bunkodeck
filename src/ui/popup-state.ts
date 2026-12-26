@@ -3,7 +3,10 @@ import { type KeyId, keyIdOf, type ProviderId } from '@/domain/provider';
 import type { KeyHint } from '@/domain/settings';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
-import { presentFailure } from './error-presentation';
+import { type FailureCopyContext, failureCopy } from './failure-copy';
+
+/** The copy context for translation-section failures, where generic fallbacks use C-12 (TR-90). */
+const translationFailureCopyCtx: FailureCopyContext = { translationSection: true };
 
 /** What the popup shows for the active tab. */
 export type PopupState =
@@ -84,7 +87,7 @@ export function hintIsError(session: SessionState): boolean {
 export function hintOf(session: SessionState): string | null {
   const failure = hintFailureOf(session);
   if (failure !== null) {
-    return presentFailure(failure, 'popup-translation').message;
+    return failureCopy(failure, translationFailureCopyCtx);
   }
   return session.storedTranslationIsStale && session.phase !== 'running'
     ? copy.sourceChanged
@@ -98,14 +101,14 @@ export function hintOf(session: SessionState): string | null {
  */
 export function runStorageHint(session: SessionState): string | null {
   return session.runFailure !== null && session.runFailure.cause.source === 'storage'
-    ? presentFailure(session.runFailure, 'popup-translation').message
+    ? failureCopy(session.runFailure, translationFailureCopyCtx)
     : null;
 }
 
 /** The storage message line of a context read, or null when there is none (TR-54, TR-55, TR-90, UI-08, UI-14). */
 export function contextStorageHint(session: SessionState): string | null {
   return session.contextFailure !== null && session.contextFailure.cause.source === 'storage'
-    ? presentFailure(session.contextFailure, 'popup-translation').message
+    ? failureCopy(session.contextFailure, translationFailureCopyCtx)
     : null;
 }
 
@@ -145,7 +148,7 @@ export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {
     return { kind: 'download', name: reply.file.name, text: reply.file.text };
   }
   if (reply?.type === 'failure') {
-    return { kind: 'error', message: presentFailure(reply.failure, 'popup-export').message };
+    return { kind: 'error', message: failureCopy(reply.failure, translationFailureCopyCtx) };
   }
   return { kind: 'reread' };
 }

@@ -26,7 +26,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { presentFailure, reportAction } from '@/ui/error-presentation';
+  import { type FailureCopyContext, failureCopy, reportAction } from '@/ui/failure-copy';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -38,6 +38,12 @@
   }
 
   let { send, onChanged, onOpenChange }: Props = $props();
+
+  /** The copy context for catalog failures, with C-34 catalog as the resource fallback (TR-90). */
+  const catalogFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.catalog,
+  };
 
   let message: string | null = $state(null);
   let draft: Catalog | null = $state(null);
@@ -111,19 +117,19 @@
     hasStoredCatalog = isReplacementReply(reply);
     if (reply.type === 'failure') {
       if (!(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')) {
-        message = presentFailure(reply.failure, 'options-catalog').message;
+        message = failureCopy(reply.failure, catalogFailureCopyCtx);
         showEditor();
         return;
       }
       const repaired = await send({ type: 'salvageCatalog', site, workId });
       if (repaired.type === 'failure') {
-        message = presentFailure(repaired.failure, 'options-catalog').message;
+        message = failureCopy(repaired.failure, catalogFailureCopyCtx);
         showEditor();
         return;
       }
       if (repaired.type !== 'salvagedCatalog' || repaired.repair === null) {
         discardOnly = true;
-        message = presentFailure(reply.failure, 'options-catalog').message;
+        message = failureCopy(reply.failure, catalogFailureCopyCtx);
         showEditor();
         return;
       }
@@ -171,7 +177,7 @@
     const { site, workId } = editorTarget;
     const reply = await send({ type: 'readCatalogRaw', site, workId });
     if (reply.type === 'failure') {
-      message = presentFailure(reply.failure, 'options-catalog').message;
+      message = failureCopy(reply.failure, catalogFailureCopyCtx);
       return;
     }
     if (reply.type !== 'rawCatalog' || reply.text === null) {
@@ -189,7 +195,7 @@
     needConfirmDelete = false;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'failure') {
-      message = presentFailure(reply.failure, 'options-catalog').message;
+      message = failureCopy(reply.failure, catalogFailureCopyCtx);
       return;
     }
     await onChanged();
@@ -204,7 +210,7 @@
     const record = { ...draft, updatedAtMs: draft.updatedAtMs ?? Date.now() };
     const reply = await send({ type: 'saveCatalog', catalog: record });
     if (reply.type === 'failure') {
-      message = presentFailure(reply.failure, 'options-catalog').message;
+      message = failureCopy(reply.failure, catalogFailureCopyCtx);
       return;
     }
     await onChanged();
@@ -474,7 +480,11 @@
         {#if discardOnly}
           <button
             onclick={() =>
-              void reportAction(exportCatalogRaw, 'options-catalog', (text) => (message = text))}
+              void reportAction(
+                exportCatalogRaw,
+                catalogFailureCopyCtx,
+                (text) => (message = text),
+              )}
           >
             {copy.exportCatalog}
           </button>
@@ -487,7 +497,7 @@
         <button
           class={saveControlCopy(replacesStoredCatalog) === 'replace' ? 'danger' : undefined}
           onclick={() =>
-            void reportAction(saveDraft, 'options-catalog', (text) => (message = text))}
+            void reportAction(saveDraft, catalogFailureCopyCtx, (text) => (message = text))}
           disabled={!isDraftValid()}
         >
           {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
@@ -504,7 +514,8 @@
     ? copy.deleteCatalogOnlyQuestion
     : fill(copy.deleteCatalogQuestion, { name: draft?.name ?? '' })}
   confirmLabel={copy.delete}
-  onConfirm={() => void reportAction(removeDraft, 'options-catalog', (text) => (message = text))}
+  onConfirm={() =>
+    void reportAction(removeDraft, catalogFailureCopyCtx, (text) => (message = text))}
   onCancel={() => (needConfirmDelete = false)}
 />
 

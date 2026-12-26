@@ -14,7 +14,12 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import { download } from '@/ui/download';
-  import { presentFailure, presentUnexpectedFailure, reportAction } from '@/ui/error-presentation';
+  import {
+    type FailureCopyContext,
+    failureCopy,
+    reportAction,
+    unexpectedFailureCopy,
+  } from '@/ui/failure-copy';
 
   interface Props {
     /** Sends one request to the service worker. */
@@ -28,6 +33,12 @@
   }
 
   let { send, anchor, parseFile, serializeFile }: Props = $props();
+
+  /** The copy context for catalog failures, with C-34 catalog as the resource fallback (TR-90). */
+  const catalogFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.catalog,
+  };
 
   let catalogs: Catalog[] = $state([]);
   let message: string | null = $state(null);
@@ -47,11 +58,11 @@
       }
       if (reply.type === 'failure') {
         listFailed = true;
-        message = presentFailure(reply.failure, 'options-catalog').message;
+        message = failureCopy(reply.failure, catalogFailureCopyCtx);
       }
     } catch {
       listFailed = true;
-      message = presentUnexpectedFailure('options-catalog').message;
+      message = unexpectedFailureCopy(catalogFailureCopyCtx);
     }
   }
 
@@ -66,7 +77,7 @@
     deletionTarget = null;
     const reply = await send({ type: 'deleteCatalog', site, workId });
     if (reply.type === 'failure') {
-      message = presentFailure(reply.failure, 'options-catalog').message;
+      message = failureCopy(reply.failure, catalogFailureCopyCtx);
       return;
     }
     await refreshList();
@@ -94,7 +105,7 @@
       reply.type === 'failure' &&
       !(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')
     ) {
-      message = presentFailure(reply.failure, 'options-catalog').message;
+      message = failureCopy(reply.failure, catalogFailureCopyCtx);
       return;
     }
     message = null;
@@ -113,7 +124,7 @@
       if (target !== null) {
         await reportAction(
           () => editWork(target.site, target.workId),
-          'options-catalog',
+          catalogFailureCopyCtx,
           (text) => (message = text),
         );
       }
@@ -161,7 +172,7 @@
                     onclick={() =>
                       void reportAction(
                         () => editWork(catalog.site, catalog.workId),
-                        'options-catalog',
+                        catalogFailureCopyCtx,
                         (text) => (message = text),
                       )}
                   >
@@ -199,7 +210,7 @@
         onchange={(event) =>
           void reportAction(
             () => openSelected(event.currentTarget as HTMLInputElement),
-            'options-catalog',
+            catalogFailureCopyCtx,
             (text) => (message = text),
           )}
       />
@@ -223,7 +234,7 @@
     if (target !== null) {
       void reportAction(
         () => removeWork(target.site, target.workId),
-        'options-catalog',
+        catalogFailureCopyCtx,
         (text) => (message = text),
       );
     }

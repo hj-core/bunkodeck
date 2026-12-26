@@ -32,8 +32,31 @@
     trimmedKey,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
-  import { presentFailure, presentUnexpectedFailure, reportAction } from '@/ui/error-presentation';
+  import {
+    type FailureCopyContext,
+    failureCopy,
+    reportAction,
+    unexpectedFailureCopy,
+  } from '@/ui/failure-copy';
   import { VIEW_OPTIONS } from '@/ui/view-options';
+
+  /** The copy context for page-level failures, with C-08 settings as the resource fallback (TR-90). */
+  const pageFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.settings,
+  };
+
+  /** The copy context for key-row failures, with C-09 API key as the resource fallback (TR-90). */
+  const keyFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.apiKey,
+  };
+
+  /** The copy context for model-list failures, with C-78 model list as the resource fallback (TR-90). */
+  const modelFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.modelList,
+  };
 
   let providers: ProviderId[] = $state([]);
   let hints: Partial<Record<KeyId, KeyHint>> = $state({});
@@ -81,7 +104,7 @@
   async function writeSettings(next: Settings): Promise<void> {
     const reply = await requestWorker({ type: 'saveSettings', settings: next });
     if (reply.type === 'failure') {
-      pageMessage = presentFailure(reply.failure, 'options-page').message;
+      pageMessage = failureCopy(reply.failure, pageFailureCopyCtx);
       return;
     }
     settings = next;
@@ -90,7 +113,7 @@
   /** Runs an action and shows its unexpected C-77 (C-12 inside translation) fallback (TR-90, UI-14). */
   async function report(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
-    await reportAction(action, 'options-page', (message) => (pageMessage = message));
+    await reportAction(action, pageFailureCopyCtx, (message) => (pageMessage = message));
   }
 
   /** Reads every key identity's hint into its row. */
@@ -102,7 +125,7 @@
       if (reply.type === 'keyHint') {
         next[id] = reply.hint;
       } else if (reply.type === 'failure') {
-        errors[id] = presentFailure(reply.failure, 'options-key').message;
+        errors[id] = failureCopy(reply.failure, keyFailureCopyCtx);
       }
     }
     hints = next;
@@ -120,10 +143,10 @@
         return reply.models;
       }
       if (reply.type === 'failure') {
-        recordListError(id, presentFailure(reply.failure, 'options-model').message);
+        recordListError(id, failureCopy(reply.failure, modelFailureCopyCtx));
       }
     } catch {
-      recordListError(id, presentUnexpectedFailure('options-model').message);
+      recordListError(id, unexpectedFailureCopy(modelFailureCopyCtx));
     }
     return null;
   }
@@ -217,7 +240,7 @@
       key: trimmedKey(keyDraft),
     });
     if (reply.type === 'failure') {
-      setKeyError(id, presentFailure(reply.failure, 'options-key').message);
+      setKeyError(id, failureCopy(reply.failure, keyFailureCopyCtx));
       return;
     }
     editingKey = null;

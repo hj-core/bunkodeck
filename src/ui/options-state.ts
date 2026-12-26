@@ -13,7 +13,19 @@ import {
 } from '@/domain/settings';
 import type { WorkerReply } from '@/messaging/protocol';
 import { copy } from './copy';
-import { presentFailure } from './error-presentation';
+import { type FailureCopyContext, failureCopy } from './failure-copy';
+
+/** The copy context for page-level failures, with C-08 settings as the resource fallback (TR-90). */
+const pageFailureCopyCtx: FailureCopyContext = {
+  translationSection: false,
+  fallbackResource: copy.settings,
+};
+
+/** The copy context for key-row failures, with C-09 API key as the resource fallback (TR-90). */
+const keyFailureCopyCtx: FailureCopyContext = {
+  translationSection: false,
+  fallbackResource: copy.apiKey,
+};
 
 /** What a settings read yields: the stored settings, a corrupt record, or another failure. */
 export type SettingsOutcome =
@@ -30,7 +42,7 @@ export function settingsOutcome(reply: WorkerReply): SettingsOutcome {
   if (reply.type === 'failure') {
     return reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt'
       ? { kind: 'corrupt' }
-      : { kind: 'failed', message: presentFailure(reply.failure, 'options-page').message };
+      : { kind: 'failed', message: failureCopy(reply.failure, pageFailureCopyCtx) };
   }
   return {
     kind: 'stored',
@@ -62,7 +74,7 @@ export function keyHintText(hint: KeyHint | undefined): string {
 
 /** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44, TR-84, TR-90). */
 export function keyDeleteOutcome(reply: WorkerReply): string | null {
-  return reply.type === 'failure' ? presentFailure(reply.failure, 'options-key').message : null;
+  return reply.type === 'failure' ? failureCopy(reply.failure, keyFailureCopyCtx) : null;
 }
 
 // The model dropdown

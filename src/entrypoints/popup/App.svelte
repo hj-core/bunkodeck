@@ -16,7 +16,7 @@
   import { copy } from '@/ui/copy';
   import { catalogAnchor } from '@/ui/catalog-state';
   import { download } from '@/ui/download';
-  import { presentFailure, presentUnexpectedFailure } from '@/ui/error-presentation';
+  import { type FailureCopyContext, failureCopy, unexpectedFailureCopy } from '@/ui/failure-copy';
   import {
     availableProviders,
     canExport,
@@ -36,6 +36,15 @@
   } from '@/ui/popup-state';
   import StorageSection from '@/ui/StorageSection.svelte';
   import { VIEW_OPTIONS } from '@/ui/view-options';
+
+  /** The copy context for translation-section failures, where generic fallbacks use C-12 (TR-90). */
+  const translationFailureCopyCtx: FailureCopyContext = { translationSection: true };
+
+  /** The copy context for popup model-list failures, with C-78 model list as the resource fallback (TR-90). */
+  const modelFailureCopyCtx: FailureCopyContext = {
+    translationSection: false,
+    fallbackResource: copy.modelList,
+  };
 
   let popup: PopupState = $state({ kind: 'unsupported' });
 
@@ -115,12 +124,12 @@
         activeModel,
       });
       if (reply.type === 'failure') {
-        actionError = presentFailure(reply.failure, 'popup-action').message;
+        actionError = failureCopy(reply.failure, translationFailureCopyCtx);
         return false;
       }
       return true;
     } catch {
-      actionError = presentUnexpectedFailure('popup-action').message;
+      actionError = unexpectedFailureCopy(translationFailureCopyCtx);
       return false;
     }
   }
@@ -194,12 +203,12 @@
     if (outcome.kind !== 'ok') {
       modelListFailed = true;
       if (outcome.kind === 'failure') {
-        modelError = presentFailure(outcome.failure, 'popup-model').message;
+        modelError = failureCopy(outcome.failure, modelFailureCopyCtx);
         modelErrorInvalidKey =
           outcome.failure.cause.source === 'provider' &&
           outcome.failure.cause.code === 'invalid-key';
       } else {
-        modelError = presentUnexpectedFailure('popup-model').message;
+        modelError = unexpectedFailureCopy(modelFailureCopyCtx);
         modelErrorInvalidKey = false;
       }
       if (autoSelectProvider === provider) {
@@ -292,7 +301,7 @@
           providersLoaded = true;
         } catch {
           providers = [];
-          modelError = presentUnexpectedFailure('popup-model').message;
+          modelError = unexpectedFailureCopy(modelFailureCopyCtx);
           modelErrorInvalidKey = false;
         }
       }
@@ -316,10 +325,10 @@
     try {
       const reply = await requestTab(request);
       if (reply.type === 'failure') {
-        actionError = presentFailure(reply.failure, 'popup-action').message;
+        actionError = failureCopy(reply.failure, translationFailureCopyCtx);
       }
     } catch {
-      actionError = presentUnexpectedFailure('popup-action').message;
+      actionError = unexpectedFailureCopy(translationFailureCopyCtx);
     }
     await refreshState();
   }
@@ -337,7 +346,7 @@
     try {
       reply = await requestTab({ type: 'exportEpisode', format });
     } catch {
-      exportError = presentUnexpectedFailure('popup-export').message;
+      exportError = unexpectedFailureCopy(translationFailureCopyCtx);
       return;
     }
     const outcome = exportOutcome(reply);
