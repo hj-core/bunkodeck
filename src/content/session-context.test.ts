@@ -352,6 +352,115 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
   });
 });
 
+// FR-KEY-05, FR-KEY-09, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.
+test('TestSessionContextRefresh_SetSelectionDuringHintRead_Fired_KeepsLiveSelection', async () => {
+  const geminiModel: ModelChoice = { provider: 'gemini', model: 'g1' };
+  const area = memoryArea({
+    settings: { ...settings, activeModel: geminiModel },
+    'keyHint:opencode': { version: 1, present: true, last4: '1234' },
+  });
+  let geminiStarted: () => void = () => {};
+  const geminiStartedPromise = new Promise<void>((resolve) => {
+    geminiStarted = resolve;
+  });
+  let releaseGemini: () => void = () => {};
+  const geminiGate = new Promise<void>((resolve) => {
+    releaseGemini = resolve;
+  });
+  let started = false;
+  const { context } = createContext(area, {
+    send: (request): Promise<WorkerReply> => {
+      if (request.type !== 'readKeyHint') {
+        return Promise.resolve({ type: 'ack' });
+      }
+      if (request.keyId === 'opencode') {
+        return Promise.resolve({
+          type: 'keyHint',
+          hint:
+            area.values.get('keyHint:opencode') !== undefined
+              ? { version: 1, present: true, last4: '1234' }
+              : { version: 1, present: false, last4: '' },
+        });
+      }
+      if (!started) {
+        started = true;
+        geminiStarted();
+      }
+      return geminiGate.then(() => ({
+        type: 'keyHint',
+        hint: { version: 1, present: false, last4: '' },
+      }));
+    },
+  });
+  const refreshing = context.refreshContext();
+  await geminiStartedPromise;
+  context.setSelection({ selectedProvider: 'opencode-go', activeModel: model });
+  releaseGemini();
+  await refreshing;
+  await context.settled();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: 'opencode-go',
+    activeModel: model,
+  });
+});
+
+// TR-31, TR-54: work queued while settled awaits a pending watch sync is still awaited.
+test('TestSessionContextSettled_WatchFiresWhileSyncPending_Fired_AwaitsNewWork', async () => {
+  const area = memoryArea({ settings });
+  const originalGet = area.get.bind(area);
+  let startedFirst: () => void = () => {};
+  const startedFirstPromise = new Promise<void>((resolve) => {
+    startedFirst = resolve;
+  });
+  let releaseFirst: () => void = () => {};
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let startedSecond: () => void = () => {};
+  const startedSecondPromise = new Promise<void>((resolve) => {
+    startedSecond = resolve;
+  });
+  let releaseSecond: () => void = () => {};
+  const secondGate = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  let translationReads = 0;
+  area.get = async (keys) => {
+    const names = keys === null ? [] : Array.isArray(keys) ? keys : [keys];
+    if (names.some((name) => name.startsWith('translation:'))) {
+      translationReads += 1;
+      if (translationReads === 1) {
+        startedFirst();
+        await firstGate;
+      } else if (translationReads === 2) {
+        startedSecond();
+        await secondGate;
+      }
+    }
+    return originalGet(keys);
+  };
+  const { context, fireWatch } = createContext(area);
+  await context.refreshContext();
+  fireWatch();
+  await startedFirstPromise;
+  const settled = context.settled();
+  await Promise.resolve();
+  await Promise.resolve();
+  fireWatch();
+  releaseFirst();
+  await startedSecondPromise;
+  let settledDone = false;
+  void settled.then(() => {
+    settledDone = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(settledDone).toBe(false);
+  releaseSecond();
+  await settled;
+  expect(settledDone).toBe(true);
+});
+
 // FR-KEY-01, FR-KEY-06, TR-24, TR-67: both shared key hints are watched together.
 test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
   const area = memoryArea({
