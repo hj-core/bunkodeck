@@ -125,22 +125,23 @@
   <h2>{copy.catalog}</h2>
   <div class="scroll">
     <table class="list">
-      <colgroup>
-        <col />
-        <col class="action-column" />
-        <col class="action-column" />
-        <col class="action-column" />
-      </colgroup>
       <thead>
         <tr>
           <th scope="col">{copy.catalogName}</th>
-          <th scope="col" colspan="3" class="action">{copy.actionHeader}</th>
+          <th scope="col" class="action">
+            <span class="action-measure" aria-hidden="true">
+              <button disabled tabindex="-1">{copy.edit}</button>
+              <button disabled tabindex="-1">{copy.delete}</button>
+              <button disabled tabindex="-1">{copy.exportCatalog}</button>
+            </span>
+            {copy.actionHeader}
+          </th>
         </tr>
       </thead>
       <tbody>
         {#if catalogs.length === 0 && !listFailed}
           <tr>
-            <td colspan="4" class="empty">
+            <td colspan="2" class="empty">
               <p class="hint" role="status">{copy.noCatalogs}</p>
             </td>
           </tr>
@@ -154,33 +155,31 @@
                 </div>
               </td>
               <td class="action">
-                <button
-                  aria-label={`${copy.edit} ${catalog.name}`}
-                  onclick={() =>
-                    void reportAction(
-                      () => editWork(catalog.site, catalog.workId),
-                      'options-catalog',
-                      (text) => (message = text),
-                    )}
-                >
-                  {copy.edit}
-                </button>
-              </td>
-              <td class="action">
-                <button
-                  aria-label={`${copy.delete} ${catalog.name}`}
-                  onclick={() => (deletionTarget = catalog)}
-                >
-                  {copy.delete}
-                </button>
-              </td>
-              <td class="action">
-                <button
-                  aria-label={`${copy.exportCatalog} ${catalog.name}`}
-                  onclick={() => exportCatalog(catalog)}
-                >
-                  {copy.exportCatalog}
-                </button>
+                <div class="actions">
+                  <button
+                    aria-label={`${copy.edit} ${catalog.name}`}
+                    onclick={() =>
+                      void reportAction(
+                        () => editWork(catalog.site, catalog.workId),
+                        'options-catalog',
+                        (text) => (message = text),
+                      )}
+                  >
+                    {copy.edit}
+                  </button>
+                  <button
+                    aria-label={`${copy.delete} ${catalog.name}`}
+                    onclick={() => (deletionTarget = catalog)}
+                  >
+                    {copy.delete}
+                  </button>
+                  <button
+                    aria-label={`${copy.exportCatalog} ${catalog.name}`}
+                    onclick={() => exportCatalog(catalog)}
+                  >
+                    {copy.exportCatalog}
+                  </button>
+                </div>
               </td>
             </tr>
           {/each}
@@ -268,12 +267,24 @@
   }
 
   .list .action {
-    text-align: right;
     white-space: nowrap;
   }
 
-  .list col.action-column {
-    width: 5rem;
+  .actions,
+  .action-measure {
+    align-items: center;
+    display: flex;
+    gap: var(--bd-space-sm);
+  }
+
+  .action-measure {
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .action-measure button {
+    flex: 0 0 auto;
   }
 
   .empty {
