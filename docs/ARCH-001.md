@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.31 |
+| Version | 1.32 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
@@ -54,7 +54,7 @@ src/
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Key and key-hint records are keyed by `KeyId`. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
-| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure copy helper with the resource fallback; each surface selects its copy context and owns where the copy renders. UI and UX presentation rules live in UI-001. |
+| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure copy helper; each surface owns where the copy renders. UI and UX presentation rules live in UI-001. |
 
 A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
 
