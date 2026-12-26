@@ -82,9 +82,14 @@
   }
 
   /** Runs an action and shows its unexpected settings failure (TR-90, UI-14). */
-  async function report(action: () => Promise<void>): Promise<void> {
+  async function reportPageError(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
     await reportAction(action, 'settings', (message) => (pageMessage = message));
+  }
+
+  /** Runs a key action and shows its unexpected failure on that key's row (TR-90, UI-14). */
+  async function reportKeyError(id: KeyId, action: () => Promise<void>): Promise<void> {
+    await reportAction(action, 'key', (message) => setKeyError(id, message));
   }
 
   /** Reads every key identity's hint into its row. */
@@ -207,20 +212,20 @@
   function selectModel(event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
     if (select.value === '') {
-      void report(async () => writeSettings(withoutDefaultModel(settings)));
+      void reportPageError(async () => writeSettings(withoutDefaultModel(settings)));
       return;
     }
     const choice = parseModelKey(select.value);
     if (choice === null) {
       return;
     }
-    void report(async () =>
+    void reportPageError(async () =>
       writeSettings(withDefaultModel(settings, choice.provider, choice.model)),
     );
   }
 
   function selectView(view: Settings['view']): void {
-    void report(async () => writeSettings(withInitialView(settings, view)));
+    void reportPageError(async () => writeSettings(withInitialView(settings, view)));
   }
 
   /** Refreshes every keyed provider's model list unless a read is already in flight. */
@@ -228,7 +233,7 @@
     if (modelReadBusy) {
       return;
     }
-    void report(() => readAllModels(true));
+    void reportPageError(() => readAllModels(true));
   }
 
   /** Saves the default style draft, storing a blank value as null (FR-CAT-06). */
@@ -282,7 +287,7 @@
   }
 
   onMount(() => {
-    void report(async () => {
+    void reportPageError(async () => {
       const reply = await requestWorker({ type: 'listProviders' });
       providers = reply.type === 'providers' ? reply.providers : [];
       const stored = await requestWorker({ type: 'readSettings' });
@@ -373,7 +378,10 @@
             {/if}
           </div>
           {#if editingKey === id}
-            <button onclick={() => void report(saveKey)} disabled={!isKeyDraftValid(keyDraft)}>
+            <button
+              onclick={() => void reportKeyError(id, saveKey)}
+              disabled={!isKeyDraftValid(keyDraft)}
+            >
               {copy.save}
             </button>
             <button onclick={cancelKeyEdit}>{copy.cancel}</button>
@@ -401,8 +409,8 @@
       <h2>{copy.defaultStyle}</h2>
       <textarea aria-label={copy.defaultStyle} rows={6} bind:value={styleDraft}></textarea>
       <div class="row">
-        <button onclick={() => void report(saveDefaultStyle)}>{copy.save}</button>
-        <button onclick={() => void report(resetDefaultStyle)}>
+        <button onclick={() => void reportPageError(saveDefaultStyle)}>{copy.save}</button>
+        <button onclick={() => void reportPageError(resetDefaultStyle)}>
           {copy.resetDefaultStyle}
         </button>
       </div>
@@ -423,7 +431,7 @@
       onConfirm={() => {
         const target = keyDeleteTarget;
         if (target !== null) {
-          void report(() => deleteKey(target));
+          void reportKeyError(target, () => deleteKey(target));
         }
       }}
       onCancel={() => (keyDeleteTarget = null)}

@@ -773,6 +773,124 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
+// FR-KEY-01, FR-KEY-03, FR-STOR-01, TR-49, TR-54, TR-90, UI-11, UI-14, UI-26;
+// C-09, C-18, C-40, C-77: a rejected save is reported on the API key row, not the page.
+test('TestOptionsPage_KeySaveRejected_Saved_ShowsKeyAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+  });
+  const page = await openOptions(extensionContext);
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  await page.getByRole('button', { name: '編輯 opencode' }).click();
+  await page.getByLabel('API 金鑰 opencode').fill('sk-test-0123456789');
+  await page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        runtime: { sendMessage(message: unknown): Promise<unknown> };
+      };
+    };
+    const runtime = chrome.runtime;
+    const original = runtime.sendMessage.bind(runtime);
+    runtime.sendMessage = async (message) => {
+      if ((message as { type?: string }).type === 'saveKey') {
+        throw new Error('worker bridge failed');
+      }
+      return original(message);
+    };
+  });
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  const opencodeRow = page
+    .locator('.key-row')
+    .filter({ has: page.getByText('opencode', { exact: true }) });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取 API 金鑰，請稍後再試。');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('main > p[role="alert"]')).toHaveCount(0);
+  expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
+});
+
+// FR-KEY-08, FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-14, UI-26;
+// C-09, C-20, C-73, C-77: a rejected delete is reported on the API key row, not the page.
+test('TestOptionsPage_KeyDeleteRejected_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openOptions(extensionContext);
+  await expect(page.getByText('••••••••6789')).toBeVisible();
+  await page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        runtime: { sendMessage(message: unknown): Promise<unknown> };
+      };
+    };
+    const runtime = chrome.runtime;
+    const original = runtime.sendMessage.bind(runtime);
+    runtime.sendMessage = async (message) => {
+      if ((message as { type?: string }).type === 'deleteKey') {
+        throw new Error('worker bridge failed');
+      }
+      return original(message);
+    };
+  });
+  await page.getByRole('button', { name: '刪除 opencode' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode 的 API 金鑰？');
+  await confirmDialog.getByRole('button', { name: '刪除' }).click();
+  const opencodeRow = page
+    .locator('.key-row')
+    .filter({ has: page.getByText('opencode', { exact: true }) });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取 API 金鑰，請稍後再試。');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('main > p[role="alert"]')).toHaveCount(0);
+  expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
+});
+
+// FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-14, UI-26;
+// C-08, C-09, C-18, C-40, C-77: a key-action rejection leaves an existing page alert in place.
+test('TestOptionsPage_KeySaveRejectedWithPageAlert_Saved_KeepsPageAlert', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+  });
+  await failStorage(extensionContext, 'set');
+  const page = await openOptions(extensionContext);
+  await page.getByRole('button', { name: '僅譯文' }).click();
+  const pageAlert = page.locator('main > p[role="alert"]');
+  await expect(pageAlert).toHaveText('無法存取設定，請稍後再試。');
+  await page.getByRole('button', { name: '編輯 opencode' }).click();
+  await page.getByLabel('API 金鑰 opencode').fill('sk-test-0123456789');
+  await page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        runtime: { sendMessage(message: unknown): Promise<unknown> };
+      };
+    };
+    const runtime = chrome.runtime;
+    const original = runtime.sendMessage.bind(runtime);
+    runtime.sendMessage = async (message) => {
+      if ((message as { type?: string }).type === 'saveKey') {
+        throw new Error('worker bridge failed');
+      }
+      return original(message);
+    };
+  });
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  const opencodeRow = page
+    .locator('.key-row')
+    .filter({ has: page.getByText('opencode', { exact: true }) });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取 API 金鑰，請稍後再試。');
+  await expect(pageAlert).toHaveText('無法存取設定，請稍後再試。');
+  await expect(page.getByRole('alert')).toHaveCount(2);
+  expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
+});
+
 // FR-KEY-05, TR-61, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
 // so a new tab starts with no provider or model selected.
 test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {
