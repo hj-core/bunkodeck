@@ -27,7 +27,7 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(catalogFile)),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('名稱')).toHaveValue('作品');
   // C-18: the save control of a new catalog.
@@ -79,7 +79,7 @@ test('TestOptionsCatalog_ManyTerms_Imported_AllRows', async ({ extensionContext 
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ ...catalogFile, workId: '102', terms })),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('原文 1001')).toHaveValue('原文1000');
 });
@@ -93,7 +93,7 @@ test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionCo
     buffer: Buffer.from('{ not json'),
   });
   await expect(page.getByRole('alert')).toHaveText('無法讀取譯文規則（file: invalid_json）。');
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('dialog[open]')).toBeHidden();
 });
 
 // FR-CAT-11, TR-51, UI-12; C-56: an oversized catalog file is refused before it is read.
@@ -106,7 +106,7 @@ test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionCon
   try {
     await page.locator('input[type=file]').setInputFiles(file);
     await expect(page.getByRole('alert')).toHaveText('無法讀取譯文規則（file: too_large）。');
-    await expect(page.locator('dialog')).toBeHidden();
+    await expect(page.locator('dialog[open]')).toBeHidden();
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }

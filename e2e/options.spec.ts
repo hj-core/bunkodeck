@@ -96,6 +96,95 @@ test('TestCatalogSection_Delete_Clicked_ConfirmModal', async ({ extensionContext
     .toBeUndefined();
 });
 
+// FR-CAT-01, TR-49, UI-32; C-19, C-20, C-71: the confirmation modal focuses Cancel first,
+// Escape cancels without deleting, and focus returns to the trigger.
+test('TestConfirmDialog_Opened_EscapePressed_CancelsAndRestoresTriggerFocus', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  const row = page.locator('tbody tr').filter({ hasText: '作品一' });
+  const trigger = row.getByRole('button', { name: '刪除 作品一' });
+  await trigger.click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toBeVisible();
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除譯文規則「作品一」？');
+  const confirm = confirmDialog.getByRole('button', { name: '刪除' });
+  const cancel = confirmDialog.getByRole('button', { name: '取消' });
+  await expect(cancel).toBeFocused();
+  await expect(confirm).not.toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(confirmDialog).toBeHidden();
+  expect((await readStorage(extensionContext))['catalog:kakuyomu:101']).toBeDefined();
+  await expect(trigger).toBeFocused();
+});
+
+// FR-CACHE-03, FR-CACHE-05, TR-47, TR-82, UI-32; C-11, C-19, C-74:
+// confirming clears after the modal closes and restores focus to the clear control.
+test('TestConfirmDialog_Confirmed_ActionRuns_RestoresTriggerFocus', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { [translationKey]: storedTranslation });
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+  const clear = storage.getByRole('button', { name: '清除翻譯' });
+  await clear.click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定清除所選範圍（全部）的翻譯？');
+  await expect(confirmDialog.getByRole('button', { name: '取消' })).toBeFocused();
+
+  await confirmDialog.getByRole('button', { name: '清除翻譯' }).click();
+  await expect(confirmDialog).toBeHidden();
+  await expect(clear).toBeFocused();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))[translationKey])
+    .toBeUndefined();
+});
+
+// FR-STOR-04, TR-46, TR-49, UI-31, UI-32; C-20, C-45, C-59, C-72:
+// mounted dialogs keep unique label and message IDs and each label resolves to its own text.
+test('TestConfirmDialog_CoexistingDialogs_Opened_LabelIDsUnique', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '' }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const editorDialog = page.locator('dialog[open]');
+  await expect(editorDialog).toHaveCount(1);
+  await editorDialog.getByRole('button', { name: '刪除', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(2);
+
+  const report = await page.evaluate(() => {
+    const dialogs = [...document.querySelectorAll('dialog')];
+    const labelIds = dialogs.map((dialog) => dialog.getAttribute('aria-labelledby') ?? '');
+    const allIds = [...document.querySelectorAll('[id]')].map((element) => element.id);
+    const duplicates = [...new Set(allIds.filter((id, index) => allIds.indexOf(id) !== index))];
+    const labels = labelIds.map((id) => document.getElementById(id)?.textContent ?? null);
+    const editor = dialogs.find((dialog) => dialog.open && dialog.querySelector('h2') !== null);
+    const describedBy = editor
+      ?.querySelector('input[aria-describedby]')
+      ?.getAttribute('aria-describedby');
+    return {
+      dialogCount: dialogs.length,
+      labelIds,
+      labels,
+      duplicates,
+      describedBy,
+      message:
+        describedBy === null || describedBy === undefined
+          ? null
+          : (document.getElementById(describedBy)?.textContent ?? null),
+    };
+  });
+  expect(report.dialogCount).toBeGreaterThan(1);
+  expect(report.labelIds.every((id) => id.length > 0)).toBe(true);
+  expect(new Set(report.labelIds).size).toBe(report.dialogCount);
+  expect(report.duplicates).toEqual([]);
+  expect(report.labels.every((text) => text !== null && text.length > 0)).toBe(true);
+  expect(report.describedBy).toBeTruthy();
+  expect(report.message).toContain('已損毀');
+});
+
 // TDD-001 §10: the options page stays busy while it reads the worker and becomes ready on release.
 test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext, { gateWorkerReplies: true });
@@ -120,7 +209,7 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   await expect(page.getByRole('columnheader', { name: '動作' })).toBeVisible();
   await expect(page.getByText('尚無譯文規則')).toHaveAttribute('role', 'status');
   // The catalog editor is closed until it is opened.
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('dialog[open]')).toBeHidden();
   const storage = storageSection(page);
   await expect(storage.getByRole('status')).toContainText('/');
   await expect(storage.getByRole('combobox', { name: '清除範圍' })).toBeVisible();
@@ -186,7 +275,7 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
 }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('kakuyomu / 101')).toBeVisible();
@@ -219,7 +308,7 @@ test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ exte
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(catalogRecord({ name: '匯入作品' }))),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: '取代' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
@@ -234,7 +323,7 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
     'catalog:kakuyomu:101': catalogRecord({ name: '' }),
   });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
@@ -257,7 +346,7 @@ test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
     'catalog:kakuyomu:101': catalogRecord({ style: '', notes: '' }),
   });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   const save = dialog.getByRole('button', { name: '儲存' });
   await expect(save).toBeDisabled();
@@ -291,7 +380,7 @@ test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async (
     'catalog:kakuyomu:101': catalogRecord({ style: '風格一', notes: '' }),
   });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
   await expect(dialog.getByLabel('翻譯風格')).toHaveAttribute(
@@ -317,7 +406,7 @@ test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', asyn
     'catalog:kakuyomu:101': catalogRecord({ updatedAtMs: -1 }),
   });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
@@ -333,7 +422,7 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
   const record = catalogRecord({ workId: '999' });
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': record });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
@@ -381,7 +470,7 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
       }),
     ),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
@@ -421,7 +510,7 @@ test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
       ),
     ),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toContainText('譯文規則已損毀');
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
@@ -441,7 +530,7 @@ test('TestCatalogEditor_EpochZeroTime_Saved_KeptZero', async ({ extensionContext
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '105', updatedAtMs: 0 }))),
   });
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: '儲存' }).click();
   await expect(dialog).toBeHidden();
@@ -1221,7 +1310,7 @@ test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) 
 // and reopened with its values.
 test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ extensionContext }) => {
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
 
   await dialog.getByLabel('名稱').fill('作品一');
@@ -1241,7 +1330,7 @@ test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ exten
   });
 
   const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const reopenedDialog = reopened.locator('dialog');
+  const reopenedDialog = reopened.locator('dialog[open]');
   await expect(reopenedDialog.getByLabel('名稱')).toHaveValue('作品一');
   await expect(reopenedDialog.getByLabel('翻譯風格')).toHaveValue('風格一');
   await expect(reopenedDialog.getByLabel('原文 1')).toHaveValue('勇者');
@@ -1260,7 +1349,7 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
     }),
   });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await dialog.getByRole('button', { name: '下移 1' }).click();
   await expect(dialog.getByLabel('原文 1')).toHaveValue('二');
@@ -1277,7 +1366,7 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
     ]);
 
   const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  await expect(reopened.locator('dialog').getByLabel('原文 1')).toHaveValue('二');
+  await expect(reopened.locator('dialog[open]').getByLabel('原文 1')).toHaveValue('二');
 });
 
 // FR-CAT-01, FR-CAT-08, TR-49, TR-81, UI-12, UI-27, UI-32; C-18, C-20, C-71: a stored
@@ -1287,7 +1376,7 @@ test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
 }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const dialog = page.locator('dialog');
+  const dialog = page.locator('dialog[open]');
 
   await dialog.getByLabel('名稱').fill('作品二');
   await dialog.getByRole('button', { name: '儲存' }).click();
@@ -1300,7 +1389,7 @@ test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
     .toBe('作品二');
 
   const reopened = await openOptions(extensionContext, '#catalog/kakuyomu/101');
-  const reopenedDialog = reopened.locator('dialog');
+  const reopenedDialog = reopened.locator('dialog[open]');
   await expect(reopenedDialog.getByLabel('名稱')).toHaveValue('作品二');
   await reopenedDialog.getByRole('button', { name: '刪除', exact: true }).click();
   await reopened

@@ -39,6 +39,9 @@
 
   let { send, onChanged, onOpenChange }: Props = $props();
 
+  const uid = $props.id();
+  const titleId = `${uid}-title`;
+  const messageId = `${uid}-message`;
   let message: string | null = $state(null);
   let draft: Catalog | null = $state(null);
   let newTerm: TermPair = $state(['', '']);
@@ -307,18 +310,18 @@
 
 <dialog
   bind:this={dialog}
-  aria-labelledby="catalog-editor"
+  aria-labelledby={titleId}
   oncancel={(event) => {
     event.preventDefault();
     closeEditor();
   }}
 >
-  <h2 id="catalog-editor">{copy.catalog}</h2>
+  <h2 id={titleId}>{copy.catalog}</h2>
   {#if editorTarget !== null}
     <p class="hint">{editorTarget.site} / {editorTarget.workId}</p>
   {/if}
   {#if message !== null}
-    <p id="catalog-message" class="error" role="alert">{message}</p>
+    <p id={messageId} class="error" role="alert">{message}</p>
   {/if}
 
   {#if discardOnly}
@@ -328,7 +331,7 @@
       {copy.catalogName}
       <input
         aria-invalid={hasIssue('name') || draft.name.trim() === ''}
-        aria-describedby={message === null ? undefined : 'catalog-message'}
+        aria-describedby={message === null ? undefined : messageId}
         class={{ invalid: hasIssue('name') || draft.name.trim() === '' }}
         required
         value={draft.name}
@@ -340,7 +343,7 @@
       {copy.style}
       <textarea
         aria-invalid={hasIssue('style')}
-        aria-describedby={message === null ? undefined : 'catalog-message'}
+        aria-describedby={message === null ? undefined : messageId}
         class={{ invalid: hasIssue('style') }}
         rows={6}
         placeholder={copy.inheritDefaultStyle}
@@ -375,7 +378,7 @@
                 <input
                   aria-label={`${copy.sourceTerm} ${index + 1}`}
                   aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
-                  aria-describedby={message === null ? undefined : 'catalog-message'}
+                  aria-describedby={message === null ? undefined : messageId}
                   class={{ invalid: hasIssue(`terms.${index}.0`) || pair[0].trim() === '' }}
                   required
                   value={pair[0]}
@@ -387,7 +390,7 @@
                 <input
                   aria-label={`${copy.targetTerm} ${index + 1}`}
                   aria-invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
-                  aria-describedby={message === null ? undefined : 'catalog-message'}
+                  aria-describedby={message === null ? undefined : messageId}
                   class={{ invalid: hasIssue(`terms.${index}.1`) || pair[1].trim() === '' }}
                   required
                   value={pair[1]}
@@ -459,7 +462,7 @@
       {copy.notes}
       <textarea
         aria-invalid={hasIssue('notes')}
-        aria-describedby={message === null ? undefined : 'catalog-message'}
+        aria-describedby={message === null ? undefined : messageId}
         class={{ invalid: hasIssue('notes') }}
         rows={4}
         value={draft.notes ?? ''}

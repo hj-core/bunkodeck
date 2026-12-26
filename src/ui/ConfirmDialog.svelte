@@ -16,35 +16,39 @@
 
   let { open, question, confirmLabel, onConfirm, onCancel }: Props = $props();
 
-  const questionId = `confirm-question-${Math.random().toString(36).slice(2)}`;
+  const uid = $props.id();
+  const questionId = `${uid}-question`;
   let dialog: HTMLDialogElement | undefined = $state();
+  let cancelButton: HTMLButtonElement | undefined = $state();
 
   $effect(() => {
-    if (!open || dialog === undefined) {
+    if (dialog === undefined) {
       return;
     }
-    if (!dialog.open) {
+    if (open && !dialog.open) {
       dialog.showModal();
+      cancelButton?.focus();
+    }
+    if (!open && dialog.open) {
+      dialog.close();
     }
   });
 </script>
 
-{#if open}
-  <dialog
-    bind:this={dialog}
-    aria-labelledby={questionId}
-    oncancel={(event) => {
-      event.preventDefault();
-      onCancel();
-    }}
-  >
-    <p id={questionId}>{question}</p>
-    <footer>
-      <button class="danger" onclick={onConfirm}>{confirmLabel}</button>
-      <button onclick={onCancel}>{copy.cancel}</button>
-    </footer>
-  </dialog>
-{/if}
+<dialog
+  bind:this={dialog}
+  aria-labelledby={questionId}
+  oncancel={(event) => {
+    event.preventDefault();
+    onCancel();
+  }}
+>
+  <p id={questionId}>{question}</p>
+  <footer>
+    <button class="danger" onclick={onConfirm}>{confirmLabel}</button>
+    <button bind:this={cancelButton} onclick={onCancel}>{copy.cancel}</button>
+  </footer>
+</dialog>
 
 <style>
   dialog[open] {
