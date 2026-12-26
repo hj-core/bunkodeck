@@ -53,6 +53,7 @@
   let discardOnly = $state(false);
   let hasStoredCatalog = $state(false);
   let replacesStoredCatalog = $state(false);
+  let openToken = 0;
 
   $effect(() => {
     if (dialog === undefined) {
@@ -102,6 +103,7 @@
 
   /** Opens one work's catalog: the strict read first, then the repair read. */
   export async function openWork(site: SiteId, workId: string): Promise<void> {
+    const token = ++openToken;
     editorTarget = { site, workId };
     draft = null;
     issues = [];
@@ -111,6 +113,9 @@
     replacesStoredCatalog = false;
     newTerm = ['', ''];
     const reply = await send({ type: 'readCatalog', site, workId });
+    if (token !== openToken) {
+      return;
+    }
     hasStoredCatalog = isReplacementReply(reply);
     if (reply.type === 'failure') {
       if (!(reply.failure.cause.source === 'storage' && reply.failure.cause.code === 'corrupt')) {
@@ -119,6 +124,9 @@
         return;
       }
       const repaired = await send({ type: 'salvageCatalog', site, workId });
+      if (token !== openToken) {
+        return;
+      }
       if (repaired.type === 'failure') {
         message = failureCopy(repaired.failure);
         showEditor();
@@ -150,6 +158,7 @@
 
   /** Opens a parsed catalog file in the editor. */
   export function openImported(read: CatalogFileDraft, replaces: boolean): void {
+    openToken += 1;
     const { site, workId } = read.catalog;
     hasStoredCatalog = replaces;
     replacesStoredCatalog = replaces;
@@ -235,10 +244,26 @@
     }
   }
 
+  /** Whether both new-term values are present for adding. */
+  function isNewTermValid(): boolean {
+    return newTerm[0].trim() !== '' && newTerm[1].trim() !== '';
+  }
+
   function addTerm(): void {
     if (draft !== null) {
       draft = withTermAdded(draft, newTerm, Date.now());
       newTerm = ['', ''];
+    }
+  }
+
+  /** Adds a valid new term on Enter from either new-term input. */
+  function handleNewTermKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter') {
+      return;
+    }
+    event.preventDefault();
+    if (isNewTermValid()) {
+      addTerm();
     }
   }
 
@@ -366,9 +391,9 @@
           <tr>
             <th scope="col">{copy.sourceTerm}</th>
             <th scope="col">{copy.targetTerm}</th>
-            <th scope="col"></th>
-            <th scope="col"></th>
-            <th scope="col"></th>
+            <th scope="col" aria-label={copy.moveUp}></th>
+            <th scope="col" aria-label={copy.moveDown}></th>
+            <th scope="col" aria-label={copy.delete}></th>
           </tr>
         </thead>
         <tbody>
@@ -432,24 +457,21 @@
             <td>
               <input
                 aria-label={copy.sourceTerm}
-                required
                 value={newTerm[0]}
                 oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
+                onkeydown={handleNewTermKeydown}
               />
             </td>
             <td>
               <input
                 aria-label={copy.targetTerm}
-                required
                 value={newTerm[1]}
                 oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
+                onkeydown={handleNewTermKeydown}
               />
             </td>
             <td colspan="3">
-              <button
-                onclick={addTerm}
-                disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}
-              >
+              <button onclick={addTerm} disabled={!isNewTermValid()}>
                 {copy.addTerm}
               </button>
             </td>
@@ -547,8 +569,8 @@
 
   .terms tfoot td {
     background: var(--bd-surface);
-    border-top: var(--bd-space-xs) solid var(--bd-surface);
     bottom: 0;
+    padding-block-start: var(--bd-space-sm);
     position: sticky;
     z-index: 1;
   }
@@ -562,9 +584,14 @@
     width: 100%;
   }
 
-  .terms button {
+  .terms tbody button {
     padding: 0;
     width: 100%;
+  }
+
+  .terms tfoot button {
+    width: 100%;
+    white-space: nowrap;
   }
 
   .scroll {

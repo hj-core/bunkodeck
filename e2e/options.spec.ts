@@ -3,8 +3,10 @@ import type { BrowserContext, Page } from '@playwright/test';
 import {
   expect,
   failOptionsModelRequest,
+  optionsCatalogRequests,
   optionsModelRequests,
   optionsPage,
+  releaseOptionsCatalogRequest,
   releaseWorkerReplies,
   resolveOptionsModelRequest,
   test,
@@ -268,7 +270,7 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
 });
 
 // FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
-// C-18, C-20, C-24, C-32, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
+// C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
 // its editor headings and C-18 save, and shows C-53 as the style placeholder.
 test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', async ({
   extensionContext,
@@ -283,8 +285,11 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(save).toBeVisible();
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
-  await expect(dialog.getByRole('columnheader', { name: '原文' })).toBeVisible();
-  await expect(dialog.getByRole('columnheader', { name: '譯文' })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '原文', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '譯文', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '上移', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '下移', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '刪除', exact: true })).toBeVisible();
   await expect(dialog.getByLabel('原文 1')).toBeVisible();
   await expect(dialog.getByLabel('譯文 1')).toBeVisible();
   await expect(dialog.getByLabel('備註')).toBeVisible();
@@ -1336,6 +1341,108 @@ test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ exten
   await expect(reopenedDialog.getByLabel('原文 1')).toHaveValue('勇者');
   await expect(reopenedDialog.getByLabel('譯文 1')).toHaveValue('勇士');
   await expect(reopenedDialog.getByLabel('備註')).toHaveValue('語調冷靜');
+});
+
+// FR-CAT-02, TR-49, UI-12, UI-29; C-22, C-60, C-61:
+// the new-term inputs are optional, Enter adds only when both values are present, and a valid add resets them.
+test('TestCatalogEditor_NewTerm_EnterPressed_AddsOnlyWhenBothEntered', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const source = dialog.getByLabel('原文', { exact: true });
+  const target = dialog.getByLabel('譯文', { exact: true });
+  const add = dialog.getByRole('button', { name: '新增詞彙' });
+  await expect(source).not.toHaveAttribute('required');
+  await expect(target).not.toHaveAttribute('required');
+  await expect(add).toBeDisabled();
+
+  await source.fill('勇者');
+  await expect(add).toBeDisabled();
+  await source.press('Enter');
+  await expect(dialog.getByLabel('原文 1')).toHaveCount(0);
+  await expect(source).toHaveValue('勇者');
+
+  await target.fill('勇士');
+  await expect(add).toBeEnabled();
+  await target.press('Enter');
+  await expect(dialog.getByLabel('原文 1')).toHaveValue('勇者');
+  await expect(dialog.getByLabel('譯文 1')).toHaveValue('勇士');
+  await expect(source).toHaveValue('');
+  await expect(target).toHaveValue('');
+  await expect(add).toBeDisabled();
+
+  await source.fill('魔王');
+  await target.fill('魔王');
+  await source.press('Enter');
+  await expect(dialog.getByLabel('原文 2')).toHaveValue('魔王');
+  await expect(dialog.getByLabel('譯文 2')).toHaveValue('魔王');
+});
+
+// FR-CAT-01, TR-46, TR-49, TR-81, UI-12, UI-29, UI-31; C-18, C-59:
+// overlapping catalog opens resolve out of order and the latest target stays open.
+test('TestCatalogEditor_OpenWork_Overlapping_KeepsLatestTarget', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '作品一' }),
+    'catalog:kakuyomu:102': catalogRecord({ workId: '102', name: '作品二' }),
+  });
+  const page = await optionsPage(extensionContext, {
+    gateCatalogReads: true,
+    hash: '#catalog/kakuyomu/101',
+  });
+  const editSecond = page.getByRole('button', { name: '編輯 作品二' });
+  await expect(editSecond).toBeVisible();
+  await expect.poll(async () => (await optionsCatalogRequests(page)).length).toBe(1);
+
+  await editSecond.click();
+  await expect.poll(async () => (await optionsCatalogRequests(page)).length).toBe(2);
+  const requests = await optionsCatalogRequests(page);
+  expect(requests).toEqual([
+    { site: 'kakuyomu', workId: '101' },
+    { site: 'kakuyomu', workId: '102' },
+  ]);
+
+  await releaseOptionsCatalogRequest(page, 1);
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('kakuyomu / 102')).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('作品二');
+
+  await releaseOptionsCatalogRequest(page, 0);
+  await expect(dialog.getByText('kakuyomu / 102')).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('作品二');
+});
+
+// FR-CAT-01, FR-CAT-10, TR-46, TR-49, TR-81, UI-29, UI-31; C-18, C-59:
+// a pending catalog open resolving after an import leaves the imported draft open.
+test('TestCatalogEditor_ImportDuringPendingOpen_Opened_KeepsImportedDraft', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '作品一' }),
+  });
+  const page = await optionsPage(extensionContext, {
+    gateCatalogReads: true,
+    hash: '#catalog/kakuyomu/101',
+  });
+  await expect.poll(async () => (await optionsCatalogRequests(page)).length).toBe(1);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ workId: '103', name: '匯入作品' }))),
+  });
+  await expect.poll(async () => (await optionsCatalogRequests(page)).length).toBe(2);
+
+  await releaseOptionsCatalogRequest(page, 1);
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('kakuyomu / 103')).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('匯入作品');
+
+  await releaseOptionsCatalogRequest(page, 0);
+  await expect(dialog.getByText('kakuyomu / 103')).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('匯入作品');
 });
 
 // FR-CAT-05, UI-12; C-18, C-38: a moved term keeps its new order after the save and the reopen.

@@ -50,6 +50,10 @@ export interface OptionsPageOptions {
   trackWorkerRequests?: boolean;
   /** Holds listModels worker requests until the test resolves or fails them. */
   gateWorkerModels?: boolean;
+  /** Holds readCatalog worker replies until the test releases them, for the open race. */
+  gateCatalogReads?: boolean;
+  /** The URL hash to open the options page with. */
+  hash?: string;
 }
 
 /** Opens the options page of the loaded extension. */
@@ -89,7 +93,11 @@ export async function optionsPage(
       };
     });
   }
-  if (options.gateWorkerModels === true || options.trackWorkerRequests === true) {
+  if (
+    options.gateWorkerModels === true ||
+    options.trackWorkerRequests === true ||
+    options.gateCatalogReads === true
+  ) {
     await page.addInitScript(
       (config) => {
         const { chrome } = globalThis as unknown as {
@@ -107,12 +115,34 @@ export async function optionsPage(
           provider: string;
           resolve(reply: unknown): void;
         }> = [];
+        const catalogRequests: Array<{
+          site: string;
+          workId: string;
+          release: () => void;
+        }> = [];
         (
           globalThis as unknown as { __optionsWorkerRequests?: () => string[] }
         ).__optionsWorkerRequests = () => workerRequests.slice();
         (
           globalThis as unknown as { __optionsModelRequests?: () => string[] }
         ).__optionsModelRequests = () => modelRequests.map((request) => request.provider);
+        (
+          globalThis as unknown as {
+            __optionsCatalogRequests?: () => Array<{ site: string; workId: string }>;
+          }
+        ).__optionsCatalogRequests = () =>
+          catalogRequests.map(({ site, workId }) => ({ site, workId }));
+        (
+          globalThis as unknown as {
+            __releaseOptionsCatalogRequest?: (index: number) => void;
+          }
+        ).__releaseOptionsCatalogRequest = (index) => {
+          const request = catalogRequests[index];
+          if (request === undefined) {
+            throw new Error(`options catalog request ${index} is not pending`);
+          }
+          request.release();
+        };
         (
           globalThis as unknown as {
             __resolveOptionsModelRequest?: (index: number, models: string[]) => void;
@@ -157,13 +187,24 @@ export async function optionsPage(
               modelRequests.push({ provider: String(provider), resolve });
             });
           }
+          if (type === 'readCatalog' && config.gateCatalogReads) {
+            const site = String((message as { site?: unknown }).site ?? '');
+            const workId = String((message as { workId?: unknown }).workId ?? '');
+            const reply = await original(message);
+            return new Promise((resolve) => {
+              catalogRequests.push({ site, workId, release: () => resolve(reply) });
+            });
+          }
           return original(message);
         };
       },
-      { gateWorkerModels: options.gateWorkerModels === true },
+      {
+        gateWorkerModels: options.gateWorkerModels === true,
+        gateCatalogReads: options.gateCatalogReads === true,
+      },
     );
   }
-  await page.goto(`${url.protocol}//${url.host}/options.html`);
+  await page.goto(`${url.protocol}//${url.host}/options.html${options.hash ?? ''}`);
   return page;
 }
 
@@ -195,6 +236,36 @@ export async function optionsModelRequests(page: Page): Promise<string[]> {
       .__optionsModelRequests;
     return read === undefined ? [] : read();
   });
+}
+
+/** The work identities named by the options page's readCatalog requests, in order. */
+export async function optionsCatalogRequests(
+  page: Page,
+): Promise<Array<{ site: string; workId: string }>> {
+  return page.evaluate(() => {
+    const read = (
+      globalThis as unknown as {
+        __optionsCatalogRequests?: () => Array<{ site: string; workId: string }>;
+      }
+    ).__optionsCatalogRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** Releases one held options readCatalog reply and waits for its microtasks. */
+export async function releaseOptionsCatalogRequest(page: Page, index: number): Promise<void> {
+  await page.evaluate(async (at) => {
+    const release = (
+      globalThis as unknown as {
+        __releaseOptionsCatalogRequest?: (index: number) => void;
+      }
+    ).__releaseOptionsCatalogRequest;
+    if (release === undefined) {
+      throw new Error('options catalog gate is not installed');
+    }
+    release(at);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }, index);
 }
 
 /** Resolves one held options listModels request with these models. */
