@@ -215,6 +215,22 @@ test('TestHandleMessage_ReadKeyHint_CorruptHint_Derived', async () => {
   });
 });
 
+// TR-24, TR-66: a corrupt hint with no key heals by writing the absent hint.
+test('TestHandleMessage_ReadKeyHint_CorruptHintAbsentKey_HealedAbsentHint', async () => {
+  const area = memoryArea({ 'keyHint:opencode': { version: 1 } });
+  await expect(
+    handleMessage({ type: 'readKeyHint', keyId: 'opencode' }, createMessageDeps(area)),
+  ).resolves.toEqual({
+    type: 'keyHint',
+    hint: { version: 1, present: false, last4: '' },
+  });
+  expect(area.values.get('keyHint:opencode')).toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+});
+
 // TR-44, TR-53, TR-54, TR-88: a corrupt key record returns the key concept failure with its record.
 test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
   const area = memoryArea({ 'key:opencode': 42, 'keyHint:opencode': { version: 1 } });

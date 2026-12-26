@@ -3,7 +3,6 @@ import type { KeyId } from '@/domain/provider';
 import {
   API_KEY_MIN_LENGTH,
   apiKeyRecordKey,
-  isValidKeyHint,
   keyHintOf,
   keyHintRecordKey,
   SETTINGS_KEY,
@@ -38,19 +37,8 @@ export function createSettingsStore(area: StorageArea): SettingsStore {
       return value === undefined ? keyHintOf(null) : parseStored(KeyHintSchema, value, key);
     },
     async deriveKeyHint(keyId) {
-      const keyRecord = apiKeyRecordKey(keyId);
-      const values = await area.get([keyRecord]);
-      const value = values[keyRecord];
-      if (value === undefined) {
-        return keyHintOf(null);
-      }
-      if (typeof value !== 'string') {
-        throw corruptStored(keyRecord, 'value: invalid_type');
-      }
-      const hint = keyHintOf(value);
-      if (!isValidKeyHint(hint)) {
-        throw corruptStored(keyRecord, 'value: too_small');
-      }
+      const key = await readApiKey(area, keyId);
+      const hint = keyHintOf(key);
       try {
         await area.set({ [keyHintRecordKey(keyId)]: hint });
       } catch {

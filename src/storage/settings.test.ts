@@ -144,13 +144,56 @@ test('TestSettingsStoreDeriveKeyHint_KeyEmpty_Derived_ThrowsCorrupt', async () =
   expect((failure as StorageError).detail).toBe('value: too_small');
 });
 
-// FR-KEY-02, TR-24, TR-66: an absent key gives the absent hint.
+// FR-KEY-02, TR-24, TR-66: an absent key gives and writes the absent hint.
 test('TestSettingsStoreDeriveKeyHint_KeyAbsent_Derived_AbsentHint', async () => {
-  await expect(createSettingsStore(memoryArea()).deriveKeyHint('opencode')).resolves.toEqual({
+  const area = memoryArea();
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
     version: 1,
     present: false,
     last4: '',
   });
+  expect(area.values.get(keyHintRecordKey('opencode'))).toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+});
+
+// FR-KEY-02, TR-24, TR-66: a corrupt hint with no key heals by writing the absent hint.
+test('TestSettingsStoreDeriveKeyHint_CorruptHintAbsentKey_Derived_AbsentHintWritten', async () => {
+  const area = memoryArea({ 'keyHint:opencode': { version: 1 } });
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+  expect(area.values.get(keyHintRecordKey('opencode'))).toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+});
+
+// FR-KEY-02, TR-24, TR-66, TR-68: a minimum-length key still derives and writes its hint.
+test('TestSettingsStoreDeriveKeyHint_MinimumLengthKey_Derived_HintWritten', async () => {
+  const area = memoryArea({ 'key:opencode': 'abcd' });
+  await expect(createSettingsStore(area).deriveKeyHint('opencode')).resolves.toEqual({
+    version: 1,
+    present: true,
+    last4: 'abcd',
+  });
+  expect(area.values.get(keyHintRecordKey('opencode'))).toEqual({
+    version: 1,
+    present: true,
+    last4: 'abcd',
+  });
+});
+
+// FR-KEY-01, TR-24: writeKey keeps no minimum-length guard (Reply D-7).
+test('TestSettingsStoreWriteKey_ShortKey_Written_NoGuard', async () => {
+  const area = memoryArea();
+  await createSettingsStore(area).writeKey('opencode', 'abc');
+  expect(area.values.get(apiKeyRecordKey('opencode'))).toBe('abc');
 });
 
 // TR-44: a storage rejection propagates from the store.
