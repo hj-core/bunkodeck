@@ -250,6 +250,29 @@ test('TestHandleMessage_SaveSettings_AreaRejects_Replied_SettingsFailure', async
   });
 });
 
+// FR-TRANS-08, TR-07, TR-54, TR-83: a cancelled translation replies cancelled, not a failure.
+test('TestHandleMessage_CancelledTranslation_PromiseRejected_RepliedCancelled', async () => {
+  const messageDeps = createMessageDeps();
+  messageDeps.providers = {
+    ...messageDeps.providers,
+    translate: () => Promise.reject(new DOMException('aborted', 'AbortError')),
+  };
+  await expect(
+    handleMessage(
+      {
+        type: 'translateBatch',
+        requestId: 'r1',
+        model: { provider: 'opencode-go', model: 'm1' },
+        messages: [{ role: 'user', content: '原文' }],
+      },
+      messageDeps,
+    ),
+  ).resolves.toEqual({
+    type: 'cancelled',
+    requestId: 'r1',
+  });
+});
+
 // TR-44, TR-53, TR-54, TR-88: a key-record storage failure during a batch is a translation concept failure.
 test('TestHandleMessage_BatchStorageError_Replied_TranslationFailure', async () => {
   const messageDeps = createMessageDeps();

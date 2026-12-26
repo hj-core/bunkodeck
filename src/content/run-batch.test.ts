@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { ModelChoice, ProviderMessage } from '@/domain/provider';
 import type { Paragraph } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -176,6 +176,26 @@ test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUp
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
   ).resolves.toEqual({ kind: 'cancelled' });
   expect(requests).toContainEqual({ type: 'cancel', requestId: 'r:0:f1' });
+});
+
+// FR-TRANS-08, TR-07, TR-83: a cancelled reply yields the cancelled outcome with no failure view.
+test('TestTranslateBatchWithFollowUp_CancelledReply_Received_CancelledNoFailureView', async () => {
+  const { deps } = harness([{ type: 'cancelled', requestId: 'r:0' }]);
+  const outcome = await translateBatchWithFollowUp(
+    deps,
+    'r:0',
+    model,
+    [paragraph('1:0')],
+    messages,
+  );
+  expect(outcome).toEqual({ kind: 'cancelled' });
+  const showRefused = vi.fn();
+  const showFailure = vi.fn();
+  if (outcome.kind === 'cancelled') {
+    reportFailure(outcome, [paragraph('1:0')], { showRefused, showFailure });
+  }
+  expect(showRefused).not.toHaveBeenCalled();
+  expect(showFailure).not.toHaveBeenCalled();
 });
 
 // FR-ERR-02, TR-60: a refused outcome marks every paragraph and returns nothing.

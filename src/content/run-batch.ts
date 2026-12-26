@@ -46,6 +46,9 @@ async function sendBatch(
     if (isAborted(deps.signal)) {
       return null;
     }
+    if (reply.type === 'cancelled') {
+      return null;
+    }
     return reply.type === 'batch' || reply.type === 'failure' ? reply : null;
   } catch {
     if (isAborted(deps.signal)) {

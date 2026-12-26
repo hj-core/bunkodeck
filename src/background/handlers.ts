@@ -40,6 +40,11 @@ function modelListCode(code: ProviderErrorCode): ModelListProviderErrorCode {
   return code === 'refused' ? 'provider' : code;
 }
 
+/** Whether a translation rejection is the abort reason of a user cancel (TR-07, TR-83). */
+function isCancelled(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
 /** The concept failure of one request's storage error (TR-54, TR-88). */
 function storageFailureOf(request: WorkerRequest, error: StorageError): Failure {
   switch (request.type) {
@@ -86,7 +91,7 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
   }
 }
 
-/** Translates one batch and turns a provider failure into its reply (TR-20, TR-35, TR-54, TR-88). */
+/** Translates one batch and turns a provider failure into its reply or a cancel abort into the cancelled reply (TR-07, TR-20, TR-35, TR-54, TR-83, TR-88). */
 async function handleTranslateBatch(
   { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
@@ -104,6 +109,9 @@ async function handleTranslateBatch(
     }
     if (error instanceof StorageError) {
       throw error;
+    }
+    if (isCancelled(error)) {
+      return { type: 'cancelled', requestId };
     }
     return {
       type: 'failure',

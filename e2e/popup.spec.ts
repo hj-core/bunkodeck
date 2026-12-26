@@ -642,6 +642,10 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
   await expect(status).toHaveText('翻譯進度 3/5');
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toHaveCount(0);
 });
 
 // FR-STOR-03, FR-CACHE-03, FR-CACHE-05, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, TR-31,
