@@ -17,7 +17,6 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from '@/messaging/protocol';
-import { SessionRequestSchema } from '@/messaging/protocol';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 import { createSessionContext, type TabSelection, type WatchStorage } from './session-context';
@@ -55,8 +54,8 @@ export interface Session {
   attach(inPage: InPageTranslation): void;
   /** Injects a stored translation on load and sets the badge. */
   load(): Promise<void>;
-  /** Answers one popup message, or returns undefined when it is not one. */
-  handle(message: unknown): Promise<SessionReply | undefined>;
+  /** Answers one parsed session request. */
+  handle(request: SessionRequest): Promise<SessionReply>;
 }
 
 /** The part of the session state that a run or the context updates. */
@@ -261,6 +260,37 @@ export function createSession({
     running?.abort();
   }
 
+  /** Reads the stored translation of the episode and builds its export reply. */
+  async function exportEpisodeReply(format: ExportFormat): Promise<SessionReply> {
+    const key = episodeRecordKey({
+      kind: 'translation',
+      site: episode.site,
+      workId: episode.workId,
+      episodeId: episode.episodeId,
+    });
+    try {
+      const record = await stores.episodes.readTranslation(key);
+      if (record === null) {
+        return { type: 'export', file: null };
+      }
+      return {
+        type: 'export',
+        file: {
+          name: episodeFileName(episode, format),
+          text: exportEpisode(episode, record, format, url),
+        },
+      };
+    } catch (error) {
+      if (error instanceof StorageError) {
+        return {
+          type: 'failure',
+          failure: { concept: 'episode-record', cause: error.failure },
+        };
+      }
+      throw error;
+    }
+  }
+
   /** The state the popup reads, served from the cached records. */
   async function snapshot(): Promise<SessionState> {
     await context.settled();
@@ -307,12 +337,7 @@ export function createSession({
       }
       syncBadge();
     },
-    async handle(message) {
-      const parsed = SessionRequestSchema.safeParse(message);
-      if (!parsed.success) {
-        return undefined;
-      }
-      const request: SessionRequest = parsed.data;
+    async handle(request) {
       switch (request.type) {
         case 'startRun':
           void startRun('run');
@@ -333,35 +358,8 @@ export function createSession({
             activeModel: request.activeModel,
           });
           return { type: 'ack' };
-        case 'exportEpisode': {
-          const key = episodeRecordKey({
-            kind: 'translation',
-            site: episode.site,
-            workId: episode.workId,
-            episodeId: episode.episodeId,
-          });
-          try {
-            const record = await stores.episodes.readTranslation(key);
-            if (record === null) {
-              return { type: 'export', file: null };
-            }
-            return {
-              type: 'export',
-              file: {
-                name: episodeFileName(episode, request.format),
-                text: exportEpisode(episode, record, request.format, url),
-              },
-            };
-          } catch (error) {
-            if (error instanceof StorageError) {
-              return {
-                type: 'failure',
-                failure: { concept: 'episode-record', cause: error.failure },
-              };
-            }
-            throw error;
-          }
-        }
+        case 'exportEpisode':
+          return exportEpisodeReply(request.format);
         case 'readSessionState':
           return { type: 'sessionState', state: await snapshot() };
       }

@@ -3,7 +3,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { setBadge } from '@/background/badge';
 import { handleMessage, type MessageDeps } from '@/background/handlers';
 import { createKeepAlive, keepAliveProviderCalls } from '@/background/keepalive';
-import { WorkerRequestSchema } from '@/messaging/protocol';
+import { parseWorkerRequest } from '@/messaging/protocol';
 import { respondTo } from '@/messaging/respond';
 import { createProviderGateway } from '@/providers/registry';
 import { chromeStorageArea } from '@/storage/area';
@@ -34,8 +34,8 @@ export default defineBackground(() => {
   };
   browser.runtime.onMessage.addListener(
     respondTo({
-      match: (message) => WorkerRequestSchema.safeParse(message).success,
-      handle: (message, sender) => handleMessage(message, deps, sender.tab?.id),
+      parse: parseWorkerRequest,
+      handle: (request, sender) => handleMessage(request, deps, sender.tab?.id),
     }),
   );
 });

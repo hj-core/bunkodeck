@@ -6,7 +6,7 @@ import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
 import { touchesWatchedKey } from '@/content/session-context';
 import {
-  SessionRequestSchema,
+  parseSessionRequest,
   type WorkerReply,
   WorkerReplySchema,
   type WorkerRequest,
@@ -40,7 +40,7 @@ export default defineContentScript({
       if (entry.readPageKind(document) === 'work') {
         browser.runtime.onMessage.addListener(
           respondTo({
-            match: (message) => SessionRequestSchema.safeParse(message).success,
+            parse: parseSessionRequest,
             handle: () => Promise.resolve({ type: 'pageUnsupported' }),
           }),
         );
@@ -85,8 +85,8 @@ export default defineContentScript({
     document.body.append(inPage.element);
     browser.runtime.onMessage.addListener(
       respondTo({
-        match: (message) => SessionRequestSchema.safeParse(message).success,
-        handle: (message) => session.handle(message),
+        parse: parseSessionRequest,
+        handle: (request) => session.handle(request),
       }),
     );
     await session.load();

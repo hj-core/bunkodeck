@@ -410,12 +410,6 @@ test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   expect(harness.sent.badges).toEqual(['stale']);
 });
 
-// TR-06: a worker request is not a session message.
-test('TestSessionHandle_WorkerRequest_Handled_Undefined', async () => {
-  const harness = createHarness();
-  await expect(harness.session.handle({ type: 'readSettings' })).resolves.toBeUndefined();
-});
-
 // FR-TRANS-08, TR-07, TR-83: Stop aborts the in-flight request and cancels it in the worker.
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
   const harness = createHarness(keyed());

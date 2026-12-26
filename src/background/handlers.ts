@@ -12,7 +12,6 @@ import type { KeyHint, SettingsStore } from '@/domain/settings';
 import type { StorageUsageStore } from '@/domain/storage';
 import type { EpisodeStore } from '@/domain/translation';
 import type { BadgeState, WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { WorkerRequestSchema } from '@/messaging/protocol';
 import type { ProviderGateway } from '@/providers/registry';
 
 /** The stores and services a message can reach. */
@@ -170,19 +169,14 @@ async function handleListModels(
 }
 
 /**
- * Routes one message to its store or service and returns the reply, or
- * undefined when the message is not a valid request (TR-06).
+ * Routes one parsed request to its store or service and returns the reply
+ * (TR-06).
  */
 export async function handleMessage(
-  message: unknown,
+  request: WorkerRequest,
   deps: MessageDeps,
   tabId?: number,
-): Promise<WorkerReply | undefined> {
-  const parsed = WorkerRequestSchema.safeParse(message);
-  if (!parsed.success) {
-    return undefined;
-  }
-  const request = parsed.data;
+): Promise<WorkerReply> {
   try {
     return await route(request, deps, tabId);
   } catch (error) {

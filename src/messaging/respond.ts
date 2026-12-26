@@ -13,27 +13,29 @@ export type MessageListener = (
   sendResponse: SendResponse,
 ) => true | undefined;
 
-/** What a listener answers: a synchronous match and the asynchronous handler. */
-export interface RespondOptions {
-  /** Whether the message is ours, checked synchronously. */
-  match: (message: unknown) => boolean;
-  /** Handles one matched message; its reply is sent to the sender. */
-  handle: (message: unknown, sender: MessageSender) => Promise<unknown>;
+/** What a listener answers: one synchronous parse and the asynchronous handler. */
+export interface RespondOptions<T> {
+  /** Parses the message once, returning `undefined` when it is not ours. */
+  parse: (message: unknown) => T | undefined;
+  /** Handles one parsed request; its reply is sent to the sender. */
+  handle: (request: T, sender: MessageSender) => Promise<unknown>;
 }
 
 /**
  * Builds an `onMessage` listener that answers through `sendResponse`
- * (TR-06): it claims a message only when `match` accepts it synchronously,
+ * (TR-03, TR-06): it parses a message synchronously once, claims it only when
+ * the parse returns a request, passes that typed request to the handler,
  * returns `undefined` otherwise, and never returns a Promise, which Chrome
  * honours only from version 148.
  */
-export function respondTo({ match, handle }: RespondOptions): MessageListener {
+export function respondTo<T>({ parse, handle }: RespondOptions<T>): MessageListener {
   return (message, sender, sendResponse) => {
-    if (!match(message)) {
+    const request = parse(message);
+    if (request === undefined) {
       return undefined;
     }
     try {
-      void handle(message, sender).then(
+      void handle(request, sender).then(
         (reply) => sendResponse(reply),
         () => sendResponse(undefined),
       );

@@ -601,15 +601,3 @@ test('TestHandleMessage_SetBadge_Routed_Ack', async () => {
   ).resolves.toEqual({ type: 'ack' });
   expect(messageDeps.badges).toEqual(['stale:7']);
 });
-
-// TR-06: an unknown message is ignored.
-test('TestHandleMessage_Unknown_Handled_Undefined', async () => {
-  await expect(handleMessage({ type: 'unknown' }, createMessageDeps())).resolves.toBeUndefined();
-});
-
-// TR-06: a malformed message is ignored.
-test('TestHandleMessage_Malformed_Handled_Undefined', async () => {
-  await expect(
-    handleMessage({ type: 'readCatalog' }, createMessageDeps()),
-  ).resolves.toBeUndefined();
-});

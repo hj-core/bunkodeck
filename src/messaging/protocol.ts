@@ -352,3 +352,15 @@ export type SessionRequest = z.infer<typeof SessionRequestSchema>;
 
 /** One reply from the content script. */
 export type SessionReply = z.infer<typeof SessionReplySchema>;
+
+/** Parses one worker request once at the message boundary (TR-03, TR-06). */
+export function parseWorkerRequest(message: unknown): WorkerRequest | undefined {
+  const parsed = WorkerRequestSchema.safeParse(message);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Parses one session request once at the message boundary (TR-03, TR-06). */
+export function parseSessionRequest(message: unknown): SessionRequest | undefined {
+  const parsed = SessionRequestSchema.safeParse(message);
+  return parsed.success ? parsed.data : undefined;
+}
