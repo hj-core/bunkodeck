@@ -3,7 +3,7 @@
   import { browser } from 'wxt/browser';
   import { findSiteAdapterEntry } from '@/adapters/registry';
   import type { Failure } from '@/domain/failure';
-  import type { ModelChoice, ProviderId } from '@/domain/provider';
+  import { keyIdOf, type ModelChoice, type ProviderId } from '@/domain/provider';
   import {
     type SessionReply,
     type SessionRequest,
@@ -39,31 +39,39 @@
 
   let popup: PopupState = $state({ kind: 'unsupported' });
 
-  // The popup's lifecycle: the first state read finished, and the component was destroyed.
+  // The popup's lifecycle: the first local state read finished, and the component was destroyed.
   let loaded = $state(false);
   let destroyed = false;
 
   let exportError = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let modelError = $state<string | null>(null);
+  let providerError = $state<string | null>(null);
   let modelErrorInvalidKey = $state(false);
   let tabSupported = $state(false);
   let notEpisode = $state(false);
 
-  // The active tab, its poll timer, and the one refresh that runs at a time.
+  // The active tab resolved once on mount, its poll timer and local state serialization.
   let tabId: number | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let busy = false;
-  let refreshQueued = false;
+  let localRunning = false;
+  let localAgain = false;
+  let localWaiters: Array<() => void> = [];
 
   // The provider list, the selected provider's model list and its state.
   let providers: ProviderId[] = $state([]);
   let providersLoaded = false;
+  let providersLoading = false;
+  let providerToken = 0;
   let models: string[] = $state([]);
   let modelsProvider: ProviderId | null = null;
+  let modelsKeyFingerprint: string | null = null;
   let modelsLoading = $state(false);
   let modelListFailed = $state(false);
+  let modelToken = 0;
   let autoSelectProvider: ProviderId | null = null;
+  let lastTriggerKey: string | undefined;
+  let triggerPending = false;
 
   async function requestTab(request: SessionRequest): Promise<SessionReply> {
     if (tabId === undefined) {
@@ -72,10 +80,14 @@
     return SessionReplySchema.parse(await browser.tabs.sendMessage(tabId, request));
   }
 
-  /** Reads the session state into the popup state. */
+  /** Reads the resolved tab's local session state into the popup state. */
   async function readSessionState(): Promise<void> {
     const reply = await requestTab({ type: 'readSessionState' });
+    if (destroyed) {
+      return;
+    }
     if (reply.type === 'sessionState') {
+      notEpisode = false;
       popup = popupState(reply.state);
     } else if (reply.type === 'pageUnsupported') {
       notEpisode = true;
@@ -96,6 +108,7 @@
   /** Resets the local model-list state for a provider, or for no provider. */
   function resetModelList(provider: ProviderId | null): void {
     modelsProvider = provider;
+    modelsKeyFingerprint = null;
     models = [];
     modelsLoading = false;
     modelListFailed = false;
@@ -107,6 +120,9 @@
     selectedProvider: ProviderId | null,
     activeModel: ModelChoice | null,
   ): Promise<boolean> {
+    if (destroyed) {
+      return false;
+    }
     actionError = null;
     try {
       const reply = await requestTab({
@@ -114,12 +130,18 @@
         selectedProvider,
         activeModel,
       });
+      if (destroyed) {
+        return false;
+      }
       if (reply.type === 'failure') {
         actionError = failureCopy(reply.failure);
         return false;
       }
       return true;
     } catch {
+      if (destroyed) {
+        return false;
+      }
       actionError = unexpectedFailureCopy('translation');
       return false;
     }
@@ -152,45 +174,87 @@
     return state.kind === 'episode' ? state.session : null;
   }
 
+  /** The selected provider's key presence and last4 fingerprint. */
+  function keyFingerprintOf(session: SessionState, provider: ProviderId): string {
+    const hint = session.keyHints[keyIdOf(provider)];
+    return `${hint.present ? 'present' : 'absent'}:${hint.last4}`;
+  }
+
+  /** The trigger signature of one session state: selected provider and its key fingerprint. */
+  function triggerKeyOf(session: SessionState): string {
+    const provider = session.selectedProvider;
+    if (provider === null) {
+      return 'null';
+    }
+    return `${provider}|${keyFingerprintOf(session, provider)}`;
+  }
+
+  /** Runs one provider discovery request outside the poll and its local lock. */
+  async function discoverProviders(): Promise<void> {
+    providersLoading = true;
+    const token = ++providerToken;
+    try {
+      const reply = await requestWorker({ type: 'listProviders' });
+      if (destroyed || token !== providerToken) {
+        return;
+      }
+      if (reply.type === 'providers') {
+        providers = reply.providers;
+        providersLoaded = true;
+        providerError = null;
+        const current = sessionOf(popup);
+        if (current !== null) {
+          startModelSync(current);
+        }
+        return;
+      }
+      providers = [];
+      providerError =
+        reply.type === 'failure' ? failureCopy(reply.failure) : unexpectedFailureCopy('model-list');
+    } catch {
+      if (destroyed || token !== providerToken) {
+        return;
+      }
+      providers = [];
+      providerError = unexpectedFailureCopy('model-list');
+    } finally {
+      if (!destroyed && token === providerToken) {
+        providersLoading = false;
+        if (triggerPending) {
+          queueMicrotask(() => {
+            if (!destroyed) {
+              flushRemote();
+            }
+          });
+        }
+      }
+    }
+  }
+
   /**
-   * Syncs the selected provider's model list: failed lists keep the current
+   * Fetches the selected provider's models: failed lists keep the current
    * selection and show the error, empty lists stay enabled and blank, and a
    * successful list that omits the active model clears the active model while
    * keeping the provider (FR-KEY-12, FR-KEY-13, TR-64, TR-65, UI-15, UI-22).
    */
-  async function syncModelsFor(session: SessionState): Promise<void> {
-    const provider = session.selectedProvider;
-    if (provider === null) {
-      if (
-        modelsProvider !== null ||
-        models.length > 0 ||
-        modelsLoading ||
-        modelListFailed ||
-        modelError !== null ||
-        modelErrorInvalidKey
-      ) {
-        resetModelList(null);
-      }
-      autoSelectProvider = null;
-      return;
-    }
-    if (modelsProvider === provider) {
-      return;
-    }
-    modelsProvider = provider;
-    models = [];
-    modelsLoading = true;
-    modelListFailed = false;
-    clearModelError();
+  async function fetchModelsFor(
+    provider: ProviderId,
+    fingerprint: string,
+    token: number,
+  ): Promise<void> {
     const outcome = await fetchModels(provider);
-    if (modelsProvider !== provider) {
+    if (destroyed || token !== modelToken) {
+      return;
+    }
+    const current = sessionOf(popup);
+    if (
+      current === null ||
+      current.selectedProvider !== provider ||
+      keyFingerprintOf(current, provider) !== fingerprint
+    ) {
       return;
     }
     modelsLoading = false;
-    const current = sessionOf(popup);
-    if (current === null || current.selectedProvider !== provider) {
-      return;
-    }
     if (outcome.kind !== 'ok') {
       modelListFailed = true;
       if (outcome.kind === 'failure') {
@@ -213,38 +277,124 @@
     if (current.activeModel !== null && !outcome.models.includes(current.activeModel.model)) {
       autoSelectProvider = null;
       if (await sendSelection(provider, null)) {
-        await readSessionState();
+        if (!destroyed) {
+          await refreshLocalState();
+        }
       }
       return;
     }
     if (current.activeModel === null && autoSelectProvider === provider) {
       autoSelectProvider = null;
       const first = outcome.models[0];
-      if (first !== undefined && (await sendSelection(provider, { provider, model: first }))) {
-        await readSessionState();
+      if (
+        first !== undefined &&
+        (await sendSelection(provider, { provider, model: first })) &&
+        !destroyed
+      ) {
+        await refreshLocalState();
       }
+    }
+  }
+
+  /** Starts model syncing for one session state outside the poll and its local lock. */
+  function startModelSync(session: SessionState): void {
+    const provider = session.selectedProvider;
+    if (provider === null) {
+      modelToken += 1;
+      if (
+        modelsProvider !== null ||
+        models.length > 0 ||
+        modelsLoading ||
+        modelListFailed ||
+        modelError !== null ||
+        modelErrorInvalidKey ||
+        modelsKeyFingerprint !== null
+      ) {
+        resetModelList(null);
+      } else {
+        modelsKeyFingerprint = null;
+      }
+      autoSelectProvider = null;
+      return;
+    }
+    const fingerprint = keyFingerprintOf(session, provider);
+    if (modelsProvider === provider && modelsKeyFingerprint === fingerprint) {
+      return;
+    }
+    modelsProvider = provider;
+    modelsKeyFingerprint = fingerprint;
+    models = [];
+    modelsLoading = true;
+    modelListFailed = false;
+    clearModelError();
+    const token = ++modelToken;
+    void fetchModelsFor(provider, fingerprint, token);
+  }
+
+  /** Starts the asynchronous provider and model sync for a changed trigger. */
+  function flushRemote(): void {
+    if (destroyed || !triggerPending) {
+      return;
+    }
+    const session = sessionOf(popup);
+    if (session === null) {
+      return;
+    }
+    triggerPending = false;
+    if (!providersLoaded && !providersLoading) {
+      void discoverProviders();
+    }
+    startModelSync(session);
+  }
+
+  /** Detects a provider/key trigger from local session state and schedules sync outside the poll. */
+  function scheduleRemoteSync(session: SessionState | null): void {
+    if (destroyed || session === null) {
+      return;
+    }
+    const key = triggerKeyOf(session);
+    if (key !== lastTriggerKey) {
+      lastTriggerKey = key;
+      triggerPending = true;
+    }
+    if (triggerPending) {
+      queueMicrotask(() => {
+        if (!destroyed) {
+          flushRemote();
+        }
+      });
     }
   }
 
   /** Selects a provider or clears the tab's selection, then syncs its models. */
   async function chooseProvider(event: Event): Promise<void> {
+    if (destroyed) {
+      return;
+    }
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (value === '') {
       autoSelectProvider = null;
       resetModelList(null);
       await sendSelection(null, null);
-      await refreshState();
+      if (!destroyed) {
+        await refreshLocalState();
+      }
       return;
     }
     const provider = value as ProviderId;
     autoSelectProvider = provider;
     resetModelList(null);
     await sendSelection(provider, null);
-    await refreshState();
+    if (!destroyed) {
+      await refreshLocalState();
+    }
   }
 
   /** Selects one model of the current provider for this tab. */
   async function chooseModel(event: Event): Promise<void> {
+    if (destroyed) {
+      return;
+    }
     const current = sessionOf(popup);
     const model = (event.currentTarget as HTMLSelectElement).value;
     if (current === null || current.selectedProvider === null || model === '') {
@@ -254,74 +404,88 @@
       provider: current.selectedProvider,
       model,
     });
+    if (destroyed) {
+      return;
+    }
     if (ok) {
       clearModelError();
     }
-    await refreshState();
+    await refreshLocalState();
   }
 
-  async function refreshState(): Promise<void> {
-    if (busy) {
-      refreshQueued = true;
+  /** Reads the resolved tab's local state into the popup; remote sync is scheduled after. */
+  async function refreshLocalState(): Promise<void> {
+    if (destroyed) {
       return;
     }
-    busy = true;
-    refreshQueued = false;
+    localAgain = true;
+    if (localRunning) {
+      await new Promise<void>((resolve) => {
+        localWaiters.push(resolve);
+      });
+      return;
+    }
+    localRunning = true;
     try {
-      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-      tabId = tab?.id;
-      tabSupported = tab?.url !== undefined && findSiteAdapterEntry(tab.url) !== null;
-      notEpisode = false;
-      if (tabId === undefined) {
-        popup = popupState(null);
-        return;
-      }
-      try {
-        await readSessionState();
-      } catch {
-        popup = popupState(null);
-        return;
-      }
-      if (popup.kind !== 'episode') {
-        return;
-      }
-      if (!providersLoaded) {
-        try {
-          const reply = await requestWorker({ type: 'listProviders' });
-          providers = reply.type === 'providers' ? reply.providers : [];
-          providersLoaded = true;
-        } catch {
-          providers = [];
-          modelError = unexpectedFailureCopy('model-list');
-          modelErrorInvalidKey = false;
+      while (localAgain && !destroyed) {
+        localAgain = false;
+        if (tabId === undefined) {
+          notEpisode = false;
+          popup = popupState(null);
+        } else {
+          try {
+            await readSessionState();
+          } catch {
+            if (destroyed) {
+              break;
+            }
+            notEpisode = false;
+            popup = popupState(null);
+          }
         }
+        if (destroyed) {
+          break;
+        }
+        loaded = true;
+        syncTimer(popup.kind === 'episode');
+        scheduleRemoteSync(sessionOf(popup));
       }
-      await syncModelsFor(popup.session);
-    } catch {
-      popup = popupState(null);
     } finally {
-      busy = false;
-      loaded = true;
-      syncTimer(popup.kind === 'episode');
-      if (refreshQueued && !destroyed) {
-        refreshQueued = false;
-        void refreshState();
+      localRunning = false;
+      const waiters = localWaiters;
+      localWaiters = [];
+      for (const resolve of waiters) {
+        resolve();
+      }
+      if (localAgain && !destroyed) {
+        void refreshLocalState();
       }
     }
   }
 
   /** Sends one action and re-reads the state it changed. */
   async function applyAction(request: SessionRequest): Promise<void> {
+    if (destroyed) {
+      return;
+    }
     actionError = null;
     try {
       const reply = await requestTab(request);
+      if (destroyed) {
+        return;
+      }
       if (reply.type === 'failure') {
         actionError = failureCopy(reply.failure);
       }
     } catch {
+      if (destroyed) {
+        return;
+      }
       actionError = unexpectedFailureCopy('translation');
     }
-    await refreshState();
+    if (!destroyed) {
+      await refreshLocalState();
+    }
   }
 
   /** The episode session, or null when the popup is not on an episode. */
@@ -332,12 +496,21 @@
 
   /** Exports the stored translation and downloads it, or reports why it cannot. */
   async function exportEpisode(format: 'html' | 'markdown'): Promise<void> {
+    if (destroyed) {
+      return;
+    }
     exportError = null;
     let reply: SessionReply | undefined;
     try {
       reply = await requestTab({ type: 'exportEpisode', format });
     } catch {
+      if (destroyed) {
+        return;
+      }
       exportError = unexpectedFailureCopy('translation');
+      return;
+    }
+    if (destroyed) {
       return;
     }
     const outcome = exportOutcome(reply);
@@ -345,17 +518,17 @@
     if (outcome.kind === 'download') {
       download(outcome.name, outcome.text);
     } else if (outcome.kind === 'reread') {
-      await refreshState();
+      await refreshLocalState();
     }
   }
 
-  /** Polls the tab state while the popup is open; the actions refresh the rest. */
+  /** Polls the resolved tab's local state every 500 ms while the popup is open. */
   function syncTimer(active: boolean): void {
     if (destroyed) {
       return;
     }
     if (active && timer === undefined) {
-      timer = setInterval(() => void refreshState(), 500);
+      timer = setInterval(() => void refreshLocalState(), 500);
     } else if (!active && timer !== undefined) {
       clearInterval(timer);
       timer = undefined;
@@ -366,8 +539,29 @@
     void browser.tabs.create({ url: browser.runtime.getURL(`/options.html${section}`) });
   }
 
+  /** Resolves the active tab once on mount, then reads its local state. */
+  async function initialize(): Promise<void> {
+    try {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      if (destroyed) {
+        return;
+      }
+      tabId = tab?.id;
+      tabSupported = tab?.url !== undefined && findSiteAdapterEntry(tab.url) !== null;
+    } catch {
+      if (destroyed) {
+        return;
+      }
+      tabId = undefined;
+      tabSupported = false;
+    }
+    if (!destroyed) {
+      await refreshLocalState();
+    }
+  }
+
   onMount(() => {
-    void refreshState();
+    void initialize();
     return () => {
       destroyed = true;
       if (timer !== undefined) {
@@ -420,7 +614,7 @@
           onchange={chooseModel}
         >
           {#if session.activeModel === null}
-            <option value=""></option>
+            <option value="" hidden disabled></option>
           {:else if !models.includes(session.activeModel.model)}
             <option value={session.activeModel.model}>{session.activeModel.model}</option>
           {/if}
@@ -429,8 +623,8 @@
           {/each}
         </select>
       </label>
-      {#if modelError !== null}
-        <p class="error" role="alert">{modelError}</p>
+      {#if providerError !== null || modelError !== null}
+        <p class="error" role="alert">{providerError ?? modelError}</p>
       {/if}
       {#if keyPromptOf(session) !== null}
         <p class="muted" role="status">{keyPromptOf(session)}</p>
@@ -506,7 +700,7 @@
       fillRange
       onCleared={() => {
         if (popup.kind === 'episode' && popup.session.phase === 'idle') {
-          return refreshState();
+          return refreshLocalState();
         }
       }}
     />

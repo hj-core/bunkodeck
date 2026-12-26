@@ -556,6 +556,12 @@ export interface PopupOptions {
   gateTabMessages?: boolean;
   /** Rejects every tab message, for the unreachable state. */
   failTabMessages?: boolean;
+  /** Counts the popup's tabs.query calls for the lifetime assertions. */
+  trackTabsQuery?: boolean;
+  /** Holds listModels worker requests until the test resolves them. */
+  gateWorkerModels?: boolean;
+  /** Fails the first N listProviders worker requests with a storage failure. */
+  listProvidersFailures?: number;
 }
 
 /** Opens the popup as an extension page and targets the chosen tab. */
@@ -568,7 +574,10 @@ export async function openPopup(
   if (
     options.tab !== undefined ||
     options.gateTabMessages === true ||
-    options.failTabMessages === true
+    options.failTabMessages === true ||
+    options.trackTabsQuery === true ||
+    options.gateWorkerModels === true ||
+    (options.listProvidersFailures ?? 0) > 0
   ) {
     await page.addInitScript(
       (config) => {
@@ -578,15 +587,23 @@ export async function openPopup(
               query(query: { active?: boolean; currentWindow?: boolean }): Promise<unknown[]>;
               sendMessage(tabId: number, message: unknown): Promise<unknown>;
             };
+            runtime?: {
+              sendMessage(message: unknown): Promise<unknown>;
+            };
           };
         };
         if (chrome?.tabs === undefined) {
           return;
         }
         const tabs = chrome.tabs;
-        if (config.tab !== null) {
-          tabs.query = async () => [config.tab];
-        }
+        const queryCalls = { count: 0 };
+        (globalThis as unknown as { __popupTabsQueryCalls?: () => number }).__popupTabsQueryCalls =
+          () => queryCalls.count;
+        const originalQuery = tabs.query.bind(tabs);
+        tabs.query = async (query) => {
+          queryCalls.count += 1;
+          return config.tab !== null ? [config.tab] : originalQuery(query);
+        };
         if (config.gated || config.fail) {
           const gate = { open: false, waiters: [] as Array<() => void> };
           (globalThis as unknown as { __releaseTabMessages: () => void }).__releaseTabMessages =
@@ -609,11 +626,72 @@ export async function openPopup(
             return original(tabId, message);
           };
         }
+        if (config.gateWorkerModels || config.listProvidersFailures > 0) {
+          const runtime = chrome.runtime;
+          if (runtime?.sendMessage === undefined) {
+            return;
+          }
+          const originalSend = runtime.sendMessage.bind(runtime);
+          const workerRequests: string[] = [];
+          const modelRequests: Array<{
+            provider: string;
+            resolve(reply: unknown): void;
+          }> = [];
+          let providerFailuresLeft = config.listProvidersFailures;
+          (
+            globalThis as unknown as { __popupWorkerRequests?: () => string[] }
+          ).__popupWorkerRequests = () => workerRequests.slice();
+          (
+            globalThis as unknown as { __popupModelRequests?: () => string[] }
+          ).__popupModelRequests = () => modelRequests.map((request) => request.provider);
+          (
+            globalThis as unknown as {
+              __resolvePopupModelRequest?: (index: number, models: string[]) => void;
+            }
+          ).__resolvePopupModelRequest = (index, models) => {
+            const request = modelRequests[index];
+            if (request === undefined) {
+              throw new Error(`model request ${index} is not pending`);
+            }
+            request.resolve({ type: 'models', models });
+          };
+          runtime.sendMessage = async (message: unknown) => {
+            const type =
+              typeof message === 'object' && message !== null && 'type' in message
+                ? String((message as { type?: unknown }).type)
+                : '';
+            workerRequests.push(type);
+            if (type === 'listProviders' && providerFailuresLeft > 0) {
+              providerFailuresLeft -= 1;
+              return {
+                type: 'failure',
+                failure: {
+                  concept: 'storage',
+                  cause: {
+                    source: 'storage',
+                    code: 'unavailable',
+                    recordKey: 'storage',
+                    detail: null,
+                  },
+                },
+              };
+            }
+            if (type === 'listModels' && config.gateWorkerModels) {
+              const provider = (message as { provider?: unknown }).provider;
+              return new Promise((resolve) => {
+                modelRequests.push({ provider: String(provider), resolve });
+              });
+            }
+            return originalSend(message);
+          };
+        }
       },
       {
         tab: options.tab ?? null,
         gated: options.gateTabMessages === true,
         fail: options.failTabMessages === true,
+        gateWorkerModels: options.gateWorkerModels === true,
+        listProvidersFailures: options.listProvidersFailures ?? 0,
       },
     );
   }
@@ -634,6 +712,55 @@ export async function releaseTabMessages(page: Page): Promise<void> {
     }
     release();
   });
+}
+
+/** The number of tabs.query calls the popup made. */
+export async function popupTabsQueryCalls(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const read = (globalThis as unknown as { __popupTabsQueryCalls?: () => number })
+      .__popupTabsQueryCalls;
+    return read === undefined ? 0 : read();
+  });
+}
+
+/** The worker request types the popup sent. */
+export async function popupWorkerRequests(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const read = (globalThis as unknown as { __popupWorkerRequests?: () => string[] })
+      .__popupWorkerRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** The providers named by the popup's listModels requests, in order. */
+export async function popupModelRequests(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const read = (globalThis as unknown as { __popupModelRequests?: () => string[] })
+      .__popupModelRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** Resolves one held popup listModels request with these models. */
+export async function resolvePopupModelRequest(
+  page: Page,
+  index: number,
+  models: string[],
+): Promise<void> {
+  await page.evaluate(
+    ({ index, models }) => {
+      const resolve = (
+        globalThis as unknown as {
+          __resolvePopupModelRequest?: (index: number, models: string[]) => void;
+        }
+      ).__resolvePopupModelRequest;
+      if (resolve === undefined) {
+        throw new Error('popup model gate is not installed');
+      }
+      resolve(index, models);
+    },
+    { index, models },
+  );
 }
 
 /** The requests the pages of a context made. */

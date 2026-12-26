@@ -6,10 +6,14 @@ import {
   kakuyomuEpisodeHtml,
   openEpisode,
   openPopup,
+  popupModelRequests,
+  popupTabsQueryCalls,
+  popupWorkerRequests,
   providerCalls,
   readStorage,
   releaseProviderGate,
   releaseTabMessages,
+  resolvePopupModelRequest,
   seedStorage,
   sendToTab,
   tabIdOf,
@@ -213,6 +217,9 @@ test('TestPopup_ProviderEmptyList_Chosen_SelectedBlankWithoutError', async ({
   await expect(model).toBeEnabled();
   await expect(model).toHaveValue('');
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
+  const blankOption = model.locator('option[value=""]');
+  await expect(blankOption).toHaveAttribute('hidden', '');
+  await expect(blankOption).toHaveAttribute('disabled', '');
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
     state: { selectedProvider: unknown; activeModel: unknown };
@@ -729,6 +736,7 @@ test('TestPopupModel_ProviderChosen_Run_UsesItAndKeepsDefault', async ({ extensi
   await provider.selectOption('gemini');
   await expect(provider).toHaveValue('gemini');
   const model = popup.getByLabel('模型');
+  await expect(model).toHaveValue('mock-model');
   await model.selectOption('second-model');
   await expect(model).toHaveValue('second-model');
 
@@ -750,4 +758,183 @@ test('TestPopupModel_ProviderChosen_Run_UsesItAndKeepsDefault', async ({ extensi
   const freshPopup = await openPopup(extensionContext, { target: freshPage });
   await expect(freshPopup.getByLabel('服務提供者')).toHaveValue('opencode-go');
   await expect(freshPopup.getByLabel('模型')).toHaveValue('mock-model');
+});
+
+// FR-TRANS-04, FR-TRANS-07, TR-31, TR-32, TR-63, UI-21; C-01, C-17:
+// the popup is ready and polls local progress while model list replies are pending,
+// resolves tabs.query once, and repeats no provider or model request per poll tick.
+test('TestPopup_SlowModelReply_Opened_ReadyPollingAndSingleTabResolve', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['段落0：短い文']),
+  });
+  const popup = await openPopup(extensionContext, {
+    target: page,
+    trackTabsQuery: true,
+    gateWorkerModels: true,
+  });
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+  await expect(popup.getByLabel('模型')).toBeDisabled();
+
+  await popup.getByRole('button', { name: '翻譯此章節' }).click();
+  await expect(popup.getByText(/翻譯進度/)).toHaveText('翻譯進度 1/1');
+  await popup.waitForTimeout(1100);
+  expect(await popupTabsQueryCalls(popup)).toBe(1);
+  const workerRequests = await popupWorkerRequests(popup);
+  expect(workerRequests.filter((type) => type === 'listProviders')).toHaveLength(1);
+  expect(workerRequests.filter((type) => type === 'listModels')).toHaveLength(1);
+  expect(await popupModelRequests(popup)).toEqual(['opencode-go']);
+  await resolvePopupModelRequest(popup, 0, ['mock-model']);
+});
+
+// FR-KEY-05, FR-KEY-12, TR-63, TR-65, UI-15, UI-20, UI-21; C-29, C-30:
+// late A and B model replies after A -> B -> A do not overwrite the current load.
+test('TestPopup_ModelReplies_AChangedThenBack_StaleRepliesIgnored', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page, gateWorkerModels: true });
+  const provider = popup.getByLabel('服務提供者');
+  const model = popup.getByLabel('模型');
+  await expect(provider.locator('option')).toHaveText([
+    '未選擇',
+    'opencode-go',
+    'opencode-zen',
+    'gemini',
+  ]);
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+
+  await provider.selectOption('gemini');
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(2);
+  await provider.selectOption('opencode-go');
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(3);
+  expect(await popupModelRequests(popup)).toEqual(['opencode-go', 'gemini', 'opencode-go']);
+
+  await resolvePopupModelRequest(popup, 0, ['stale-a']);
+  await expect.poll(async () => model.locator('option[value="stale-a"]').count()).toBe(0);
+  await expect(model).toBeDisabled();
+
+  await resolvePopupModelRequest(popup, 1, ['gemini-model']);
+  await expect.poll(async () => model.locator('option[value="gemini-model"]').count()).toBe(0);
+  await expect(model).toBeDisabled();
+
+  await resolvePopupModelRequest(popup, 2, ['current-a']);
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('current-a');
+  await expect(model.locator('option[value="current-a"]')).toHaveCount(1);
+});
+
+// FR-KEY-01, FR-KEY-05, FR-KEY-12, TR-37, TR-63, TR-67, UI-20, UI-21; C-29, C-30:
+// changing the selected provider's key last4 refetches its models.
+test('TestPopup_KeyReplacedLast4_Observed_ModelsRefetched', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page, gateWorkerModels: true });
+  const model = popup.getByLabel('模型');
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+  await resolvePopupModelRequest(popup, 0, ['mock-model']);
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('mock-model');
+
+  await popup.evaluate(async () => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { runtime: { sendMessage(message: unknown): Promise<unknown> } };
+    };
+    await chrome.runtime.sendMessage({
+      type: 'saveKey',
+      keyId: 'opencode',
+      key: 'sk-test-9876543210',
+    });
+  });
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(2);
+  expect(await popupModelRequests(popup)).toEqual(['opencode-go', 'opencode-go']);
+  await resolvePopupModelRequest(popup, 1, ['mock-model', 'replaced-model']);
+  await expect(model.locator('option[value="replaced-model"]')).toHaveCount(1);
+});
+
+// FR-KEY-01, FR-KEY-07, TR-31, TR-32, TR-63, UI-14; C-50, C-77:
+// a provider-list failure leaves discovery unloaded, reports in the model section,
+// and a later sync trigger retries discovery and loads the providers.
+test('TestPopup_ProviderListFailed_LaterTrigger_RetriedAndLoaded', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, {
+    target: page,
+    gateWorkerModels: true,
+    listProvidersFailures: 1,
+  });
+  const modelSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '模型' }) });
+  await expect(modelSection.getByRole('alert')).toHaveText('無法存取儲存空間，請稍後再試。');
+  await expect
+    .poll(
+      async () =>
+        (await popupWorkerRequests(popup)).filter((type) => type === 'listProviders').length,
+    )
+    .toBe(1);
+
+  await popup.evaluate(async () => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { runtime: { sendMessage(message: unknown): Promise<unknown> } };
+    };
+    await chrome.runtime.sendMessage({
+      type: 'saveKey',
+      keyId: 'opencode',
+      key: 'sk-test-9876543210',
+    });
+  });
+  await expect
+    .poll(
+      async () =>
+        (await popupWorkerRequests(popup)).filter((type) => type === 'listProviders').length,
+    )
+    .toBe(2);
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
+  await expect(popup.getByLabel('服務提供者').locator('option')).toHaveText([
+    '未選擇',
+    'opencode-go',
+    'opencode-zen',
+  ]);
+});
+
+// TR-31, TR-32: teardown smoke check — closing the popup while a model reply is pending
+// produces no page error; post-close state is unobservable in this E2E context.
+test('TestPopup_ClosedWithPendingModelReply_Teardown_NoPageErrorSmoke', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page, gateWorkerModels: true });
+  const errors: string[] = [];
+  popup.on('pageerror', (error) => errors.push(error.message));
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+  await popup.close();
+  await expect.poll(async () => errors).toEqual([]);
 });
