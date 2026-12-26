@@ -8,7 +8,8 @@ export type StoredTranslationDecision =
       readonly kind: 'hit';
       readonly storedTranslation: StoredTranslation;
       readonly stale: boolean;
-    };
+    }
+  | { readonly kind: 'corrupt' };
 
 /** The stored record and the page's source fingerprint of one decision. */
 export interface StoredTranslationDecisionInput {

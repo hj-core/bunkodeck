@@ -665,6 +665,22 @@ test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
   expect(harness.requests).toHaveLength(1);
 });
 
+// FR-CACHE-01, TR-73: a completed run reports that it stored the translation.
+test('TestRunEpisode_Completed_ReturnsStoredTrue', async () => {
+  const harness = createHarness();
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
+  await expect(runEpisode(episode, harness.runDeps)).resolves.toBe(true);
+});
+
+// FR-CACHE-01, TR-28: a stored hit does not write and reports not stored.
+test('TestRunEpisode_StoredHit_ReturnsStoredFalse', async () => {
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation(['202:0', '202:1'], episode.sourceFingerprint),
+  );
+  await expect(runEpisode(episode, harness.runDeps)).resolves.toBe(false);
+});
+
 // FR-CACHE-04: refresh re-runs a stored hit.
 test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
   const harness = createHarness();
@@ -1029,6 +1045,40 @@ test('TestInjectStored_StoredHit_Reported_Progress', async () => {
   );
   await injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view });
   expect(harness.view.progressLog).toEqual(['1/2']);
+});
+
+// FR-TRANS-04, TR-28: stored progress counts only stored IDs present in the current episode.
+test.each([
+  ['ShrunkStored', ['202:0', '202:1', '202:9'], '2/2', ['202:0', '202:1']],
+  ['GrownStored', ['202:0'], '1/2', ['202:0']],
+  ['MissingStoredID', ['202:0', '202:9'], '1/2', ['202:0']],
+] as const)(
+  'TestInjectStored_%s_Reported_CountWithinTotal',
+  async (_name, ids, progress, shown) => {
+    const harness = createHarness();
+    await harness.runDeps.episodes.writeTranslation(
+      storedTranslation([...ids], episode.sourceFingerprint),
+    );
+    await injectStored(episode, { episodes: harness.runDeps.episodes, view: harness.view });
+    expect(harness.view.progressLog).toEqual([progress]);
+    expect(harness.view.shown).toEqual([...shown]);
+  },
+);
+
+// FR-TRANS-04, TR-28: the run stored-hit path counts only stored IDs present in the current episode.
+test.each([
+  ['ShrunkStored', ['202:0', '202:1', '202:9'], '2/2', ['202:0', '202:1']],
+  ['GrownStored', ['202:0'], '1/2', ['202:0']],
+  ['MissingStoredID', ['202:0', '202:9'], '1/2', ['202:0']],
+] as const)('TestRunEpisode_%s_Reported_CountWithinTotal', async (_name, ids, progress, shown) => {
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(
+    storedTranslation([...ids], episode.sourceFingerprint),
+  );
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.progressLog).toEqual([progress]);
+  expect(harness.view.shown).toEqual([...shown]);
+  expect(harness.requests).toEqual([]);
 });
 
 // TR-14: the stored catalog is in the prompt.

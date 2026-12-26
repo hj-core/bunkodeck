@@ -17,6 +17,7 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from '@/messaging/protocol';
+import type { StoredTranslationDecision } from '@/pipeline/lookup';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 import { createSessionContext, type TabSelection, type WatchStorage } from './session-context';
@@ -103,6 +104,8 @@ export function createSession({
   let running: AbortController | null = null;
   /** Whether a finished run is still writing its result, which blocks a new start. */
   let finishing = false;
+  /** Whether a stored removal during finishing still needs to clear the display (TR-47, TR-83). */
+  let pendingStoredClear = false;
   const progress: SessionProgress = {
     done: 0,
     total: episode.paragraphs.length,
@@ -140,11 +143,40 @@ export function createSession({
     progress.runFailure = failure;
   }
 
-  /** Records the stored-translation decision of the popup record and its badge. */
-  function reportStored(hasStored: boolean, stale: boolean): void {
-    hasStoredTranslation = hasStored;
-    progress.storedTranslationIsStale = stale;
+  /** Records the stored-translation state of the popup record and its badge. */
+  function setStoredState(decision: StoredTranslationDecision): void {
+    hasStoredTranslation = decision.kind === 'hit';
+    progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
     syncBadge();
+  }
+
+  /** Clears the stored state, badge, in-page translation, progress and refusal state (TR-47, TR-48). */
+  function clearStoredDisplay(): void {
+    hasStoredTranslation = false;
+    progress.storedTranslationIsStale = false;
+    syncBadge();
+    inPage?.clear();
+    progress.done = 0;
+    progress.total = episode.paragraphs.length;
+    progress.refusedParagraphIds.length = 0;
+  }
+
+  /** Applies a stored removal from the watch: idle clears, running ignores, finishing defers. */
+  function reportStored(decision: StoredTranslationDecision): void {
+    if (isRunning()) {
+      return;
+    }
+    if (finishing) {
+      if (decision.kind !== 'hit') {
+        pendingStoredClear = true;
+      }
+      return;
+    }
+    if (decision.kind === 'hit') {
+      setStoredState(decision);
+    } else {
+      clearStoredDisplay();
+    }
   }
 
   /** Clears the progress and failure of the previous run. */
@@ -180,6 +212,7 @@ export function createSession({
     send,
     watch,
     isRunning,
+    hasStoredTranslation: () => hasStoredTranslation,
     reportFailure: reportContextFailure,
     reportStored,
   });
@@ -210,9 +243,12 @@ export function createSession({
       if (controller.signal.aborted) {
         return;
       }
+      inPage?.clear();
+      progress.done = 0;
+      progress.total = episode.paragraphs.length;
       syncBadge();
       inRun = true;
-      await runEpisode(episode, {
+      const stored = await runEpisode(episode, {
         catalogs: stores.catalogs,
         episodes: stores.episodes,
         send,
@@ -223,6 +259,11 @@ export function createSession({
         signal: controller.signal,
         mode,
       });
+      if (stored) {
+        hasStoredTranslation = true;
+        progress.storedTranslationIsStale = false;
+        syncBadge();
+      }
     } catch (error) {
       if (error instanceof StorageError) {
         const failure: Failure = { concept: 'episode-record', cause: error.failure };
@@ -248,10 +289,17 @@ export function createSession({
     running = null;
     try {
       await context.refreshContext().catch(() => undefined);
-      await context.syncStale().catch(() => undefined);
+      const decision = await context.syncStale().catch(() => undefined);
+      if (decision !== undefined) {
+        setStoredState(decision);
+      }
     } finally {
       finishing = false;
       syncBadge();
+    }
+    if (pendingStoredClear) {
+      pendingStoredClear = false;
+      clearStoredDisplay();
     }
   }
 
@@ -328,7 +376,7 @@ export function createSession({
     async load() {
       try {
         const decision = await injectStored(episode, { episodes: stores.episodes, view: runView });
-        reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
+        setStoredState(decision);
       } catch (error) {
         if (!(error instanceof StorageError)) {
           throw error;

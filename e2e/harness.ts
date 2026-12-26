@@ -452,6 +452,16 @@ export async function seedStorage(
   }, items);
 }
 
+/** Removes records from the extension storage. */
+export async function removeStorage(context: BrowserContext, keys: string[]): Promise<void> {
+  await workerOf(context).evaluate(async (names) => {
+    const { chrome } = globalThis as unknown as {
+      chrome: { storage: { local: { remove(keys: string[]): Promise<void> } } };
+    };
+    await chrome.storage.local.remove(names);
+  }, keys);
+}
+
 /** Every record in the extension storage. */
 export async function readStorage(context: BrowserContext): Promise<Record<string, unknown>> {
   return workerOf(context).evaluate(async () => {

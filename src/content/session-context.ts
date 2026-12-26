@@ -11,10 +11,10 @@ import {
 } from '@/domain/settings';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { decideStoredTranslation } from '@/pipeline/lookup';
+import { decideStoredTranslation, type StoredTranslationDecision } from '@/pipeline/lookup';
 
 /** Subscribes to changes of stored keys and returns an unsubscribe function. */
-export type WatchStorage = (keys: string[], listener: () => void) => () => void;
+export type WatchStorage = (keys: string[], listener: (removed: string[]) => void) => () => void;
 
 /** Whether a storage change touches one of the watched keys (TR-24, TR-67). */
 export function touchesWatchedKey(keys: string[], changed: string[]): boolean {
@@ -39,10 +39,12 @@ export interface ContextDeps {
   watch?: WatchStorage;
   /** Whether a run is in flight. */
   isRunning: () => boolean;
+  /** Whether a stored translation currently exists for the episode. */
+  hasStoredTranslation: () => boolean;
   /** Records or clears the context's failure (TR-54). */
   reportFailure: (failure: Failure | null) => void;
-  /** Records the stored-translation decision of the session state. */
-  reportStored: (hasStoredTranslation: boolean, stale: boolean) => void;
+  /** Records the stored-translation decision when the episode record changed. */
+  reportStored: (decision: StoredTranslationDecision) => void;
 }
 
 /** The cached context of one episode tab and its storage watch. */
@@ -61,8 +63,8 @@ export interface SessionContext {
   refreshContext(): Promise<void>;
   /** The settled refresh and watch queues, so a snapshot reads the latest watched state. */
   settled(): Promise<void>;
-  /** Re-reads the stored decision, reporting any failure like refreshContext (TR-54). */
-  syncStale(): Promise<void>;
+  /** Re-reads the stored decision, reporting any failure like refreshContext (TR-54); returns undefined on a non-corrupt storage failure. */
+  syncStale(): Promise<StoredTranslationDecision | undefined>;
   /** Sets the tab's nullable selection without a settings read (TR-21). */
   setSelection(selection: TabSelection): void;
 }
@@ -92,6 +94,7 @@ export function createSessionContext({
   send,
   watch,
   isRunning,
+  hasStoredTranslation,
   reportFailure,
   reportStored,
 }: ContextDeps): SessionContext {
@@ -182,21 +185,35 @@ export function createSessionContext({
     if (watch === undefined) {
       return;
     }
+    const translationKey = episodeRecordKey({
+      kind: 'translation',
+      site: episode.site,
+      workId: episode.workId,
+      episodeId: episode.episodeId,
+    });
+    const checkpointKey = episodeRecordKey({
+      kind: 'checkpoint',
+      site: episode.site,
+      workId: episode.workId,
+      episodeId: episode.episodeId,
+    });
+    const recordKeys = [translationKey, checkpointKey];
     const keys = [
       SETTINGS_KEY,
       catalogRecordKey(episode.site, episode.workId),
-      episodeRecordKey({
-        kind: 'translation',
-        site: episode.site,
-        workId: episode.workId,
-        episodeId: episode.episodeId,
-      }),
+      ...recordKeys,
       ...KEY_IDS.map((keyId) => keyHintRecordKey(keyId)),
     ];
-    watch(keys, () => {
+    watch(keys, (removed) => {
       void enqueue(async () => {
         await refreshWork().catch(() => undefined);
-        await syncStale().catch(() => undefined);
+        if (removed.includes(translationKey)) {
+          reportStored({ kind: 'miss' });
+          return;
+        }
+        if (removed.includes(checkpointKey) && !hasStoredTranslation()) {
+          reportStored({ kind: 'miss' });
+        }
       }).catch(() => undefined);
     });
   }
@@ -276,8 +293,8 @@ export function createSessionContext({
     return enqueue(refreshWork);
   }
 
-  /** Re-reads the stored decision, reporting a failure like refreshContext (TR-54). */
-  async function syncStale(): Promise<void> {
+  /** Re-reads the stored decision, reporting a failure like refreshContext (TR-54); returns undefined on a non-corrupt storage failure. */
+  async function syncStale(): Promise<StoredTranslationDecision | undefined> {
     const key = episodeRecordKey({
       kind: 'translation',
       site: episode.site,
@@ -286,20 +303,16 @@ export function createSessionContext({
     });
     try {
       const record = await episodes.readTranslation(key);
-      const decision = decideStoredTranslation({
+      return decideStoredTranslation({
         storedTranslation: record,
         currentSourceFingerprint: episode.sourceFingerprint,
       });
-      reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
     } catch (error) {
       if (error instanceof StorageError) {
-        if (error.code === 'corrupt') {
-          reportStored(false, false);
-        }
         reportFailure({ concept: 'episode-record', cause: error.failure });
-      } else {
-        throw error;
+        return error.code === 'corrupt' ? { kind: 'corrupt' } : undefined;
       }
+      throw error;
     }
   }
 

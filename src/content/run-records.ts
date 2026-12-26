@@ -50,17 +50,32 @@ export async function storedDecision(
   });
 }
 
-/** Shows a stored translation and its stale hint, if there is one. */
-export function showStored(view: StoredView, decision: StoredTranslationDecision): void {
-  if (decision.kind === 'miss') {
-    return;
+/** The stored paragraphs whose IDs exist in the current episode (TR-28, FR-TRANS-04). */
+export function storedParagraphsForEpisode(
+  episode: Episode,
+  paragraphs: TranslatedParagraph[],
+): TranslatedParagraph[] {
+  const currentIds = new Set(episode.paragraphs.map((paragraph) => paragraph.id));
+  return paragraphs.filter((paragraph) => currentIds.has(paragraph.id));
+}
+
+/** Shows a stored translation filtered to the episode and its stale hint; returns the shown count. */
+export function showStored(
+  view: StoredView,
+  decision: StoredTranslationDecision,
+  episode: Episode,
+): number {
+  if (decision.kind !== 'hit') {
+    return 0;
   }
-  for (const translation of decision.storedTranslation.paragraphs) {
+  const paragraphs = storedParagraphsForEpisode(episode, decision.storedTranslation.paragraphs);
+  for (const translation of paragraphs) {
     view.showParagraph(translation);
   }
   if (decision.stale) {
     view.showStale();
   }
+  return paragraphs.length;
 }
 
 /** What a checkpoint resume needs. */

@@ -86,9 +86,9 @@ export async function injectStored(
     episodeId: episode.episodeId,
   });
   const decision = await storedDecision(deps.episodes, key, sourceFingerprint);
-  showStored(deps.view, decision);
+  const shown = showStored(deps.view, decision, episode);
   if (decision.kind === 'hit') {
-    deps.view.showProgress(decision.storedTranslation.paragraphs.length, episode.paragraphs.length);
+    deps.view.showProgress(shown, episode.paragraphs.length);
   }
   return decision;
 }
@@ -139,7 +139,7 @@ type FinishedBatch =
  * checkpoint is written only when the leading prefix advances, outside refresh and before completion.
  * Storage failures are reported through the view; non-storage errors are thrown (TR-44, TR-54).
  */
-export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
+export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boolean> {
   const sourceFingerprint = episode.sourceFingerprint;
   const translationKey = episodeRecordKey({
     kind: 'translation',
@@ -164,17 +164,14 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
       }
       deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
       if (error.code !== 'corrupt') {
-        return;
+        return false;
       }
       decision = { kind: 'miss' };
     }
-    showStored(deps.view, decision);
+    const shown = showStored(deps.view, decision, episode);
     if (decision.kind === 'hit') {
-      deps.view.showProgress(
-        decision.storedTranslation.paragraphs.length,
-        episode.paragraphs.length,
-      );
-      return;
+      deps.view.showProgress(shown, episode.paragraphs.length);
+      return false;
     }
   }
 
@@ -184,7 +181,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   } catch (error) {
     if (error instanceof StorageError) {
       deps.view.showFailure(runStorageFailure(error, 'catalog', episode));
-      return;
+      return false;
     }
     throw error;
   }
@@ -210,7 +207,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
       }
       deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
       if (error.code !== 'corrupt') {
-        return;
+        return false;
       }
       translated = [];
     }
@@ -330,7 +327,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
             await drainActive();
             if (error instanceof StorageError) {
               deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
-              return;
+              return false;
             }
             throw error;
           }
@@ -350,8 +347,9 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   }
 
   if (stopped || isAborted(deps.signal) || translated.length < total) {
-    return;
+    return false;
   }
+  let stored = false;
   try {
     await deps.episodes.writeTranslation(
       storedEpisodeRecord(
@@ -362,11 +360,13 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
         deps.now(),
       ),
     );
+    stored = true;
     await deps.episodes.deleteCheckpoint(checkpointKey);
+    return stored;
   } catch (error) {
     if (error instanceof StorageError) {
       deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
-      return;
+      return stored;
     }
     throw error;
   }

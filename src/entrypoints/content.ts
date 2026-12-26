@@ -62,9 +62,15 @@ export default defineContentScript({
       initialView: saved?.view ?? 'bilingual',
       url: location.href,
       watch(keys, listener) {
-        const onChanged = (changes: Record<string, unknown>, areaName: string): void => {
+        const onChanged = (
+          changes: Record<string, { newValue?: unknown }>,
+          areaName: string,
+        ): void => {
           if (areaName === 'local' && touchesWatchedKey(keys, Object.keys(changes))) {
-            listener();
+            const removed = Object.entries(changes)
+              .filter(([, change]) => change.newValue === undefined)
+              .map(([key]) => key);
+            listener(removed);
           }
         };
         browser.storage.onChanged.addListener(onChanged);

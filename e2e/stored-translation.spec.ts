@@ -9,6 +9,7 @@ import {
   type ProviderCall,
   providerCalls,
   readStorage,
+  removeStorage,
   seedStorage,
   sendToTab,
   tabIdOf,
@@ -19,6 +20,20 @@ const translationKey = 'translation:kakuyomu:1:2';
 const apiKey = 'sk-test-0123456789';
 const episodeHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']);
 const changedHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目', '四番目']);
+
+/** One stored translation record of the episode with the given paragraph IDs. */
+function storedRecord(ids: string[], textPrefix = '譯文：') {
+  return {
+    version: 3,
+    site: 'kakuyomu',
+    workId: '1',
+    episodeId: '2',
+    translatedBy: { provider: 'opencode-go', model: 'mock-model' },
+    paragraphs: ids.map((id) => ({ id, text: `${textPrefix}${id}` })),
+    sourceFingerprint: null,
+    updatedAtMs: 1,
+  };
+}
 
 /** Seeds a key and a model. */
 async function seedKeyAndModel(context: BrowserContext): Promise<void> {
@@ -97,6 +112,98 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
   const popup = await openPopup(extensionContext, { target: page });
   await expect(popup.getByText('原文已更新')).toBeVisible();
+});
+
+// FR-TRANS-04, TR-28, UI-08; C-17: stored progress counts only IDs present in the current episode.
+test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: storedRecord(['2:0', '2:1', '2:2', '2:9']),
+  });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+});
+
+// FR-TRANS-04, TR-28, UI-08; C-17: a grown episode counts only the stored IDs it has.
+test('TestInjectStored_GrownStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, { [translationKey]: storedRecord(['2:0']) });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(1);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 1/3')).toBeVisible();
+});
+
+// FR-TRANS-04, TR-28, UI-08; C-17: a missing stored ID is not counted or injected.
+test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: storedRecord(['2:0', '2:9']),
+  });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(1);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 1/3')).toBeVisible();
+});
+
+// FR-CACHE-06, TR-47, TR-48, UI-08; C-11, C-17: clearing stored translations while idle clears the page and resets progress.
+test('TestClearStored_Idle_ClearsBlocksAndResetsProgress', async ({ extensionContext }) => {
+  const { page } = await runAndStore(extensionContext);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+  const storage = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '儲存空間' }) });
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await popup.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  await expect(popup.getByText('翻譯進度 0/3')).toBeVisible();
+  await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
+});
+
+// FR-CACHE-06, TR-47, TR-83, UI-08; C-17: a clear during finishing clears the page and progress after finishing.
+test('TestClearStored_DuringFinishing_Finished_ClearsBlocksAndProgress', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  const huge = '長'.repeat(1_000_000);
+  await seedStorage(extensionContext, {
+    [translationKey]: {
+      ...storedRecord(['2:0', '2:1', '2:2']),
+      paragraphs: ['2:0', '2:1', '2:2'].map((id) => ({ id, text: `${huge}${id}` })),
+    },
+  });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect
+    .poll(
+      async () => {
+        const reply = (await sendToTab(extensionContext, tabId, {
+          type: 'readSessionState',
+        })) as { state: { phase: string } };
+        return reply.state.phase;
+      },
+      { timeout: 5000, intervals: [1] },
+    )
+    .toBe('finishing');
+  await removeStorage(extensionContext, [translationKey]);
+  await expect
+    .poll(async () => {
+      const reply = (await sendToTab(extensionContext, tabId, {
+        type: 'readSessionState',
+      })) as { state: { phase: string } };
+      return reply.state.phase;
+    })
+    .toBe('idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 0/3')).toBeVisible();
 });
 
 // FR-CACHE-02, FR-CACHE-04, TR-14, TR-15, TR-26, TR-28, UI-08, UI-19;

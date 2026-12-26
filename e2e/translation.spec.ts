@@ -9,6 +9,7 @@ import {
   openPopup,
   readStorage,
   releaseProviderGate,
+  removeStorage,
   seedStorage,
   sendToTab,
   tabIdOf,
@@ -253,4 +254,53 @@ test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionCo
   expect(stored[translationKey]).toBeUndefined();
   const checkpoint = stored[checkpointKey] as { paragraphs: unknown[] };
   expect(checkpoint.paragraphs).toHaveLength(3);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 3/5')).toBeVisible();
+});
+
+// FR-CACHE-06, TR-47, TR-71, TR-83: removing the checkpoint of a stopped run clears its shown state.
+test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress', async ({
+  extensionContext,
+}) => {
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const blocks = page.locator('.bunkodeck-translation');
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await waitForProviderCalls(extensionContext, 2);
+  await releaseProviderGate(extensionContext);
+  await expect(blocks).toHaveCount(3);
+  await sendToTab(extensionContext, tabId, { type: 'stopRun' });
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
+  await expect(blocks).toHaveCount(3);
+  await removeStorage(extensionContext, [checkpointKey]);
+  await expect(blocks).toHaveCount(0);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 0/5')).toBeVisible();
+});
+
+// FR-CACHE-06, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
+test('TestClearStored_DuringRun_RunContinuesAndStores', async ({ extensionContext }) => {
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  const blocks = page.locator('.bunkodeck-translation');
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await waitForProviderCalls(extensionContext, 2);
+  await releaseProviderGate(extensionContext);
+  await expect(blocks).toHaveCount(3);
+  await removeStorage(extensionContext, [translationKey, checkpointKey]);
+  await releaseProviderGate(extensionContext);
+  await expect(blocks).toHaveCount(5);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
+  const stored = await readStorage(extensionContext);
+  const record = stored[translationKey] as { paragraphs: unknown[] };
+  expect(record.paragraphs).toHaveLength(5);
+  expect(stored[checkpointKey]).toBeUndefined();
 });

@@ -2,8 +2,9 @@ import { expect, test } from 'vitest';
 import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '@/domain/settings';
-import type { Episode } from '@/domain/translation';
+import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
+import type { StoredTranslationDecision } from '@/pipeline/lookup';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
@@ -28,18 +29,33 @@ const settings: Settings = {
   defaultStyle: '自訂風格',
 };
 
+/** One stored translation record of the episode with the given source fingerprint. */
+function storedTranslation(sourceFingerprint: string): StoredTranslation {
+  return {
+    version: 3,
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+    translatedBy: model,
+    paragraphs: [{ id: '202:0', text: '訳' }],
+    sourceFingerprint,
+    updatedAtMs: 1,
+  };
+}
+
 /** One context over an area, with the watch keys and failures it reported. */
 function createContext(
   area: MemoryArea,
   options: {
     send?: (request: WorkerRequest) => Promise<WorkerReply>;
     wrapSettings?: (store: SettingsStore) => SettingsStore;
+    hasStoredTranslation?: () => boolean;
   } = {},
 ) {
   const watched: string[][] = [];
-  const watches: Array<{ keys: string[]; fire: () => void; active: boolean }> = [];
+  const watches: Array<{ keys: string[]; fire: (removed: string[]) => void; active: boolean }> = [];
   const failures: string[] = [];
-  const storedReports: Array<[boolean, boolean]> = [];
+  const storedReports: StoredTranslationDecision[] = [];
   let lastFailure: Failure | null = null;
   const rawSettings = createSettingsStore(area);
   const context = createSessionContext({
@@ -57,19 +73,20 @@ function createContext(
       };
     },
     isRunning: () => false,
+    hasStoredTranslation: options.hasStoredTranslation ?? (() => false),
     reportFailure: (failure) => {
       lastFailure = failure;
       if (failure !== null) {
         failures.push(failure.cause.code);
       }
     },
-    reportStored: (hasStoredTranslation, stale) => {
-      storedReports.push([hasStoredTranslation, stale]);
+    reportStored: (decision) => {
+      storedReports.push(decision);
     },
   });
-  const fireWatch = (): void => {
+  const fireWatch = (removed: string[] = []): void => {
     for (const watch of watches.filter((entry) => entry.active)) {
-      watch.fire();
+      watch.fire(removed);
     }
   };
   return {
@@ -303,11 +320,11 @@ test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async (
   });
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure and absent.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure and corrupt.
 test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
   const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
   const { context, storedReports, lastFailure } = createContext(area);
-  await expect(context.syncStale()).resolves.toBeUndefined();
+  await expect(context.syncStale()).resolves.toEqual({ kind: 'corrupt' });
   expect(lastFailure()).toMatchObject({
     concept: 'episode-record',
     cause: {
@@ -316,18 +333,21 @@ test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async
       recordKey: 'translation:kakuyomu:101:202',
     },
   });
-  expect(storedReports).toContainEqual([false, false]);
+  expect(storedReports).toEqual([]);
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a storage event's failed episode read survives a queued refresh.
-test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsStorageError', async () => {
+// FR-CACHE-06, TR-47: a translation removal during a queued refresh reports miss without reading the translation.
+test('TestSessionContextWatch_TranslationRemovedDuringQueuedRefresh_Fired_ReportsMissWithoutRead', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   let settingsReads = 0;
-  const area = memoryArea({ settings: { ...settings, activeModel: null } });
-  const { context, fireWatch, lastFailure } = createContext(area, {
+  const area = memoryArea({
+    settings: { ...settings, activeModel: null },
+    'translation:kakuyomu:101:202': { version: 2 },
+  });
+  const { context, fireWatch, storedReports, lastFailure } = createContext(area, {
     wrapSettings: (inner) => ({
       ...inner,
       async read() {
@@ -341,15 +361,14 @@ test('TestSessionContextRefresh_EpisodeReadFailsDuringQueuedRefresh_Fired_KeepsS
   });
   await context.refreshContext();
   const pending = context.refreshContext();
-  area.values.set('translation:kakuyomu:101:202', { version: 2 });
-  fireWatch();
+  area.reads.length = 0;
+  fireWatch(['translation:kakuyomu:101:202']);
   release();
   await pending;
   await context.settled();
-  expect(lastFailure()).toMatchObject({
-    concept: 'episode-record',
-    cause: { source: 'storage', code: 'corrupt', recordKey: 'translation:kakuyomu:101:202' },
-  });
+  expect(storedReports.at(-1)).toEqual({ kind: 'miss' });
+  expect(area.reads).not.toContainEqual(['translation:kakuyomu:101:202']);
+  expect(lastFailure()).toBeNull();
 });
 
 // FR-KEY-05, FR-KEY-09, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.
@@ -404,8 +423,8 @@ test('TestSessionContextRefresh_SetSelectionDuringHintRead_Fired_KeepsLiveSelect
   });
 });
 
-// TR-31, TR-54: work queued while settled awaits a pending watch sync is still awaited.
-test('TestSessionContextSettled_WatchFiresWhileSyncPending_Fired_AwaitsNewWork', async () => {
+// TR-31, TR-54: work queued while settled awaits a pending watch refresh is still awaited.
+test('TestSessionContextSettled_WatchFiresWhileRefreshPending_Fired_AwaitsNewWork', async () => {
   const area = memoryArea({ settings });
   const originalGet = area.get.bind(area);
   let startedFirst: () => void = () => {};
@@ -424,23 +443,23 @@ test('TestSessionContextSettled_WatchFiresWhileSyncPending_Fired_AwaitsNewWork',
   const secondGate = new Promise<void>((resolve) => {
     releaseSecond = resolve;
   });
-  let translationReads = 0;
+  let catalogReads = 0;
+  const { context, fireWatch } = createContext(area);
+  await context.refreshContext();
   area.get = async (keys) => {
     const names = keys === null ? [] : Array.isArray(keys) ? keys : [keys];
-    if (names.some((name) => name.startsWith('translation:'))) {
-      translationReads += 1;
-      if (translationReads === 1) {
+    if (names.some((name) => name.startsWith('catalog:'))) {
+      catalogReads += 1;
+      if (catalogReads === 1) {
         startedFirst();
         await firstGate;
-      } else if (translationReads === 2) {
+      } else if (catalogReads === 2) {
         startedSecond();
         await secondGate;
       }
     }
     return originalGet(keys);
   };
-  const { context, fireWatch } = createContext(area);
-  await context.refreshContext();
   fireWatch();
   await startedFirstPromise;
   const settled = context.settled();
@@ -470,4 +489,90 @@ test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
   await context.refreshContext();
   expect(watched.at(-1)).toContain('keyHint:opencode');
   expect(watched.at(-1)).toContain('keyHint:gemini');
+});
+
+// FR-CACHE-01, FR-CACHE-03, TR-47, TR-71: the watch covers both episode record keys.
+test('TestSyncWatch_EpisodeRecords_Watches_TranslationAndCheckpoint', async () => {
+  const area = memoryArea({ settings });
+  const { context, watched } = createContext(area);
+  await context.refreshContext();
+  expect(watched.at(-1)).toContain('translation:kakuyomu:101:202');
+  expect(watched.at(-1)).toContain('checkpoint:kakuyomu:101:202');
+});
+
+// FR-CACHE-01, TR-28, TR-47: a stored hit returns its stored record and stale state.
+test('TestSessionContextSyncStale_StoredHit_Read_ReturnsHit', async () => {
+  const area = memoryArea({ settings });
+  const record = storedTranslation(episode.sourceFingerprint);
+  await createEpisodeStore(area).writeTranslation(record);
+  const { context } = createContext(area);
+  await expect(context.syncStale()).resolves.toEqual({
+    kind: 'hit',
+    storedTranslation: record,
+    stale: false,
+  });
+});
+
+// FR-CACHE-02, TR-28, TR-74: a stale stored hit returns the stale flag.
+test('TestSessionContextSyncStale_StaleHit_Read_ReturnsStaleHit', async () => {
+  const area = memoryArea({ settings });
+  const record = storedTranslation('ffffffffffffffff');
+  await createEpisodeStore(area).writeTranslation(record);
+  const { context } = createContext(area);
+  await expect(context.syncStale()).resolves.toEqual({
+    kind: 'hit',
+    storedTranslation: record,
+    stale: true,
+  });
+});
+
+// FR-CACHE-01, TR-28: an absent stored translation returns a miss.
+test('TestSessionContextSyncStale_NoRecord_Read_ReturnsMiss', async () => {
+  const area = memoryArea({ settings });
+  const { context } = createContext(area);
+  await expect(context.syncStale()).resolves.toEqual({ kind: 'miss' });
+});
+
+// FR-CACHE-06, TR-47: a watched translation removal reports miss directly without reading the translation.
+test('TestSessionContextWatch_TranslationKeyRemoved_Fired_ReportsMiss', async () => {
+  const area = memoryArea({ settings });
+  const { context, storedReports, fireWatch } = createContext(area);
+  await context.refreshContext();
+  area.reads.length = 0;
+  fireWatch(['translation:kakuyomu:101:202']);
+  await context.settled();
+  expect(storedReports.at(-1)).toEqual({ kind: 'miss' });
+  expect(area.reads).not.toContainEqual(['translation:kakuyomu:101:202']);
+});
+
+// FR-CACHE-01, FR-CACHE-03, TR-47, TR-71: a watched checkpoint removal reports miss when no stored translation exists.
+test('TestSessionContextWatch_CheckpointKeyRemoved_Fired_ReportsMiss', async () => {
+  const area = memoryArea({ settings });
+  const { context, storedReports, fireWatch } = createContext(area);
+  await context.refreshContext();
+  fireWatch(['checkpoint:kakuyomu:101:202']);
+  await context.settled();
+  expect(storedReports.at(-1)).toEqual({ kind: 'miss' });
+});
+
+// FR-CACHE-06, TR-47, TR-71: a checkpoint removal with a stored translation does not report a clear.
+test('TestSessionContextWatch_CheckpointKeyRemovedWithStoredTranslation_Fired_DoesNotReportStored', async () => {
+  const area = memoryArea({ settings });
+  const { context, storedReports, fireWatch } = createContext(area, {
+    hasStoredTranslation: () => true,
+  });
+  await context.refreshContext();
+  fireWatch(['checkpoint:kakuyomu:101:202']);
+  await context.settled();
+  expect(storedReports).toEqual([]);
+});
+
+// TR-24, TR-31, TR-71: a watch event with no removed key refreshes context without reporting a stored change.
+test('TestSessionContextWatch_NoRemovedKey_Fired_DoesNotReportStored', async () => {
+  const area = memoryArea({ settings });
+  const { context, storedReports, fireWatch } = createContext(area);
+  await context.refreshContext();
+  fireWatch([]);
+  await context.settled();
+  expect(storedReports).toEqual([]);
 });
