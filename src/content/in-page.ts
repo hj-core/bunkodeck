@@ -25,6 +25,8 @@ export interface InPageTranslation extends InPageView {
   readonly element: HTMLElement;
   /** Applies one view to the injected blocks and their sources. */
   setView(view: ViewMode): void;
+  /** Removes all injected blocks and restores source visibility, keeping the view (TR-48, UI-17). */
+  clear(): void;
 }
 
 /** One injected element: a translation or a refusal marker (TR-48). */
@@ -192,10 +194,24 @@ export function createInPageTranslation({
     dismiss(element);
   }
 
+  /** Removes every injected block and restores its source, keeping the current view. */
+  function clear(): void {
+    for (const state of paragraphs.values()) {
+      if (state.injected !== null) {
+        dismiss(state.injected.element);
+      }
+      if (state.source !== null) {
+        setHidden(state.source, false, state.sourceDisplay);
+      }
+    }
+    paragraphs.clear();
+  }
+
   setView(initialView);
   return {
     element,
     setView,
+    clear,
     showParagraph(translation) {
       const state = paragraphOf(translation.id);
       if (translation.text === '') {

@@ -68,6 +68,7 @@ function fakeInPage(): InPageTranslation & {
     showRefused(id) {
       refusedIds.push(id);
     },
+    clear() {},
   };
 }
 

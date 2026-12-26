@@ -320,3 +320,100 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceStaysH
   inPage.setView('bilingual');
   expect(first.style.display).toBe('');
 });
+
+// TR-48, UI-17: clearing removes every injected translation and refusal block.
+test('TestCreateInPageTranslation_WithBlocks_Clear_RemovesAllBlocks', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage } = setup();
+    inPage.showParagraph(translated);
+    inPage.showRefused('202:1');
+    inPage.clear();
+    expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+    expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// TR-40, TR-48: clearing restores a source hidden by the translation-only view.
+test('TestCreateInPageTranslation_TranslationView_Clear_ShowsSource', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup('translation');
+    inPage.showParagraph(translated);
+    expect(first.style.display).toBe('none');
+    inPage.clear();
+    expect(first.style.display).toBe('');
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// TR-40: clearing restores a source's prior inline display.
+test('TestCreateInPageTranslation_PriorSourceDisplay_Clear_Restored', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup('translation');
+    first.style.display = 'inline';
+    inPage.showParagraph(translated);
+    expect(first.style.display).toBe('none');
+    inPage.clear();
+    expect(first.style.display).toBe('inline');
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// TR-48: clearing an empty in-page translation is safe.
+test('TestCreateInPageTranslation_Empty_Clear_NoBlocks', () => {
+  const { inPage } = setup();
+  expect(() => inPage.clear()).not.toThrow();
+  expect(document.querySelectorAll('.bunkodeck-translation, .bunkodeck-refused')).toHaveLength(0);
+});
+
+// TR-48: clearing keeps the current view state for later insertions.
+test('TestCreateInPageTranslation_OriginalView_Clear_KeepsViewState', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup('original');
+    inPage.showParagraph(translated);
+    inPage.clear();
+    expect(inPage.element.dataset.view).toBe('original');
+    inPage.showParagraph(translated);
+    expect((first.nextElementSibling as HTMLElement | null)?.style.display).toBe('none');
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17: with motion preferred, clearing leaves blocks until their transitions end.
+test('TestCreateInPageTranslation_MotionPreferred_Clear_LeavesOnTransitionEnd', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first, second } = setup();
+    inPage.showParagraph(translated);
+    inPage.showRefused('202:1');
+    const translation = first.nextElementSibling as HTMLElement;
+    const refusal = second.nextElementSibling as HTMLElement;
+    inPage.clear();
+    expect(translation.isConnected).toBe(true);
+    expect(refusal.isConnected).toBe(true);
+    translation.dispatchEvent(new Event('transitionend'));
+    refusal.dispatchEvent(new Event('transitionend'));
+    expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+    expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+  } finally {
+    style.mockRestore();
+  }
+});
