@@ -39,6 +39,7 @@ function createContext(
   const watched: string[][] = [];
   const watches: Array<{ keys: string[]; fire: () => void; active: boolean }> = [];
   const failures: string[] = [];
+  const storedReports: Array<[boolean, boolean]> = [];
   let lastFailure: Failure | null = null;
   const rawSettings = createSettingsStore(area);
   const context = createSessionContext({
@@ -62,14 +63,24 @@ function createContext(
         failures.push(failure.cause.code);
       }
     },
-    reportStored: () => undefined,
+    reportStored: (hasStoredTranslation, stale) => {
+      storedReports.push([hasStoredTranslation, stale]);
+    },
   });
   const fireWatch = (): void => {
     for (const watch of watches.filter((entry) => entry.active)) {
       watch.fire();
     }
   };
-  return { context, failures, watched, watches, fireWatch, lastFailure: () => lastFailure };
+  return {
+    context,
+    failures,
+    storedReports,
+    watched,
+    watches,
+    fireWatch,
+    lastFailure: () => lastFailure,
+  };
 }
 
 // TR-24: the session watches the catalog, the key hint and the episode record, never the full key.
@@ -292,10 +303,10 @@ test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async (
   });
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure.
+// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure and absent.
 test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
   const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
-  const { context, lastFailure } = createContext(area);
+  const { context, storedReports, lastFailure } = createContext(area);
   await expect(context.syncStale()).resolves.toBeUndefined();
   expect(lastFailure()).toMatchObject({
     concept: 'episode-record',
@@ -305,6 +316,7 @@ test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async
       recordKey: 'translation:kakuyomu:101:202',
     },
   });
+  expect(storedReports).toContainEqual([false, false]);
 });
 
 // FR-STOR-01, TR-44, TR-54, TR-84: a storage event's failed episode read survives a queued refresh.

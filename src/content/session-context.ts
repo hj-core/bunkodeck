@@ -279,6 +279,9 @@ export function createSessionContext({
       reportStored(decision.kind === 'hit', decision.kind === 'hit' && decision.stale);
     } catch (error) {
       if (error instanceof StorageError) {
+        if (error.code === 'corrupt') {
+          reportStored(false, false);
+        }
         reportFailure({ concept: 'episode-record', cause: error.failure });
       } else {
         throw error;

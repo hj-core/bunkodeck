@@ -800,6 +800,65 @@ test('TestRunEpisode_NormalCompleted_Finished_NoFullCheckpoint', async () => {
   expect(operations).toEqual(['translation', 'deleteCheckpoint']);
 });
 
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation is treated as absent and replaced on completion.
+test('TestRunEpisode_CorruptTranslation_Continued_Replaced', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ [translationKey]: { version: 2 } });
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  expect(harness.view.storageErrors).toEqual(['corrupt']);
+  const stored = harness.area.values.get(translationKey) as StoredTranslation;
+  expect(stored.version).toBe(3);
+  expect(stored.paragraphs.map((paragraph) => paragraph.id)).toEqual(['202:0', '202:1']);
+});
+
+// FR-STOR-01, TR-44, TR-84: a failed run leaves a corrupt stored translation untouched.
+test('TestRunEpisode_CorruptTranslation_Failed_Kept', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const corrupt = { version: 2 };
+  const harness = createHarness({ [translationKey]: corrupt });
+  harness.replies.push({
+    type: 'failure',
+    requestId: 'run1:0',
+    failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
+  });
+  await runEpisode(episode, harness.runDeps);
+  expect(translateRequests(harness)).toEqual(['run1:0']);
+  expect(harness.view.storageErrors).toEqual(['corrupt']);
+  expect(harness.area.values.get(translationKey)).toEqual(corrupt);
+});
+
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-84: a corrupt checkpoint is treated as absent and removed on completion.
+test('TestRunEpisode_CorruptCheckpoint_Continued_Deleted', async () => {
+  const checkpointKey = 'checkpoint:kakuyomu:101:202';
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ [checkpointKey]: { version: 2 } });
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
+  expect(harness.view.storageErrors).toEqual(['corrupt']);
+  expect(harness.area.values.has(checkpointKey)).toBe(false);
+  const stored = harness.area.values.get(translationKey) as StoredTranslation;
+  expect(stored.paragraphs.map((paragraph) => paragraph.id)).toEqual(['202:0', '202:1']);
+});
+
+// FR-STOR-01, TR-44, TR-83, TR-84: a stopped run leaves a corrupt checkpoint untouched.
+test('TestRunEpisode_CorruptCheckpoint_Stopped_Kept', async () => {
+  const checkpointKey = 'checkpoint:kakuyomu:101:202';
+  const corrupt = { version: 2 };
+  const harness = createHarness({ [checkpointKey]: corrupt });
+  const controller = new AbortController();
+  harness.runDeps = { ...harness.runDeps, signal: controller.signal };
+  const pending = controlledSend(harness);
+  const running = runEpisode(episode, harness.runDeps);
+  await waitUntil(() => pending.has('run1:0'));
+  controller.abort();
+  await running;
+  expect(harness.view.storageErrors).toEqual(['corrupt']);
+  expect(harness.area.values.get(checkpointKey)).toEqual(corrupt);
+});
+
 // FR-TRANS-08, TR-07, TR-83: a cancelled run ignores the late reply and shows no error.
 test('TestRunEpisode_Cancel_LateReply_Ignored', async () => {
   const harness = createHarness();

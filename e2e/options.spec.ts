@@ -475,6 +475,25 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   expect((await readStorage(extensionContext))[checkpointKey]).toBeUndefined();
 });
 
+// FR-CACHE-03, TR-47, TR-84: an explicit clear removes corrupt episode records.
+test('TestStorageSection_CorruptRecords_Confirmed_Cleared', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    [translationKey]: { version: 2 },
+    [checkpointKey]: { version: 2 },
+  });
+  const page = await openOptions(extensionContext);
+  const storage = storageSection(page);
+
+  await storage.getByRole('button', { name: '清除翻譯' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
+  await expect
+    .poll(async () => {
+      const stored = await readStorage(extensionContext);
+      return [stored[translationKey], stored[checkpointKey]];
+    })
+    .toEqual([undefined, undefined]);
+});
+
 // FR-STOR-01, TR-44, TR-49, TR-82, TR-90, UI-13; C-11, C-50, C-77: a rejected clear shows its storage message and keeps the record.
 test('TestStorageSection_ClearRejected_Confirmed_ShowsStorageAlert', async ({
   extensionContext,

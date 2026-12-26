@@ -1,5 +1,5 @@
 import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
-import type { Failure } from '@/domain/failure';
+import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
@@ -139,7 +139,17 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   });
 
   if (deps.mode !== 'refresh') {
-    const decision = await storedDecision(deps.episodes, translationKey, sourceFingerprint);
+    let decision: StoredTranslationDecision;
+    try {
+      decision = await storedDecision(deps.episodes, translationKey, sourceFingerprint);
+    } catch (error) {
+      if (error instanceof StorageError && error.code === 'corrupt') {
+        deps.view.showFailure({ concept: 'episode-record', cause: error.failure });
+        decision = { kind: 'miss' };
+      } else {
+        throw error;
+      }
+    }
     showStored(deps.view, decision);
     if (decision.kind === 'hit') {
       deps.view.showProgress(
@@ -157,16 +167,25 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     ...baseCatalog,
     style: effectiveStyle(baseCatalog.style, deps.defaultStyle),
   };
-  const translated =
-    deps.mode === 'refresh'
-      ? []
-      : await resumeFromCheckpoint(
-          deps,
-          episode,
-          checkpointKey,
-          deps.activeModel,
-          sourceFingerprint,
-        );
+  let translated: TranslatedParagraph[] = [];
+  if (deps.mode !== 'refresh') {
+    try {
+      translated = await resumeFromCheckpoint(
+        deps,
+        episode,
+        checkpointKey,
+        deps.activeModel,
+        sourceFingerprint,
+      );
+    } catch (error) {
+      if (error instanceof StorageError && error.code === 'corrupt') {
+        deps.view.showFailure({ concept: 'episode-record', cause: error.failure });
+        translated = [];
+      } else {
+        throw error;
+      }
+    }
+  }
 
   const total = episode.paragraphs.length;
   deps.view.showProgress(translated.length, total);

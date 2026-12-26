@@ -111,6 +111,51 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   expect(stored[checkpointKey]).toBeUndefined();
 });
 
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-84; C-43: a corrupt stored translation is treated as absent, replaced on completion, and reported once.
+test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { [translationKey]: { version: 2 } });
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(5);
+  const stored = await readStorage(extensionContext);
+  const record = stored[translationKey] as { version: number; paragraphs: unknown[] };
+  expect(record.version).toBe(3);
+  expect(record.paragraphs).toHaveLength(5);
+
+  const popup = await openPopup(extensionContext, { target: page });
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toHaveCount(1);
+  await expect(translationSection.getByRole('alert')).toContainText(translationKey);
+});
+
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-84; C-43: a corrupt checkpoint is treated as absent, removed on completion, and reported once.
+test('TestRunEpisode_CorruptCheckpoint_Started_Replaced', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { [checkpointKey]: { version: 2 } });
+  const page = await openEpisodeWithKey(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(5);
+  const stored = await readStorage(extensionContext);
+  expect(stored[translationKey]).toBeDefined();
+  expect(stored[checkpointKey]).toBeUndefined();
+
+  const popup = await openPopup(extensionContext, { target: page });
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toHaveCount(1);
+  await expect(translationSection.getByRole('alert')).toContainText(checkpointKey);
+});
+
 // FR-TRANS-01, FR-SITE-01, TR-10: a Narou short story (a work page with a body) translates.
 test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContext }) => {
   const shortUrl = 'https://ncode.syosetu.com/n1234ab/';

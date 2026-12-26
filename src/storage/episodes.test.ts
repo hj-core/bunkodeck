@@ -164,6 +164,18 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
 });
 
+// FR-CACHE-03, TR-47, TR-84: an explicit clear removes corrupt episode records and keeps the rest.
+test('TestEpisodeStoreClear_CorruptEpisodeKeys_Removed_KeepsOthers', async () => {
+  const area = memoryArea({
+    'translation:kakuyomu:101:202': { version: 2 },
+    'checkpoint:kakuyomu:101:202': { version: 2 },
+    'catalog:kakuyomu:101': { version: 1 },
+    settings: { version: 2 },
+  });
+  await createEpisodeStore(area).clear();
+  expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
+});
+
 // FR-CACHE-03, TR-47: a range clear removes only the records older than the cutoff, both kinds.
 test('TestEpisodeStoreClear_CutoffGiven_Cleared_OlderRecordsOnly', async () => {
   const area = memoryArea({

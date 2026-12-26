@@ -228,6 +228,44 @@ test('TestContextStorageHint_CorruptRecord_Read_OwnLine', () => {
   expect(contextStorageHint(idle)).toBeNull();
 });
 
+// TR-54, TR-55, TR-84, TR-90, UI-08, UI-14; C-43: an identical run and context storage message renders once.
+test('TestContextStorageHint_RepeatedRunMessage_Read_Null', () => {
+  const failure: Failure = {
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'translation:kakuyomu:101:202',
+      detail: 'version: invalid_value',
+    },
+  };
+  const session = { ...idle, runFailure: failure, contextFailure: failure };
+  expect(runStorageHint(session)).toBe(
+    'translation:kakuyomu:101:202 無法讀取（version: invalid_value），已略過。',
+  );
+  expect(contextStorageHint(session)).toBeNull();
+});
+
+// TR-54, TR-55, TR-84, TR-90, UI-08, UI-14; C-43, C-44: a different run and context storage message keeps both lines.
+test('TestContextStorageHint_DifferentRunMessage_Read_OwnLine', () => {
+  const runFailure: Failure = {
+    concept: 'translation',
+    cause: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
+  };
+  const contextFailure: Failure = {
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'settings',
+      detail: 'version: bad',
+    },
+  };
+  const session = { ...idle, runFailure, contextFailure };
+  expect(runStorageHint(session)).toBe('儲存空間已滿，無法儲存 settings。');
+  expect(contextStorageHint(session)).toBe('settings 無法讀取（version: bad），已略過。');
+});
+
 // FR-TRANS-04, UI-08; C-17: progress fills the count.
 test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');

@@ -102,11 +102,13 @@ export function runStorageHint(session: SessionState): string | null {
     : null;
 }
 
-/** The storage message line of a context read, or null when there is none (TR-54, TR-55, TR-90, UI-08, UI-14). */
+/** The storage message line of a context read, or null when there is none or it repeats the run line (TR-54, TR-55, TR-90, UI-08, UI-14). */
 export function contextStorageHint(session: SessionState): string | null {
-  return session.contextFailure !== null && session.contextFailure.cause.source === 'storage'
-    ? failureCopy(session.contextFailure)
-    : null;
+  if (session.contextFailure === null || session.contextFailure.cause.source !== 'storage') {
+    return null;
+  }
+  const message = failureCopy(session.contextFailure);
+  return message === runStorageHint(session) ? null : message;
 }
 
 /** The progress line (FR-TRANS-04, UI-08; C-17). */

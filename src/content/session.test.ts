@@ -491,6 +491,25 @@ test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
       },
     },
   });
+  expect(harness.area.values.get('translation:kakuyomu:101:202')).toEqual({ version: 2 });
+});
+
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation does not abort a started run and is replaced on completion.
+test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ ...keyed(), [translationKey]: { version: 2 } });
+  harness.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  expect(harness.inPage.shown).toEqual(['202:0']);
+  const stored = harness.area.values.get(translationKey) as StoredTranslation;
+  expect(stored.version).toBe(3);
+  expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
 });
 
 // TR-31, TR-67: both key hint records are watched and stay bound across selections.
