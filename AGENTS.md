@@ -138,6 +138,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - Raise decisions in the conversation and get them confirmed before they become document text.
 - Keep behaviour and mechanism in step within one change: code that alters behaviour needs the document patch in the same change. The change is the plan's, not each commit's: a plan may land the documents first (§2.4) as long as it lands the code before it closes.
 - Do not edit a session you do not own, such as the REVIEW session.
+- Prefer the harness's built-in file tools over shell equivalents: use `read` (with `offset` and `limit`) instead of `cat`/`sed -n`, `grep`/`glob` instead of shell `grep`/`ls`, and `edit`/`write` instead of shell redirection or `sed`. Use the shell for commands, tests, git and operations the built-in tools do not cover.
 
 ### 3.3 PLAN
 
