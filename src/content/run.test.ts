@@ -450,7 +450,7 @@ test('TestRunEpisode_FirstBatchCompleted_Checkpoint_Written', async () => {
   expect(writes[0]?.paragraphs).toHaveLength(20);
   pending.get('run1:1')?.resolve(batchReply('run1:1', ['202:20']));
   await running;
-  expect(writes.map((write) => write.paragraphs.length)).toEqual([20, 21]);
+  expect(writes.map((write) => write.paragraphs.length)).toEqual([20]);
   expect(writes[0]?.paragraphs.at(0)).toEqual({ id: '202:0', text: '訳-202:0' });
 });
 
@@ -670,6 +670,134 @@ test('TestRunEpisode_Refresh_StoredHit_Reruns', async () => {
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await runEpisode(episode, { ...harness.runDeps, mode: 'refresh' });
   expect(harness.requests).toHaveLength(1);
+});
+
+// FR-CACHE-04, TR-08, TR-71, TR-73, TR-83: a stopped refresh writes no checkpoint.
+test('TestRunEpisode_RefreshStopped_Finished_NoCheckpoint', async () => {
+  const harness = createHarness();
+  const controller = new AbortController();
+  harness.runDeps = { ...harness.runDeps, mode: 'refresh', signal: controller.signal };
+  const pending = controlledSend(harness);
+  const running = runEpisode(longEpisode, harness.runDeps);
+  await waitUntil(() => pending.size === 2);
+  pending.get('run1:0')?.resolve(
+    batchReply(
+      'run1:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+  );
+  await waitUntil(() => harness.view.shown.length === 20);
+  controller.abort();
+  await running;
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+});
+
+// FR-CACHE-04, TR-08, TR-71, TR-73, TR-83: a failed refresh writes no checkpoint.
+test('TestRunEpisode_RefreshFailed_Finished_NoCheckpoint', async () => {
+  const harness = createHarness();
+  harness.runDeps = { ...harness.runDeps, mode: 'refresh' };
+  const pending = controlledSend(harness);
+  const running = runEpisode(longEpisode, harness.runDeps);
+  await waitUntil(() => pending.size === 2);
+  pending.get('run1:0')?.resolve(
+    batchReply(
+      'run1:0',
+      longEpisode.paragraphs.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+  );
+  await waitUntil(() => harness.view.shown.length === 20);
+  pending.get('run1:1')?.resolve({
+    type: 'failure',
+    requestId: 'run1:1',
+    failure: { concept: 'translation', cause: { source: 'provider', code: 'refused' } },
+  });
+  await running;
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+});
+
+// FR-CACHE-01, FR-CACHE-04, TR-26, TR-71, TR-73: a completed refresh writes the translation and deletes a prior checkpoint without a checkpoint write.
+test('TestRunEpisode_RefreshCompleted_Finished_NoIntermediateCheckpoint', async () => {
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeCheckpoint(
+    storedTranslation(['202:0'], episode.sourceFingerprint),
+  );
+  const store = createEpisodeStore(harness.area);
+  const operations: string[] = [];
+  harness.runDeps = {
+    ...harness.runDeps,
+    mode: 'refresh',
+    episodes: {
+      ...store,
+      async writeCheckpoint(record) {
+        operations.push('checkpoint');
+        await store.writeCheckpoint(record);
+      },
+      async writeTranslation(record) {
+        operations.push('translation');
+        await store.writeTranslation(record);
+      },
+      async deleteCheckpoint(key) {
+        operations.push('deleteCheckpoint');
+        await store.deleteCheckpoint(key);
+      },
+    },
+  };
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(operations).toEqual(['translation', 'deleteCheckpoint']);
+  const translationKey = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readTranslation(translationKey)).resolves.toMatchObject({
+    paragraphs: [{ id: '202:0' }, { id: '202:1' }],
+  });
+  const checkpointKey = episodeRecordKey({
+    kind: 'checkpoint',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
+});
+
+// TR-26, TR-71, TR-73: a normal completion writes no transient full-episode checkpoint.
+test('TestRunEpisode_NormalCompleted_Finished_NoFullCheckpoint', async () => {
+  const harness = createHarness();
+  const store = createEpisodeStore(harness.area);
+  const operations: string[] = [];
+  harness.runDeps.episodes = {
+    ...store,
+    async writeCheckpoint(record) {
+      operations.push('checkpoint');
+      await store.writeCheckpoint(record);
+    },
+    async writeTranslation(record) {
+      operations.push('translation');
+      await store.writeTranslation(record);
+    },
+    async deleteCheckpoint(key) {
+      operations.push('deleteCheckpoint');
+      await store.deleteCheckpoint(key);
+    },
+  };
+  harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
+  await runEpisode(episode, harness.runDeps);
+  expect(operations).toEqual(['translation', 'deleteCheckpoint']);
 });
 
 // FR-TRANS-08, TR-07, TR-83: a cancelled run ignores the late reply and shows no error.

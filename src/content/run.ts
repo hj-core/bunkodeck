@@ -119,8 +119,8 @@ type FinishedBatch =
 /**
  * Runs one episode: a stored hit is injected, a checkpoint is resumed, and the
  * remaining paragraphs are translated through the ordered two-batch window
- * (TR-08, TR-26, TR-28, TR-43, TR-71, TR-72, TR-73, TR-74, TR-83). Out-of-order results are buffered and a
- * checkpoint is written only when the leading prefix advances.
+ * (TR-08, TR-26, TR-28, TR-43, TR-71, TR-72, TR-73, TR-74, TR-83). Out-of-order results are buffered; a
+ * checkpoint is written only when the leading prefix advances, outside refresh and before completion.
  * @throws {StorageError} when a store fails; the caller reports it (TR-44).
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
@@ -266,7 +266,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
           gap += 1;
           advanced = true;
         }
-        if (advanced) {
+        if (advanced && deps.mode !== 'refresh' && translated.length < total) {
           try {
             await deps.episodes.writeCheckpoint(
               storedEpisodeRecord(
