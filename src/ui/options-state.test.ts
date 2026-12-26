@@ -1,14 +1,19 @@
 import { expect, test } from 'vitest';
+import type { Failure } from '@/domain/failure';
+import type { KeyId, ProviderId } from '@/domain/provider';
 import { DEFAULT_SETTINGS, type KeyHint } from '@/domain/settings';
 import type { WorkerReply } from '@/messaging/protocol';
 import {
   isKeyDraftValid,
   keyDeleteOutcome,
   keyHintText,
+  type ModelListFailureMap,
   maskedKeyHint,
   mergedModels,
   modelKey,
+  modelListRowError,
   modelOptions,
+  nextModelListErrors,
   parseModelKey,
   settingsOutcome,
   trimmedKey,
@@ -198,3 +203,214 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
 test.each(settingsCases)('TestSettingsOutcome_%s_Read_Outcome', (_case, reply, expected) => {
   expect(settingsOutcome(reply)).toEqual(expected);
 });
+
+/** A model-list provider failure for one provider. */
+function providerListFailure(
+  provider: ProviderId,
+  code: 'invalid-key' | 'rate-limit' | 'provider',
+): Failure {
+  return {
+    concept: 'model-list',
+    subject: { provider },
+    cause: { source: 'provider', code },
+  };
+}
+
+/** A model-list storage failure for one provider. */
+function storageListFailure(
+  provider: ProviderId,
+  code: 'corrupt' | 'quota' | 'unavailable',
+  detail: string | null = null,
+): Failure {
+  return {
+    concept: 'model-list',
+    subject: { provider },
+    cause: { source: 'storage', code, recordKey: 'key:opencode', detail },
+  };
+}
+
+const rowErrorCases: Array<
+  [string, KeyId, string | undefined, ModelListFailureMap, string | null]
+> = [
+  [
+    'KeyErrorWins',
+    'opencode',
+    'key row error',
+    { 'opencode-go': providerListFailure('opencode-go', 'invalid-key') },
+    'key row error',
+  ],
+  [
+    'InvalidKeyOverCorrupt',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': storageListFailure('opencode-go', 'corrupt', 'value: invalid_type'),
+      'opencode-zen': providerListFailure('opencode-zen', 'invalid-key'),
+    },
+    'API 金鑰無效。',
+  ],
+  [
+    'InvalidKeyOverRateLimit',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'rate-limit'),
+      'opencode-zen': providerListFailure('opencode-zen', 'invalid-key'),
+    },
+    'API 金鑰無效。',
+  ],
+  [
+    'InvalidKeyOverGeneric',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'provider'),
+      'opencode-zen': providerListFailure('opencode-zen', 'invalid-key'),
+    },
+    'API 金鑰無效。',
+  ],
+  [
+    'CorruptOverQuota',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': storageListFailure('opencode-go', 'quota'),
+      'opencode-zen': storageListFailure('opencode-zen', 'corrupt', 'value: invalid_type'),
+    },
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
+  ],
+  [
+    'CorruptOverRateLimit',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'rate-limit'),
+      'opencode-zen': storageListFailure('opencode-zen', 'corrupt', 'value: invalid_type'),
+    },
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
+  ],
+  [
+    'QuotaOverRateLimit',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'rate-limit'),
+      'opencode-zen': storageListFailure('opencode-zen', 'quota'),
+    },
+    '儲存空間已滿，無法儲存 key:opencode。',
+  ],
+  [
+    'QuotaOverGeneric',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'provider'),
+      'opencode-zen': storageListFailure('opencode-zen', 'quota'),
+    },
+    '儲存空間已滿，無法儲存 key:opencode。',
+  ],
+  [
+    'RateLimitOverGeneric',
+    'opencode',
+    undefined,
+    {
+      'opencode-go': providerListFailure('opencode-go', 'provider'),
+      'opencode-zen': providerListFailure('opencode-zen', 'rate-limit'),
+    },
+    '已達請求上限，請稍後再試。',
+  ],
+  [
+    'GenericOnly',
+    'opencode',
+    undefined,
+    { 'opencode-go': providerListFailure('opencode-go', 'provider') },
+    '無法存取模型清單，請稍後再試。',
+  ],
+  [
+    'CorruptWithoutDetailGeneric',
+    'opencode',
+    undefined,
+    { 'opencode-go': storageListFailure('opencode-go', 'corrupt') },
+    '無法存取模型清單，請稍後再試。',
+  ],
+  [
+    'TieBreakProviderOrder',
+    'opencode',
+    undefined,
+    {
+      'opencode-zen': storageListFailure('opencode-zen', 'corrupt', 'value: too_small'),
+      'opencode-go': storageListFailure('opencode-go', 'corrupt', 'value: invalid_type'),
+    },
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
+  ],
+  [
+    'GeminiUnaffectedByOpencode',
+    'gemini',
+    undefined,
+    { 'opencode-go': providerListFailure('opencode-go', 'invalid-key') },
+    null,
+  ],
+];
+
+// TR-64, TR-79, UI-14, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
+test.each(rowErrorCases)(
+  'TestModelListRowError_%s_Read_PriorityCopy',
+  (_case, keyId, keyError, listErrors, expected) => {
+    expect(modelListRowError(keyId, keyError, listErrors)).toBe(expected);
+  },
+);
+
+const goFailure = providerListFailure('opencode-go', 'provider');
+const zenFailure = providerListFailure('opencode-zen', 'invalid-key');
+const geminiFailure = providerListFailure('gemini', 'provider');
+const invalidKeyFailure = providerListFailure('opencode-go', 'invalid-key');
+
+const nextErrorCases: Array<
+  [
+    string,
+    ModelListFailureMap,
+    ProviderId[],
+    Array<{ provider: ProviderId; failure: Failure | null }>,
+    ModelListFailureMap,
+  ]
+> = [
+  [
+    'SuccessClearsOnlyProvider',
+    { 'opencode-go': goFailure, 'opencode-zen': zenFailure },
+    ['opencode-go', 'opencode-zen'],
+    [
+      { provider: 'opencode-go', failure: null },
+      { provider: 'opencode-zen', failure: zenFailure },
+    ],
+    { 'opencode-zen': zenFailure },
+  ],
+  [
+    'UnkeyedProviderCleared',
+    { 'opencode-go': goFailure, gemini: geminiFailure },
+    ['gemini'],
+    [{ provider: 'gemini', failure: null }],
+    {},
+  ],
+  [
+    'FailureReplacesProvider',
+    { 'opencode-go': goFailure },
+    ['opencode-go'],
+    [{ provider: 'opencode-go', failure: invalidKeyFailure }],
+    { 'opencode-go': invalidKeyFailure },
+  ],
+  [
+    'MissingResultRetains',
+    { 'opencode-go': goFailure },
+    ['opencode-go'],
+    [],
+    { 'opencode-go': goFailure },
+  ],
+];
+
+// TR-64, TR-79: a provider result clears or replaces only that provider and drops unkeyed providers.
+test.each(nextErrorCases)(
+  'TestNextModelListErrors_%s_Read_RetainsAndClears',
+  (_case, previous, keyed, results, expected) => {
+    expect(nextModelListErrors(previous, keyed, results)).toEqual(expected);
+  },
+);

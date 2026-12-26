@@ -126,16 +126,19 @@ export async function optionsPage(
         };
         (
           globalThis as unknown as {
-            __failOptionsModelRequest?: (index: number) => void;
+            __failOptionsModelRequest?: (
+              index: number,
+              failure?: Record<string, unknown> | null,
+            ) => void;
           }
-        ).__failOptionsModelRequest = (index) => {
+        ).__failOptionsModelRequest = (index, failure) => {
           const request = modelRequests[index];
           if (request === undefined) {
             throw new Error(`options model request ${index} is not pending`);
           }
           request.resolve({
             type: 'failure',
-            failure: {
+            failure: failure ?? {
               concept: 'model-list',
               subject: { provider: request.provider },
               cause: { source: 'provider', code: 'provider' },
@@ -217,16 +220,26 @@ export async function resolveOptionsModelRequest(
 }
 
 /** Fails one held options listModels request with a model-list provider failure. */
-export async function failOptionsModelRequest(page: Page, index: number): Promise<void> {
-  await page.evaluate((index) => {
-    const fail = (
-      globalThis as unknown as {
-        __failOptionsModelRequest?: (index: number) => void;
+export async function failOptionsModelRequest(
+  page: Page,
+  index: number,
+  failure?: Record<string, unknown>,
+): Promise<void> {
+  await page.evaluate(
+    ({ index, failure }) => {
+      const fail = (
+        globalThis as unknown as {
+          __failOptionsModelRequest?: (
+            index: number,
+            failure?: Record<string, unknown> | null,
+          ) => void;
+        }
+      ).__failOptionsModelRequest;
+      if (fail === undefined) {
+        throw new Error('options model gate is not installed');
       }
-    ).__failOptionsModelRequest;
-    if (fail === undefined) {
-      throw new Error('options model gate is not installed');
-    }
-    fail(index);
-  }, index);
+      fail(index, failure);
+    },
+    { index, failure: failure ?? null },
+  );
 }

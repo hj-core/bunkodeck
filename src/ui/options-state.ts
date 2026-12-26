@@ -1,9 +1,11 @@
+import type { Failure } from '@/domain/failure';
 import {
   isProviderId,
   type KeyId,
   keyIdOf,
   type ModelChoice,
   type ProviderId,
+  providerIdsOfKey,
 } from '@/domain/provider';
 import {
   API_KEY_MIN_LENGTH,
@@ -63,6 +65,79 @@ export function keyHintText(hint: KeyHint | undefined): string {
 /** Maps a key delete reply to the key section's failure message, or null when it succeeded (TR-44, TR-84, TR-90). */
 export function keyDeleteOutcome(reply: WorkerReply): string | null {
   return reply.type === 'failure' ? failureCopy(reply.failure) : null;
+}
+
+// Model-list errors
+
+/** Per-provider retained model-list failures (TR-64, TR-79). */
+export type ModelListFailureMap = Partial<Record<ProviderId, Failure>>;
+
+/** One provider's model-list read result for the retained-error update. */
+export interface ModelListReadResult {
+  readonly provider: ProviderId;
+  readonly failure: Failure | null;
+}
+
+/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-79, Reply D-5). */
+function modelListFailureRank(failure: Failure): number {
+  switch (`${failure.cause.source}:${failure.cause.code}`) {
+    case 'provider:invalid-key':
+      return 2;
+    case 'storage:corrupt':
+      return 3;
+    case 'storage:quota':
+      return 4;
+    case 'provider:rate-limit':
+      return 5;
+    default:
+      return 6;
+  }
+}
+
+/** The next retained per-provider list failures after one read (TR-64, TR-79). */
+export function nextModelListErrors(
+  previous: ModelListFailureMap,
+  keyedProviders: readonly ProviderId[],
+  results: readonly ModelListReadResult[],
+): ModelListFailureMap {
+  const next: ModelListFailureMap = {};
+  for (const provider of keyedProviders) {
+    const result = results.find((entry) => entry.provider === provider);
+    if (result === undefined) {
+      const retained = previous[provider];
+      if (retained !== undefined) {
+        next[provider] = retained;
+      }
+    } else if (result.failure !== null) {
+      next[provider] = result.failure;
+    }
+  }
+  return next;
+}
+
+/** The single key-row alert for one key identity, or null (TR-64, TR-79, UI-14, UI-25). */
+export function modelListRowError(
+  keyId: KeyId,
+  keyError: string | undefined,
+  listErrors: ModelListFailureMap,
+): string | null {
+  if (keyError !== undefined) {
+    return keyError;
+  }
+  let best: Failure | null = null;
+  let bestRank = Number.POSITIVE_INFINITY;
+  for (const provider of providerIdsOfKey(keyId)) {
+    const failure = listErrors[provider];
+    if (failure === undefined) {
+      continue;
+    }
+    const rank = modelListFailureRank(failure);
+    if (rank < bestRank) {
+      best = failure;
+      bestRank = rank;
+    }
+  }
+  return best === null ? null : failureCopy(best);
 }
 
 // The model dropdown

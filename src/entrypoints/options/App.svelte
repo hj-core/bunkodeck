@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
+  import type { Failure } from '@/domain/failure';
   import {
     DEFAULT_SETTINGS,
     DEFAULT_TRANSLATION_STYLE,
@@ -26,13 +27,15 @@
     keyHintText,
     mergedModels,
     modelKey,
+    modelListRowError,
     modelOptions,
+    nextModelListErrors,
     parseModelKey,
     settingsOutcome,
     trimmedKey,
   } from '@/ui/options-state';
   import StorageSection from '@/ui/StorageSection.svelte';
-  import { failureCopy, reportAction, unexpectedFailureCopy } from '@/ui/failure-copy';
+  import { failureCopy, reportAction } from '@/ui/failure-copy';
   import { VIEW_OPTIONS } from '@/ui/view-options';
 
   let providers: ProviderId[] = $state([]);
@@ -42,18 +45,20 @@
   let styleDraft = $state('');
   let keyDraft = $state('');
   let keyErrors: Partial<Record<KeyId, string>> = $state({});
-  let listErrors: Partial<Record<KeyId, string>> = $state({});
+  let listErrors: Partial<Record<ProviderId, Failure>> = $state({});
   let pageMessage = $state<string | null>(null);
-  let keyInput: HTMLInputElement | undefined = $state();
   let editingKey = $state<KeyId | null>(null);
   let keyDeleteTarget = $state<KeyId | null>(null);
   let loaded = $state(false);
   let modelReadBusy = $state(false);
   let modelRequestToken = 0;
+  let keyInput: HTMLInputElement | undefined = $state();
+  let focusEditTarget = $state<KeyId | null>(null);
+  let editButtons: Partial<Record<KeyId, HTMLButtonElement>> = $state({});
 
-  /** The row's provider-scoped error, or null (TR-55, TR-90, UI-14). */
+  /** The row's provider-scoped error, or null (TR-55, TR-90, UI-14, UI-25). */
   function rowErrorOf(id: KeyId): string | null {
-    return keyErrors[id] ?? listErrors[id] ?? null;
+    return modelListRowError(id, keyErrors[id], listErrors);
   }
 
   /** Sets or clears one key row's key-management error. */
@@ -111,9 +116,18 @@
   /** One provider's model-list read outcome. */
   type ModelListRead =
     | { readonly kind: 'ok'; readonly models: string[] }
-    | { readonly kind: 'failure'; readonly message: string };
+    | { readonly kind: 'failure'; readonly failure: Failure };
 
-  /** Reads one provider's models, or returns its row failure message. */
+  /** The generic model-list failure of an unexpected rejection. */
+  function unexpectedModelListFailure(provider: ProviderId): Failure {
+    return {
+      concept: 'model-list',
+      subject: { provider },
+      cause: { source: 'provider', code: 'provider' },
+    };
+  }
+
+  /** Reads one provider's models, or returns its failure. */
   async function readModels(id: ProviderId, refresh: boolean): Promise<ModelListRead> {
     try {
       const request: WorkerRequest = refresh
@@ -124,12 +138,12 @@
         return { kind: 'ok', models: reply.models };
       }
       if (reply.type === 'failure') {
-        return { kind: 'failure', message: failureCopy(reply.failure) };
+        return { kind: 'failure', failure: reply.failure };
       }
     } catch {
-      return { kind: 'failure', message: unexpectedFailureCopy('model-list') };
+      return { kind: 'failure', failure: unexpectedModelListFailure(id) };
     }
-    return { kind: 'failure', message: unexpectedFailureCopy('model-list') };
+    return { kind: 'failure', failure: unexpectedModelListFailure(id) };
   }
 
   /**
@@ -157,20 +171,21 @@
           next[id] = previous;
         }
       }
-      const errors: Partial<Record<KeyId, string>> = {};
       const successful = new Map<ProviderId, string[]>();
       for (const { id, outcome } of results) {
         if (outcome.kind === 'ok') {
           next[id] = outcome.models;
           successful.set(id, outcome.models);
-        } else {
-          const keyId = keyIdOf(id);
-          if (errors[keyId] === undefined) {
-            errors[keyId] = outcome.message;
-          }
         }
       }
-      listErrors = errors;
+      listErrors = nextModelListErrors(
+        listErrors,
+        keyed,
+        results.map(({ id, outcome }) => ({
+          provider: id,
+          failure: outcome.kind === 'failure' ? outcome.failure : null,
+        })),
+      );
       modelLists = next;
       const active = settings.activeModel;
       if (active === null) {
@@ -197,16 +212,48 @@
     settings.activeModel === null ? '' : modelKey(settings.activeModel),
   );
 
-  async function editKey(id: KeyId): Promise<void> {
+  function editKey(id: KeyId): void {
     editingKey = id;
     keyDraft = '';
-    await tick();
-    keyInput?.focus();
   }
 
-  function cancelKeyEdit(): void {
+  $effect(() => {
+    if (editingKey !== null && keyInput !== undefined) {
+      keyInput.focus();
+    }
+  });
+
+  $effect(() => {
+    if (focusEditTarget === null) {
+      return;
+    }
+    const target = focusEditTarget;
+    const button = editButtons[target];
+    if (button === undefined) {
+      return;
+    }
+    focusEditTarget = null;
+    button.focus();
+  });
+
+  function cancelKeyEdit(id: KeyId): void {
     editingKey = null;
     keyDraft = '';
+    focusEditTarget = id;
+  }
+
+  function handleKeyInputKeydown(event: KeyboardEvent, id: KeyId): void {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (isKeyDraftValid(keyDraft)) {
+        void reportKeyError(id, saveKey);
+      }
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelKeyEdit(id);
+    }
   }
 
   function selectModel(event: Event): void {
@@ -369,6 +416,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 aria-label={`${copy.apiKey} ${id}`}
+                onkeydown={(event) => handleKeyInputKeydown(event, id)}
               />
             {:else if keyErrors[id] === undefined || hints[id] !== undefined}
               <code>{keyHintText(hints[id])}</code>
@@ -384,12 +432,13 @@
             >
               {copy.save}
             </button>
-            <button onclick={cancelKeyEdit}>{copy.cancel}</button>
+            <button onclick={() => cancelKeyEdit(id)}>{copy.cancel}</button>
           {:else}
             <button
+              bind:this={editButtons[id]}
               aria-label={`${copy.edit} ${id}`}
               disabled={editingKey !== null}
-              onclick={() => void editKey(id)}
+              onclick={() => editKey(id)}
             >
               {copy.edit}
             </button>

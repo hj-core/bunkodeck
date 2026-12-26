@@ -891,6 +891,82 @@ test('TestOptionsPage_KeySaveRejectedWithPageAlert_Saved_KeepsPageAlert', async 
   expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
 });
 
+// FR-KEY-01, FR-KEY-02, FR-KEY-03, TR-68, TR-80, UI-26, UI-36; C-18, C-19, C-40:
+// key edit focuses the input, Enter saves a valid draft, Escape cancels and restores focus to Edit.
+test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await openOptions(extensionContext);
+  const edit = page.getByRole('button', { name: '編輯 opencode' });
+  await edit.click();
+  const input = page.getByLabel('API 金鑰 opencode');
+  await expect(input).toBeFocused();
+  await input.fill('abc');
+  await input.press('Enter');
+  await expect(input).toBeVisible();
+  expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
+  await input.fill('sk-new-0123456789');
+  await input.press('Enter');
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:opencode'])
+    .toBe('sk-new-0123456789');
+  await expect(input).toHaveCount(0);
+  await edit.click();
+  const escapeInput = page.getByLabel('API 金鑰 opencode');
+  await expect(escapeInput).toBeFocused();
+  await escapeInput.press('Escape');
+  await expect(escapeInput).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  await edit.click();
+  const cancelInput = page.getByLabel('API 金鑰 opencode');
+  await expect(cancelInput).toBeFocused();
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(cancelInput).toHaveCount(0);
+  await expect(edit).toBeFocused();
+});
+
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, TR-63, TR-64, TR-79, UI-11, UI-14, UI-25;
+// C-13, C-77, C-78, C-79: the shared opencode row shows the priority alert and retains each provider's error.
+test('TestOptionsPage_SharedKeyListErrors_Opened_ShowsPriorityAndRetains', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  const page = await optionsPage(extensionContext, { gateWorkerModels: true });
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(2);
+  expect(await optionsModelRequests(page)).toEqual(['opencode-go', 'opencode-zen']);
+  const opencodeRow = page
+    .locator('.key-row')
+    .filter({ has: page.getByText('opencode', { exact: true }) });
+  await failOptionsModelRequest(page, 0);
+  await failOptionsModelRequest(page, 1, {
+    concept: 'model-list',
+    subject: { provider: 'opencode-zen' },
+    cause: { source: 'provider', code: 'invalid-key' },
+  });
+  await expect(opencodeRow.getByRole('alert')).toHaveText('API 金鑰無效。');
+  const refresh = page.getByRole('button', { name: '重新整理模型清單' });
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(4);
+  await failOptionsModelRequest(page, 2);
+  await resolveOptionsModelRequest(page, 3, ['zen-model']);
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect.poll(async () => (await optionsModelRequests(page)).length).toBe(6);
+  await resolveOptionsModelRequest(page, 4, ['go-model']);
+  await resolveOptionsModelRequest(page, 5, ['zen-model']);
+  await expect(opencodeRow.getByRole('alert')).toHaveCount(0);
+});
+
 // FR-KEY-05, TR-61, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
 // so a new tab starts with no provider or model selected.
 test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {
