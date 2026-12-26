@@ -24,7 +24,7 @@ const cases: CopyCase[] = [
   { name: 'RequestLimit', actual: copy.requestLimit, expected: '已達請求上限，請稍後再試。' },
   { name: 'UnsupportedPage', actual: copy.unsupportedPage, expected: '不支援此頁面。' },
   { name: 'PersonalUse', actual: copy.personalUse, expected: '匯出內容僅供個人閱讀使用。' },
-  { name: 'Progress', actual: copy.progress, expected: '翻譯進度 {done}/{total}' },
+  { name: 'Progress', actual: copy.progress, expected: '翻譯進度{done}/{total}' },
   { name: 'Save', actual: copy.save, expected: '儲存' },
   { name: 'Cancel', actual: copy.cancel, expected: '取消' },
   { name: 'Delete', actual: copy.delete, expected: '刪除' },
@@ -100,7 +100,7 @@ const cases: CopyCase[] = [
   {
     name: 'DeleteKeyQuestion',
     actual: copy.deleteKeyQuestion,
-    expected: '確定刪除 {provider} 的 API 金鑰？',
+    expected: '確定刪除{provider}的 API 金鑰？',
   },
   {
     name: 'ClearScopeQuestion',
@@ -137,8 +137,73 @@ test.each(cases)('TestCopy_$name_Read_IsPRDText', (item) => {
   expect(item.actual).toBe(item.expected);
 });
 
-// C-17: a placeholder is filled with its value, and an unknown one is kept.
-test('TestFill_Placeholders_Filled_KnownOnly', () => {
-  expect(fill('翻譯進度 {done}/{total}', { done: 1, total: 2 })).toBe('翻譯進度 1/2');
-  expect(fill('{unknown}', {})).toBe('{unknown}');
+const fillCases: Array<[string, string, Record<string, string | number>, string]> = [
+  ['Progress', '翻譯進度{done}/{total}', { done: 1, total: 2 }, '翻譯進度 1/2'],
+  [
+    'RecordBeforeCjk',
+    '{record}無法讀取（{detail}），已略過。',
+    { record: 'translation:kakuyomu:101:202', detail: 'version: invalid_value' },
+    'translation:kakuyomu:101:202 無法讀取（version: invalid_value），已略過。',
+  ],
+  ['LatinBetweenCjk', '無法讀取{record}的內容', { record: 'settings' }, '無法讀取 settings 的內容'],
+  ['DigitsBetweenCjk', '第{done}回', { done: 12 }, '第 12 回'],
+  [
+    'CjkProvider',
+    '確定刪除{provider}的 API 金鑰？',
+    { provider: '繁體' },
+    '確定刪除繁體的 API 金鑰？',
+  ],
+  [
+    'MixedProvider',
+    '確定刪除{provider}的 API 金鑰？',
+    { provider: 'OpenCode 繁體' },
+    '確定刪除 OpenCode 繁體的 API 金鑰？',
+  ],
+  [
+    'LatinProvider',
+    '確定刪除{provider}的 API 金鑰？',
+    { provider: 'opencode' },
+    '確定刪除 opencode 的 API 金鑰？',
+  ],
+  ['CjkCjkBoundary', '前{value}後', { value: '繁體' }, '前繁體後'],
+  [
+    'PunctuationBoundary',
+    '確定刪除譯文規則「{name}」？',
+    { name: 'foo' },
+    '確定刪除譯文規則「foo」？',
+  ],
+  ['ParenthesisBoundary', '（{value}）', { value: 'API' }, '（API）'],
+  ['ExistingWhitespace', '進度 {done} 回', { done: 1 }, '進度 1 回'],
+  ['ValueImmutability', '值{value}值', { value: ' A 1 ' }, '值 A 1 值'],
+  [
+    'StorageFull',
+    '儲存空間已滿，無法儲存{record}。',
+    { record: 'settings' },
+    '儲存空間已滿，無法儲存 settings。',
+  ],
+  [
+    'CatalogDamaged',
+    '{record}已損毀（{detail}），請修正標示的內容後儲存。',
+    { record: 'catalog:kakuyomu:101', detail: 'name: blank' },
+    'catalog:kakuyomu:101 已損毀（name: blank），請修正標示的內容後儲存。',
+  ],
+  [
+    'CannotAccessLatinLabel',
+    '無法存取{resource}，請稍後再試。',
+    { resource: 'API 金鑰' },
+    '無法存取 API 金鑰，請稍後再試。',
+  ],
+  [
+    'CannotAccessCjkLabel',
+    '無法存取{resource}，請稍後再試。',
+    { resource: '模型清單' },
+    '無法存取模型清單，請稍後再試。',
+  ],
+  ['UnknownPlaceholder', '{unknown}', {}, '{unknown}'],
+];
+
+// TDD-001 TR-55; PRD-001 §6; C-17, C-43, C-44, C-45, C-73, C-77:
+// fill adds boundary spaces only between CJK and ASCII letter/digit boundaries.
+test.each(fillCases)('TestFill_%s_Filled_BoundarySpaced', (_case, template, values, expected) => {
+  expect(fill(template, values)).toBe(expected);
 });

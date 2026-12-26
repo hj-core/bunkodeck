@@ -18,7 +18,7 @@ export const copy = {
   requestLimit: '已達請求上限，請稍後再試。', // C-14
   unsupportedPage: '不支援此頁面。', // C-15
   personalUse: '匯出內容僅供個人閱讀使用。', // C-16
-  progress: '翻譯進度 {done}/{total}', // C-17
+  progress: '翻譯進度{done}/{total}', // C-17
   save: '儲存', // C-18
   cancel: '取消', // C-19
   delete: '刪除', // C-20
@@ -63,7 +63,7 @@ export const copy = {
   noCatalogs: '尚無譯文規則', // C-65
   deleteCatalogQuestion: '確定刪除譯文規則「{name}」？', // C-71
   deleteCatalogOnlyQuestion: '確定刪除這筆譯文規則？', // C-72
-  deleteKeyQuestion: '確定刪除 {provider} 的 API 金鑰？', // C-73
+  deleteKeyQuestion: '確定刪除{provider}的 API 金鑰？', // C-73
   clearScopeQuestion: '確定清除所選範圍（{range}）的翻譯？', // C-74
   rangeThreeHours: '3 小時以前', // C-66
   rangeTwelveHours: '12 小時以前', // C-67
@@ -77,10 +77,49 @@ export const copy = {
   refreshModels: '重新整理模型清單', // C-79
 } as const;
 
-/** Fills a copy string's `{name}` placeholders; an unknown one is left as is. */
+/** Whether a character is a Han/CJK character. */
+function isCjkCharacter(character: string): boolean {
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(character);
+}
+
+/** Whether a character is an ASCII letter or digit. */
+function isAsciiLetterOrDigit(character: string): boolean {
+  return /[A-Za-z0-9]/.test(character);
+}
+
+/** Whether a placeholder value and adjacent literal need one boundary space (PRD-001 §6). */
+function needsBoundarySpace(left: string, right: string): boolean {
+  if (left === '' || right === '' || /\s/.test(left) || /\s/.test(right)) {
+    return false;
+  }
+  return (
+    (isCjkCharacter(left) && isAsciiLetterOrDigit(right)) ||
+    (isAsciiLetterOrDigit(left) && isCjkCharacter(right))
+  );
+}
+
+/**
+ * Fills a copy string's `{name}` placeholders, adding the CJK/Latin boundary
+ * space of PRD-001 §6; an unknown placeholder is left as is.
+ */
 export function fill(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-    const value = values[name];
-    return value === undefined ? placeholder : String(value);
-  });
+  return template.replace(
+    /\{(\w+)\}/g,
+    (placeholder: string, name: string, offset: number, source: string): string => {
+      const value = values[name];
+      if (value === undefined) {
+        return placeholder;
+      }
+      const text = String(value);
+      if (text === '') {
+        return '';
+      }
+      const characters = [...text];
+      const before = offset > 0 ? source.charAt(offset - 1) : '';
+      const after = source.charAt(offset + placeholder.length);
+      const prefix = needsBoundarySpace(before, characters[0] ?? '') ? ' ' : '';
+      const suffix = needsBoundarySpace(characters[characters.length - 1] ?? '', after) ? ' ' : '';
+      return `${prefix}${text}${suffix}`;
+    },
+  );
 }

@@ -68,7 +68,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('corrupt', 'key:opencode', 'value: invalid_type'),
     },
     optionsKeyFailureCopyCtx,
-    'key:opencode無法讀取（value: invalid_type），已略過。',
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
   ],
   [
     'KeyStorageCorruptNoDetail',
@@ -78,7 +78,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('corrupt', 'key:opencode'),
     },
     optionsKeyFailureCopyCtx,
-    '無法存取API 金鑰，請稍後再試。',
+    '無法存取 API 金鑰，請稍後再試。',
   ],
   [
     'KeyStorageQuota',
@@ -88,7 +88,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('quota', 'key:gemini'),
     },
     optionsKeyFailureCopyCtx,
-    '儲存空間已滿，無法儲存key:gemini。',
+    '儲存空間已滿，無法儲存 key:gemini。',
   ],
   [
     'KeyStorageUnavailable',
@@ -98,7 +98,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: unavailable,
     },
     optionsKeyFailureCopyCtx,
-    '無法存取API 金鑰，請稍後再試。',
+    '無法存取 API 金鑰，請稍後再試。',
   ],
 
   // model-list: provider and storage causes in popup and options model contexts
@@ -160,7 +160,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: corruptDetail,
     },
     popupModelFailureCopyCtx,
-    'catalog:101無法讀取（name: too_small），已略過。',
+    'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
     'ModelListStorageQuotaOptions',
@@ -170,7 +170,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: quota,
     },
     optionsModelFailureCopyCtx,
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'ModelListStorageUnavailablePopup',
@@ -247,7 +247,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: corruptDetail,
     },
     translationFailureCopyCtx,
-    'catalog:101無法讀取（name: too_small），已略過。',
+    'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
     'TranslationStorageCorruptNoDetail',
@@ -265,7 +265,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: quota,
     },
     translationFailureCopyCtx,
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'TranslationStorageUnknown',
@@ -286,7 +286,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: corruptDetail,
     },
     optionsCatalogFailureCopyCtx,
-    'catalog:101無法讀取（name: too_small），已略過。',
+    'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
     'CatalogStorageQuota',
@@ -296,7 +296,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: quota,
     },
     optionsCatalogFailureCopyCtx,
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'CatalogStorageUnavailable',
@@ -315,7 +315,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('corrupt', 'settings', 'version: invalid_value'),
     },
     optionsPageFailureCopyCtx,
-    'settings無法讀取（version: invalid_value），已略過。',
+    'settings 無法讀取（version: invalid_value），已略過。',
   ],
   [
     'SettingsStorageQuota',
@@ -324,7 +324,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: quota,
     },
     optionsPageFailureCopyCtx,
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'SettingsStorageUnavailableOptionsPage',
@@ -351,7 +351,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('corrupt', 'translation:kakuyomu:101:202', 'version: invalid_value'),
     },
     translationFailureCopyCtx,
-    'translation:kakuyomu:101:202無法讀取（version: invalid_value），已略過。',
+    'translation:kakuyomu:101:202 無法讀取（version: invalid_value），已略過。',
   ],
   [
     'EpisodeRecordStorageQuotaTranslation',
@@ -360,7 +360,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: storageCause('quota', 'translation:kakuyomu:101:202'),
     },
     translationFailureCopyCtx,
-    '儲存空間已滿，無法儲存translation:kakuyomu:101:202。',
+    '儲存空間已滿，無法儲存 translation:kakuyomu:101:202。',
   ],
   [
     'EpisodeRecordStorageUnavailableTranslation',
@@ -378,7 +378,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: corruptDetail,
     },
     storageFailureCopyCtx,
-    'catalog:101無法讀取（name: too_small），已略過。',
+    'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
     'StorageStorageQuota',
@@ -387,7 +387,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: quota,
     },
     storageFailureCopyCtx,
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'StorageStorageUnavailable',
@@ -423,7 +423,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       cause: corruptDetail,
     },
     translationFailureCopyCtx,
-    'catalog:101無法讀取（name: too_small），已略過。',
+    'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
     'ExportProviderRateLimitTranslation',
@@ -475,7 +475,7 @@ test.each(cases)('TestFailureCopy_%s_Read_Message', (_case, failure, context, ex
 const unexpectedCases: Array<[string, FailureCopyContext, string]> = [
   ['PopupModel', popupModelFailureCopyCtx, '無法存取模型清單，請稍後再試。'],
   ['PopupTranslation', translationFailureCopyCtx, '翻譯失敗，請稍後再試。'],
-  ['OptionsKey', optionsKeyFailureCopyCtx, '無法存取API 金鑰，請稍後再試。'],
+  ['OptionsKey', optionsKeyFailureCopyCtx, '無法存取 API 金鑰，請稍後再試。'],
   ['OptionsModel', optionsModelFailureCopyCtx, '無法存取模型清單，請稍後再試。'],
   ['OptionsPage', optionsPageFailureCopyCtx, '無法存取設定，請稍後再試。'],
   ['OptionsCatalog', optionsCatalogFailureCopyCtx, '無法存取譯文規則，請稍後再試。'],

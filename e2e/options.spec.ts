@@ -229,7 +229,7 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'catalog:kakuyomu:101已損毀（name: blank），請修正標示的內容後儲存。',
+    'catalog:kakuyomu:101 已損毀（name: blank），請修正標示的內容後儲存。',
   );
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'true');
   const save = dialog.getByRole('button', { name: '儲存' });
@@ -312,7 +312,7 @@ test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', asyn
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'catalog:kakuyomu:101已損毀（updatedAtMs: too_small），請修正標示的內容後儲存。',
+    'catalog:kakuyomu:101 已損毀（updatedAtMs: too_small），請修正標示的內容後儲存。',
   );
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'false');
 });
@@ -328,7 +328,7 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'catalog:kakuyomu:101無法讀取（workId: invalid_literal），已略過。',
+    'catalog:kakuyomu:101 無法讀取（workId: invalid_literal），已略過。',
   );
 
   const started = page.waitForEvent('download');
@@ -601,7 +601,7 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
     .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
   const opencodeRow = keyRow(page, 'opencode');
   await expect(opencodeRow.getByRole('alert')).toHaveText(
-    'key:opencode無法讀取（value: invalid_type），已略過。',
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
   );
   await expect(opencodeRow).not.toContainText('未設定');
 
@@ -740,7 +740,7 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   await expect(confirmDialog).toHaveAccessibleName('確定刪除 opencode 的 API 金鑰？');
   await confirmDialog.getByRole('button', { name: '刪除' }).click();
   const opencodeRow = keyRow(page, 'opencode');
-  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取API 金鑰，請稍後再試。');
+  await expect(opencodeRow.getByRole('alert')).toHaveText('無法存取 API 金鑰，請稍後再試。');
   await expect(page.getByRole('alert')).toHaveCount(1);
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });

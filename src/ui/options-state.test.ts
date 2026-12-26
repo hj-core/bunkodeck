@@ -72,7 +72,7 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
         },
       },
     },
-    'key:opencode無法讀取（value: invalid_type），已略過。',
+    'key:opencode 無法讀取（value: invalid_type），已略過。',
   ],
   [
     'Unavailable',
@@ -89,7 +89,7 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
         },
       },
     },
-    '無法存取API 金鑰，請稍後再試。',
+    '無法存取 API 金鑰，請稍後再試。',
   ],
 ];
 

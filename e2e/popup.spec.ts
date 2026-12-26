@@ -242,7 +242,7 @@ test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extens
   await provider.selectOption('gemini');
   await expect(provider).toHaveValue('gemini');
   await expect(popup.getByRole('alert')).toHaveText(
-    'key:gemini無法讀取（value: invalid_type），已略過。',
+    'key:gemini 無法讀取（value: invalid_type），已略過。',
   );
   await expect(popup.getByLabel('模型')).toBeDisabled();
   await expect(popup.getByLabel('模型')).toHaveValue('');
@@ -577,7 +577,7 @@ test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extension
     .locator('section')
     .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
   await expect(translationSection.getByRole('alert')).toHaveText(
-    'translation:kakuyomu:1:2無法讀取（version: invalid_value; site: invalid_value; workId: invalid_type; episodeId: invalid_type; translatedBy: invalid_type; paragraphs: invalid_type; sourceFingerprint: invalid_type; updatedAtMs: invalid_type），已略過。',
+    'translation:kakuyomu:1:2 無法讀取（version: invalid_value; site: invalid_value; workId: invalid_type; episodeId: invalid_type; translatedBy: invalid_type; paragraphs: invalid_type; sourceFingerprint: invalid_type; updatedAtMs: invalid_type），已略過。',
   );
 });
 
@@ -593,7 +593,7 @@ test('TestPopup_CorruptSettings_Opened_ShowsStorageAlertAndEpisode', async ({
   const popup = await openPopup(extensionContext, { target: page });
 
   await expect(popup.getByRole('alert')).toHaveText(
-    'settings無法讀取（version: invalid_value; view: invalid_value; activeModel: invalid_type; defaultStyle: invalid_type），已略過。',
+    'settings 無法讀取（version: invalid_value; view: invalid_value; activeModel: invalid_type; defaultStyle: invalid_type），已略過。',
   );
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
 });

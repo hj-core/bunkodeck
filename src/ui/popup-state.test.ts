@@ -150,7 +150,7 @@ const storageCases: Array<[string, Failure | null, string | null]> = [
         detail: 'terms.0: invalid_type',
       },
     },
-    'catalog:101無法讀取（terms.0: invalid_type），已略過。',
+    'catalog:101 無法讀取（terms.0: invalid_type），已略過。',
   ],
   [
     'CorruptWithoutDetail',
@@ -166,7 +166,7 @@ const storageCases: Array<[string, Failure | null, string | null]> = [
       concept: 'translation',
       cause: { source: 'storage', code: 'quota', recordKey: 'settings', detail: null },
     },
-    '儲存空間已滿，無法儲存settings。',
+    '儲存空間已滿，無法儲存 settings。',
   ],
   [
     'Unavailable',
@@ -256,7 +256,7 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
         },
       },
     },
-    { kind: 'error', message: 'catalog:101無法讀取（name: too_small），已略過。' },
+    { kind: 'error', message: 'catalog:101 無法讀取（name: too_small），已略過。' },
   ],
   ['NoReply', undefined, { kind: 'reread' }],
 ];
