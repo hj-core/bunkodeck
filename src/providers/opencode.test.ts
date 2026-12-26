@@ -621,17 +621,18 @@ test('TestOpenCodeHandleTranslate_ListUnreadable_FellBack_ChatURL', async () => 
   expect(urls[1]).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
 });
 
-// TR-07, TR-19: an aborted lookup is dropped from the cache, so the next read refetches.
-test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_Refetches', async () => {
+// TR-07, TR-19, TR-63: a cancelled lookup keeps the shared list for another reader.
+test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_KeepsSharedList', async () => {
   let listCalls = 0;
+  let resolveList: (value: Response) => void = () => {};
   const fetch: Fetch = (input) => {
     if (!String(input).endsWith('/v1/models')) {
       return Promise.resolve(chatReply('{"translations":[]}'));
     }
     listCalls += 1;
-    return listCalls > 1
-      ? Promise.resolve(jsonResponse({ data: [{ id: 'model-1' }] }))
-      : new Promise(() => {});
+    return new Promise((resolve) => {
+      resolveList = resolve;
+    });
   };
   const handle = goHandle(fetch);
   const controller = new AbortController();
@@ -640,8 +641,9 @@ test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_Refetches', async () => {
     .translate({ ...request, signal: controller.signal });
   controller.abort();
   await expect(pending).rejects.toBeInstanceOf(DOMException);
+  resolveList(jsonResponse({ data: [{ id: 'model-1', api: { messages: {} } }] }));
   await expect(handle.listModels(apiKey)).resolves.toEqual(['model-1']);
-  expect(listCalls).toBe(2);
+  expect(listCalls).toBe(1);
 });
 
 // TR-07, TR-19: one request's cancel does not cost another request its family.

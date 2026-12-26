@@ -93,6 +93,18 @@ export function createProviderGateway({
 }: ProviderGatewayOptions): ProviderGateway {
   const controllers = new Map<string, AbortController>();
   const handles = new Map<ProviderId, ProviderHandle>();
+  const modelListGenerations = new Map<ProviderId, number>();
+
+  /** The current model-list clearing generation of one provider. */
+  function generationOf(provider: ProviderId): number {
+    return modelListGenerations.get(provider) ?? 0;
+  }
+
+  /** Clears one provider's model-list cache and invalidates its pending loads. */
+  function clearProviderModels(provider: ProviderId): void {
+    modelListGenerations.set(provider, generationOf(provider) + 1);
+    handles.get(provider)?.clearModels();
+  }
 
   /** The cached handle of one provider, which owns its model list. */
   function handleForProvider(provider: ProviderId): ProviderHandle | undefined {
@@ -121,13 +133,20 @@ export function createProviderGateway({
         return [];
       }
       if (options?.refresh === true) {
-        handle.clearModels();
+        clearProviderModels(provider);
       }
-      const apiKey = await readApiKey(keyIdOf(provider));
-      return apiKey === null ? [] : handle.listModels(apiKey);
+      const keyId = keyIdOf(provider);
+      for (;;) {
+        const generation = generationOf(provider);
+        const apiKey = await readApiKey(keyId);
+        if (generation !== generationOf(provider)) {
+          continue;
+        }
+        return apiKey === null ? [] : handle.listModels(apiKey);
+      }
     },
     clearModels(provider) {
-      handles.get(provider)?.clearModels();
+      clearProviderModels(provider);
     },
     async translate({ requestId, model, messages }) {
       return withController(controllers, requestId, async (signal) => {

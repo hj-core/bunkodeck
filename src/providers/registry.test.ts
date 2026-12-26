@@ -106,6 +106,109 @@ test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   expect(calls).toBe(1);
 });
 
+// TR-37, TR-63: a key change during the key read does not cache the old key's list.
+test('TestProviderGatewayListModels_KeyChangedDuringRead_Fetched_UsesCurrentKey', async () => {
+  let currentKey = 'sk-old-1111';
+  let resolveFirst: (key: string) => void = () => {};
+  let reads = 0;
+  const authorizations: string[] = [];
+  const fetch = (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    authorizations.push(new Headers(init?.headers).get('authorization') ?? '');
+    return Promise.resolve(response());
+  };
+  const providers = createProviderGateway({
+    readApiKey: () => {
+      reads += 1;
+      if (reads === 1) {
+        return new Promise<string>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(currentKey);
+    },
+    fetch,
+    sleep: () => Promise.resolve(),
+  });
+  const pending = providers.listModels('opencode-go');
+  currentKey = 'sk-new-2222';
+  providers.clearModels('opencode-go');
+  resolveFirst('sk-old-1111');
+  await expect(pending).resolves.toEqual(['m1', 'm2']);
+  expect(reads).toBe(2);
+  await expect(providers.listModels('opencode-go')).resolves.toEqual(['m1', 'm2']);
+  expect(authorizations).toEqual(['Bearer sk-new-2222']);
+});
+
+// FR-KEY-08, TR-37, TR-63: a key deletion during the key read returns [] without fetching or caching the old key.
+test('TestProviderGatewayListModels_KeyDeletedDuringRead_Read_EmptyWithoutFetch', async () => {
+  let currentKey: string | null = 'sk-old-1111';
+  let resolveFirst: (key: string | null) => void = () => {};
+  let reads = 0;
+  let calls = 0;
+  const fetch = (): Promise<Response> => {
+    calls += 1;
+    return Promise.resolve(response());
+  };
+  const providers = createProviderGateway({
+    readApiKey: () => {
+      reads += 1;
+      if (reads === 1) {
+        return new Promise<string | null>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(currentKey);
+    },
+    fetch,
+    sleep: () => Promise.resolve(),
+  });
+  const pending = providers.listModels('opencode-go');
+  currentKey = null;
+  providers.clearModels('opencode-go');
+  resolveFirst('sk-old-1111');
+  await expect(pending).resolves.toEqual([]);
+  expect(calls).toBe(0);
+  currentKey = 'sk-new-2222';
+  await expect(providers.listModels('opencode-go')).resolves.toEqual(['m1', 'm2']);
+  expect(calls).toBe(1);
+});
+
+// TR-37, TR-63: a clear during an in-flight list fetch does not leave the old key's list cached.
+test('TestProviderGatewayListModels_ClearedDuringFetch_Fetched_UsesNewKey', async () => {
+  let currentKey = 'sk-old-1111';
+  let started: () => void = () => {};
+  const startedPromise = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let resolveFetch: (value: Response) => void = () => {};
+  const authorizations: string[] = [];
+  let calls = 0;
+  const fetch = (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    calls += 1;
+    authorizations.push(new Headers(init?.headers).get('authorization') ?? '');
+    if (calls === 1) {
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+        started();
+      });
+    }
+    return Promise.resolve(response());
+  };
+  const providers = createProviderGateway({
+    readApiKey: () => Promise.resolve(currentKey),
+    fetch,
+    sleep: () => Promise.resolve(),
+  });
+  const pending = providers.listModels('opencode-go');
+  await startedPromise;
+  currentKey = 'sk-new-2222';
+  providers.clearModels('opencode-go');
+  resolveFetch(response());
+  await expect(pending).resolves.toEqual(['m1', 'm2']);
+  await expect(providers.listModels('opencode-go')).resolves.toEqual(['m1', 'm2']);
+  expect(authorizations).toEqual(['Bearer sk-old-1111', 'Bearer sk-new-2222']);
+});
+
 // TR-63: a deleted key returns [] after the cache is cleared, with no request.
 test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async () => {
   let key: string | null = apiKey;

@@ -177,7 +177,7 @@ function entryForProfile(profile: ProviderProfile): ProviderEntry {
         return models.read(() => fetchModels({ profile, apiKey, fetch }));
       }
 
-      /** The family of one model; an aborted lookup ends the attempt and drops only its pending load. */
+      /** The family of one model; an aborted lookup ends only its own attempt, keeping the shared load. */
       async function resolveFamily(
         apiKey: string,
         model: string,
@@ -192,7 +192,6 @@ function entryForProfile(profile: ProviderProfile): ProviderEntry {
           listed = signal === undefined ? await pending : await abortable(pending, signal);
         } catch (error) {
           if (isAborted(signal)) {
-            models.clear(pending);
             throw error;
           }
           return null;
