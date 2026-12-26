@@ -185,6 +185,8 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(save).toBeVisible();
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '原文' })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: '譯文' })).toBeVisible();
   await expect(dialog.getByLabel('原文 1')).toBeVisible();
   await expect(dialog.getByLabel('譯文 1')).toBeVisible();
   await expect(dialog.getByLabel('備註')).toBeVisible();

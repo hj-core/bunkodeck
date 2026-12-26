@@ -351,71 +351,108 @@
 
     <h3>{copy.termsHeader}</h3>
     <div class="scroll">
-      <div class="head term-grid">
-        <span>{copy.sourceTerm}</span>
-        <span>{copy.targetTerm}</span>
-        <span></span>
-        <span></span>
-        <span></span>
-      </div>
-      {#each draft.terms as pair, index}
-        <div class="term-row term-grid">
-          <input
-            aria-label={`${copy.sourceTerm} ${index + 1}`}
-            aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
-            aria-describedby={message === null ? undefined : 'catalog-message'}
-            class={{ invalid: hasIssue(`terms.${index}.0`) || pair[0].trim() === '' }}
-            required
-            value={pair[0]}
-            oninput={(event) =>
-              editTerm(index, 'source', (event.currentTarget as HTMLInputElement).value)}
-          />
-          <input
-            aria-label={`${copy.targetTerm} ${index + 1}`}
-            aria-invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
-            aria-describedby={message === null ? undefined : 'catalog-message'}
-            class={{ invalid: hasIssue(`terms.${index}.1`) || pair[1].trim() === '' }}
-            required
-            value={pair[1]}
-            oninput={(event) =>
-              editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
-          />
-          <button
-            aria-label={`${copy.moveUp} ${index + 1}`}
-            disabled={index === 0}
-            onclick={() => moveTerm(index, -1)}
-          >
-            ↑
-          </button>
-          <button
-            aria-label={`${copy.moveDown} ${index + 1}`}
-            disabled={index === draft.terms.length - 1}
-            onclick={() => moveTerm(index, 1)}
-          >
-            ↓
-          </button>
-          <button aria-label={`${copy.delete} ${index + 1}`} onclick={() => removeTerm(index)}>
-            ✕
-          </button>
-        </div>
-      {/each}
-      <div class="term-grid new-term">
-        <input
-          aria-label={copy.sourceTerm}
-          required
-          value={newTerm[0]}
-          oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
-        />
-        <input
-          aria-label={copy.targetTerm}
-          required
-          value={newTerm[1]}
-          oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
-        />
-        <button onclick={addTerm} disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}>
-          {copy.addTerm}
-        </button>
-      </div>
+      <table class="terms">
+        <colgroup>
+          <col />
+          <col />
+          <col class="action-column" />
+          <col class="action-column" />
+          <col class="action-column" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{copy.sourceTerm}</th>
+            <th scope="col">{copy.targetTerm}</th>
+            <th scope="col"></th>
+            <th scope="col"></th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each draft.terms as pair, index}
+            <tr>
+              <td>
+                <input
+                  aria-label={`${copy.sourceTerm} ${index + 1}`}
+                  aria-invalid={hasIssue(`terms.${index}.0`) || pair[0].trim() === ''}
+                  aria-describedby={message === null ? undefined : 'catalog-message'}
+                  class={{ invalid: hasIssue(`terms.${index}.0`) || pair[0].trim() === '' }}
+                  required
+                  value={pair[0]}
+                  oninput={(event) =>
+                    editTerm(index, 'source', (event.currentTarget as HTMLInputElement).value)}
+                />
+              </td>
+              <td>
+                <input
+                  aria-label={`${copy.targetTerm} ${index + 1}`}
+                  aria-invalid={hasIssue(`terms.${index}.1`) || pair[1].trim() === ''}
+                  aria-describedby={message === null ? undefined : 'catalog-message'}
+                  class={{ invalid: hasIssue(`terms.${index}.1`) || pair[1].trim() === '' }}
+                  required
+                  value={pair[1]}
+                  oninput={(event) =>
+                    editTerm(index, 'target', (event.currentTarget as HTMLInputElement).value)}
+                />
+              </td>
+              <td>
+                <button
+                  aria-label={`${copy.moveUp} ${index + 1}`}
+                  disabled={index === 0}
+                  onclick={() => moveTerm(index, -1)}
+                >
+                  ↑
+                </button>
+              </td>
+              <td>
+                <button
+                  aria-label={`${copy.moveDown} ${index + 1}`}
+                  disabled={index === draft.terms.length - 1}
+                  onclick={() => moveTerm(index, 1)}
+                >
+                  ↓
+                </button>
+              </td>
+              <td>
+                <button
+                  aria-label={`${copy.delete} ${index + 1}`}
+                  onclick={() => removeTerm(index)}
+                >
+                  ✕
+                </button>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>
+              <input
+                aria-label={copy.sourceTerm}
+                required
+                value={newTerm[0]}
+                oninput={(event) => (newTerm[0] = (event.currentTarget as HTMLInputElement).value)}
+              />
+            </td>
+            <td>
+              <input
+                aria-label={copy.targetTerm}
+                required
+                value={newTerm[1]}
+                oninput={(event) => (newTerm[1] = (event.currentTarget as HTMLInputElement).value)}
+              />
+            </td>
+            <td colspan="3">
+              <button
+                onclick={addTerm}
+                disabled={newTerm[0].trim() === '' || newTerm[1].trim() === ''}
+              >
+                {copy.addTerm}
+              </button>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
 
     <label class="field">
@@ -484,41 +521,53 @@
     margin: 0;
   }
 
-  .term-grid {
-    align-items: center;
-    display: grid;
-    gap: var(--bd-space-sm);
-    grid-template-columns:
-      minmax(0, 1fr) minmax(0, 1fr) var(--bd-control-height) var(--bd-control-height)
-      var(--bd-control-height);
-  }
-
-  .term-grid input {
-    min-width: 0;
+  .terms {
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
     width: 100%;
   }
 
-  .term-row button {
-    padding: 0;
+  .terms th,
+  .terms td {
+    padding: var(--bd-space-xs);
+    text-align: left;
+    vertical-align: middle;
   }
 
-  .new-term {
+  .terms thead th {
     background: var(--bd-surface);
+    color: var(--bd-muted);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .terms tfoot td {
+    background: var(--bd-surface);
+    border-top: var(--bd-space-xs) solid var(--bd-surface);
     bottom: 0;
     position: sticky;
     z-index: 1;
   }
 
-  .new-term button {
-    grid-column: 3 / -1;
+  .terms col.action-column {
+    width: calc(var(--bd-control-height) + 2 * var(--bd-space-xs));
+  }
+
+  .terms input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .terms button {
+    padding: 0;
+    width: 100%;
   }
 
   .scroll {
-    display: grid;
-    gap: var(--bd-space-xs);
     max-height: 12rem;
     overflow-y: auto;
-    padding-block: var(--bd-space-xs);
     scrollbar-gutter: stable;
   }
 
@@ -561,13 +610,5 @@
   .field input,
   .field textarea {
     font-weight: 400;
-  }
-
-  .head {
-    background: var(--bd-surface);
-    color: var(--bd-muted);
-    position: sticky;
-    top: 0;
-    z-index: 1;
   }
 </style>
