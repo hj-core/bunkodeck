@@ -184,10 +184,31 @@ const storageCases: Array<[string, Failure | null, string | null]> = [
     },
     '翻譯失敗，請稍後再試。',
   ],
+  [
+    'EpisodeRecordUnavailable',
+    {
+      concept: 'episode-record',
+      cause: {
+        source: 'storage',
+        code: 'unavailable',
+        recordKey: 'translation:kakuyomu:101:202',
+        detail: null,
+      },
+    },
+    '無法存取翻譯，請稍後再試。',
+  ],
+  [
+    'SettingsUnavailable',
+    {
+      concept: 'settings',
+      cause: { source: 'storage', code: 'unavailable', recordKey: 'settings', detail: null },
+    },
+    '無法存取設定，請稍後再試。',
+  ],
 ];
 
 // FR-STOR-01, FR-STOR-02, TR-44, TR-55, TR-84, TR-90, UI-08, UI-14;
-// C-12, C-43, C-44: each run storage failure maps to its line, and C-43 needs a detail.
+// C-08, C-12, C-43, C-44, C-70, C-77: each run storage failure maps to its line, and C-43 needs a detail.
 test.each(storageCases)('TestRunStorageHint_%s_Read_Line', (_case, runFailure, expected) => {
   expect(runStorageHint({ ...idle, runFailure })).toBe(expected);
 });

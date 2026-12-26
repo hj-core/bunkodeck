@@ -3,7 +3,7 @@
   import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
-  import { type FailureCopyContext, failureCopy, unexpectedFailureCopy } from '@/ui/failure-copy';
+  import { failureCopy, unexpectedFailureCopy } from '@/ui/failure-copy';
   import { storageRanges, usageText } from '@/ui/storage-section';
 
   interface Props {
@@ -16,12 +16,6 @@
   }
 
   let { send, onCleared, fillRange = false }: Props = $props();
-
-  /** The copy context for storage failures, with C-50 storage as the resource fallback (TR-90). */
-  const storageFailureCopyCtx: FailureCopyContext = {
-    translationSection: false,
-    fallbackResource: copy.storage,
-  };
 
   const ranges = storageRanges(Date.now());
 
@@ -41,7 +35,7 @@
       usageUnreadable = false;
     } else if (reply.type === 'failure') {
       usageUnreadable = true;
-      message = failureCopy(reply.failure, storageFailureCopyCtx);
+      message = failureCopy(reply.failure);
     }
   }
 
@@ -50,7 +44,7 @@
     const cutoffMs = storageRanges(Date.now())[range]?.cutoffMs;
     const reply = await send({ type: 'clearTranslations', cutoffMs });
     if (reply.type === 'failure') {
-      message = failureCopy(reply.failure, storageFailureCopyCtx);
+      message = failureCopy(reply.failure);
       return;
     }
     await readUsage();
@@ -63,7 +57,7 @@
     try {
       await clear();
     } catch {
-      message = unexpectedFailureCopy(storageFailureCopyCtx);
+      message = unexpectedFailureCopy('storage');
     }
   }
 
@@ -71,7 +65,7 @@
     void readUsage()
       .catch(() => {
         usageUnreadable = true;
-        message = unexpectedFailureCopy(storageFailureCopyCtx);
+        message = unexpectedFailureCopy('storage');
       })
       .finally(() => {
         loaded = true;

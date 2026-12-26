@@ -1,12 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Failure, StorageFailure } from '@/domain/failure';
-import { copy } from './copy';
-import {
-  type FailureCopyContext,
-  failureCopy,
-  reportAction,
-  unexpectedFailureCopy,
-} from './failure-copy';
+import { failureCopy, reportAction, unexpectedFailureCopy } from './failure-copy';
 
 /** A storage cause with its code, record and sanitized detail. */
 function storageCause(
@@ -22,34 +16,8 @@ const corruptNoDetail = storageCause('corrupt', 'catalog:101');
 const quota = storageCause('quota', 'settings');
 const unavailable = storageCause('unavailable', 'storage');
 
-const translationFailureCopyCtx: FailureCopyContext = { translationSection: true };
-const popupModelFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.modelList,
-};
-const optionsKeyFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.apiKey,
-};
-const optionsModelFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.modelList,
-};
-const optionsPageFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.settings,
-};
-const optionsCatalogFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.catalog,
-};
-const storageFailureCopyCtx: FailureCopyContext = {
-  translationSection: false,
-  fallbackResource: copy.storage,
-};
-
-const cases: Array<[string, Failure, FailureCopyContext, string]> = [
-  // key: provider and storage causes with the key resource label and explicit fallback
+const cases: Array<[string, Failure, string]> = [
+  // Causes take precedence over the concept copy: C-13/C-14 and C-43/C-44.
   [
     'KeyProviderInvalid',
     {
@@ -57,7 +25,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { keyId: 'opencode' },
       cause: { source: 'provider', code: 'invalid-key' },
     },
-    optionsKeyFailureCopyCtx,
     'API 金鑰無效。',
   ],
   [
@@ -67,18 +34,7 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { keyId: 'opencode' },
       cause: storageCause('corrupt', 'key:opencode', 'value: invalid_type'),
     },
-    optionsKeyFailureCopyCtx,
     'key:opencode 無法讀取（value: invalid_type），已略過。',
-  ],
-  [
-    'KeyStorageCorruptNoDetail',
-    {
-      concept: 'key',
-      subject: { keyId: 'opencode' },
-      cause: storageCause('corrupt', 'key:opencode'),
-    },
-    optionsKeyFailureCopyCtx,
-    '無法存取 API 金鑰，請稍後再試。',
   ],
   [
     'KeyStorageQuota',
@@ -87,7 +43,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { keyId: 'gemini' },
       cause: storageCause('quota', 'key:gemini'),
     },
-    optionsKeyFailureCopyCtx,
     '儲存空間已滿，無法儲存 key:gemini。',
   ],
   [
@@ -97,120 +52,77 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { keyId: 'gemini' },
       cause: unavailable,
     },
-    optionsKeyFailureCopyCtx,
     '無法存取 API 金鑰，請稍後再試。',
   ],
-
-  // model-list: provider and storage causes in popup and options model contexts
   [
-    'ModelListProviderInvalidPopup',
+    'KeyStorageCorruptNoDetail',
     {
-      concept: 'model-list',
-      subject: { provider: 'opencode-go' },
-      cause: { source: 'provider', code: 'invalid-key' },
+      concept: 'key',
+      subject: { keyId: 'opencode' },
+      cause: storageCause('corrupt', 'key:opencode'),
     },
-    popupModelFailureCopyCtx,
-    'API 金鑰無效。',
+    '無法存取 API 金鑰，請稍後再試。',
   ],
   [
-    'ModelListProviderRateLimitPopup',
+    'ModelListProviderRateLimit',
     {
       concept: 'model-list',
       subject: { provider: 'gemini' },
       cause: { source: 'provider', code: 'rate-limit', retryAfterMs: 1000 },
     },
-    popupModelFailureCopyCtx,
     '已達請求上限，請稍後再試。',
   ],
   [
-    'ModelListProviderTimeoutPopup',
+    'ModelListProviderTimeout',
     {
       concept: 'model-list',
       subject: { provider: 'gemini' },
       cause: { source: 'provider', code: 'timeout' },
     },
-    popupModelFailureCopyCtx,
     '無法存取模型清單，請稍後再試。',
   ],
   [
-    'ModelListProviderBadRequestOptions',
-    {
-      concept: 'model-list',
-      subject: { provider: 'opencode-zen' },
-      cause: { source: 'provider', code: 'bad-request' },
-    },
-    optionsModelFailureCopyCtx,
-    '無法存取模型清單，請稍後再試。',
-  ],
-  [
-    'ModelListProviderProviderOptions',
-    {
-      concept: 'model-list',
-      subject: { provider: 'opencode-zen' },
-      cause: { source: 'provider', code: 'provider' },
-    },
-    optionsModelFailureCopyCtx,
-    '無法存取模型清單，請稍後再試。',
-  ],
-  [
-    'ModelListStorageCorruptPopup',
+    'ModelListStorageCorrupt',
     {
       concept: 'model-list',
       subject: { provider: 'opencode-go' },
       cause: corruptDetail,
     },
-    popupModelFailureCopyCtx,
     'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
-    'ModelListStorageQuotaOptions',
+    'ModelListStorageQuota',
     {
       concept: 'model-list',
       subject: { provider: 'gemini' },
       cause: quota,
     },
-    optionsModelFailureCopyCtx,
     '儲存空間已滿，無法儲存 settings。',
   ],
   [
-    'ModelListStorageUnavailablePopup',
+    'ModelListStorageUnavailable',
     {
       concept: 'model-list',
       subject: { provider: 'gemini' },
       cause: unavailable,
     },
-    popupModelFailureCopyCtx,
     '無法存取模型清單，請稍後再試。',
   ],
   [
-    'ModelListStorageUnavailableOptions',
-    {
-      concept: 'model-list',
-      subject: { provider: 'gemini' },
-      cause: unavailable,
-    },
-    optionsModelFailureCopyCtx,
-    '無法存取模型清單，請稍後再試。',
-  ],
-  [
-    'ModelListStorageCorruptNoDetailKeyRow',
+    'ModelListStorageCorruptNoDetail',
     {
       concept: 'model-list',
       subject: { provider: 'opencode-zen' },
       cause: corruptNoDetail,
     },
-    optionsModelFailureCopyCtx,
     '無法存取模型清單，請稍後再試。',
   ],
-
-  // translation: provider causes on the hint, storage causes on the storage line
   [
     'TranslationProviderInvalid',
     {
       concept: 'translation',
       cause: { source: 'provider', code: 'invalid-key' },
     },
-    translationFailureCopyCtx,
     'API 金鑰無效。',
   ],
   [
@@ -219,7 +131,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'translation',
       cause: { source: 'provider', code: 'rate-limit' },
     },
-    translationFailureCopyCtx,
     '已達請求上限，請稍後再試。',
   ],
   [
@@ -228,16 +139,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'translation',
       cause: { source: 'provider', code: 'refused' },
     },
-    translationFailureCopyCtx,
-    '翻譯失敗，請稍後再試。',
-  ],
-  [
-    'TranslationProviderTimeout',
-    {
-      concept: 'translation',
-      cause: { source: 'provider', code: 'timeout' },
-    },
-    translationFailureCopyCtx,
     '翻譯失敗，請稍後再試。',
   ],
   [
@@ -246,7 +147,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'translation',
       cause: corruptDetail,
     },
-    translationFailureCopyCtx,
     'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
@@ -255,7 +155,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'translation',
       cause: corruptNoDetail,
     },
-    translationFailureCopyCtx,
     '翻譯失敗，請稍後再試。',
   ],
   [
@@ -264,20 +163,16 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'translation',
       cause: quota,
     },
-    translationFailureCopyCtx,
     '儲存空間已滿，無法儲存 settings。',
   ],
   [
-    'TranslationStorageUnknown',
+    'TranslationStorageUnavailable',
     {
       concept: 'translation',
-      cause: storageCause('unknown', 'storage'),
+      cause: unavailable,
     },
-    translationFailureCopyCtx,
     '翻譯失敗，請稍後再試。',
   ],
-
-  // catalog, settings, episode-record and storage causes by context
   [
     'CatalogStorageCorrupt',
     {
@@ -285,7 +180,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { site: 'kakuyomu', workId: '101' },
       cause: corruptDetail,
     },
-    optionsCatalogFailureCopyCtx,
     'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
@@ -295,7 +189,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { site: 'kakuyomu', workId: '101' },
       cause: quota,
     },
-    optionsCatalogFailureCopyCtx,
     '儲存空間已滿，無法儲存 settings。',
   ],
   [
@@ -305,7 +198,14 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       subject: { site: 'narou', workId: 'n1234ab' },
       cause: unavailable,
     },
-    optionsCatalogFailureCopyCtx,
+    '無法存取譯文規則，請稍後再試。',
+  ],
+  [
+    'CatalogStorageUnavailableNoSubject',
+    {
+      concept: 'catalog',
+      cause: unavailable,
+    },
     '無法存取譯文規則，請稍後再試。',
   ],
   [
@@ -314,7 +214,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'settings',
       cause: storageCause('corrupt', 'settings', 'version: invalid_value'),
     },
-    optionsPageFailureCopyCtx,
     'settings 無法讀取（version: invalid_value），已略過。',
   ],
   [
@@ -323,53 +222,39 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'settings',
       cause: quota,
     },
-    optionsPageFailureCopyCtx,
     '儲存空間已滿，無法儲存 settings。',
   ],
   [
-    'SettingsStorageUnavailableOptionsPage',
+    'SettingsStorageUnavailable',
     {
       concept: 'settings',
       cause: unavailable,
     },
-    optionsPageFailureCopyCtx,
     '無法存取設定，請稍後再試。',
   ],
   [
-    'SettingsStorageUnavailableTranslation',
-    {
-      concept: 'settings',
-      cause: unavailable,
-    },
-    translationFailureCopyCtx,
-    '翻譯失敗，請稍後再試。',
-  ],
-  [
-    'EpisodeRecordStorageCorruptTranslation',
+    'EpisodeRecordStorageCorrupt',
     {
       concept: 'episode-record',
       cause: storageCause('corrupt', 'translation:kakuyomu:101:202', 'version: invalid_value'),
     },
-    translationFailureCopyCtx,
     'translation:kakuyomu:101:202 無法讀取（version: invalid_value），已略過。',
   ],
   [
-    'EpisodeRecordStorageQuotaTranslation',
+    'EpisodeRecordStorageQuota',
     {
       concept: 'episode-record',
       cause: storageCause('quota', 'translation:kakuyomu:101:202'),
     },
-    translationFailureCopyCtx,
     '儲存空間已滿，無法儲存 translation:kakuyomu:101:202。',
   ],
   [
-    'EpisodeRecordStorageUnavailableTranslation',
+    'EpisodeRecordStorageUnavailable',
     {
       concept: 'episode-record',
       cause: unavailable,
     },
-    translationFailureCopyCtx,
-    '翻譯失敗，請稍後再試。',
+    '無法存取翻譯，請稍後再試。',
   ],
   [
     'StorageStorageCorrupt',
@@ -377,7 +262,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'storage',
       cause: corruptDetail,
     },
-    storageFailureCopyCtx,
     'catalog:101 無法讀取（name: too_small），已略過。',
   ],
   [
@@ -386,7 +270,6 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'storage',
       cause: quota,
     },
-    storageFailureCopyCtx,
     '儲存空間已滿，無法儲存 settings。',
   ],
   [
@@ -395,125 +278,67 @@ const cases: Array<[string, Failure, FailureCopyContext, string]> = [
       concept: 'storage',
       cause: unavailable,
     },
-    storageFailureCopyCtx,
     '無法存取儲存空間，請稍後再試。',
   ],
-  [
-    'StorageStorageUnavailableCatalogContext',
-    {
-      concept: 'storage',
-      cause: unavailable,
-    },
-    optionsCatalogFailureCopyCtx,
-    '無法存取譯文規則，請稍後再試。',
-  ],
-  [
-    'ActionProviderProviderTranslation',
-    {
-      concept: 'translation',
-      cause: { source: 'provider', code: 'provider' },
-    },
-    translationFailureCopyCtx,
-    '翻譯失敗，請稍後再試。',
-  ],
-  [
-    'ActionStorageCorruptTranslation',
-    {
-      concept: 'episode-record',
-      cause: corruptDetail,
-    },
-    translationFailureCopyCtx,
-    'catalog:101 無法讀取（name: too_small），已略過。',
-  ],
-  [
-    'ExportProviderRateLimitTranslation',
-    {
-      concept: 'translation',
-      cause: { source: 'provider', code: 'rate-limit' },
-    },
-    translationFailureCopyCtx,
-    '已達請求上限，請稍後再試。',
-  ],
-  [
-    'OptionsPageProviderInvalid',
-    {
-      concept: 'key',
-      subject: { keyId: 'opencode' },
-      cause: { source: 'provider', code: 'invalid-key' },
-    },
-    optionsPageFailureCopyCtx,
-    'API 金鑰無效。',
-  ],
-  [
-    'OptionsCatalogProviderRateLimitTranslation',
-    {
-      concept: 'translation',
-      cause: { source: 'provider', code: 'rate-limit' },
-    },
-    optionsCatalogFailureCopyCtx,
-    '已達請求上限，請稍後再試。',
-  ],
-  [
-    'StorageProviderInvalid',
-    {
-      concept: 'key',
-      subject: { keyId: 'gemini' },
-      cause: { source: 'provider', code: 'invalid-key' },
-    },
-    storageFailureCopyCtx,
-    'API 金鑰無效。',
-  ],
 ];
 
-// TR-44, TR-55, TR-90, TR-91, FR-ERR-01, FR-STOR-01, UI-14;
-// C-08, C-09, C-12, C-13, C-14, C-34, C-43, C-44, C-50, C-77, C-78:
-// every concept, cause and semantic context yields its exact copy.
-test.each(cases)('TestFailureCopy_%s_Read_Message', (_case, failure, context, expectedMessage) => {
-  expect(failureCopy(failure, context)).toBe(expectedMessage);
+// TR-44, TR-55, TR-90, TR-91, FR-ERR-01, FR-ERR-02, FR-STOR-01, FR-STOR-02, FR-STOR-04,
+// FR-KEY-13, FR-SITE-01, UI-14; C-08, C-09, C-12–C-14, C-34, C-43, C-44, C-50, C-70, C-77, C-78:
+// every concept and cause resolves by the concept-first map with cause precedence.
+test.each(cases)('TestFailureCopy_%s_Read_Message', (_case, failure, expectedMessage) => {
+  expect(failureCopy(failure)).toBe(expectedMessage);
 });
 
-const unexpectedCases: Array<[string, FailureCopyContext, string]> = [
-  ['PopupModel', popupModelFailureCopyCtx, '無法存取模型清單，請稍後再試。'],
-  ['PopupTranslation', translationFailureCopyCtx, '翻譯失敗，請稍後再試。'],
-  ['OptionsKey', optionsKeyFailureCopyCtx, '無法存取 API 金鑰，請稍後再試。'],
-  ['OptionsModel', optionsModelFailureCopyCtx, '無法存取模型清單，請稍後再試。'],
-  ['OptionsPage', optionsPageFailureCopyCtx, '無法存取設定，請稍後再試。'],
-  ['OptionsCatalog', optionsCatalogFailureCopyCtx, '無法存取譯文規則，請稍後再試。'],
-  ['Storage', storageFailureCopyCtx, '無法存取儲存空間，請稍後再試。'],
+const unexpectedCases: Array<[string, Parameters<typeof unexpectedFailureCopy>[0], string]> = [
+  ['ModelList', 'model-list', '無法存取模型清單，請稍後再試。'],
+  ['Translation', 'translation', '翻譯失敗，請稍後再試。'],
+  ['Key', 'key', '無法存取 API 金鑰，請稍後再試。'],
+  ['Catalog', 'catalog', '無法存取譯文規則，請稍後再試。'],
+  ['Settings', 'settings', '無法存取設定，請稍後再試。'],
+  ['EpisodeRecord', 'episode-record', '無法存取翻譯，請稍後再試。'],
+  ['Storage', 'storage', '無法存取儲存空間，請稍後再試。'],
 ];
 
-// TR-90, UI-14; C-08, C-09, C-12, C-34, C-50, C-77, C-78:
-// an unexpected non-domain exception uses C-77 with the context resource, or C-12 in translation.
+// TR-90, UI-14; C-08, C-09, C-12, C-34, C-50, C-70, C-77, C-78:
+// an unexpected non-domain exception selects the same concept map by its scope.
 test.each(unexpectedCases)(
-  'TestUnexpectedFailureCopy_%s_Read_Fallback',
-  (_case, context, expectedMessage) => {
-    expect(unexpectedFailureCopy(context)).toBe(expectedMessage);
+  'TestUnexpectedFailureCopy_%s_Read_ConceptCopy',
+  (_case, scope, expectedMessage) => {
+    expect(unexpectedFailureCopy(scope)).toBe(expectedMessage);
   },
 );
 
-const actionCases: Array<[string, () => Promise<void>, FailureCopyContext, string[]]> = [
-  ['Resolves', () => Promise.resolve(), optionsPageFailureCopyCtx, []],
+const actionCases: Array<
+  [string, () => Promise<void>, Parameters<typeof reportAction>[1], string[]]
+> = [
+  ['Resolves', () => Promise.resolve(), 'settings', []],
   [
-    'RejectsOptionsPage',
+    'RejectsSettings',
     () => Promise.reject(new Error('boom')),
-    optionsPageFailureCopyCtx,
+    'settings',
     ['無法存取設定，請稍後再試。'],
   ],
   [
     'RejectsTranslation',
     () => Promise.reject(new Error('boom')),
-    translationFailureCopyCtx,
+    'translation',
     ['翻譯失敗，請稍後再試。'],
+  ],
+  [
+    'RejectsCatalog',
+    () => Promise.reject(new Error('boom')),
+    'catalog',
+    ['無法存取譯文規則，請稍後再試。'],
   ],
 ];
 
-// TR-90, UI-14; C-08, C-12, C-77: an action reports its unexpected failure and settles; a success reports nothing.
+// TR-90, UI-14; C-08, C-12, C-34, C-77: an action reports its unexpected failure and settles; a success reports nothing.
 test.each(actionCases)(
   'TestReportAction_%s_Reported_Settled',
-  async (_case, action, context, expectedMessages) => {
+  async (_case, action, scope, expectedMessages) => {
     const messages: string[] = [];
     await expect(
-      reportAction(action, context, (message) => messages.push(message)),
+      reportAction(action, scope, (message) => messages.push(message)),
     ).resolves.toBeUndefined();
     expect(messages).toEqual(expectedMessages);
   },
