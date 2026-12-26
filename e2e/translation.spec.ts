@@ -156,6 +156,33 @@ test('TestRunEpisode_CorruptCheckpoint_Started_Replaced', async ({ extensionCont
   await expect(translationSection.getByRole('alert')).toContainText(checkpointKey);
 });
 
+// FR-STOR-01, FR-CAT-01, TR-44, TR-54, TR-88; C-43: a corrupt catalog during a run reports one catalog alert.
+test('TestRunEpisode_CorruptCatalog_Started_ReportedCatalogOnce', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:1': { version: 2 } });
+  const page = await openEpisodeWithKey(extensionContext);
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('0/5/idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+
+  const reply = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+    state: { runFailure: unknown };
+  };
+  expect(reply.state.runFailure).toMatchObject({
+    concept: 'catalog',
+    subject: { site: 'kakuyomu', workId: '1' },
+    cause: { source: 'storage', code: 'corrupt', recordKey: 'catalog:kakuyomu:1' },
+  });
+
+  const popup = await openPopup(extensionContext, { target: page });
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('alert')).toHaveCount(1);
+  await expect(translationSection.getByRole('alert')).toContainText('catalog:kakuyomu:1');
+});
+
 // FR-TRANS-01, FR-SITE-01, TR-10: a Narou short story (a work page with a body) translates.
 test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContext }) => {
   const shortUrl = 'https://ncode.syosetu.com/n1234ab/';

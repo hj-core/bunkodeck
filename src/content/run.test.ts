@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
-import type { Failure } from '@/domain/failure';
+import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { type Episode, episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -108,6 +108,7 @@ interface RecordingView extends RunView {
   staleCount: number;
   errors: string[];
   storageErrors: string[];
+  failures: Failure[];
 }
 
 function recordingView(): RecordingView {
@@ -117,6 +118,7 @@ function recordingView(): RecordingView {
   let staleCount = 0;
   const errors: string[] = [];
   const storageErrors: string[] = [];
+  const failures: Failure[] = [];
   return {
     shown,
     progressLog,
@@ -126,6 +128,7 @@ function recordingView(): RecordingView {
     },
     errors,
     storageErrors,
+    failures,
     showParagraph(value) {
       shown.push(value.id);
     },
@@ -139,6 +142,7 @@ function recordingView(): RecordingView {
       staleCount += 1;
     },
     showFailure(failure: Failure) {
+      failures.push(failure);
       if (failure.cause.source === 'provider') {
         errors.push(failure.cause.code);
       } else {
@@ -857,6 +861,64 @@ test('TestRunEpisode_CorruptCheckpoint_Stopped_Kept', async () => {
   await running;
   expect(harness.view.storageErrors).toEqual(['corrupt']);
   expect(harness.area.values.get(checkpointKey)).toEqual(corrupt);
+});
+
+// FR-STOR-01, FR-CAT-01, TR-44, TR-54, TR-88: a corrupt catalog during a run is reported as a catalog failure with its subject.
+test('TestRunEpisode_CorruptCatalog_Reported_CatalogFailure', async () => {
+  const harness = createHarness({ 'catalog:kakuyomu:101': { version: 99 } });
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.failures.at(-1)).toMatchObject({
+    concept: 'catalog',
+    subject: { site: 'kakuyomu', workId: '101' },
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'catalog:kakuyomu:101',
+    },
+  });
+  expect(translateRequests(harness)).toEqual([]);
+});
+
+// TR-44, TR-54, TR-88: a non-corrupt stored-translation read failure is reported as episode-record and stops the run.
+test('TestRunEpisode_StoredReadUnavailable_Reported_EpisodeRecord', async () => {
+  const harness = createHarness();
+  harness.runDeps.episodes = {
+    ...harness.runDeps.episodes,
+    readTranslation: () =>
+      Promise.reject(
+        new StorageError('unavailable', 'translation:kakuyomu:101:202', 'unavailable'),
+      ),
+  };
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.failures.at(-1)).toMatchObject({
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'unavailable',
+      recordKey: 'translation:kakuyomu:101:202',
+    },
+  });
+  expect(translateRequests(harness)).toEqual([]);
+});
+
+// TR-44, TR-54, TR-88: a non-corrupt checkpoint read failure is reported as episode-record and stops the run.
+test('TestRunEpisode_CheckpointReadUnavailable_Reported_EpisodeRecord', async () => {
+  const harness = createHarness();
+  harness.runDeps.episodes = {
+    ...harness.runDeps.episodes,
+    readCheckpoint: () =>
+      Promise.reject(new StorageError('unavailable', 'checkpoint:kakuyomu:101:202', 'unavailable')),
+  };
+  await runEpisode(episode, harness.runDeps);
+  expect(harness.view.failures.at(-1)).toMatchObject({
+    concept: 'episode-record',
+    cause: {
+      source: 'storage',
+      code: 'unavailable',
+      recordKey: 'checkpoint:kakuyomu:101:202',
+    },
+  });
+  expect(translateRequests(harness)).toEqual([]);
 });
 
 // FR-TRANS-08, TR-07, TR-83: a cancelled run ignores the late reply and shows no error.

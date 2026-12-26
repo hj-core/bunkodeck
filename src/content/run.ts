@@ -111,6 +111,22 @@ async function runBatch(
   ]);
 }
 
+/** The failure of one run storage operation, mapped to its operation concept (TR-54, TR-88). */
+function runStorageFailure(
+  error: StorageError,
+  operation: 'catalog' | 'episode-record',
+  episode: Episode,
+): Failure {
+  if (operation === 'catalog') {
+    return {
+      concept: 'catalog',
+      subject: { site: episode.site, workId: episode.workId },
+      cause: error.failure,
+    };
+  }
+  return { concept: 'episode-record', cause: error.failure };
+}
+
 /** One settled batch task of the window. */
 type FinishedBatch =
   | { readonly index: number; readonly outcome: BatchOutcome }
@@ -121,7 +137,7 @@ type FinishedBatch =
  * remaining paragraphs are translated through the ordered two-batch window
  * (TR-08, TR-26, TR-28, TR-43, TR-71, TR-72, TR-73, TR-74, TR-83). Out-of-order results are buffered; a
  * checkpoint is written only when the leading prefix advances, outside refresh and before completion.
- * @throws {StorageError} when a store fails; the caller reports it (TR-44).
+ * Storage failures are reported through the view; non-storage errors are thrown (TR-44, TR-54).
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void> {
   const sourceFingerprint = episode.sourceFingerprint;
@@ -143,12 +159,14 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     try {
       decision = await storedDecision(deps.episodes, translationKey, sourceFingerprint);
     } catch (error) {
-      if (error instanceof StorageError && error.code === 'corrupt') {
-        deps.view.showFailure({ concept: 'episode-record', cause: error.failure });
-        decision = { kind: 'miss' };
-      } else {
+      if (!(error instanceof StorageError)) {
         throw error;
       }
+      deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
+      if (error.code !== 'corrupt') {
+        return;
+      }
+      decision = { kind: 'miss' };
     }
     showStored(deps.view, decision);
     if (decision.kind === 'hit') {
@@ -160,7 +178,16 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
     }
   }
 
-  const catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
+  let catalogRecord: Catalog | null;
+  try {
+    catalogRecord = await deps.catalogs.read(episode.site, episode.workId);
+  } catch (error) {
+    if (error instanceof StorageError) {
+      deps.view.showFailure(runStorageFailure(error, 'catalog', episode));
+      return;
+    }
+    throw error;
+  }
   const baseCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
   // A catalog with no style inherits the default, which may be null (FR-CAT-09).
   const catalog: Catalog = {
@@ -178,12 +205,14 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
         sourceFingerprint,
       );
     } catch (error) {
-      if (error instanceof StorageError && error.code === 'corrupt') {
-        deps.view.showFailure({ concept: 'episode-record', cause: error.failure });
-        translated = [];
-      } else {
+      if (!(error instanceof StorageError)) {
         throw error;
       }
+      deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
+      if (error.code !== 'corrupt') {
+        return;
+      }
+      translated = [];
     }
   }
 
@@ -299,6 +328,10 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
           } catch (error) {
             stop();
             await drainActive();
+            if (error instanceof StorageError) {
+              deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
+              return;
+            }
             throw error;
           }
         }
@@ -319,8 +352,22 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<void>
   if (stopped || isAborted(deps.signal) || translated.length < total) {
     return;
   }
-  await deps.episodes.writeTranslation(
-    storedEpisodeRecord(episode, sourceFingerprint, [...translated], deps.activeModel, deps.now()),
-  );
-  await deps.episodes.deleteCheckpoint(checkpointKey);
+  try {
+    await deps.episodes.writeTranslation(
+      storedEpisodeRecord(
+        episode,
+        sourceFingerprint,
+        [...translated],
+        deps.activeModel,
+        deps.now(),
+      ),
+    );
+    await deps.episodes.deleteCheckpoint(checkpointKey);
+  } catch (error) {
+    if (error instanceof StorageError) {
+      deps.view.showFailure(runStorageFailure(error, 'episode-record', episode));
+      return;
+    }
+    throw error;
+  }
 }

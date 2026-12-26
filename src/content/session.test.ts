@@ -512,6 +512,61 @@ test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
   expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
 });
 
+// FR-STOR-01, FR-CAT-01, TR-44, TR-54, TR-88: a corrupt catalog during a run is reported as a catalog failure with its subject.
+test('TestSessionHandle_CorruptCatalog_Started_ReportedCatalogFailure', async () => {
+  const harness = createHarness({ ...keyed(), 'catalog:kakuyomu:101': { version: 99 } });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  const catalogFailure = {
+    concept: 'catalog',
+    subject: { site: 'kakuyomu', workId: '101' },
+    cause: {
+      source: 'storage',
+      code: 'corrupt',
+      recordKey: 'catalog:kakuyomu:101',
+    },
+  };
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { runFailure: catalogFailure, contextFailure: catalogFailure },
+  });
+  expect(harness.sent.requests.map((request) => request.type)).not.toContain('translateBatch');
+});
+
+// FR-STOR-01, TR-44, TR-54, TR-88: an episode-record write failure during a run stays an episode-record failure.
+test('TestSessionHandle_TranslationWriteFailed_Reported_EpisodeRecord', async () => {
+  const harness = createHarness(keyed());
+  harness.stores.episodes = {
+    ...harness.stores.episodes,
+    writeTranslation: () =>
+      Promise.reject(new StorageError('quota', 'translation:kakuyomu:101:202', 'full')),
+  };
+  harness.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: {
+      runFailure: {
+        concept: 'episode-record',
+        cause: {
+          source: 'storage',
+          code: 'quota',
+          recordKey: 'translation:kakuyomu:101:202',
+        },
+      },
+    },
+  });
+});
+
 // TR-31, TR-67: both key hint records are watched and stay bound across selections.
 test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   const harness = createHarness();
