@@ -573,6 +573,7 @@
 </script>
 
 <main aria-busy={!loaded}>
+  <h1>BunkoDeck</h1>
   {#if !loaded}
     <p class="muted" aria-hidden="true">…</p>
   {:else if popup.kind === 'unsupported'}

@@ -196,3 +196,42 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
     spaceSm,
   );
 });
+
+// UI-01, UI-02, UI-18, UI-23: the popup and options page expose a top-level heading and section headings.
+test('TestVisualSystem_Headings_Opened_ExposeHeadingStructure', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['一番目']),
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const options = await optionsPage(extensionContext);
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(options.locator('main')).toHaveAttribute('aria-busy', 'false');
+
+  await expect(popup.getByRole('heading', { level: 1, name: 'BunkoDeck' })).toBeVisible();
+  await expect(options.getByRole('heading', { level: 1, name: 'BunkoDeck' })).toBeVisible();
+  for (const name of ['顯示模式', '模型', '翻譯', '譯文規則', '儲存空間', '設定']) {
+    await expect(popup.getByRole('heading', { level: 2, name })).toBeVisible();
+  }
+  for (const name of [
+    '預設顯示模式',
+    '預設模型',
+    'API 金鑰',
+    '預設翻譯風格',
+    '譯文規則',
+    '儲存空間',
+  ]) {
+    await expect(options.getByRole('heading', { level: 2, name })).toBeVisible();
+  }
+});

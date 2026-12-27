@@ -296,41 +296,4 @@
     display: grid;
     gap: var(--bd-space-xs);
   }
-
-  .import {
-    align-items: center;
-    background: var(--bd-surface);
-    border: 1px solid var(--bd-border);
-    border-radius: var(--bd-radius);
-    cursor: pointer;
-    display: inline-flex;
-    min-height: var(--bd-control-height);
-    padding: 0 var(--bd-space-md);
-  }
-
-  .import:focus-within {
-    outline: 2px solid var(--bd-accent);
-    outline-offset: 2px;
-  }
-
-  .import:hover {
-    background: var(--bd-background);
-  }
-
-  .import:active {
-    background: var(--bd-border);
-  }
-
-  /* Visually hidden but focusable: the label is the only visible trigger. */
-  .import input {
-    block-size: 1px;
-    border: 0;
-    clip-path: inset(50%);
-    inline-size: 1px;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-    position: absolute;
-    white-space: nowrap;
-  }
 </style>

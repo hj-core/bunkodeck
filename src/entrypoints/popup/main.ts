@@ -1,8 +1,7 @@
 import { mount } from 'svelte';
-import { installTheme } from '@/ui/theme';
+import '@/ui/theme.css';
 import App from './App.svelte';
 
-installTheme();
 const target = document.getElementById('app');
 if (target === null) {
   throw new Error('Missing #app');
