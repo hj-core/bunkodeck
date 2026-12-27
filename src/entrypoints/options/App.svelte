@@ -295,6 +295,11 @@
     styleDraft = settings.defaultStyle ?? '';
   }
 
+  /** Runs follow-up work after a key action and reports unexpected rejections on the page (UI-14, TR-90). */
+  async function reportKeyFollowUp(action: () => Promise<void>): Promise<void> {
+    await reportAction(action, 'settings', (message) => (pageMessage = message));
+  }
+
   async function saveKey(): Promise<void> {
     if (editingKey === null || !isKeyDraftValid(keyDraft)) {
       return;
@@ -312,8 +317,11 @@
     }
     editingKey = null;
     keyDraft = '';
-    await readHints();
-    await readAllModels();
+    focusEditTarget = id;
+    await reportKeyFollowUp(async () => {
+      await readHints();
+      await readAllModels();
+    });
   }
 
   async function deleteKey(id: KeyId): Promise<void> {
@@ -325,12 +333,14 @@
       setKeyError(id, failure);
       return;
     }
-    await readHints();
-    const next = withoutModelOfDeletedKey(settings, id);
-    if (next.activeModel !== settings.activeModel) {
-      await writeSettings(next);
-    }
-    await readAllModels();
+    await reportKeyFollowUp(async () => {
+      await readHints();
+      const next = withoutModelOfDeletedKey(settings, id);
+      if (next.activeModel !== settings.activeModel) {
+        await writeSettings(next);
+      }
+      await readAllModels();
+    });
   }
 
   onMount(() => {
@@ -413,57 +423,59 @@
 
     <section>
       <h2>{copy.apiKey}</h2>
-      {#each KEY_IDS as id}
-        <div class="key-row">
-          <span>{id}</span>
-          <div class="key-hint">
+      <div class="key-rows">
+        {#each KEY_IDS as id}
+          <div class="key-row">
+            <span>{id}</span>
+            <div class="key-hint">
+              {#if editingKey === id}
+                <input
+                  bind:this={keyInput}
+                  bind:value={keyDraft}
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label={`${copy.apiKey} ${id}`}
+                  onkeydown={(event) => handleKeyInputKeydown(event, id)}
+                />
+              {:else if keyErrors[id] === undefined || hints[id] !== undefined}
+                <code>{keyHintText(hints[id])}</code>
+              {/if}
+              {#if rowErrorOf(id) !== null}
+                <p class="error" role="alert">{rowErrorOf(id)}</p>
+              {/if}
+            </div>
             {#if editingKey === id}
-              <input
-                bind:this={keyInput}
-                bind:value={keyDraft}
-                type="password"
-                autocomplete="off"
-                spellcheck="false"
-                aria-label={`${copy.apiKey} ${id}`}
-                onkeydown={(event) => handleKeyInputKeydown(event, id)}
-              />
-            {:else if keyErrors[id] === undefined || hints[id] !== undefined}
-              <code>{keyHintText(hints[id])}</code>
-            {/if}
-            {#if rowErrorOf(id) !== null}
-              <p class="error" role="alert">{rowErrorOf(id)}</p>
+              <button
+                type="button"
+                onclick={() => void reportKeyError(id, saveKey)}
+                disabled={!isKeyDraftValid(keyDraft)}
+              >
+                {copy.save}
+              </button>
+              <button type="button" onclick={() => cancelKeyEdit(id)}>{copy.cancel}</button>
+            {:else}
+              <button
+                type="button"
+                bind:this={editButtons[id]}
+                aria-label={`${copy.edit} ${id}`}
+                disabled={editingKey !== null}
+                onclick={() => editKey(id)}
+              >
+                {copy.edit}
+              </button>
+              <button
+                type="button"
+                aria-label={`${copy.delete} ${id}`}
+                disabled={editingKey !== null || hints[id]?.present !== true}
+                onclick={() => (keyDeleteTarget = id)}
+              >
+                {copy.delete}
+              </button>
             {/if}
           </div>
-          {#if editingKey === id}
-            <button
-              type="button"
-              onclick={() => void reportKeyError(id, saveKey)}
-              disabled={!isKeyDraftValid(keyDraft)}
-            >
-              {copy.save}
-            </button>
-            <button type="button" onclick={() => cancelKeyEdit(id)}>{copy.cancel}</button>
-          {:else}
-            <button
-              type="button"
-              bind:this={editButtons[id]}
-              aria-label={`${copy.edit} ${id}`}
-              disabled={editingKey !== null}
-              onclick={() => editKey(id)}
-            >
-              {copy.edit}
-            </button>
-            <button
-              type="button"
-              aria-label={`${copy.delete} ${id}`}
-              disabled={editingKey !== null || hints[id]?.present !== true}
-              onclick={() => (keyDeleteTarget = id)}
-            >
-              {copy.delete}
-            </button>
-          {/if}
-        </div>
-      {/each}
+        {/each}
+      </div>
     </section>
 
     <section>
@@ -526,13 +538,20 @@
     gap: var(--bd-space-sm);
   }
 
-  .key-row {
-    align-items: start;
+  .key-rows {
     display: grid;
     gap: var(--bd-space-sm);
     grid-template-columns:
       max-content minmax(0, 1fr) minmax(5rem, max-content)
       minmax(5rem, max-content);
+  }
+
+  .key-row {
+    align-items: center;
+    display: grid;
+    gap: var(--bd-space-sm);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
   .key-row code,

@@ -362,7 +362,7 @@ test('TestLayout_LongUnbrokenText_NarrowViewport_NoHorizontalOverflow', async ({
 });
 
 // FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
-// C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
+// C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69, C-75: an edited stored catalog opens with its work identity,
 // its editor headings and C-18 save, and shows C-53 as the style placeholder.
 test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', async ({
   extensionContext,
@@ -379,9 +379,10 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(dialog.getByRole('heading', { name: '詞彙表' })).toBeVisible();
   await expect(dialog.getByRole('columnheader', { name: '原文', exact: true })).toBeVisible();
   await expect(dialog.getByRole('columnheader', { name: '譯文', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('columnheader', { name: '上移', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('columnheader', { name: '下移', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('columnheader', { name: '刪除', exact: true })).toBeVisible();
+  const actionHeader = dialog.getByRole('columnheader', { name: '動作', exact: true });
+  await expect(actionHeader).toBeVisible();
+  await expect(actionHeader).toHaveAttribute('colspan', '3');
+  await expect(dialog.getByRole('columnheader')).toHaveCount(3);
   await expect(dialog.getByLabel('原文 1')).toBeVisible();
   await expect(dialog.getByLabel('譯文 1')).toBeVisible();
   await expect(dialog.getByLabel('備註')).toBeVisible();
@@ -1097,6 +1098,48 @@ test('TestOptionsPage_KeySaveRejectedWithPageAlert_Saved_KeepsPageAlert', async 
   expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
 });
 
+// FR-KEY-08, TR-90, UI-05, UI-14; C-08, C-09, C-20, C-73, C-77:
+// an unexpected follow-up settings write rejection reports on the page, not the key row.
+test('TestOptionsPage_KeyDeleteFollowUpWriteRejected_Confirmed_ShowsPageAlert', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await page.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        runtime: { sendMessage(message: unknown): Promise<unknown> };
+      };
+    };
+    const runtime = chrome.runtime;
+    const original = runtime.sendMessage.bind(runtime);
+    runtime.sendMessage = async (message) => {
+      if ((message as { type?: string }).type === 'saveSettings') {
+        throw new Error('settings bridge failed');
+      }
+      return original(message);
+    };
+  });
+  await page.getByRole('button', { name: '刪除 opencode' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '刪除' }).click();
+  const pageAlert = page.locator('main > p[role="alert"]');
+  await expect(pageAlert).toHaveText('無法存取設定，請稍後再試。');
+  const opencodeRow = keyRow(page, 'opencode');
+  await expect(opencodeRow.getByRole('alert')).toHaveCount(0);
+  expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
+});
+
 // FR-KEY-01, FR-KEY-02, FR-KEY-03, TR-68, TR-80, UI-26, UI-36; C-18, C-19, C-40:
 // key edit focuses the input, Enter saves a valid draft, Escape cancels and restores focus to Edit.
 test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ extensionContext }) => {
@@ -1120,6 +1163,7 @@ test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ exten
     .poll(async () => (await readStorage(extensionContext))['key:opencode'])
     .toBe('sk-new-0123456789');
   await expect(input).toHaveCount(0);
+  await expect(edit).toBeFocused();
   await edit.click();
   const escapeInput = page.getByLabel('API 金鑰 opencode');
   await expect(escapeInput).toBeFocused();

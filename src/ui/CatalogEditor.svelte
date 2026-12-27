@@ -383,6 +383,8 @@
         <colgroup>
           <col />
           <col />
+        </colgroup>
+        <colgroup>
           <col class="action-column" />
           <col class="action-column" />
           <col class="action-column" />
@@ -391,9 +393,7 @@
           <tr>
             <th scope="col">{copy.sourceTerm}</th>
             <th scope="col">{copy.targetTerm}</th>
-            <th scope="col" aria-label={copy.moveUp}></th>
-            <th scope="col" aria-label={copy.moveDown}></th>
-            <th scope="col" aria-label={copy.delete}></th>
+            <th scope="colgroup" colspan="3">{copy.actionHeader}</th>
           </tr>
         </thead>
         <tbody>

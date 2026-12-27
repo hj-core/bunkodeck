@@ -264,7 +264,13 @@
   .list th,
   .list td {
     padding-block: var(--bd-space-xs);
+    padding-inline: 0;
     text-align: start;
+  }
+
+  .list th:first-child,
+  .list td:first-child {
+    padding-inline-end: var(--bd-space-sm);
   }
 
   .list th {
