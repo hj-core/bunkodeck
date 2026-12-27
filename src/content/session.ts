@@ -18,6 +18,7 @@ import type {
   WorkerRequest,
 } from '@/messaging/protocol';
 import type { StoredTranslationDecision } from '@/pipeline/lookup';
+import { buildFileName } from '@/ui/file-name';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
 import { createSessionContext, type TabSelection, type WatchStorage } from './session-context';
@@ -69,16 +70,14 @@ interface SessionProgress {
   storedTranslationIsStale: boolean;
 }
 
-/** The longest episode download name, extension included. */
-const MAX_EPISODE_FILE_NAME = 120;
-
 /** The download name of an episode export: its site, work and episode IDs, sanitized and capped. */
 function episodeFileName(episode: Episode, format: ExportFormat): string {
-  const prefix = `episode-${episode.site}-`;
   const suffix = `.${format === 'html' ? 'html' : 'md'}`;
-  const ids = `${episode.workId}-${episode.episodeId}`.replace(/[^A-Za-z0-9._-]/g, '_');
-  const room = Math.max(1, MAX_EPISODE_FILE_NAME - prefix.length - suffix.length);
-  return `${prefix}${ids.slice(0, room)}${suffix}`;
+  return buildFileName(
+    `episode-${episode.site}-`,
+    `${episode.workId}-${episode.episodeId}`,
+    suffix,
+  );
 }
 
 /**

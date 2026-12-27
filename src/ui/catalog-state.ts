@@ -3,6 +3,7 @@ import type { StorageFailure } from '@/domain/failure';
 import { isSiteId, type SiteId } from '@/domain/site';
 import { isRecordKeyPart } from '@/domain/storage';
 import type { WorkerReply } from '@/messaging/protocol';
+import { buildFileName } from './file-name';
 
 // Catalog files
 
@@ -28,9 +29,6 @@ export function isReplacementReply(reply: WorkerReply): boolean {
   return reply.type !== 'catalog' || reply.catalog !== null;
 }
 
-/** The longest download name, extension included. */
-const MAX_FILE_NAME = 120;
-
 /**
  * The largest catalog file the import reads: 64 MiB, above any catalog
  * exported from the storage quota (TR-51).
@@ -44,11 +42,8 @@ export function canReadCatalogFile(size: number): boolean {
 
 /** The download name of one catalog's file, with the raw suffix for a rescue copy (FR-CAT-07, TR-52). */
 export function catalogFileName(site: SiteId, workId: string, isRescueCopy = false): string {
-  const prefix = `catalog-${site}-`;
   const suffix = `${isRescueCopy ? '-raw' : ''}.json`;
-  const safeWorkId = workId.replace(/[^A-Za-z0-9._-]/g, '_');
-  const room = Math.max(1, MAX_FILE_NAME - prefix.length - suffix.length);
-  return `${prefix}${safeWorkId.slice(0, room)}${suffix}`;
+  return buildFileName(`catalog-${site}-`, workId, suffix);
 }
 
 /** A catalog file that can be shown in the editor: valid or repair (TR-51). */

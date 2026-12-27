@@ -128,11 +128,6 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 // Style resolution
 
-/** Whether a catalog style is blank (null or whitespace only), so the default applies (FR-CAT-09). */
-export function isCatalogStyleBlank(style: string | null): boolean {
-  return isBlankText(style);
-}
-
 /**
  * The style a translation uses: the catalog's own style, else the default,
  * else none. A blank value counts as absent (FR-CAT-09, TR-50).

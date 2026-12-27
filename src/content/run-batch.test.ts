@@ -132,7 +132,7 @@ test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async 
   const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f1', [])]);
   await expect(
     translateBatchWithFollowUp(deps, 'r:0', model, [paragraph('1:0')], messages),
-  ).resolves.toEqual({ kind: 'incomplete', translations: [], missingIds: ['1:0'] });
+  ).resolves.toEqual({ kind: 'incomplete' });
 });
 
 // FR-TRANS-05, TR-16, TR-17: a rendered ruby source is not blank, so an empty translation is a miss.

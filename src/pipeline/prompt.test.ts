@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Catalog, TermPair } from '@/domain/catalog';
-import type { ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { ProviderMessage, ProviderReply } from '@/domain/provider';
 import type { Paragraph } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
@@ -163,27 +163,21 @@ test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () =
   expect(prompt).toContain('[900:1] 次の段落。');
 });
 
-// FR-TRANS-05, TR-17: a follow-up keeps the earlier messages, the model and the signal,
-// and adds only the reply and the missing IDs.
+// FR-TRANS-05, TR-17: a follow-up keeps the earlier messages and adds only the reply and the missing IDs.
 test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissingIDs', () => {
-  const request: ProviderRequest = {
-    model: 'model-1',
-    messages: [
-      { role: 'user', content: '最初の依頼。' },
-      { role: 'assistant', content: '{"translations":[]}' },
-    ],
-    signal: new AbortController().signal,
-  };
+  const messages: ProviderMessage[] = [
+    { role: 'user', content: '最初の依頼。' },
+    { role: 'assistant', content: '{"translations":[]}' },
+  ];
   const reply: ProviderReply = { translations: [{ id: '900:0', text: '訳文' }] };
-  const next = followUpMissing(request, reply, ['900:1', '900:2']);
-  expect(next.model).toBe(request.model);
-  expect(next.signal).toBe(request.signal);
-  expect(next.messages.slice(0, request.messages.length)).toEqual(request.messages);
-  expect(next.messages).toHaveLength(request.messages.length + 2);
-  expect(next.messages.at(-2)?.role).toBe('assistant');
-  expect(JSON.parse(next.messages.at(-2)?.content ?? '')).toEqual(reply);
-  expect(next.messages.at(-1)).toMatchObject({ role: 'user' });
-  expect(next.messages.at(-1)?.content).toContain('900:1');
-  expect(next.messages.at(-1)?.content).toContain('900:2');
-  expect(next.messages.at(-1)?.content).not.toContain('900:0');
+  const next = followUpMissing(messages, reply, ['900:1', '900:2']);
+  expect(next.slice(0, messages.length)).toEqual(messages);
+  expect(messages).toHaveLength(2);
+  expect(next).toHaveLength(messages.length + 2);
+  expect(next.at(-2)?.role).toBe('assistant');
+  expect(JSON.parse(next.at(-2)?.content ?? '')).toEqual(reply);
+  expect(next.at(-1)).toMatchObject({ role: 'user' });
+  expect(next.at(-1)?.content).toContain('900:1');
+  expect(next.at(-1)?.content).toContain('900:2');
+  expect(next.at(-1)?.content).not.toContain('900:0');
 });

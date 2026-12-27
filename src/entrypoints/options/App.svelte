@@ -431,7 +431,7 @@
               <code>{keyHintText(hints[id])}</code>
             {/if}
             {#if rowErrorOf(id) !== null}
-              <p class="error key-error" role="alert">{rowErrorOf(id)}</p>
+              <p class="error" role="alert">{rowErrorOf(id)}</p>
             {/if}
           </div>
           {#if editingKey === id}

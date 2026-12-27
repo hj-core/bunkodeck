@@ -64,9 +64,9 @@ async function sendBatch(
   }
 }
 
-/** A batch that did not complete, with the translations it did produce. */
+/** A batch that did not complete. */
 export type BatchFailure =
-  | { kind: 'incomplete'; translations: TranslatedParagraph[]; missingIds: string[] }
+  | { kind: 'incomplete' }
   | { kind: 'refused' }
   | { kind: 'failure'; failure: Failure }
   | { kind: 'cancelled' };
@@ -122,23 +122,17 @@ export async function translateBatchWithFollowUp(
       break;
     }
     requested = batch.filter((paragraph) => !accepted.has(paragraph.id));
-    current = followUpMissing(
-      { model: model.model, messages: current },
-      { translations: reply.translations },
-      validated.missingIds,
-    ).messages;
+    current = followUpMissing(current, { translations: reply.translations }, validated.missingIds);
   }
-  const translations = batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []);
-  const missingIds = batch
-    .filter((paragraph) => !accepted.has(paragraph.id))
-    .map((paragraph) => paragraph.id);
-  return missingIds.length === 0
-    ? { kind: 'complete', translations }
-    : { kind: 'incomplete', translations, missingIds };
+  const missingIds = batch.filter((paragraph) => !accepted.has(paragraph.id));
+  if (missingIds.length > 0) {
+    return { kind: 'incomplete' };
+  }
+  return {
+    kind: 'complete',
+    translations: batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []),
+  };
 }
-
-/** What one batch reports back to the run. */
-export type BatchControl = 'complete' | 'stop';
 
 /** Reports a failed batch outcome. */
 export function reportFailure(outcome: BatchFailure, batch: Paragraph[], view: BatchView): void {

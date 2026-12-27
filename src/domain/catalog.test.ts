@@ -4,7 +4,6 @@ import {
   type Catalog,
   catalogRecordKey,
   effectiveStyle,
-  isCatalogStyleBlank,
   isCatalogValid,
   type MoveDirection,
   newCatalog,
@@ -67,21 +66,6 @@ test.each(styleCases)('TestWithStyle_%s_Read_KeepsOneStyle', (_case, before, tex
   expect(next.style).toBe(expected);
   expect(next.updatedAtMs).toBe(9);
 });
-
-const inheritCases: Array<[string, string | null, boolean]> = [
-  ['Null', null, true],
-  ['Empty', '', true],
-  ['Whitespace', '  ', true],
-  ['Text', '冷靜', false],
-];
-
-// FR-CAT-09: an empty catalog style inherits the default.
-test.each(inheritCases)(
-  'TestIsCatalogStyleBlank_%s_Checked_InheritsOnlyWhenBlank',
-  (_case, style, expected) => {
-    expect(isCatalogStyleBlank(style)).toBe(expected);
-  },
-);
 
 const effectiveCases: Array<[string, string | null, string | null, string | null]> = [
   ['Own', '冷靜', '預設', '冷靜'],

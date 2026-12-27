@@ -1,5 +1,5 @@
 import type { Catalog } from '@/domain/catalog';
-import type { ProviderReply, ProviderRequest } from '@/domain/provider';
+import type { ProviderMessage, ProviderReply } from '@/domain/provider';
 import { isBlankText } from '@/domain/text';
 import type { Paragraph } from '@/domain/translation';
 
@@ -120,23 +120,20 @@ export function buildPrompt({ catalog, context, paragraphs }: BuildPromptInput):
 
 /**
  * Appends a follow-up to the conversation: the reply, then a request for the
- * missing paragraph IDs only. The earlier messages, the model and the signal
- * stay unchanged (FR-TRANS-05, TR-17).
+ * missing paragraph IDs only. The earlier messages stay unchanged
+ * (FR-TRANS-05, TR-17).
  */
 export function followUpMissing(
-  request: ProviderRequest,
+  messages: ProviderMessage[],
   reply: ProviderReply,
   missingIds: string[],
-): ProviderRequest {
-  return {
-    ...request,
-    messages: [
-      ...request.messages,
-      { role: 'assistant', content: JSON.stringify(reply) },
-      {
-        role: 'user',
-        content: `These paragraph IDs are missing from your reply: ${missingIds.join(', ')}. Translate only them and return the same JSON shape.`,
-      },
-    ],
-  };
+): ProviderMessage[] {
+  return [
+    ...messages,
+    { role: 'assistant', content: JSON.stringify(reply) },
+    {
+      role: 'user',
+      content: `These paragraph IDs are missing from your reply: ${missingIds.join(', ')}. Translate only them and return the same JSON shape.`,
+    },
+  ];
 }
