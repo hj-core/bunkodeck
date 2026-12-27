@@ -174,6 +174,9 @@ const fillCases: Array<[string, string, Record<string, string | number>, string]
   ],
   ['ParenthesisBoundary', '（{value}）', { value: 'API' }, '（API）'],
   ['ExistingWhitespace', '進度 {done} 回', { done: 1 }, '進度 1 回'],
+  ['NonBMPLiteralBefore', '𠀀{value}', { value: 'A' }, '𠀀 A'],
+  ['NonBMPLiteralAfter', '{value}𠀀', { value: 'A' }, 'A 𠀀'],
+  ['NonBMPPlaceholderValue', 'A{value}', { value: '𠀀' }, 'A 𠀀'],
   ['ValueImmutability', '值{value}值', { value: ' A 1 ' }, '值 A 1 值'],
   [
     'StorageFull',

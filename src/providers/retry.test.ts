@@ -93,7 +93,7 @@ test.each(fatalCases)('TestWithRetry_%sError_Rejected_NotRetried', async (_case,
   expect(delays).toEqual([]);
 });
 
-// TR-07: an aborted external signal stops the retries.
+// TR-07: an aborted external signal stops the retries and rejects with its reason.
 test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
   const controller = new AbortController();
   const { sleep, delays } = recordingSleep();
@@ -103,10 +103,26 @@ test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
     controller.abort();
     return Promise.reject(new ProviderError('provider', 'x'));
   };
-  await expect(withRetry(attempt, { sleep, signal: controller.signal })).rejects.toMatchObject({
-    code: 'provider',
-  });
+  const rejection = await withRetry(attempt, { sleep, signal: controller.signal }).catch(
+    (error: unknown) => error,
+  );
+  expect(rejection).toBe(controller.signal.reason);
   expect(calls).toBe(1);
+  expect(delays).toEqual([]);
+});
+
+// TR-07, TR-18: a cancel racing with a timeout error rejects with the signal reason.
+test('TestWithRetry_CancelRacingTimeout_Rejected_UsesSignalReason', async () => {
+  const controller = new AbortController();
+  const { sleep, delays } = recordingSleep();
+  const attempt = () => {
+    controller.abort(new DOMException('user cancelled', 'AbortError'));
+    return Promise.reject(new ProviderError('timeout', 'timed out'));
+  };
+  const rejection = await withRetry(attempt, { sleep, signal: controller.signal }).catch(
+    (error: unknown) => error,
+  );
+  expect(rejection).toBe(controller.signal.reason);
   expect(delays).toEqual([]);
 });
 

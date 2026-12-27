@@ -109,6 +109,10 @@ const invalidCases: Array<[string, unknown]> = [
   ['CatalogMissingWorkId', { concept: 'catalog', subject: { site: 'kakuyomu' }, cause: storage }],
   ['CatalogMissingSite', { concept: 'catalog', subject: { workId: '101' }, cause: storage }],
   [
+    'CatalogSeparatorInWorkID',
+    { concept: 'catalog', subject: { site: 'kakuyomu', workId: 'w:1' }, cause: storage },
+  ],
+  [
     'CatalogWrongSubjectField',
     { concept: 'catalog', subject: { site: 'kakuyomu', workId: 101 }, cause: storage },
   ],
@@ -137,7 +141,7 @@ const invalidCases: Array<[string, unknown]> = [
   ['SettingsMissingCause', { concept: 'settings' }],
 ];
 
-// TR-53, TR-54, TR-87: invalid concepts, causes, codes and subjects are rejected.
+// TR-03, TR-22, TR-53, TR-54, TR-87: invalid concepts, causes, codes and subjects are rejected.
 test.each(invalidCases)('TestFailureSchema_%s_Parsed_Rejected', (_case, value) => {
   expect(FailureSchema.safeParse(value).success).toBe(false);
 });

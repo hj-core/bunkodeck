@@ -58,19 +58,6 @@ test('TestCreateCachedPromise_ClearedInFlight_Resolved_KeptCleared', async () =>
   expect(calls()).toBe(1);
 });
 
-// TR-63: clearing one pending load keeps a newer cached one.
-test('TestCreateCachedPromise_ClearPending_Newer_Kept', async () => {
-  const cached = createCachedPromise<number>();
-  let resolve: (value: number) => void = () => {};
-  const older = cached.read(() => new Promise((done) => (resolve = done)));
-  cached.clear(older);
-  const newer = cached.read(() => Promise.resolve(2));
-  resolve(1);
-  await older;
-  await expect(cached.read(() => Promise.resolve(3))).resolves.toBe(2);
-  expect(newer).toBeDefined();
-});
-
 // TR-63: concurrent reads share one load.
 test('TestCreateCachedPromise_ConcurrentReads_Read_OneLoad', async () => {
   const cached = createCachedPromise<number>();
@@ -88,24 +75,6 @@ test('TestCreateCachedPromise_ConcurrentReads_Read_OneLoad', async () => {
   await expect(first).resolves.toBe(1);
   await expect(second).resolves.toBe(1);
   expect(calls).toBe(1);
-});
-
-// TR-63: a rejected pending load does not remove a newer cached one.
-test('TestCreateCachedPromise_ClearPendingRejected_NewerPromise_Kept', async () => {
-  const cached = createCachedPromise<number>();
-  let reject: (reason: Error) => void = () => {};
-  const older = cached.read(
-    () =>
-      new Promise((_resolve, fail) => {
-        reject = fail;
-      }),
-  );
-  cached.clear(older);
-  const newer = cached.read(() => Promise.resolve(2));
-  reject(new Error('network'));
-  await expect(older).rejects.toBeInstanceOf(Error);
-  await expect(newer).resolves.toBe(2);
-  await expect(cached.read(() => Promise.resolve(3))).resolves.toBe(2);
 });
 
 // TR-63: a successful cached value is reused until the TTL expires, then refetched.

@@ -147,7 +147,7 @@
   }
 
   /**
-   * Reads every keyed provider's models concurrently (M-02, TR-63, TR-64, TR-65, TR-79):
+   * Reads every keyed provider's models concurrently (TR-63, TR-64, TR-65, TR-79):
    * a newer read supersedes an older one, a failed provider keeps its previous list,
    * and only a fresh successful list can clear an unavailable default.
    */

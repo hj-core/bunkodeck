@@ -115,8 +115,8 @@ export function fill(template: string, values: Record<string, string | number>):
         return '';
       }
       const characters = [...text];
-      const before = offset > 0 ? source.charAt(offset - 1) : '';
-      const after = source.charAt(offset + placeholder.length);
+      const before = [...source.slice(0, offset)].at(-1) ?? '';
+      const after = [...source.slice(offset + placeholder.length)][0] ?? '';
       const prefix = needsBoundarySpace(before, characters[0] ?? '') ? ' ' : '';
       const suffix = needsBoundarySpace(characters[characters.length - 1] ?? '', after) ? ' ' : '';
       return `${prefix}${text}${suffix}`;

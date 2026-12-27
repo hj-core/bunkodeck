@@ -11,7 +11,7 @@ import {
   type StorageErrorCode,
   type StorageFailure,
 } from '@/domain/failure';
-import { KeyIdSchema, ProviderSchema, SiteSchema } from './records';
+import { IdentifierSchema, KeyIdSchema, ProviderSchema, SiteSchema } from './records';
 import { z } from './zod';
 
 /** Validates a provider failure code. */
@@ -65,7 +65,7 @@ export const StorageFailureSchema: z.ZodType<StorageFailure> = z.object({
 /** Validates a catalog subject. */
 const CatalogSubjectSchema = z.object({
   site: SiteSchema,
-  workId: z.string().min(1),
+  workId: IdentifierSchema,
 });
 
 /** Validates the provider subject. */

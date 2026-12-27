@@ -1,5 +1,5 @@
-import type { ZodError, ZodType } from 'zod';
 import { issueCode, issueText, StorageError } from '@/domain/failure';
+import type { ZodError, ZodType } from '@/schemas/zod';
 import type { StorageArea } from './area';
 
 /** The issue paths and codes of a failed parse, joined; it drops every received value. */

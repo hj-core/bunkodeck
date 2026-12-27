@@ -281,6 +281,12 @@ test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
+// TR-06, TR-22: the session state work ID is a canonical identifier without the separator.
+test('TestSessionReplySchema_SessionStateWorkIDSeparator_Parsed_Rejected', () => {
+  const state = { ...sessionState, workId: 'w:1' };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
+});
+
 // TR-06, TR-31: the session state rejects an unknown run phase.
 test('TestSessionReplySchema_UnknownPhase_Parsed_Rejected', () => {
   const state = { ...sessionState, phase: 'paused' };

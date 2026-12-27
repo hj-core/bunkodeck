@@ -507,6 +507,77 @@ test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   expect(harness.area.values.get('translation:kakuyomu:101:202')).toEqual({ version: 2 });
 });
 
+// FR-STOR-01, TR-44, TR-54, TR-84: an unrelated watched change while idle keeps a corrupt stored translation's alert.
+test('TestSessionHandle_CorruptStoredUnrelatedWatch_Changed_KeepsContextFailure', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ [translationKey]: { version: 2 } });
+  await flush();
+  await harness.session.load();
+  const before = await harness.session.handle({ type: 'readSessionState' });
+  expect(before).toMatchObject({
+    type: 'sessionState',
+    state: {
+      contextFailure: {
+        concept: 'episode-record',
+        cause: { source: 'storage', code: 'corrupt', recordKey: translationKey },
+      },
+    },
+  });
+  harness.fireWatch();
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: {
+      contextFailure: {
+        concept: 'episode-record',
+        cause: { source: 'storage', code: 'corrupt', recordKey: translationKey },
+      },
+    },
+  });
+  expect(harness.area.values.get(translationKey)).toEqual({ version: 2 });
+});
+
+// FR-STOR-01, FR-CACHE-06, TR-44, TR-47, TR-54, TR-84: clearing a corrupt stored translation clears its alert.
+test('TestSessionHandle_CorruptStoredCleared_Watch_ClearsContextFailure', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ [translationKey]: { version: 2 } });
+  await flush();
+  await harness.session.load();
+  harness.area.values.delete(translationKey);
+  harness.fireWatch([translationKey]);
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { contextFailure: null, hasStoredTranslation: false },
+  });
+});
+
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-54, TR-84: replacing a corrupt stored translation with a completed run clears its alert.
+test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const harness = createHarness({ ...keyed(), [translationKey]: { version: 2 } });
+  await flush();
+  await harness.session.load();
+  harness.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  const after = await harness.session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { contextFailure: null, hasStoredTranslation: true },
+  });
+  const stored = harness.area.values.get(translationKey) as StoredTranslation;
+  expect(stored.version).toBe(3);
+  expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
+});
+
 // FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation does not abort a started run and is replaced on completion.
 test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
   const translationKey = 'translation:kakuyomu:101:202';

@@ -83,7 +83,10 @@ export async function withRetry<T>(
     try {
       return await runAttempt(attempt, timeoutMs, signal);
     } catch (error) {
-      if (cancelled() || attemptNumber >= attempts || !isRetryable(error)) {
+      if (cancelled()) {
+        throw signal?.reason ?? error;
+      }
+      if (attemptNumber >= attempts || !isRetryable(error)) {
         throw error;
       }
       await waitForRetry(sleep, retryDelayMs(attemptNumber, error), signal);

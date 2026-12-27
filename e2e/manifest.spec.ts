@@ -108,6 +108,7 @@ test('TestManifest_Built_CSP_NoRemoteCode', async () => {
         return { path, text: await readFile(`${output}/${path}`, 'utf8') };
       }),
   );
+  const zodBundles: string[] = [];
   for (const { path, text } of scripts) {
     expect(text).not.toMatch(/\bimportScripts\(/);
     expect(text).not.toMatch(/\bnew Function\(/);
@@ -115,6 +116,10 @@ test('TestManifest_Built_CSP_NoRemoteCode', async () => {
     expect(text).not.toMatch(/import\(\s*["']https?:/);
 
     const zodBundle = text.includes('__zod_globalConfig');
+    if (zodBundle) {
+      zodBundles.push(path);
+      expect({ path, jitless: text.includes('jitless:!0') }).toEqual({ path, jitless: true });
+    }
     const pinned = {
       probe: [...text.matchAll(ZOD_EVAL_PROBE)].length,
       factory: [...text.matchAll(ZOD_COMPILER_FACTORY)].length,
@@ -130,6 +135,7 @@ test('TestManifest_Built_CSP_NoRemoteCode', async () => {
     expect(rest).not.toMatch(/\b(?:globalThis|self|window)\.Function\b/);
     expect(rest).not.toMatch(/\bnew\s+Function\b/);
   }
+  expect(zodBundles.length).toBeGreaterThan(0);
 });
 
 // TR-24, TR-67, NFR-PRIV-02: the built content script carries no key-storage code; the key-hint watch key stays.
@@ -140,6 +146,10 @@ test('TestContentScriptBundle_Built_Scanned_NoKeyStorageCode', async () => {
   );
   expect(content).not.toContain('deriveKeyHint');
   expect(content).not.toContain('writeKey');
+  expect(content).not.toContain('readApiKey');
+  expect(content).not.toContain('apiKeyRecordKey');
+  expect(content).not.toContain('createSettingsStore');
+  expect(content).not.toContain('API_KEY_MIN_LENGTH');
   expect(content).not.toContain('key:${');
   expect(content).toContain('keyHint:${');
 });

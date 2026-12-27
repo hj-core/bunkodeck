@@ -132,9 +132,19 @@ export function createSession({
     setBadge(isRunning() ? 'running' : progress.storedTranslationIsStale ? 'stale' : 'idle');
   }
 
-  /** Records or clears the context's failure (TR-54). */
+  /** Records or clears the context's failure (TR-54); an episode-record failure survives unrelated refreshes. */
   function reportContextFailure(failure: Failure | null): void {
+    if (failure === null && lastContextFailure?.concept === 'episode-record') {
+      return;
+    }
     lastContextFailure = failure;
+  }
+
+  /** Clears the episode-record context failure once its record changes or its stored decision is re-evaluated. */
+  function clearEpisodeRecordFailure(): void {
+    if (lastContextFailure?.concept === 'episode-record') {
+      lastContextFailure = null;
+    }
   }
 
   /** Records a failure the run reported (TR-54). */
@@ -146,6 +156,9 @@ export function createSession({
   function setStoredState(decision: StoredTranslationDecision): void {
     hasStoredTranslation = decision.kind === 'hit';
     progress.storedTranslationIsStale = decision.kind === 'hit' && decision.stale;
+    if (decision.kind !== 'corrupt') {
+      clearEpisodeRecordFailure();
+    }
     syncBadge();
   }
 
@@ -175,6 +188,7 @@ export function createSession({
       setStoredState(decision);
     } else {
       clearStoredDisplay();
+      clearEpisodeRecordFailure();
     }
   }
 

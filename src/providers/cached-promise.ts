@@ -2,8 +2,8 @@
 export interface CachedPromise<T> {
   /** Reads the cached promise, loading it when absent or expired. */
   read(load: () => Promise<T>): Promise<T>;
-  /** Drops the cached promise, or only the given pending load. */
-  clear(pending?: Promise<T>): void;
+  /** Drops the cached promise so the next read loads again. */
+  clear(): void;
 }
 
 /** The timing options of a cached promise. */
@@ -54,11 +54,9 @@ export function createCachedPromise<T>(options: CachedPromiseOptions = {}): Cach
       );
       return request;
     },
-    clear(pending) {
-      if (pending === undefined || cached === pending) {
-        cached = undefined;
-        expiresAt = undefined;
-      }
+    clear() {
+      cached = undefined;
+      expiresAt = undefined;
     },
   };
 }
