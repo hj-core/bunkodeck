@@ -72,6 +72,7 @@ source; e2e tests are in `e2e/` and use a mock provider - no test calls a real p
 | --- | --- |
 | `docs/PRD-001.md` | Product requirements (the highest authority) |
 | `docs/TDD-001.md` | Technical design |
+| `docs/UI-001.md` | User interface and interaction design |
 | `docs/ARCH-001.md` | Architecture overview |
 | `docs/CONV-001.md` | Code conventions |
 | `docs/IDS.md` | Identifier register |

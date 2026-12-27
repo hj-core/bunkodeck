@@ -5,7 +5,7 @@
 | Title | Chrome Web Store submission notes for BunkoDeck 0.1.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-24 |
+| Last Updated | 2026-12-27 |
 
 Working notes for the Chrome Web Store listing. They carry no rule; the privacy policy is
 `PRIVACY.md`.
@@ -43,10 +43,13 @@ on those episodes at all.
 ## Remote code and bundled URL literals
 
 Every script is bundled and no remote code is loaded or evaluated (TR-34). The built
-`background.js` carries URL string literals from bundled dependencies (`ai` and
-`@opencode/ai-sdk-provider`): `ai-gateway.vercel.sh`, `oidc.vercel.com`, `api.vercel.com`,
-`api.openai.com`, `api.anthropic.com` and `api.x.ai`. They are unreachable at runtime: no code path uses them, and
-the extension contacts only the selected provider (NFR-PRIV-01, TR-36). They are recorded here for
+`background.js` carries URL string literals from bundled dependencies (`ai`,
+`@opencode/ai-sdk-provider` and `@ai-sdk/google`): `ai-gateway.vercel.sh`,
+`oidc.vercel.com`, `api.vercel.com`, `api.openai.com`, `api.anthropic.com`, `api.x.ai`,
+`ai-sdk.dev`, `vercel.com`, `ai.google.dev`, `docs.cloud.google.com`, `youtube.com`/`youtu.be`
+and `json-schema.org`. It also carries unreachable `@ai-sdk/google` Live API `WebSocket` code.
+That code and those literals are unreachable at runtime: no code path uses them, and the
+extension contacts only the selected provider (NFR-PRIV-01, TR-36). They are recorded here for
 the automated static scanners, with no code change.
 
 ## Data-use disclosures

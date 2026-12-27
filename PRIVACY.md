@@ -3,7 +3,7 @@
 BunkoDeck is a Chrome extension that translates Japanese web novels into Traditional Chinese in
 the page. This policy covers the extension and describes what it handles and where that data goes.
 
-Effective 2026-12-23.
+Effective 2026-12-27.
 
 ## No collection by the developer
 
@@ -14,7 +14,8 @@ sells and shares no personal data, and the extension has no crash reporting.
 
 The extension stores the following in `chrome.storage.local` on your device:
 
-- the API keys you save, one per provider;
+- the API keys you save: one shared by OpenCode Go and OpenCode Zen (`opencode`) and one for
+  Gemini (`gemini`);
 - your settings: the view, the default model and the default translation style;
 - the translation rules you create for a novel, with their term pairs, notes and style;
 - the translations and checkpoints of the episodes you translate.
@@ -30,9 +31,11 @@ Novel text leaves your device only in a translation request to the provider you 
 - OpenCode Go and OpenCode Zen, at `https://opencode.ai`;
 - Gemini, at `https://generativelanguage.googleapis.com`.
 
-Your API key is sent with those requests to authenticate them. The extension sends no request to
-any other endpoint, translates one open episode at a time and keeps no shared store of
-translations. The selected provider's own terms and privacy policy apply to what it receives.
+Your API key is sent to that provider with translation requests to authenticate them and to the
+provider's model-list endpoint to list models; model-list requests carry no novel text. The
+extension sends no request to any other endpoint, translates one open episode at a time and keeps
+no shared store of translations. The selected provider's own terms and privacy policy apply to
+what it receives.
 
 ## What the extension reads
 

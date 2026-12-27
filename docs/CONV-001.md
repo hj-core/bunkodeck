@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.12 |
+| Version | 1.13 |
 | Status | Final |
 | Authority | None — guidance |
-| Related | PRD-001, TDD-001, ARCH-001 |
-| Last Updated | 2026-12-23 |
+| Related | PRD-001, TDD-001, UI-001, ARCH-001 |
+| Last Updated | 2026-12-27 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -92,7 +92,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Prettier plugin | `prettier-plugin-svelte` | Svelte parser for Prettier |
 | Node types | `@types/node` | Configuration files |
 
-Biome covers TypeScript, JSON, CSS and HTML; Prettier covers `.svelte` only.
+Biome covers TypeScript, JavaScript modules, JSON, CSS and HTML; Prettier covers `.svelte` only.
 
 When a dependency is added, removed or upgraded, `pnpm notices` (`scripts/notices.mjs`) regenerates `public/THIRD-PARTY-NOTICES.md` from the installed dependency tree, including the runtime packages from the development tree (`wxt` and its transitive `@wxt-dev/browser`). It ships with the extension, as does `public/LICENSE.md`.
 
