@@ -295,6 +295,72 @@ test('TestCatalogSection_ActionHeader_Opened_NamesColumnWithoutHiddenButtons', a
   expect(actionCellIndex).toBe(actionIndex);
 });
 
+// UI-02, UI-07, UI-18, UI-23, UI-25, UI-27, UI-33; C-43, C-59, C-75:
+// long unbroken catalog names, work IDs and error text wrap without horizontal overflow on narrow surfaces.
+test('TestLayout_LongUnbrokenText_NarrowViewport_NoHorizontalOverflow', async ({
+  extensionContext,
+}) => {
+  const longName = 'x'.repeat(120);
+  const popupName = 'y'.repeat(120);
+  const longWorkId = '9'.repeat(80);
+  const corruptWorkId = '8'.repeat(80);
+  await seedStorage(extensionContext, {
+    [`catalog:kakuyomu:${longWorkId}`]: catalogRecord({
+      workId: longWorkId,
+      name: longName,
+    }),
+    [`catalog:kakuyomu:${corruptWorkId}`]: catalogRecord({
+      workId: corruptWorkId,
+      name: '',
+    }),
+    'catalog:kakuyomu:1': catalogRecord({ workId: '1', name: popupName }),
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'mock-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+
+  const options = await openOptions(extensionContext);
+  await options.setViewportSize({ width: 320, height: 640 });
+  await expect(options.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(options.getByText(longName)).toBeVisible();
+  const optionsOverflow = await options.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(optionsOverflow.scrollWidth).toBeLessThanOrEqual(optionsOverflow.clientWidth);
+
+  const corrupt = await openOptions(extensionContext, `#catalog/kakuyomu/${corruptWorkId}`);
+  await corrupt.setViewportSize({ width: 320, height: 640 });
+  const dialog = corrupt.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText(`catalog:kakuyomu:${corruptWorkId}`);
+  const corruptOverflow = await corrupt.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(corruptOverflow.scrollWidth).toBeLessThanOrEqual(corruptOverflow.clientWidth);
+
+  const episode = await openEpisode(extensionContext, {
+    url: 'https://kakuyomu.jp/works/1/episodes/2',
+    html: kakuyomuEpisodeHtml(['一番目']),
+  });
+  const popup = await openPopup(extensionContext, { target: episode });
+  await popup.setViewportSize({ width: 320, height: 640 });
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(popup.getByText(popupName)).toBeVisible();
+  const popupOverflow = await popup.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(popupOverflow.scrollWidth).toBeLessThanOrEqual(popupOverflow.clientWidth);
+});
+
 // FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
 // C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
 // its editor headings and C-18 save, and shows C-53 as the style placeholder.

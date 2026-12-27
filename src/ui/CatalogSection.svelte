@@ -232,6 +232,7 @@
   section {
     display: grid;
     gap: var(--bd-space-sm);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .row {
@@ -288,5 +289,7 @@
   .identity {
     display: grid;
     gap: var(--bd-space-xs);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 </style>

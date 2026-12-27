@@ -109,6 +109,7 @@
   section {
     display: grid;
     gap: var(--bd-space-sm);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .row {

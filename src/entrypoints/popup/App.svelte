@@ -598,32 +598,34 @@
 
     <section>
       <h2>{copy.model}</h2>
-      <label>
-        <span class="field-label">{copy.provider}</span>
-        <select value={session.selectedProvider ?? ''} onchange={chooseProvider}>
-          <option value="">{copy.unset}</option>
-          {#each availableProviders(providers, session.keyHints) as provider}
-            <option value={provider}>{provider}</option>
-          {/each}
-        </select>
-      </label>
-      <label>
-        <span class="field-label">{copy.model}</span>
-        <select
-          value={session.activeModel === null ? '' : session.activeModel.model}
-          disabled={session.selectedProvider === null || modelsLoading || modelListFailed}
-          onchange={chooseModel}
-        >
-          {#if session.activeModel === null}
-            <option value="" hidden disabled></option>
-          {:else if !models.includes(session.activeModel.model)}
-            <option value={session.activeModel.model}>{session.activeModel.model}</option>
-          {/if}
-          {#each models as name}
-            <option value={name}>{name}</option>
-          {/each}
-        </select>
-      </label>
+      <div class="fields">
+        <label>
+          <span>{copy.provider}</span>
+          <select value={session.selectedProvider ?? ''} onchange={chooseProvider}>
+            <option value="">{copy.unset}</option>
+            {#each availableProviders(providers, session.keyHints) as provider}
+              <option value={provider}>{provider}</option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          <span>{copy.model}</span>
+          <select
+            value={session.activeModel === null ? '' : session.activeModel.model}
+            disabled={session.selectedProvider === null || modelsLoading || modelListFailed}
+            onchange={chooseModel}
+          >
+            {#if session.activeModel === null}
+              <option value="" hidden disabled></option>
+            {:else if !models.includes(session.activeModel.model)}
+              <option value={session.activeModel.model}>{session.activeModel.model}</option>
+            {/if}
+            {#each models as name}
+              <option value={name}>{name}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
       {#if providerError !== null || modelError !== null}
         <p class="error" role="alert">{providerError ?? modelError}</p>
       {/if}
@@ -689,7 +691,7 @@
     <section>
       <h2>{copy.catalog}</h2>
       {#if session.catalogName !== null}
-        <p class="muted">{session.catalogName}</p>
+        <p class="muted catalog-name">{session.catalogName}</p>
       {/if}
       <button class="full" onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
         {session.catalogName === null ? copy.createCatalog : copy.edit}
@@ -717,6 +719,7 @@
   main {
     display: grid;
     gap: var(--bd-space-md);
+    grid-template-columns: minmax(0, 1fr);
     max-width: 24rem;
     min-width: 20rem;
     padding: var(--bd-space-lg);
@@ -725,21 +728,29 @@
   section {
     display: grid;
     gap: var(--bd-space-sm);
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  label {
-    align-items: center;
-    display: flex;
+  .fields {
+    display: grid;
     gap: var(--bd-space-sm);
+    grid-template-columns: max-content minmax(0, 1fr);
   }
 
-  .field-label {
-    flex: 0 0 5.5rem;
+  .fields label {
+    align-items: center;
+    display: grid;
+    gap: var(--bd-space-sm);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
-  label select {
-    flex: 1;
+  .fields select {
     min-width: 0;
+  }
+
+  .catalog-name {
+    overflow-wrap: anywhere;
   }
 
   .row {

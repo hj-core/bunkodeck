@@ -494,6 +494,7 @@
   main {
     display: grid;
     gap: var(--bd-space-lg);
+    grid-template-columns: minmax(0, 1fr);
     margin-inline: auto;
     max-width: 48rem;
     padding: var(--bd-space-lg);
@@ -502,6 +503,7 @@
   section {
     display: grid;
     gap: var(--bd-space-sm);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .row {
@@ -511,10 +513,12 @@
   }
 
   .key-row {
-    align-items: center;
+    align-items: start;
     display: grid;
     gap: var(--bd-space-sm);
-    grid-template-columns: 6.5rem minmax(0, 1fr) 5rem 5rem;
+    grid-template-columns:
+      max-content minmax(0, 1fr) minmax(5rem, max-content)
+      minmax(5rem, max-content);
   }
 
   .key-row code,

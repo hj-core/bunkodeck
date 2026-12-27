@@ -95,6 +95,7 @@ textarea {
 
 .error {
   color: var(--bd-danger);
+  overflow-wrap: anywhere;
 }
 
 .danger {
