@@ -69,7 +69,7 @@ function storageSection(page: Page) {
 
 /** One provider's key row on the options page. */
 function keyRow(page: Page, id: 'opencode' | 'gemini') {
-  return page.getByText(id, { exact: true }).locator('..');
+  return page.locator('.key-row').filter({ has: page.getByText(id, { exact: true }) });
 }
 
 // FR-CAT-01, TR-49, UI-27, UI-32; C-19, C-20, C-71: deleting a catalog row opens the
@@ -393,6 +393,26 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(style).toHaveAttribute('placeholder', '未設定時，將沿用預設翻譯風格。');
   await style.fill('風格二');
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
+});
+
+// FR-CAT-01, TR-49, UI-12, UI-31; C-19: Escape closes the catalog editor without
+// saving, and focus returns to the edit trigger.
+test('TestCatalogEditor_EditTriggerClicked_EscapePressed_ClosesAndRestoresFocus', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  const trigger = page.getByRole('button', { name: '編輯 作品一' });
+  await trigger.click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('名稱').fill('未儲存');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect((await readStorage(extensionContext))['catalog:kakuyomu:101']).toMatchObject({
+    name: '作品一',
+  });
+  await expect(trigger).toBeFocused();
 });
 
 // FR-CAT-08, FR-CAT-10, TR-49, TR-86, UI-30; C-20, C-58: an import that overwrites a

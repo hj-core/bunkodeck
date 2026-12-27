@@ -151,7 +151,7 @@ test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
 });
 
 // FR-CACHE-06, TR-47, TR-48, UI-08; C-11, C-17: clearing stored translations while idle clears the page and resets progress.
-test('TestClearStored_Idle_ClearsBlocksAndResetsProgress', async ({ extensionContext }) => {
+test('TestClearStored_Idle_Cleared_ClearsBlocksAndResetsProgress', async ({ extensionContext }) => {
   const { page } = await runAndStore(extensionContext);
   const popup = await openPopup(extensionContext, { target: page });
   await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();

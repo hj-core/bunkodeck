@@ -274,7 +274,7 @@ test('TestSessionContextSelection_Cleared_Refresh_StaysCleared', async () => {
 });
 
 // FR-KEY-09, TR-37, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
-test('TestSessionContextRefresh_KeyDeleted_ClearsAffectedSelectionOnly', async () => {
+test('TestSessionContextRefresh_KeyDeleted_Refreshed_ClearsAffectedSelectionOnly', async () => {
   const area = memoryArea({
     settings,
     'keyHint:opencode': { version: 1, present: true, last4: '1234' },

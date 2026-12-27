@@ -666,14 +666,14 @@ test('TestRunEpisode_Completed_Stored_CheckpointDeleted', async () => {
 });
 
 // FR-CACHE-01, TR-73: a completed run reports that it stored the translation.
-test('TestRunEpisode_Completed_ReturnsStoredTrue', async () => {
+test('TestRunEpisode_Completed_Resolved_ReturnsStoredTrue', async () => {
   const harness = createHarness();
   harness.replies.push(batchReply('run1:0', ['202:0', '202:1']));
   await expect(runEpisode(episode, harness.runDeps)).resolves.toBe(true);
 });
 
 // FR-CACHE-01, TR-28: a stored hit does not write and reports not stored.
-test('TestRunEpisode_StoredHit_ReturnsStoredFalse', async () => {
+test('TestRunEpisode_StoredHit_Resolved_ReturnsStoredFalse', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation(
     storedTranslation(['202:0', '202:1'], episode.sourceFingerprint),

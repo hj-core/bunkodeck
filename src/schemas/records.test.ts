@@ -45,7 +45,7 @@ const storedTranslation = {
 } as const;
 
 // TR-03, TR-22: a key identity schema accepts only the two key IDs.
-test('TestKeyIdSchema_KeyIds_Parsed_KeepsIdsAndRejectsProviders', () => {
+test('TestKeyIDSchema_KeyIDs_Parsed_KeepsIDsAndRejectsProviders', () => {
   expect(KeyIdSchema.parse('opencode')).toBe('opencode');
   expect(KeyIdSchema.parse('gemini')).toBe('gemini');
   expect(KeyIdSchema.safeParse('opencode-go').success).toBe(false);

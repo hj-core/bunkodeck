@@ -285,7 +285,7 @@ test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress'
 });
 
 // FR-CACHE-06, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
-test('TestClearStored_DuringRun_RunContinuesAndStores', async ({ extensionContext }) => {
+test('TestClearStored_DuringRun_Cleared_RunContinuesAndStores', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);

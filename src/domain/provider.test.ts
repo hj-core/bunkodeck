@@ -60,7 +60,7 @@ test.each(modelChoiceCases)(
 );
 
 // FR-KEY-01: the two key identities are listed.
-test('TestKeyIDs_FirstVersion_Listed_KeyIds', () => {
+test('TestKeyIDs_FirstVersion_Listed_KeyIDs', () => {
   expect(new Set(KEY_IDS)).toEqual(new Set(['opencode', 'gemini']));
   expect(KEY_IDS).toHaveLength(2);
 });
@@ -74,7 +74,7 @@ const keyIdCases: Array<[string, string, boolean]> = [
 ];
 
 // TR-22: a key identity is one of the supported key IDs.
-test.each(keyIdCases)('TestIsKeyId_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
+test.each(keyIdCases)('TestIsKeyID_%s_Checked_MatchesSupportedList', (_case, value, expected) => {
   expect(isKeyId(value)).toBe(expected);
 });
 
@@ -87,7 +87,7 @@ const keyIdOfCases: Array<
 ];
 
 // FR-KEY-06: both OpenCode providers map to the shared key, and Gemini to its own.
-test.each(keyIdOfCases)('TestKeyIdOf_%s_Read_SharedKey', (_case, provider, expected) => {
+test.each(keyIdOfCases)('TestKeyIDOf_%s_Read_SharedKey', (_case, provider, expected) => {
   expect(keyIdOf(provider)).toBe(expected);
 });
 

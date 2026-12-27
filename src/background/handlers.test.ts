@@ -252,7 +252,7 @@ test('TestHandleMessage_CorruptKeyRecord_Replied_KeyFailure', async () => {
 });
 
 // TR-44, TR-53, TR-54, TR-88: a settings write failure replies with the settings concept failure.
-test('TestHandleMessage_SaveSettings_AreaRejects_Replied_SettingsFailure', async () => {
+test('TestHandleMessage_SaveSettingsWriteRejected_Replied_SettingsFailure', async () => {
   const area = memoryArea();
   area.set = () => Promise.reject(new StorageError('quota', 'settings', 'storage quota exceeded'));
   await expect(

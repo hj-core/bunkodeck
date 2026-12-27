@@ -189,13 +189,13 @@ test('TestSettingsKey_NoInput_Read_IsSettings', () => {
 });
 
 // TR-22, FR-KEY-01, FR-KEY-06: an API key is stored under its key ID.
-test('TestAPIKeyRecordKey_KeyId_Computed_Prefixed', () => {
+test('TestAPIKeyRecordKey_KeyID_Computed_Prefixed', () => {
   expect(apiKeyRecordKey('opencode')).toBe('key:opencode');
   expect(apiKeyRecordKey('gemini')).toBe('key:gemini');
 });
 
 // TR-22, FR-KEY-01, FR-KEY-06: a key hint is stored under its key ID.
-test('TestKeyHintRecordKey_KeyId_Computed_Prefixed', () => {
+test('TestKeyHintRecordKey_KeyID_Computed_Prefixed', () => {
   expect(keyHintRecordKey('opencode')).toBe('keyHint:opencode');
   expect(keyHintRecordKey('gemini')).toBe('keyHint:gemini');
 });

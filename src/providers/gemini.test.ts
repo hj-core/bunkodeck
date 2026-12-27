@@ -319,7 +319,7 @@ test('TestGeminiHandleListModels_Cached_Cleared_Refetched', async () => {
 });
 
 // TR-63: a provider handle uses the TTL it is created with.
-test('TestGeminiHandleListModels_TtlExpired_Refetched', async () => {
+test('TestGeminiHandleListModels_TTLExpired_Listed_Refetched', async () => {
   let clock = 0;
   let calls = 0;
   const fetch: Fetch = () => {

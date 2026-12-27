@@ -408,7 +408,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
 });
 
 // FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini uses gemini.
-test('TestProviderGatewayListModels_Providers_Read_KeysByKeyId', async () => {
+test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   const keys = new Map<string, string>();
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -434,11 +434,14 @@ test('TestProviderGatewayListModels_Providers_Read_KeysByKeyId', async () => {
 });
 
 // FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.
-test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
+test('TestProviderGatewayTranslate_SharedKey_Sent_ReadsKeyID', async () => {
   const authorizations: string[] = [];
   const providers = createProviderGateway({
     readApiKey: (keyId) => Promise.resolve(`key-${keyId}`),
-    fetch: (_input, init) => {
+    fetch: (input, init) => {
+      if (String(input).endsWith('/v1/models')) {
+        return Promise.resolve(response());
+      }
       authorizations.push(new Headers(init?.headers).get('authorization') ?? '');
       return Promise.resolve(chatReply('{"translations":[]}'));
     },
@@ -450,14 +453,14 @@ test('TestProviderGatewayTranslate_SharedKey_ReadByKeyId', async () => {
     model: { provider: 'opencode-zen', model: 'm1' },
     messages,
   });
-  expect(authorizations.length).toBeGreaterThan(0);
+  expect(authorizations).toHaveLength(2);
   for (const authorization of authorizations) {
     expect(authorization).toBe('Bearer key-opencode');
   }
 });
 
 // FR-KEY-07, TR-63: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
-test('TestProviderGatewayListModels_TtlExpiredAndRefresh_Refetched', async () => {
+test('TestProviderGatewayListModels_TTLExpiredAndRefresh_Listed_Refetched', async () => {
   let clock = 0;
   let calls = 0;
   const fetch = (): Promise<Response> => {

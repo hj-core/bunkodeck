@@ -210,7 +210,7 @@ test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
 });
 
 // TR-53, TR-54: a refused failure reply is the refusal state, not a displayed failure.
-test('TestTranslateBatchWithFollowUp_RefusedFailureReplied_Refused', async () => {
+test('TestTranslateBatchWithFollowUp_RefusedFailureReply_Replied_Refused', async () => {
   const { deps } = harness([
     {
       type: 'failure',
@@ -224,7 +224,7 @@ test('TestTranslateBatchWithFollowUp_RefusedFailureReplied_Refused', async () =>
 });
 
 // TR-53, TR-54: a non-refusal failure reply keeps its concept failure.
-test('TestTranslateBatchWithFollowUp_StorageFailureReplied_FailureKept', async () => {
+test('TestTranslateBatchWithFollowUp_StorageFailureReply_Replied_FailureKept', async () => {
   const failure = {
     concept: 'translation' as const,
     cause: {

@@ -77,9 +77,8 @@ function layerOf(path: string): string | null {
 
 /** The module specifiers one source text imports. */
 function importsOf(text: string): string[] {
-  return [...text.matchAll(/(?:from|import)\s+'([^']+)'/g)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]],
-  );
+  const matches = text.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\1/g);
+  return [...matches].flatMap((match) => (match[2] === undefined ? [] : [match[2]]));
 }
 
 /** The project path an import names, or null for a package or an asset outside the source. */
@@ -225,7 +224,20 @@ test.each(crossSurfaceCases)(
   },
 );
 
-// TR-05, TR-53: domain concept modules never import the failure module.
+const importSyntaxCases: Array<[string, string]> = [
+  ['DoubleQuotedStatic', 'import value from "@/ui/popup-state";'],
+  ['TypeImportDoubleQuoted', 'import type { X } from "@/ui/popup-state";'],
+  ['DynamicDoubleQuoted', 'const value = await import("@/ui/popup-state");'],
+  ['DynamicSingleQuoted', "const value = await import('@/ui/popup-state');"],
+];
+
+// TR-05: the cross-surface guard reports double-quoted, type and dynamic imports.
+test.each(importSyntaxCases)('TestCrossSurfaceViolations_%s_Read_Violation', (_case, text) => {
+  expect(crossSurfaceViolations([{ path: 'entrypoints/options/App.svelte', text }])).toEqual([
+    'entrypoints/options/App.svelte imports @/ui/popup-state',
+  ]);
+});
+
 const domainConceptModules = [
   'catalog',
   'translation',
@@ -235,6 +247,7 @@ const domainConceptModules = [
   'storage',
 ].map((name) => `domain/${name}.ts`);
 
+// TR-05, TR-53: domain concept modules never import the failure module.
 test('TestDomainConceptImports_FailureModule_Read_NoViolation', () => {
   const violations: string[] = [];
   for (const path of domainConceptModules) {
