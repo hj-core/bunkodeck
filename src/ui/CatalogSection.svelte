@@ -154,6 +154,7 @@
               <td class="action">
                 <div class="actions">
                   <button
+                    type="button"
                     aria-label={`${copy.edit} ${catalog.name}`}
                     onclick={() =>
                       void reportAction(
@@ -165,12 +166,14 @@
                     {copy.edit}
                   </button>
                   <button
+                    type="button"
                     aria-label={`${copy.delete} ${catalog.name}`}
                     onclick={() => (deletionTarget = catalog)}
                   >
                     {copy.delete}
                   </button>
                   <button
+                    type="button"
                     aria-label={`${copy.exportCatalog} ${catalog.name}`}
                     onclick={() => exportCatalog(catalog)}
                   >

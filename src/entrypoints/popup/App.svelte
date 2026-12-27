@@ -580,13 +580,14 @@
     <p class={unreachableError ? 'error' : undefined} role={unreachableError ? 'alert' : 'status'}>
       {unreachableText(tabSupported, notEpisode)}
     </p>
-    <button onclick={() => openOptions()}>{copy.settings}</button>
+    <button type="button" onclick={() => openOptions()}>{copy.settings}</button>
   {:else if session !== null}
     <section>
       <h2>{copy.viewMode}</h2>
       <div class="row" role="group" aria-label={copy.viewMode}>
         {#each VIEW_OPTIONS as [view, label]}
           <button
+            type="button"
             aria-pressed={session.view === view}
             onclick={() => applyAction({ type: 'setView', view })}
           >
@@ -658,6 +659,7 @@
         <p class="error" role="alert">{actionError}</p>
       {/if}
       <button
+        type="button"
         class="full"
         disabled={startDisabled(session, modelErrorInvalidKey)}
         onclick={() =>
@@ -673,10 +675,14 @@
         {primaryLabel(session)}
       </button>
       <div class="export-row">
-        <button disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
+        <button type="button" disabled={!canExport(session)} onclick={() => exportEpisode('html')}>
           {copy.exportHtml}
         </button>
-        <button disabled={!canExport(session)} onclick={() => exportEpisode('markdown')}>
+        <button
+          type="button"
+          disabled={!canExport(session)}
+          onclick={() => exportEpisode('markdown')}
+        >
           {copy.exportMarkdown}
         </button>
       </div>
@@ -693,7 +699,11 @@
       {#if session.catalogName !== null}
         <p class="muted catalog-name">{session.catalogName}</p>
       {/if}
-      <button class="full" onclick={() => openOptions(catalogAnchor(session.site, session.workId))}>
+      <button
+        type="button"
+        class="full"
+        onclick={() => openOptions(catalogAnchor(session.site, session.workId))}
+      >
         {session.catalogName === null ? copy.createCatalog : copy.edit}
       </button>
     </section>
@@ -710,7 +720,7 @@
 
     <section>
       <h2>{copy.settings}</h2>
-      <button onclick={() => openOptions()}>{copy.settings}</button>
+      <button type="button" onclick={() => openOptions()}>{copy.settings}</button>
     </section>
   {/if}
 </main>

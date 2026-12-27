@@ -425,6 +425,7 @@
               </td>
               <td>
                 <button
+                  type="button"
                   aria-label={`${copy.moveUp} ${index + 1}`}
                   disabled={index === 0}
                   onclick={() => moveTerm(index, -1)}
@@ -434,6 +435,7 @@
               </td>
               <td>
                 <button
+                  type="button"
                   aria-label={`${copy.moveDown} ${index + 1}`}
                   disabled={index === draft.terms.length - 1}
                   onclick={() => moveTerm(index, 1)}
@@ -443,6 +445,7 @@
               </td>
               <td>
                 <button
+                  type="button"
                   aria-label={`${copy.delete} ${index + 1}`}
                   onclick={() => removeTerm(index)}
                 >
@@ -471,7 +474,7 @@
               />
             </td>
             <td colspan="3">
-              <button onclick={addTerm} disabled={!isNewTermValid()}>
+              <button type="button" onclick={addTerm} disabled={!isNewTermValid()}>
                 {copy.addTerm}
               </button>
             </td>
@@ -498,18 +501,20 @@
       {#if discardOnly || hasStoredCatalog}
         {#if discardOnly}
           <button
+            type="button"
             onclick={() =>
               void reportAction(exportCatalogRaw, 'catalog', (text) => (message = text))}
           >
             {copy.exportCatalog}
           </button>
         {/if}
-        <button onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
+        <button type="button" onclick={() => (needConfirmDelete = true)}>{copy.delete}</button>
       {/if}
     </div>
     <div class="row">
       {#if !discardOnly}
         <button
+          type="button"
           class={saveControlCopy(replacesStoredCatalog) === 'replace' ? 'danger' : undefined}
           onclick={() => void reportAction(saveDraft, 'catalog', (text) => (message = text))}
           disabled={!isDraftValid()}
@@ -517,7 +522,7 @@
           {saveControlCopy(replacesStoredCatalog) === 'replace' ? copy.replace : copy.save}
         </button>
       {/if}
-      <button onclick={closeEditor}>{copy.cancel}</button>
+      <button type="button" onclick={closeEditor}>{copy.cancel}</button>
     </div>
   </footer>
 </dialog>

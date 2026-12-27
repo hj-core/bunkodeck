@@ -88,7 +88,9 @@
           <option value={index}>{option.label}</option>
         {/each}
       </select>
-      <button onclick={() => (confirmingClear = true)}>{copy.clearTranslations}</button>
+      <button type="button" onclick={() => (confirmingClear = true)}>
+        {copy.clearTranslations}
+      </button>
     </div>
   {:else}
     <p class="muted" aria-hidden="true">…</p>

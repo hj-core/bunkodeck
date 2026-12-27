@@ -45,8 +45,8 @@
 >
   <p id={questionId}>{question}</p>
   <footer>
-    <button class="danger" onclick={onConfirm}>{confirmLabel}</button>
-    <button bind:this={cancelButton} onclick={onCancel}>{copy.cancel}</button>
+    <button type="button" class="danger" onclick={onConfirm}>{confirmLabel}</button>
+    <button type="button" bind:this={cancelButton} onclick={onCancel}>{copy.cancel}</button>
   </footer>
 </dialog>
 

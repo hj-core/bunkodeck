@@ -376,7 +376,11 @@
       <h2>{copy.defaultView}</h2>
       <div class="row" role="group" aria-label={copy.viewMode}>
         {#each VIEW_OPTIONS as [view, label]}
-          <button aria-pressed={settings.view === view} onclick={() => selectView(view)}>
+          <button
+            type="button"
+            aria-pressed={settings.view === view}
+            onclick={() => selectView(view)}
+          >
             {label}
           </button>
         {/each}
@@ -396,7 +400,12 @@
         {/each}
       </select>
       <div class="row">
-        <button onclick={refreshModels} disabled={modelReadBusy} aria-busy={modelReadBusy}>
+        <button
+          type="button"
+          onclick={refreshModels}
+          disabled={modelReadBusy}
+          aria-busy={modelReadBusy}
+        >
           {copy.refreshModels}
         </button>
       </div>
@@ -427,14 +436,16 @@
           </div>
           {#if editingKey === id}
             <button
+              type="button"
               onclick={() => void reportKeyError(id, saveKey)}
               disabled={!isKeyDraftValid(keyDraft)}
             >
               {copy.save}
             </button>
-            <button onclick={() => cancelKeyEdit(id)}>{copy.cancel}</button>
+            <button type="button" onclick={() => cancelKeyEdit(id)}>{copy.cancel}</button>
           {:else}
             <button
+              type="button"
               bind:this={editButtons[id]}
               aria-label={`${copy.edit} ${id}`}
               disabled={editingKey !== null}
@@ -443,6 +454,7 @@
               {copy.edit}
             </button>
             <button
+              type="button"
               aria-label={`${copy.delete} ${id}`}
               disabled={editingKey !== null || hints[id]?.present !== true}
               onclick={() => (keyDeleteTarget = id)}
@@ -458,8 +470,10 @@
       <h2>{copy.defaultStyle}</h2>
       <textarea aria-label={copy.defaultStyle} rows={6} bind:value={styleDraft}></textarea>
       <div class="row">
-        <button onclick={() => void reportPageError(saveDefaultStyle)}>{copy.save}</button>
-        <button onclick={() => void reportPageError(resetDefaultStyle)}>
+        <button type="button" onclick={() => void reportPageError(saveDefaultStyle)}>
+          {copy.save}
+        </button>
+        <button type="button" onclick={() => void reportPageError(resetDefaultStyle)}>
           {copy.resetDefaultStyle}
         </button>
       </div>
