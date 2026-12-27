@@ -154,11 +154,17 @@ export function createProviderGateway({
         if (handle === undefined) {
           throw new ProviderError('provider', 'provider not available');
         }
-        const apiKey = await readApiKey(keyIdOf(model.provider));
+        const keyId = keyIdOf(model.provider);
+        const generation = generationOf(model.provider);
+        const apiKey = await readApiKey(keyId);
         if (apiKey === null) {
           throw new ProviderError('invalid-key', 'no API key saved');
         }
-        const provider = handle.createProvider({ apiKey, requestId });
+        const provider = handle.createProvider({
+          apiKey,
+          requestId,
+          isModelListCurrent: () => generation === generationOf(model.provider),
+        });
         return withRetry(
           (attemptSignal) =>
             provider.translate({ model: model.model, messages, signal: attemptSignal }),

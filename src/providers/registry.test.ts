@@ -229,6 +229,50 @@ test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async
   expect(calls).toBe(1);
 });
 
+// FR-KEY-03, TR-37, TR-63: a key replacement during retry backoff never repopulates the shared model cache with the old key.
+test('TestProviderGatewayTranslate_KeyReplacedDuringRetry_Finished_NeverCachesOldKey', async () => {
+  let currentKey = 'sk-old-1111';
+  let chatCalls = 0;
+  const listAuthorizations: string[] = [];
+  let providers: ProviderGateway;
+  const sleep = (): Promise<void> => {
+    currentKey = 'sk-new-2222';
+    providers.clearModels('opencode-go');
+    return Promise.resolve();
+  };
+  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const authorization = new Headers(init?.headers).get('authorization') ?? '';
+    if (String(input).endsWith('/v1/models')) {
+      listAuthorizations.push(authorization);
+      const ids = authorization === 'Bearer sk-new-2222' ? [{ id: 'new-model' }] : [{ id: 'm1' }];
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: ids }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    }
+    chatCalls += 1;
+    return Promise.resolve(
+      chatCalls === 1 ? new Response('', { status: 500 }) : chatReply('{"translations":[]}'),
+    );
+  };
+  providers = createProviderGateway({
+    readApiKey: () => Promise.resolve(currentKey),
+    fetch,
+    sleep,
+  });
+  await expect(providers.translate({ requestId: 'r1', model, messages })).resolves.toEqual({
+    translations: [],
+  });
+  expect(chatCalls).toBe(2);
+  await expect(providers.listModels('opencode-go')).resolves.toEqual(['new-model']);
+  expect(listAuthorizations).toEqual([
+    'Bearer sk-old-1111',
+    'Bearer sk-old-1111',
+    'Bearer sk-new-2222',
+  ]);
+});
+
 // TR-07, TR-19: a batch goes to the provider and returns its translations.
 test('TestProviderGatewayTranslate_Batch_Sent_Translations', async () => {
   const fetch = (): Promise<Response> =>

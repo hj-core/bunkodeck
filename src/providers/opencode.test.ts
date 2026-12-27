@@ -646,6 +646,30 @@ test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_KeepsSharedList', async (
   expect(listCalls).toBe(1);
 });
 
+// FR-KEY-03, TR-37, TR-63: a provider whose model-list generation is stale does not repopulate the shared cache.
+test('TestOpenCodeHandleTranslate_ClearedAfterProvider_Translated_DoesNotCacheSharedList', async () => {
+  let listCalls = 0;
+  let current = true;
+  const fetch: Fetch = (input) => {
+    if (String(input).endsWith('/v1/models')) {
+      listCalls += 1;
+      return Promise.resolve(jsonResponse({ data: [{ id: 'model-1', api: { messages: {} } }] }));
+    }
+    return Promise.resolve(messagesReply('{"translations":[]}'));
+  };
+  const handle = goHandle(fetch);
+  const provider = handle.createProvider({
+    apiKey,
+    requestId: 'r1',
+    isModelListCurrent: () => current,
+  });
+  handle.clearModels();
+  current = false;
+  await expect(provider.translate(request)).resolves.toEqual({ translations: [] });
+  await expect(handle.listModels(apiKey)).resolves.toEqual(['model-1']);
+  expect(listCalls).toBe(2);
+});
+
 // TR-07, TR-19: one request's cancel does not cost another request its family.
 test('TestOpenCodeHandleTranslate_FirstLookupCancelled_Second_KeptFamily', async () => {
   const urls: string[] = [];

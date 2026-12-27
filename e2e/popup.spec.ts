@@ -62,6 +62,102 @@ async function openPage(context: BrowserContext, url: string, html: string): Pro
   return page;
 }
 
+/** Installs a gate on the popup's setSelection tab messages. */
+async function gatePopupSelections(popup: Page): Promise<void> {
+  await popup.evaluate(() => {
+    const { chrome } = globalThis as unknown as {
+      chrome: {
+        tabs: { sendMessage(tabId: number, message: unknown): Promise<unknown> };
+      };
+    };
+    const tabs = chrome.tabs;
+    const original = tabs.sendMessage.bind(tabs);
+    const requests: Array<{
+      message: Record<string, unknown>;
+      resolve: () => void;
+      fail: () => void;
+    }> = [];
+    (
+      globalThis as unknown as { __popupSelectionRequests?: () => Array<Record<string, unknown>> }
+    ).__popupSelectionRequests = () => requests.map((entry) => entry.message);
+    (
+      globalThis as unknown as { __resolvePopupSelectionRequest?: (index: number) => void }
+    ).__resolvePopupSelectionRequest = (index) => {
+      const request = requests[index];
+      if (request === undefined) {
+        throw new Error(`popup selection request ${index} is not pending`);
+      }
+      request.resolve();
+    };
+    (
+      globalThis as unknown as { __failPopupSelectionRequest?: (index: number) => void }
+    ).__failPopupSelectionRequest = (index) => {
+      const request = requests[index];
+      if (request === undefined) {
+        throw new Error(`popup selection request ${index} is not pending`);
+      }
+      request.fail();
+    };
+    tabs.sendMessage = async (tabId, message) => {
+      if (
+        typeof message === 'object' &&
+        message !== null &&
+        (message as { type?: unknown }).type === 'setSelection'
+      ) {
+        const record = message as Record<string, unknown>;
+        return new Promise((resolve, reject) => {
+          requests.push({
+            message: record,
+            resolve: () => {
+              void original(tabId, record).then(resolve, reject);
+            },
+            fail: () => reject(new Error('selection failed')),
+          });
+        });
+      }
+      return original(tabId, message);
+    };
+  });
+}
+
+/** The setSelection tab messages the popup sent through the gate. */
+async function popupSelectionRequests(popup: Page): Promise<Array<Record<string, unknown>>> {
+  return popup.evaluate(() => {
+    const read = (
+      globalThis as unknown as {
+        __popupSelectionRequests?: () => Array<Record<string, unknown>>;
+      }
+    ).__popupSelectionRequests;
+    return read === undefined ? [] : read();
+  });
+}
+
+/** Resolves one held popup setSelection request through the tab. */
+async function resolvePopupSelectionRequest(popup: Page, index: number): Promise<void> {
+  await popup.evaluate((at) => {
+    const resolve = (
+      globalThis as unknown as { __resolvePopupSelectionRequest?: (index: number) => void }
+    ).__resolvePopupSelectionRequest;
+    if (resolve === undefined) {
+      throw new Error('popup selection gate is not installed');
+    }
+    resolve(at);
+  }, index);
+}
+
+/** Rejects one held popup setSelection request. */
+async function failPopupSelectionRequest(popup: Page, index: number): Promise<void> {
+  await popup.evaluate((at) => {
+    const fail = (
+      globalThis as unknown as { __failPopupSelectionRequest?: (index: number) => void }
+    ).__failPopupSelectionRequest;
+    if (fail === undefined) {
+      throw new Error('popup selection gate is not installed');
+    }
+    fail(at);
+  }, index);
+}
+
 // TDD-001 §10: the popup stays busy while it reads the tab and becomes ready on release.
 test('TestPopup_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
@@ -923,6 +1019,91 @@ test('TestPopup_KeyReplacedLast4_Observed_ModelsRefetched', async ({ extensionCo
   expect(await popupModelRequests(popup)).toEqual(['opencode-go', 'opencode-go']);
   await resolvePopupModelRequest(popup, 1, ['mock-model', 'replaced-model']);
   await expect(model.locator('option[value="replaced-model"]')).toHaveCount(1);
+});
+
+// FR-KEY-05, FR-KEY-12, FR-KEY-13, UI-15, UI-21; C-29, C-30:
+// a failed provider selection retains the current provider, model and model list.
+test('TestPopup_SelectionFailed_Chosen_RetainsProviderAndModelList', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page, gateWorkerModels: true });
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+  await resolvePopupModelRequest(popup, 0, ['mock-model', 'second-model']);
+  const provider = popup.getByLabel('服務提供者');
+  const model = popup.getByLabel('模型');
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('mock-model');
+  await gatePopupSelections(popup);
+  await provider.selectOption('gemini');
+  await expect.poll(async () => (await popupSelectionRequests(popup)).length).toBe(1);
+  expect((await popupSelectionRequests(popup))[0]).toMatchObject({
+    type: 'setSelection',
+    selectedProvider: 'gemini',
+    activeModel: null,
+  });
+  await failPopupSelectionRequest(popup, 0);
+  await expect(provider).toHaveValue('opencode-go');
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('mock-model');
+  await expect(model.locator('option[value="second-model"]')).toHaveCount(1);
+  expect(await popupModelRequests(popup)).toEqual(['opencode-go']);
+});
+
+// FR-KEY-05, FR-KEY-12, TR-63, UI-15, UI-21; C-29, C-30:
+// a held selection ignores a late old-provider model reply.
+test('TestPopup_SelectionHeldThenOldModelReply_Resolved_IgnoresOldReply', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    'key:gemini': 'sk-gemini-0123456789',
+    'keyHint:gemini': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page, gateWorkerModels: true });
+  const provider = popup.getByLabel('服務提供者');
+  const model = popup.getByLabel('模型');
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
+  await gatePopupSelections(popup);
+  await provider.selectOption('gemini');
+  await expect.poll(async () => (await popupSelectionRequests(popup)).length).toBe(1);
+  expect((await popupSelectionRequests(popup))[0]).toMatchObject({
+    type: 'setSelection',
+    selectedProvider: 'gemini',
+    activeModel: null,
+  });
+  await resolvePopupModelRequest(popup, 0, ['stale-model']);
+  await popup.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  expect(await popupSelectionRequests(popup)).toHaveLength(1);
+  await expect(model.locator('option[value="stale-model"]')).toHaveCount(0);
+  await resolvePopupSelectionRequest(popup, 0);
+  await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(2);
+  expect(await popupModelRequests(popup)).toEqual(['opencode-go', 'gemini']);
+  await resolvePopupModelRequest(popup, 1, ['gemini-model']);
+  await expect.poll(async () => (await popupSelectionRequests(popup)).length).toBe(2);
+  expect((await popupSelectionRequests(popup))[1]).toMatchObject({
+    type: 'setSelection',
+    selectedProvider: 'gemini',
+    activeModel: { provider: 'gemini', model: 'gemini-model' },
+  });
+  await resolvePopupSelectionRequest(popup, 1);
+  await expect(provider).toHaveValue('gemini');
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('gemini-model');
 });
 
 // FR-KEY-01, FR-KEY-07, TR-31, TR-32, TR-63, UI-14; C-50, C-77:

@@ -22,7 +22,12 @@ export interface ProviderHandle {
   /** Drops the cached list, so the next call fetches again. */
   clearModels(): void;
   /** Creates the adapter for one request, identified for cancel (TR-07). */
-  createProvider(options: { readonly apiKey: string; readonly requestId: string }): Provider;
+  createProvider(options: {
+    readonly apiKey: string;
+    readonly requestId: string;
+    /** Whether the shared model-list cache is still current for this request (TR-37, TR-63). */
+    readonly isModelListCurrent?: () => boolean;
+  }): Provider;
 }
 
 /** One provider entry: its profile and the factory of its handle. */

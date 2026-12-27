@@ -107,6 +107,7 @@
 
   /** Resets the local model-list state for a provider, or for no provider. */
   function resetModelList(provider: ProviderId | null): void {
+    modelToken += 1;
     modelsProvider = provider;
     modelsKeyFingerprint = null;
     models = [];
@@ -300,7 +301,6 @@
   function startModelSync(session: SessionState): void {
     const provider = session.selectedProvider;
     if (provider === null) {
-      modelToken += 1;
       if (
         modelsProvider !== null ||
         models.length > 0 ||
@@ -312,6 +312,7 @@
       ) {
         resetModelList(null);
       } else {
+        modelToken += 1;
         modelsKeyFingerprint = null;
       }
       autoSelectProvider = null;
@@ -371,23 +372,31 @@
     if (destroyed) {
       return;
     }
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (value === '') {
+    const select = event.currentTarget as HTMLSelectElement;
+    const provider = select.value === '' ? null : (select.value as ProviderId);
+    modelToken += 1;
+    autoSelectProvider = provider;
+    const ok = await sendSelection(provider, null);
+    if (destroyed) {
+      return;
+    }
+    if (!ok) {
       autoSelectProvider = null;
-      resetModelList(null);
-      await sendSelection(null, null);
+      if (modelsLoading) {
+        resetModelList(modelsProvider);
+      }
+      lastTriggerKey = undefined;
+      await refreshLocalState();
       if (!destroyed) {
-        await refreshLocalState();
+        const current = sessionOf(popup);
+        if (current !== null) {
+          select.value = current.selectedProvider ?? '';
+        }
       }
       return;
     }
-    const provider = value as ProviderId;
-    autoSelectProvider = provider;
-    resetModelList(null);
-    await sendSelection(provider, null);
-    if (!destroyed) {
-      await refreshLocalState();
-    }
+    resetModelList(provider);
+    await refreshLocalState();
   }
 
   /** Selects one model of the current provider for this tab. */

@@ -173,21 +173,23 @@ function entryForProfile(profile: ProviderProfile): ProviderEntry {
     createHandle({ fetch, now, modelListTtlMs }): ProviderHandle {
       const models = createCachedPromise<ListedModel[]>({ ttlMs: modelListTtlMs, now });
 
-      /** The cached list of one key. */
-      function list(apiKey: string): Promise<ListedModel[]> {
-        return models.read(() => fetchModels({ profile, apiKey, fetch }));
+      /** The list of one key, from the shared cache only while its generation is current. */
+      function list(apiKey: string, useCache: boolean): Promise<ListedModel[]> {
+        const load = () => fetchModels({ profile, apiKey, fetch });
+        return useCache ? models.read(load) : load();
       }
 
       /** The family of one model; an aborted lookup ends only its own attempt, keeping the shared load. */
       async function resolveFamily(
         apiKey: string,
         model: string,
-        signal?: AbortSignal,
+        signal: AbortSignal | undefined,
+        isModelListCurrent?: () => boolean,
       ): Promise<ApiFamily | null> {
         if (isAborted(signal)) {
           throw signal?.reason;
         }
-        const pending = list(apiKey);
+        const pending = list(apiKey, isModelListCurrent === undefined || isModelListCurrent());
         let listed: ListedModel[];
         try {
           listed = signal === undefined ? await pending : await abortable(pending, signal);
@@ -201,17 +203,18 @@ function entryForProfile(profile: ProviderProfile): ProviderEntry {
       }
 
       return {
-        listModels: async (apiKey) => (await list(apiKey)).map((model) => model.id),
+        listModels: async (apiKey) => (await list(apiKey, true)).map((model) => model.id),
         clearModels() {
           models.clear();
         },
-        createProvider: ({ apiKey, requestId }) =>
+        createProvider: ({ apiKey, requestId, isModelListCurrent }) =>
           createOpenCodeProvider({
             profile,
             apiKey,
             fetch,
             sessionId: requestId,
-            resolveFamily: (model, signal) => resolveFamily(apiKey, model, signal),
+            resolveFamily: (model, signal) =>
+              resolveFamily(apiKey, model, signal, isModelListCurrent),
           }),
       };
     },
