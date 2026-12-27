@@ -25,8 +25,8 @@ Working notes for the Chrome Web Store listing. They carry no rule; the privacy 
 | `https://kakuyomu.jp/*` | Reads the open episode of a supported site to translate it. |
 | `https://ncode.syosetu.com/*` | The same for 小説家になろう. |
 | `https://novel18.syosetu.com/*` | The same for the 18+ works of 小説家になろう; see the review note. |
-| `https://opencode.ai/*` | Sends translation requests to OpenCode Go or OpenCode Zen, when the user selected it. |
-| `https://generativelanguage.googleapis.com/*` | Sends translation requests to Gemini, when the user selected it. |
+| `https://opencode.ai/*` | Sends translation requests to OpenCode Go or OpenCode Zen, and sends the API key to the provider's model-list endpoint (`/v1/models`) to list models, when the user selected it; model-list requests carry no novel text. |
+| `https://generativelanguage.googleapis.com/*` | Sends translation requests to Gemini, and sends the API key to the provider's model-list endpoint (`/v1beta/models`) to list models, when the user selected it; model-list requests carry no novel text. |
 
 The extension requests no `tabs` permission: the host permissions expose the tab URL on the
 supported origins (TR-31).
@@ -59,6 +59,6 @@ here for the automated static scanners.
 
 ## Data-use disclosures
 
-- No data is sold, and none is shared beyond the translation request sent to the selected provider.
+- No data is sold, and none is shared beyond the translation requests and model-list requests sent to the selected provider; model-list requests carry the API key and no novel text.
 - No analytics, telemetry or crash reporting.
 - No remote code.
