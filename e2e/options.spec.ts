@@ -242,7 +242,7 @@ test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
       async () =>
         ((await readStorage(extensionContext)).settings as { defaultStyle?: string })?.defaultStyle,
     )
-    .toContain('Translate Japanese web novel prose into');
+    .toContain('請將日本網路小說的散文翻譯成**自然、道地的臺灣繁體中文**');
 });
 
 // FR-STOR-01, TR-44, TR-49, TR-90, UI-05, UI-31; C-34, C-65, C-77: a catalog list that cannot be read shows its failure and no empty list.

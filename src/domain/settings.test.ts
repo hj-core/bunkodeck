@@ -155,6 +155,14 @@ test('TestDefaultSettings_NoRecord_Read_ShippedText', () => {
   expect(DEFAULT_SETTINGS.defaultStyle).toBe(DEFAULT_TRANSLATION_STYLE);
 });
 
+// FR-CAT-06, TR-50: the shipped default style is the confirmed Traditional Chinese (Taiwan) style.
+test('TestDefaultTranslationStyle_NoInput_Shipped_IsTaiwanTraditionalChinese', () => {
+  expect(DEFAULT_TRANSLATION_STYLE).toContain(
+    '請將日本網路小說的散文翻譯成**自然、道地的臺灣繁體中文**',
+  );
+  expect(DEFAULT_TRANSLATION_STYLE).not.toContain('Translate Japanese web novel prose into');
+});
+
 const hintCases: Array<[string, string | null, KeyHint]> = [
   ['Absent', null, { version: 1, present: false, last4: '' }],
   ['Key', 'sk-secret-1234', { version: 1, present: true, last4: '1234' }],

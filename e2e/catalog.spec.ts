@@ -204,5 +204,5 @@ test('TestEffectiveStyle_NoSettingsRecord_Resolved_ShippedStyle', async ({ exten
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   const prompt = await promptOf(extensionContext);
 
-  expect(prompt).toContain('Translate Japanese web novel prose into');
+  expect(prompt).toContain('請將日本網路小說的散文翻譯成**自然、道地的臺灣繁體中文**');
 });
