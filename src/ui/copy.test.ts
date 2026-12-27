@@ -140,15 +140,15 @@ test.each(cases)('TestCopy_$name_Read_IsPRDText', (item) => {
 const fillCases: Array<[string, string, Record<string, string | number>, string]> = [
   ['Progress', '翻譯進度{done}/{total}', { done: 1, total: 2 }, '翻譯進度 1/2'],
   [
-    'RecordBeforeCjk',
+    'RecordBeforeCJK',
     '{record}無法讀取（{detail}），已略過。',
     { record: 'translation:kakuyomu:101:202', detail: 'version: invalid_value' },
     'translation:kakuyomu:101:202 無法讀取（version: invalid_value），已略過。',
   ],
-  ['LatinBetweenCjk', '無法讀取{record}的內容', { record: 'settings' }, '無法讀取 settings 的內容'],
-  ['DigitsBetweenCjk', '第{done}回', { done: 12 }, '第 12 回'],
+  ['LatinBetweenCJK', '無法讀取{record}的內容', { record: 'settings' }, '無法讀取 settings 的內容'],
+  ['DigitsBetweenCJK', '第{done}回', { done: 12 }, '第 12 回'],
   [
-    'CjkProvider',
+    'CJKProvider',
     '確定刪除{provider}的 API 金鑰？',
     { provider: '繁體' },
     '確定刪除繁體的 API 金鑰？',
@@ -165,7 +165,7 @@ const fillCases: Array<[string, string, Record<string, string | number>, string]
     { provider: 'opencode' },
     '確定刪除 opencode 的 API 金鑰？',
   ],
-  ['CjkCjkBoundary', '前{value}後', { value: '繁體' }, '前繁體後'],
+  ['CJKCJKBoundary', '前{value}後', { value: '繁體' }, '前繁體後'],
   [
     'PunctuationBoundary',
     '確定刪除譯文規則「{name}」？',
@@ -197,7 +197,7 @@ const fillCases: Array<[string, string, Record<string, string | number>, string]
     '無法存取 API 金鑰，請稍後再試。',
   ],
   [
-    'CannotAccessCjkLabel',
+    'CannotAccessCJKLabel',
     '無法存取{resource}，請稍後再試。',
     { resource: '模型清單' },
     '無法存取模型清單，請稍後再試。',

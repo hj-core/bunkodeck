@@ -213,7 +213,7 @@ test('TestCreateOpenCodeProvider_ContentFilter_Rejected_AsRefused', async () => 
 const malformedCases: Array<[string, Response]> = [
   ['NoChoice', jsonResponse({ choices: [] })],
   ['NullContent', chatReply(null)],
-  ['NonJson', chatReply('not json')],
+  ['NonJSON', chatReply('not json')],
   ['WrongShape', chatReply('{"translations":[{"id":1,"text":"訳"}]}')],
 ];
 

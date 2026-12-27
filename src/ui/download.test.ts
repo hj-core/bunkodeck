@@ -8,9 +8,9 @@ afterEach(() => {
 });
 
 const typeCases: Array<[string, string, string]> = [
-  ['Html', 'episode-kakuyomu-101-202.html', 'text/html;charset=utf-8'],
+  ['HTML', 'episode-kakuyomu-101-202.html', 'text/html;charset=utf-8'],
   ['Markdown', 'episode-kakuyomu-101-202.md', 'text/markdown;charset=utf-8'],
-  ['Json', 'catalog-kakuyomu-101.json', 'application/json;charset=utf-8'],
+  ['JSON', 'catalog-kakuyomu-101.json', 'application/json;charset=utf-8'],
   ['Unknown', 'file.pdf', 'application/json;charset=utf-8'],
   ['NoExtension', 'catalog', 'application/json;charset=utf-8'],
   ['EmptyExtension', 'episode.', 'application/json;charset=utf-8'],

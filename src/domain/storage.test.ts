@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { isRecordKeyPart } from './storage';
 
 const partCases: Array<[string, string, boolean]> = [
-  ['WorkId', '101', true],
+  ['WorkID', '101', true],
   ['Ncode', 'n1234ab', true],
   ['Colon', '101:202', false],
   ['Empty', '', false],

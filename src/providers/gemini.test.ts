@@ -137,7 +137,7 @@ test.each(refusalCases)(
 const failureCases: Array<[string, Response]> = [
   ['NoCandidate', jsonResponse({})],
   ['EmptyText', geminiReply([''])],
-  ['NonJsonContent', geminiReply(['not json'])],
+  ['NonJSONContent', geminiReply(['not json'])],
   ['WrongEnvelope', jsonResponse({ candidates: 'x' })],
 ];
 

@@ -211,8 +211,8 @@ const crossSurfaceCases: Array<[string, string, string]> = [
   ['ContentImportsPopupState', 'content/in-page.ts', '@/ui/popup-state'],
   ['ContentImportsOptionsState', 'content/in-page.ts', '@/ui/options-state'],
   ['PopupImportsOptionsEntry', 'entrypoints/popup/App.svelte', '@/entrypoints/options/App.svelte'],
-  ['UiImportsOptionsState', 'ui/CatalogSection.svelte', '@/ui/options-state'],
-  ['UiImportsPopupState', 'ui/StorageSection.svelte', '@/ui/popup-state'],
+  ['UIImportsOptionsState', 'ui/CatalogSection.svelte', '@/ui/options-state'],
+  ['UIImportsPopupState', 'ui/StorageSection.svelte', '@/ui/popup-state'],
 ];
 
 // TR-05: the cross-surface guard reports an import of another surface's module.

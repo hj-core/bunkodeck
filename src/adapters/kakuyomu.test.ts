@@ -18,7 +18,7 @@ const accepted: Array<[string, string]> = [
 ];
 
 const rejected: Array<[string, string]> = [
-  ['Http', 'http://kakuyomu.jp/works/101/episodes/202'],
+  ['HTTP', 'http://kakuyomu.jp/works/101/episodes/202'],
   ['AnotherHost', 'https://example.com/works/101/episodes/202'],
   ['Port', 'https://kakuyomu.jp:8443/works/101/episodes/202'],
   ['WorkPage', 'https://kakuyomu.jp/works/101'],

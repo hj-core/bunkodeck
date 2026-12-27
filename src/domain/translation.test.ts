@@ -11,8 +11,8 @@ const base: EpisodeRecordKeyInput = {
 const variants: Array<[string, EpisodeRecordKeyInput]> = [
   ['Kind', { ...base, kind: 'checkpoint' }],
   ['Site', { ...base, site: 'narou' }],
-  ['WorkId', { ...base, workId: '102' }],
-  ['EpisodeId', { ...base, episodeId: '203' }],
+  ['WorkID', { ...base, workId: '102' }],
+  ['EpisodeID', { ...base, episodeId: '203' }],
 ];
 
 // TR-22: the key is a pure function of its input.

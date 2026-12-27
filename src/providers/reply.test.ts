@@ -11,7 +11,7 @@ const validCases: Array<[string, string, ProviderReply]> = [
   ],
   ['EmptyList', '{"translations":[]}', { translations: [] }],
   [
-    'FencedJson',
+    'FencedJSON',
     '```json\n{"translations":[{"id":"1:0","text":"訳文"}]}\n```',
     { translations: [{ id: '1:0', text: '訳文' }] },
   ],
@@ -26,9 +26,9 @@ test('TestParseReplyContent_ValidContent_Checked_Parsed', () => {
 });
 
 const invalidCases: Array<[string, string]> = [
-  ['NotJson', 'not json'],
+  ['NotJSON', 'not json'],
   ['MissingText', '{"translations":[{"id":"1:0"}]}'],
-  ['EmptyId', '{"translations":[{"id":"","text":"訳"}]}'],
+  ['EmptyID', '{"translations":[{"id":"","text":"訳"}]}'],
   ['WrongShape', '{"translations":{"id":"1:0"}}'],
   ['FencedWithProse', 'here ```json\n{"translations":[]}\n```'],
   ['FencedInvalidBody', '```json\nSECRET\n```'],

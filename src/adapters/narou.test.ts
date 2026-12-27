@@ -26,7 +26,7 @@ const accepted: Array<[string, string, Omit<EpisodeUrl, 'site'>]> = [
 ];
 
 const rejected: Array<[string, string]> = [
-  ['Http', 'http://ncode.syosetu.com/n1234ab/1/'],
+  ['HTTP', 'http://ncode.syosetu.com/n1234ab/1/'],
   ['AnotherHost', 'https://example.com/n1234ab/1/'],
   ['Port', 'https://ncode.syosetu.com:8443/n1234ab/1/'],
   ['NotNcode', 'https://ncode.syosetu.com/rank/1/'],

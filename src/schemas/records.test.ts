@@ -136,7 +136,7 @@ const invalidCatalogs: Array<[string, unknown]> = [
   ['WhitespaceStyle', { ...catalog, style: '   ' }],
   ['WhitespaceNote', { ...catalog, notes: '   ' }],
   ['NoteIsAList', { ...catalog, notes: ['語調冷靜'] }],
-  ['SeparatorInWorkId', { ...catalog, workId: 'w:1' }],
+  ['SeparatorInWorkID', { ...catalog, workId: 'w:1' }],
   ['MissingUpdatedAtMs', { ...catalog, updatedAtMs: undefined }],
   ['UnknownSite', { ...catalog, site: 'unknown' }],
   ['MissingSite', { ...catalog, site: undefined }],
@@ -162,7 +162,7 @@ test('TestStoredTranslationSchema_NullFingerprint_Parsed_Kept', () => {
 });
 
 const invalidTranslations: Array<[string, unknown]> = [
-  ['SeparatorInEpisodeId', { ...storedTranslation, episodeId: 'e:1' }],
+  ['SeparatorInEpisodeID', { ...storedTranslation, episodeId: 'e:1' }],
   ['MissingUpdatedAtMs', { ...storedTranslation, updatedAtMs: undefined }],
   ['NonStringFingerprint', { ...storedTranslation, sourceFingerprint: 42 }],
   ['EmptyFingerprint', { ...storedTranslation, sourceFingerprint: '' }],

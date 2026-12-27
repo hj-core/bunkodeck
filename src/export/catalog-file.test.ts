@@ -157,12 +157,12 @@ const cases: FileCase[] = [
     expected: { kind: 'unreadable', detail: 'site: invalid_value' },
   },
   {
-    name: 'WorkIdSeparator',
+    name: 'WorkIDSeparator',
     text: JSON.stringify({ ...file, workId: 'a:b' }),
     expected: { kind: 'unreadable', detail: 'workId: invalid_format' },
   },
   {
-    name: 'EmptyWorkId',
+    name: 'EmptyWorkID',
     text: JSON.stringify({ ...file, workId: '' }),
     expected: { kind: 'unreadable', detail: 'workId: too_small; workId: invalid_format' },
   },
@@ -186,7 +186,7 @@ const cases: FileCase[] = [
     text: JSON.stringify({ ...file, terms: [['a', {}]] }),
     expected: { kind: 'unreadable', detail: 'terms.0.1: invalid_type' },
   },
-  { name: 'NotJson', text: '{', expected: { kind: 'unreadable', detail: 'file: invalid_json' } },
+  { name: 'NotJSON', text: '{', expected: { kind: 'unreadable', detail: 'file: invalid_json' } },
 ];
 
 /** Normalizes issue and detail ordering, which is not part of the file result contract. */

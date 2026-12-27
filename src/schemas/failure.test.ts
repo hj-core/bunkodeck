@@ -106,7 +106,7 @@ const invalidCases: Array<[string, unknown]> = [
     },
   ],
   ['KeyMissingSubject', { concept: 'key', cause: storage }],
-  ['CatalogMissingWorkId', { concept: 'catalog', subject: { site: 'kakuyomu' }, cause: storage }],
+  ['CatalogMissingWorkID', { concept: 'catalog', subject: { site: 'kakuyomu' }, cause: storage }],
   ['CatalogMissingSite', { concept: 'catalog', subject: { workId: '101' }, cause: storage }],
   [
     'CatalogSeparatorInWorkID',
