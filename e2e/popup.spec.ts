@@ -100,6 +100,61 @@ test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionCon
   await expect(popup.getByRole('button', { name: '設定' })).toBeVisible();
 });
 
+// FR-EXPORT-03, FR-EXPORT-05, FR-KEY-05, TR-63, UI-07, UI-08, UI-09, UI-18, UI-19, UI-21;
+// C-03, C-04, C-05, C-06, C-07, C-08, C-11, C-16, C-29, C-30, C-31, C-40, C-50, C-63: the
+// popup's six sections expose their controls and labels in the stored-translation state.
+test('TestPopup_StoredEpisode_Opened_ExposesControlsAndLabels', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'catalog:kakuyomu:1': {
+      version: 3,
+      site: 'kakuyomu',
+      workId: '1',
+      name: '作品',
+      style: null,
+      terms: [],
+      notes: null,
+      updatedAtMs: 1,
+    },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+
+  const viewGroup = popup.getByRole('group', { name: '顯示模式' });
+  for (const name of ['雙語', '僅譯文', '僅原文']) {
+    await expect(viewGroup.getByRole('button', { name })).toBeVisible();
+  }
+  await expect(popup.getByLabel('服務提供者')).toBeVisible();
+  await expect(popup.getByLabel('模型')).toBeVisible();
+
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  await expect(translationSection.getByRole('button', { name: '重新翻譯' })).toBeVisible();
+  await expect(translationSection.getByRole('button', { name: '匯出 HTML' })).toBeVisible();
+  await expect(translationSection.getByRole('button', { name: '匯出 Markdown' })).toBeVisible();
+  await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+
+  const catalogSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '譯文規則' }) });
+  await expect(catalogSection.getByText('作品')).toBeVisible();
+  await expect(catalogSection.getByRole('button', { name: '編輯' })).toBeVisible();
+
+  const storage = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '儲存空間' }) });
+  await expect(storage.getByRole('status')).toContainText('/');
+  await expect(storage.getByRole('combobox', { name: '清除範圍' })).toBeVisible();
+  await expect(storage.getByRole('button', { name: '清除翻譯' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: '設定' })).toBeVisible();
+});
+
 // FR-SITE-01, TR-31, UI-08; C-15: another page shows C-15.
 test('TestPopup_UnsupportedPage_Opened_ShowsC15', async ({ extensionContext }) => {
   const page = await openPage(

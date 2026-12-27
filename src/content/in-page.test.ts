@@ -168,7 +168,7 @@ test('TestCreateInPageTranslation_Element_Injected_NoStyle', () => {
   const { inPage } = setup();
   inPage.showParagraph(translated);
   inPage.showParagraph({ id: '202:1', text: '別' });
-  expect(inPage.element.querySelector('style')).toBeNull();
+  expect(document.querySelectorAll('style')).toHaveLength(0);
 });
 
 // UI-16, TR-48: the injected block carries its presentation class and language with no inline style.
@@ -179,17 +179,15 @@ test('TestCreateInPageTranslation_ShowParagraph_Injected_StyledByBundle', () => 
   expect(block?.classList.contains('bunkodeck-translation')).toBe(true);
   expect(block?.lang).toBe('zh-Hant');
   expect(block?.getAttribute('style')).toBeNull();
-  expect(inPage.element.querySelector('style')).toBeNull();
+  expect(document.querySelectorAll('style')).toHaveLength(0);
 });
 
 // UI-06, TR-48: the in-page surface holds no controls.
 test('TestCreateInPageTranslation_ShowRefused_Injected_HoldsNoControls', () => {
-  const { inPage, second } = setup();
+  const { inPage } = setup();
   inPage.showParagraph(translated);
   inPage.showRefused('202:1');
-  expect(second.parentElement?.querySelectorAll('button, input, select, textarea, a')).toHaveLength(
-    0,
-  );
+  expect(document.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0);
 });
 
 // TR-48: a translation replaces its paragraph's refusal marker.

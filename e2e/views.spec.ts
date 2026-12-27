@@ -175,10 +175,10 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
       element.nextElementSibling?.classList.contains('bunkodeck-translation'),
     ),
   ).toBe(true);
-  await expect(page.locator('.bunkodeck style')).toHaveCount(0);
+  await expect(page.locator('style')).toHaveCount(0);
   await expect(
     page.locator(
-      '.bunkodeck button, .bunkodeck input, .bunkodeck select, .bunkodeck textarea, .bunkodeck a',
+      '.bunkodeck button, .bunkodeck input, .bunkodeck select, .bunkodeck textarea, .bunkodeck a, .widget-episodeBody button, .widget-episodeBody input, .widget-episodeBody select, .widget-episodeBody textarea, .widget-episodeBody a',
     ),
   ).toHaveCount(0);
 

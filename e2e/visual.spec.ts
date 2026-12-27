@@ -111,6 +111,16 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
     },
     'key:opencode': apiKey,
     'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'catalog:kakuyomu:101': {
+      version: 3,
+      site: 'kakuyomu',
+      workId: '101',
+      name: '作品一',
+      style: null,
+      terms: [],
+      notes: null,
+      updatedAtMs: 1,
+    },
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const html = kakuyomuEpisodeHtml(['一番目', '二番目']).replace(
@@ -131,9 +141,15 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
     .toBe('idle');
 
   const popup = await openPopup(extensionContext, { target: page });
-  const options = await optionsPage(extensionContext);
+  const options = await optionsPage(extensionContext, { hash: '#catalog/kakuyomu/101' });
   await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
   await expect(options.locator('main')).toHaveAttribute('aria-busy', 'false');
+  const editorDialog = options
+    .locator('dialog[open]')
+    .filter({ has: options.getByRole('heading', { name: '詞彙表' }) });
+  await expect(editorDialog).toBeVisible();
+  await editorDialog.getByRole('button', { name: '刪除', exact: true }).click();
+  await expect(options.locator('dialog[open]')).toHaveCount(2);
 
   for (const scheme of ['light', 'dark'] as const) {
     await popup.emulateMedia({ colorScheme: scheme });
@@ -141,9 +157,13 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
     expect(await readTokens(popup)).toEqual(await readTokens(options));
     expect(await readType(popup)).toEqual(await readType(options));
     for (const surface of [popup, options]) {
-      expect(await decorations(surface, 'main')).toEqual([]);
+      expect(await decorations(surface, 'main, main *')).toEqual([]);
       expect(await surface.locator('main img, main svg, main picture').count()).toBe(0);
     }
+    expect(await decorations(options, 'dialog[open], dialog[open] *')).toEqual([]);
+    expect(
+      await options.locator('dialog[open] img, dialog[open] svg, dialog[open] picture').count(),
+    ).toBe(0);
   }
 
   await options.emulateMedia({ colorScheme: 'light' });
