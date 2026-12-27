@@ -24,6 +24,18 @@ The interface is in Traditional Chinese for Taiwan.
 - Providers: OpenCode Go, OpenCode Zen and Gemini, with your own API key (BYOK).
 - Supported sites: Kakuyomu and 小説家になろう, including the 18+ works of 小説家になろう.
 
+## Screenshots
+
+![BunkoDeck showing a Japanese episode with Traditional Chinese translations in place](screenshots/Screenshot__in-page.png)
+
+Screenshots use an original demo episode written by the maintainer for this project: 「過労死社畜は剣と魔法の王宮で、なぜか幼き王子の首席家庭教師になった」 (Kakuyomu work ID `11054822670010807298`).
+
+More screenshots are in [`screenshots/`](screenshots/).
+
+## Catalog tip
+
+To build a catalog faster, add a few example term pairs, export the catalog as JSON, ask an external LLM to complete the remaining proper nouns in the file, and import the edited JSON back. The import validates the file before you can save the catalog. The exported catalog contains your translation rules and no API key; review it before sending it to an external service.
+
 ## Requirements
 
 - Chrome 130 or later.
@@ -48,6 +60,16 @@ Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and se
 
 Then open the extension's options page, save an API key for a provider, choose a default model,
 open a supported episode and translate it from the popup.
+
+## Speed and cost
+
+From a single off-peak test on 2026-12-27 (OpenCode Zen with `deepseek-v4.1-flash-1214`, during a limited-time 60% discount; rates at the time of testing per 1 million tokens: USD 0.12 input, USD 0.48 output, USD 0.0024 cache read):
+
+- Test size: one episode of 6,552 Japanese characters (6 requests, 2 concurrent batches of about 1,000 characters each).
+- Speed: about 90 seconds per 2,000 characters.
+- Cost: the provider console reported a total of about USD 0.023 for the episode.
+
+These are rough observations, not guarantees; results vary by provider, model, batch size, catalog and prompt size, peak/off-peak rates, retries, and model pricing over time.
 
 ## Development
 
