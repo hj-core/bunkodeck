@@ -286,9 +286,10 @@ export function createSession({
   async function finishRun(): Promise<void> {
     finishing = true;
     running = null;
+    let decision: StoredTranslationDecision | undefined;
     try {
       await context.refreshContext().catch(() => undefined);
-      const decision = await context.syncStale().catch(() => undefined);
+      decision = await context.syncStale().catch(() => undefined);
       if (decision !== undefined) {
         setStoredState(decision);
       }
@@ -298,7 +299,9 @@ export function createSession({
     }
     if (pendingStoredClear) {
       pendingStoredClear = false;
-      clearStoredDisplay();
+      if (decision !== undefined && decision.kind !== 'hit') {
+        clearStoredDisplay();
+      }
     }
   }
 

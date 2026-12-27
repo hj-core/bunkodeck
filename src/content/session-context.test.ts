@@ -49,6 +49,7 @@ function createContext(
   options: {
     send?: (request: WorkerRequest) => Promise<WorkerReply>;
     wrapSettings?: (store: SettingsReader) => SettingsReader;
+    isRunning?: () => boolean;
     hasStoredTranslation?: () => boolean;
   } = {},
 ) {
@@ -72,7 +73,7 @@ function createContext(
         entry.active = false;
       };
     },
-    isRunning: () => false,
+    isRunning: options.isRunning ?? (() => false),
     hasStoredTranslation: options.hasStoredTranslation ?? (() => false),
     reportFailure: (failure) => {
       lastFailure = failure;
@@ -369,6 +370,46 @@ test('TestSessionContextWatch_TranslationRemovedDuringQueuedRefresh_Fired_Report
   expect(storedReports.at(-1)).toEqual({ kind: 'miss' });
   expect(area.reads).not.toContainEqual(['translation:kakuyomu:101:202']);
   expect(lastFailure()).toBeNull();
+});
+
+// FR-CACHE-06, TR-47, TR-83: whether a run is in flight is captured when the watch event fires.
+test('TestSessionContextWatch_RemovalObservedWhileRunning_Fired_DoesNotReportStored', async () => {
+  let running = true;
+  let started: () => void = () => {};
+  const startedPromise = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let settingsReads = 0;
+  const area = memoryArea({
+    settings: { ...settings, activeModel: null },
+  });
+  const { context, fireWatch, storedReports } = createContext(area, {
+    isRunning: () => running,
+    wrapSettings: (inner) => ({
+      ...inner,
+      async read() {
+        settingsReads += 1;
+        if (settingsReads === 2) {
+          started();
+          await gate;
+        }
+        return inner.read();
+      },
+    }),
+  });
+  await context.refreshContext();
+  const pending = context.refreshContext();
+  await startedPromise;
+  fireWatch(['translation:kakuyomu:101:202']);
+  running = false;
+  release();
+  await pending;
+  await context.settled();
+  expect(storedReports).toEqual([]);
 });
 
 // FR-KEY-05, FR-KEY-09, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.

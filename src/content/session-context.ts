@@ -205,8 +205,12 @@ export function createSessionContext({
       ...KEY_IDS.map((keyId) => keyHintRecordKey(keyId)),
     ];
     watch(keys, (removed) => {
+      const observedRunning = isRunning();
       void enqueue(async () => {
         await refreshWork().catch(() => undefined);
+        if (observedRunning) {
+          return;
+        }
         if (removed.includes(translationKey)) {
           reportStored({ kind: 'miss' });
           return;

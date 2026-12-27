@@ -111,12 +111,31 @@ function createHarness(
   watchStorage = true,
   sessionEpisode: Episode = episode,
   wrapSettings: (inner: SettingsReader) => SettingsReader = (inner) => inner,
+  wrapSend: (
+    send: (request: WorkerRequest) => Promise<WorkerReply>,
+  ) => (request: WorkerRequest) => Promise<WorkerReply> = (send) => send,
 ) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
   sessionStores.settings = wrapSettings(sessionStores.settings);
   const sent: Sent = { requests: [], replies: [], badges: [] };
   const watches: Watch[] = [];
+  const send = wrapSend((request: WorkerRequest): Promise<WorkerReply> => {
+    sent.requests.push(request);
+    if (request.type === 'setBadge') {
+      sent.badges.push(request.state);
+      return Promise.resolve({ type: 'ack' });
+    }
+    if (request.type === 'readKeyHint') {
+      const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.keyId}`));
+      return Promise.resolve({
+        type: 'keyHint',
+        hint: parsed.success ? parsed.data : { version: 1, present: false, last4: '' },
+      });
+    }
+    const reply = sent.replies.shift();
+    return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
+  });
   const session = createSession({
     episode: sessionEpisode,
     stores: sessionStores,
@@ -132,22 +151,7 @@ function createHarness(
           };
         }
       : undefined,
-    send(request) {
-      sent.requests.push(request);
-      if (request.type === 'setBadge') {
-        sent.badges.push(request.state);
-        return Promise.resolve({ type: 'ack' });
-      }
-      if (request.type === 'readKeyHint') {
-        const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.keyId}`));
-        return Promise.resolve({
-          type: 'keyHint',
-          hint: parsed.success ? parsed.data : { version: 1, present: false, last4: '' },
-        });
-      }
-      const reply = sent.replies.shift();
-      return reply === undefined ? Promise.reject(new Error('no reply')) : Promise.resolve(reply);
-    },
+    send,
   });
   const inPage = fakeInPage();
   session.attach(inPage);
@@ -1466,6 +1470,196 @@ test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', 
   expect(after).toMatchObject({
     type: 'sessionState',
     state: { phase: 'idle', done: 0, total: 1, hasStoredTranslation: false },
+  });
+});
+
+// FR-CACHE-06, TR-47, TR-83: a clear queued during a run does not clear the completed translation after finishing.
+test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTranslation', async () => {
+  let holdKeyHint = false;
+  let releaseKeyHint: () => void = () => {};
+  const keyHintGate = new Promise<void>((resolve) => {
+    releaseKeyHint = resolve;
+  });
+  const harness = createHarness(
+    keyed(),
+    true,
+    episode,
+    (inner) => inner,
+    (send) => (request) => {
+      if (holdKeyHint && request.type === 'readKeyHint') {
+        holdKeyHint = false;
+        return keyHintGate.then(() => send(request));
+      }
+      return send(request);
+    },
+  );
+  let complete: (reply: WorkerReply) => void = () => {};
+  harness.sent.replies.push(
+    new Promise<WorkerReply>((resolve) => {
+      complete = resolve;
+    }),
+  );
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  const clears = harness.inPage.clears;
+  holdKeyHint = true;
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  harness.fireWatch(['translation:kakuyomu:101:202']);
+  complete({ type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] });
+  await flush();
+  releaseKeyHint();
+  await flush();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { phase: 'idle', done: 1, total: 1, hasStoredTranslation: true },
+  });
+  expect(harness.inPage.clears).toBe(clears);
+  expect(harness.inPage.shown).toEqual(['202:0']);
+});
+
+// FR-CACHE-06, TR-47, TR-83: a clear queued during a stopped or failed run does not clear its shown progress.
+test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgress', async () => {
+  let holdKeyHint = false;
+  let releaseKeyHint: () => void = () => {};
+  const keyHintGate = new Promise<void>((resolve) => {
+    releaseKeyHint = resolve;
+  });
+  const harness = createHarness(
+    keyed(),
+    true,
+    twoBatchEpisode,
+    (inner) => inner,
+    (send) => (request) => {
+      if (holdKeyHint && request.type === 'readKeyHint') {
+        holdKeyHint = false;
+        return keyHintGate.then(() => send(request));
+      }
+      return send(request);
+    },
+  );
+  let completeSecond: (reply: WorkerReply) => void = () => {};
+  harness.sent.replies.push(
+    Promise.resolve({
+      type: 'batch',
+      requestId: '202:0',
+      translations: [{ id: '202:0', text: '訳0' }],
+    }),
+    new Promise<WorkerReply>((resolve) => {
+      completeSecond = resolve;
+    }),
+  );
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  await flush();
+  const clears = harness.inPage.clears;
+  holdKeyHint = true;
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  harness.fireWatch(['translation:kakuyomu:101:202']);
+  await harness.session.handle({ type: 'stopRun' });
+  completeSecond({
+    type: 'failure',
+    requestId: '202:1',
+    failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
+  });
+  await flush();
+  releaseKeyHint();
+  await flush();
+  await flush();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { phase: 'idle', done: 1, total: 2, hasStoredTranslation: false },
+  });
+  expect(harness.inPage.clears).toBe(clears);
+  expect(harness.inPage.shown).toEqual(['202:0']);
+});
+
+// FR-CACHE-06, TR-47, TR-83: a deferred clear during finishing does not clear when the post-finishing check finds a stored translation.
+test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_KeepsStoredDisplay', async () => {
+  const area = memoryArea(keyed());
+  const baseStores = stores(area);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let gated = false;
+  const episodes = {
+    ...baseStores.episodes,
+    async readTranslation(key: string): Promise<StoredTranslation | null> {
+      if (!gated) {
+        gated = true;
+        await gate;
+      }
+      return baseStores.episodes.readTranslation(key);
+    },
+  };
+  const watches: Array<{ fire: (removed: string[]) => void; active: boolean }> = [];
+  const session = createSession({
+    episode,
+    stores: { ...baseStores, episodes },
+    initialView: 'bilingual',
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    now: () => 1000,
+    watch: (_keys, listener) => {
+      const entry = { fire: listener, active: true };
+      watches.push(entry);
+      return () => {
+        entry.active = false;
+      };
+    },
+    send(request) {
+      if (request.type === 'setBadge') {
+        return Promise.resolve({ type: 'ack' });
+      }
+      if (request.type === 'readKeyHint') {
+        const parsed = KeyHintSchema.safeParse(area.values.get(`keyHint:${request.keyId}`));
+        return Promise.resolve({
+          type: 'keyHint',
+          hint: parsed.success ? parsed.data : { version: 1, present: false, last4: '' },
+        });
+      }
+      if (request.type === 'translateBatch') {
+        return Promise.resolve({
+          type: 'batch',
+          requestId: request.requestId,
+          translations: [{ id: '202:0', text: '訳' }],
+        });
+      }
+      return Promise.resolve({ type: 'ack' });
+    },
+  });
+  const inPage = fakeInPage();
+  session.attach(inPage);
+  await session.handle({ type: 'refreshRun' });
+  let during: unknown = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    during = await session.handle({ type: 'readSessionState' });
+    if (
+      typeof during === 'object' &&
+      during !== null &&
+      'state' in during &&
+      (during as { state: { phase: string } }).state.phase === 'finishing'
+    ) {
+      break;
+    }
+    await flush();
+  }
+  expect(during).toMatchObject({ type: 'sessionState', state: { phase: 'finishing' } });
+  const clears = inPage.clears;
+  for (const watch of watches.filter((entry) => entry.active)) {
+    watch.fire(['translation:kakuyomu:101:202']);
+  }
+  await flush();
+  release();
+  await flush();
+  await flush();
+  expect(inPage.clears).toBe(clears);
+  const after = await session.handle({ type: 'readSessionState' });
+  expect(after).toMatchObject({
+    type: 'sessionState',
+    state: { phase: 'idle', done: 1, total: 1, hasStoredTranslation: true },
   });
 });
 
