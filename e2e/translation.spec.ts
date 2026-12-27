@@ -93,9 +93,11 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
     await expect(block).toHaveText(`譯文：2:${index}`);
     // The Japanese paragraph stays in the page, and the block follows it.
     await expect(source).toContainText(`段落${index}：`);
-    expect(await source.evaluate((element) => element.nextElementSibling?.className)).toBe(
-      'bunkodeck-translation',
-    );
+    expect(
+      await source.evaluate((element) =>
+        element.nextElementSibling?.classList.contains('bunkodeck-translation'),
+      ),
+    ).toBe(true);
   }
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
 

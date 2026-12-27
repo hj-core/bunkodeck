@@ -170,9 +170,11 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
     'vertical-rl',
   );
   await expect(block).toHaveAttribute('lang', 'zh-Hant');
-  expect(await source.evaluate((element) => element.nextElementSibling?.className)).toBe(
-    'bunkodeck-translation',
-  );
+  expect(
+    await source.evaluate((element) =>
+      element.nextElementSibling?.classList.contains('bunkodeck-translation'),
+    ),
+  ).toBe(true);
   await expect(page.locator('.bunkodeck style')).toHaveCount(0);
   await expect(
     page.locator(

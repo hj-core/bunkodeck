@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import type { TranslatedParagraph } from '@/domain/provider';
 import type { ViewMode } from '@/domain/settings';
@@ -416,4 +417,127 @@ test('TestCreateInPageTranslation_MotionPreferred_Clear_LeavesOnTransitionEnd', 
   } finally {
     style.mockRestore();
   }
+});
+
+// UI-17: a block hidden by the current view is removed immediately.
+test('TestCreateInPageTranslation_HiddenBlock_Removed_Immediate', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+    display: 'none',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    inPage.showParagraph({ id: '202:0', text: '' });
+    expect(block.isConnected).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17: a cancelled transition removes the leaving block.
+test('TestCreateInPageTranslation_MotionPreferred_TransitionCancelled_Removed', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    inPage.showParagraph({ id: '202:0', text: '' });
+    expect(block.isConnected).toBe(true);
+    block.dispatchEvent(new Event('transitioncancel'));
+    expect(block.isConnected).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17, TR-40: switching to the original view removes a leaving block immediately.
+test('TestCreateInPageTranslation_LeavingBlock_ViewSwitchedOriginal_Removed', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    inPage.showParagraph({ id: '202:0', text: '' });
+    expect(block.isConnected).toBe(true);
+    inPage.setView('original');
+    expect(block.isConnected).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17: clearing finishes a block that is already leaving.
+test('TestCreateInPageTranslation_LeavingBlock_Cleared_Removed', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    inPage.showParagraph({ id: '202:0', text: '' });
+    expect(block.isConnected).toBe(true);
+    inPage.clear();
+    expect(block.isConnected).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17: with reduced motion, the entering class is removed immediately.
+test('TestCreateInPageTranslation_ReducedMotion_EnteringClass_RemovedImmediately', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    expect(block.classList.contains('bunkodeck-entering')).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// UI-17: with motion preferred, the entering class is removed when the transition ends.
+test('TestCreateInPageTranslation_MotionPreferred_EnteringClass_RemovedOnTransitionEnd', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '100ms',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, first } = setup();
+    inPage.showParagraph(translated);
+    const block = first.nextElementSibling as HTMLElement;
+    expect(block.classList.contains('bunkodeck-entering')).toBe(true);
+    block.dispatchEvent(new Event('transitionend'));
+    expect(block.classList.contains('bunkodeck-entering')).toBe(false);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// FR-VIEW-01, TR-40, TR-48: a first empty translation still hides its source in translation-only view.
+test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceHidden', () => {
+  const { inPage, first } = setup('translation');
+  inPage.showParagraph({ id: '202:0', text: '' });
+  expect(first.style.display).toBe('none');
+});
+
+// UI-16, UI-17: overflow clip applies only while a block is entering or leaving.
+test('TestInPageCSS_Overflow_Read_ScopedToMotion', () => {
+  // happy-dom rewrites import.meta.url to an http URL, so read from the project root.
+  const css = readFileSync('src/content/in-page.css', 'utf8');
+  const baseRule =
+    /p\.bunkodeck-translation\[lang\],\s*p\.bunkodeck-refused\[lang\]\s*\{([^}]*)\}/.exec(
+      css,
+    )?.[1] ?? '';
+  expect(baseRule).not.toContain('overflow: clip');
+  expect(css).toMatch(/\.bunkodeck-entering\[lang\][\s\S]*?\{[^}]*overflow:\s*clip/);
+  expect(css).toMatch(/\.bunkodeck-leaving\[lang\][\s\S]*?\{[^}]*overflow:\s*clip/);
 });

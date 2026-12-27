@@ -100,6 +100,8 @@ export function createInPageTranslation({
   const element = document.createElement('div');
   element.className = 'bunkodeck';
   const paragraphs = new Map<string, ParagraphState>();
+  const entering = new Map<HTMLElement, () => void>();
+  const leaving = new Map<HTMLElement, () => void>();
   let view: ViewMode = initialView;
 
   /** One paragraph's state, created on first use. */
@@ -123,6 +125,9 @@ export function createInPageTranslation({
     element.dataset.view = next;
     for (const state of paragraphs.values()) {
       if (state.injected !== null) {
+        if (next === 'original') {
+          entering.get(state.injected.element)?.();
+        }
         state.injectedDisplay = setHidden(
           state.injected.element,
           next === 'original',
@@ -133,12 +138,18 @@ export function createInPageTranslation({
         state.sourceDisplay = setHidden(state.source, next === 'translation', state.sourceDisplay);
       }
     }
+    if (next === 'original') {
+      for (const finish of [...leaving.values()]) {
+        finish();
+      }
+    }
   }
 
   /** Inserts one block after its source, or into the body, and applies the view to it. */
   function insert(id: string, block: HTMLElement): void {
     const state = paragraphOf(id);
     const source = host(id);
+    block.classList.add('bunkodeck-entering');
     if (source !== null) {
       source.after(block);
       state.source = source;
@@ -147,16 +158,61 @@ export function createInPageTranslation({
       body.append(block);
     }
     state.injectedDisplay = setHidden(block, view === 'original', state.injectedDisplay);
+    enter(block);
+  }
+
+  /** Tracks one entering block and removes its entering class when the transition ends. */
+  function enter(element: HTMLElement): void {
+    const style = getComputedStyle(element);
+    const duration = transitionDurationMs(element);
+    if (style.display === 'none' || duration <= 0) {
+      element.classList.remove('bunkodeck-entering');
+      return;
+    }
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+      element.removeEventListener('transitionend', onTransitionEnd);
+      element.removeEventListener('transitioncancel', onTransitionCancel);
+      element.classList.remove('bunkodeck-entering');
+      entering.delete(element);
+    };
+    const onTransitionEnd = (event: TransitionEvent): void => {
+      if (event.target === element) {
+        finish();
+      }
+    };
+    const onTransitionCancel = (event: TransitionEvent): void => {
+      if (event.target === element) {
+        finish();
+      }
+    };
+    entering.set(element, finish);
+    element.addEventListener('transitionend', onTransitionEnd);
+    element.addEventListener('transitioncancel', onTransitionCancel);
+    timer = setTimeout(finish, duration + 60);
   }
 
   /**
-   * Removes one injected element: immediately when it has no transition, or
-   * after its collapse transition finishes (UI-17).
+   * Removes one injected element: immediately when it is hidden or has no
+   * transition, or after its collapse transition finishes (UI-17).
    */
   function dismiss(element: HTMLElement): void {
+    entering.get(element)?.();
+    const style = getComputedStyle(element);
     const duration = transitionDurationMs(element);
-    if (duration <= 0) {
+    if (style.display === 'none' || duration <= 0) {
       element.remove();
+      return;
+    }
+    if (leaving.has(element)) {
       return;
     }
     element.classList.add('bunkodeck-leaving');
@@ -171,6 +227,8 @@ export function createInPageTranslation({
         clearTimeout(timer);
       }
       element.removeEventListener('transitionend', onTransitionEnd);
+      element.removeEventListener('transitioncancel', onTransitionCancel);
+      leaving.delete(element);
       element.remove();
     };
     const onTransitionEnd = (event: TransitionEvent): void => {
@@ -178,7 +236,14 @@ export function createInPageTranslation({
         finish();
       }
     };
+    const onTransitionCancel = (event: TransitionEvent): void => {
+      if (event.target === element) {
+        finish();
+      }
+    };
+    leaving.set(element, finish);
     element.addEventListener('transitionend', onTransitionEnd);
+    element.addEventListener('transitioncancel', onTransitionCancel);
     timer = setTimeout(finish, duration + 60);
   }
 
@@ -196,6 +261,9 @@ export function createInPageTranslation({
 
   /** Removes every injected block and restores its source, keeping the current view. */
   function clear(): void {
+    for (const finish of [...leaving.values()]) {
+      finish();
+    }
     for (const state of paragraphs.values()) {
       if (state.injected !== null) {
         dismiss(state.injected.element);
@@ -218,12 +286,10 @@ export function createInPageTranslation({
         // An empty translation injects no block; remove a stale marker and
         // keep the source governed by the current view (TR-16, TR-40, TR-48).
         remove(translation.id);
-        if (state.source !== null) {
-          state.sourceDisplay = setHidden(
-            state.source,
-            view === 'translation',
-            state.sourceDisplay,
-          );
+        const source = state.source ?? host(translation.id);
+        if (source !== null) {
+          state.source = source;
+          state.sourceDisplay = setHidden(source, view === 'translation', state.sourceDisplay);
         }
         return;
       }
