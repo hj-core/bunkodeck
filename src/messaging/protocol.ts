@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { CatalogRepair } from '@/domain/catalog';
 import type { KeyId, ProviderMessage } from '@/domain/provider';
 import { API_KEY_MIN_LENGTH, type KeyHint, VIEW_MODES } from '@/domain/settings';
@@ -16,6 +15,7 @@ import {
   TimestampSchema,
   TranslatedParagraphSchema,
 } from '@/schemas/records';
+import { z } from '@/schemas/zod';
 
 /** One message of a provider conversation. */
 const ProviderMessageSchema: z.ZodType<ProviderMessage> = z.object({

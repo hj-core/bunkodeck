@@ -1,6 +1,6 @@
-import { z } from 'zod';
 import type { ProviderReply } from '@/domain/provider';
 import { TranslatedParagraphSchema } from '@/schemas/records';
+import { z } from '@/schemas/zod';
 import { newMalformedReplyError, parseJsonText } from './http';
 
 /** The JSON content of the model's reply. */

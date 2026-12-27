@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   type Failure,
   KEY_PROVIDER_ERROR_CODES,
@@ -13,6 +12,7 @@ import {
   type StorageFailure,
 } from '@/domain/failure';
 import { KeyIdSchema, ProviderSchema, SiteSchema } from './records';
+import { z } from './zod';
 
 /** Validates a provider failure code. */
 export const ProviderErrorCodeSchema: z.ZodType<ProviderErrorCode> = z.enum(PROVIDER_ERROR_CODES);

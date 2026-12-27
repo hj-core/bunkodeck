@@ -26,6 +26,13 @@ const supportedHosts = [
   'https://generativelanguage.googleapis.com/*',
 ];
 
+/** The pinned unreachable Zod JIT fallback: the empty-string eval probe. */
+const ZOD_EVAL_PROBE = /try\{return Function\(``\),!0\}catch\{return!1\}/g;
+
+/** The pinned unreachable Zod JIT fallback: the generated-code compiler factory. */
+const ZOD_COMPILER_FACTORY =
+  /compile\(\)\{let ([A-Za-z_$][\w$]*)=Function,[A-Za-z_$][\w$]*=this\?\.content\?\?\[``\];return new \1\(/g;
+
 // TR-01, TDD-001 §1: the built manifest declares its supported Chrome floor.
 test('TestManifest_MinimumChromeVersion_Declared_Chrome130', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
@@ -93,15 +100,46 @@ test('TestManifest_Built_CSP_NoRemoteCode', async () => {
   }
 
   const output = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
-  const bundle = (
-    await Promise.all(
-      readdirSync(output, { recursive: true })
-        .filter((file) => String(file).endsWith('.js'))
-        .map((file) => readFile(`${output}/${String(file)}`, 'utf8')),
-    )
-  ).join('\n');
-  expect(bundle).not.toMatch(/\bimportScripts\(/);
-  expect(bundle).not.toMatch(/\bnew Function\(/);
-  expect(bundle).not.toMatch(/\beval\(/);
-  expect(bundle).not.toMatch(/import\(\s*["']https?:/);
+  const scripts = await Promise.all(
+    readdirSync(output, { recursive: true })
+      .filter((file) => String(file).endsWith('.js'))
+      .map(async (file) => {
+        const path = String(file);
+        return { path, text: await readFile(`${output}/${path}`, 'utf8') };
+      }),
+  );
+  for (const { path, text } of scripts) {
+    expect(text).not.toMatch(/\bimportScripts\(/);
+    expect(text).not.toMatch(/\bnew Function\(/);
+    expect(text).not.toMatch(/\beval\(/);
+    expect(text).not.toMatch(/import\(\s*["']https?:/);
+
+    const zodBundle = text.includes('__zod_globalConfig');
+    const pinned = {
+      probe: [...text.matchAll(ZOD_EVAL_PROBE)].length,
+      factory: [...text.matchAll(ZOD_COMPILER_FACTORY)].length,
+    };
+    expect({ path, ...pinned }).toEqual({
+      path,
+      probe: zodBundle ? 1 : 0,
+      factory: zodBundle ? 1 : 0,
+    });
+    const rest = text.replace(ZOD_EVAL_PROBE, '').replace(ZOD_COMPILER_FACTORY, '');
+    expect(rest).not.toMatch(/\bFunction\s*\(/);
+    expect(rest).not.toMatch(/(?:=|,|\(|\[|:|!|&|\||\?|return)\s*Function\b/);
+    expect(rest).not.toMatch(/\b(?:globalThis|self|window)\.Function\b/);
+    expect(rest).not.toMatch(/\bnew\s+Function\b/);
+  }
+});
+
+// TR-24, TR-67, NFR-PRIV-02: the built content script carries no key-storage code; the key-hint watch key stays.
+test('TestContentScriptBundle_Built_Scanned_NoKeyStorageCode', async () => {
+  const content = await readFile(
+    fileURLToPath(new URL('../.output/chrome-mv3/content-scripts/content.js', import.meta.url)),
+    'utf8',
+  );
+  expect(content).not.toContain('deriveKeyHint');
+  expect(content).not.toContain('writeKey');
+  expect(content).not.toContain('key:${');
+  expect(content).toContain('keyHint:${');
 });

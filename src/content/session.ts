@@ -1,7 +1,7 @@
 import type { CatalogStore } from '@/domain/catalog';
 import { type Failure, StorageError } from '@/domain/failure';
 import { keyIdOf } from '@/domain/provider';
-import type { SettingsStore, ViewMode } from '@/domain/settings';
+import type { SettingsReader, ViewMode } from '@/domain/settings';
 import {
   type Episode,
   type EpisodeStore,
@@ -27,7 +27,7 @@ export type { WatchStorage };
 
 /** The stores a session reads and writes. */
 export interface SessionStores {
-  settings: SettingsStore;
+  settings: SettingsReader;
   catalogs: CatalogStore;
   episodes: EpisodeStore;
 }

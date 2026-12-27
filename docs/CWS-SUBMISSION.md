@@ -52,6 +52,11 @@ That code and those literals are unreachable at runtime: no code path uses them,
 extension contacts only the selected provider (NFR-PRIV-01, TR-36). They are recorded here for
 the automated static scanners, with no code change.
 
+The built bundles also retain Zod's unreachable JIT fallback (the empty-string `Function` probe
+and the compiler factory). The global Zod config is set before any schema is constructed, so no
+schema is built or parsed with the JIT. The fallback is unreachable at runtime and is recorded
+here for the automated static scanners.
+
 ## Data-use disclosures
 
 - No data is sold, and none is shared beyond the translation request sent to the selected provider.

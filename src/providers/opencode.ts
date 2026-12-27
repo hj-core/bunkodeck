@@ -1,6 +1,7 @@
+import '@/schemas/zod';
 import { createOpenCode, type OpenCodeProvider } from '@opencode/ai-sdk-provider';
-import { z } from 'zod';
 import type { Provider, ProviderReply, ProviderRequest } from '@/domain/provider';
+import { z } from '@/schemas/zod';
 import { abortable } from './abortable';
 import { createCachedPromise } from './cached-promise';
 import { toProviderError } from './errors';

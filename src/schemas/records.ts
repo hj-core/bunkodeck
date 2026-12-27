@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { ISSUE_CODE_PARAM, issueCode, issueText } from '@/domain/failure';
 import {
@@ -24,6 +23,7 @@ import {
   EPISODE_RECORD_VERSION,
   type StoredTranslation,
 } from '@/domain/translation';
+import { z } from './zod';
 
 /** An epoch-millisecond time. */
 export const TimestampSchema = z.number().int().nonnegative();

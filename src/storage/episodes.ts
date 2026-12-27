@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { StorageError } from '@/domain/failure';
 import {
   type EpisodeRecordKind,
@@ -8,6 +7,7 @@ import {
   type StoredTranslation,
 } from '@/domain/translation';
 import { CheckpointSchema, StoredTranslationSchema, TimestampSchema } from '@/schemas/records';
+import { z } from '@/schemas/zod';
 import type { StorageArea } from './area';
 import { readRecord } from './record';
 

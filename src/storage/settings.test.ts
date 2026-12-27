@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { StorageError } from '@/domain/failure';
 import { apiKeyRecordKey, keyHintRecordKey, SETTINGS_KEY, type Settings } from '@/domain/settings';
 import { memoryArea } from './memory-area.fixture';
-import { createSettingsStore, readApiKey } from './settings';
+import { createSettingsReader, createSettingsStore, readApiKey } from './settings';
 
 const settings: Settings = {
   version: 2,
@@ -14,6 +14,19 @@ const settings: Settings = {
 // TR-23, TR-84: an absent settings record reads as null.
 test('TestSettingsStoreRead_Absent_Read_Null', async () => {
   await expect(createSettingsStore(memoryArea()).read()).resolves.toBeNull();
+});
+
+// TR-24, TR-67, NFR-PRIV-02: the read-only settings reader reads only the settings record, never keys.
+test('TestSettingsReader_KeyRecordsPresent_Read_ReadsSettingsKeyOnly', async () => {
+  const area = memoryArea({
+    [SETTINGS_KEY]: settings,
+    [apiKeyRecordKey('opencode')]: 'sk-secret-1234',
+    [keyHintRecordKey('opencode')]: { version: 1, present: true, last4: '1234' },
+  });
+  const reader = createSettingsReader(area);
+  expect(Object.keys(reader)).toEqual(['read']);
+  await expect(reader.read()).resolves.toEqual(settings);
+  expect(area.reads).toEqual([[SETTINGS_KEY]]);
 });
 
 // FR-STOR-01, TR-23, TR-50, TR-84: a version 1 settings record has no migration and reads as corrupt.

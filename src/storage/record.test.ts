@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { z } from 'zod';
 import { StorageError } from '@/domain/failure';
+import { z } from '@/schemas/zod';
 import { parseStored } from './record';
 
 /** The error a synchronous call throws, or undefined when it throws none. */

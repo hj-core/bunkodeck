@@ -6,6 +6,7 @@ import {
   keyHintOf,
   keyHintRecordKey,
   SETTINGS_KEY,
+  type SettingsReader,
   type SettingsStore,
 } from '@/domain/settings';
 import { KeyHintSchema, SettingsSchema } from '@/schemas/records';
@@ -17,13 +18,20 @@ function corruptStored(recordKey: string, detail: string): StorageError {
   return new StorageError('corrupt', recordKey, 'corrupt stored value', { detail });
 }
 
+/** Creates the read-only settings reader used outside the service worker; no key access (TR-24, TR-66). */
+export function createSettingsReader(area: StorageArea): SettingsReader {
+  return {
+    read: () => readRecord(area, SETTINGS_KEY, SettingsSchema),
+  };
+}
+
 /**
  * Creates the SettingsStore over a StorageArea. A full key is written and
  * deleted here but never returned: the port exposes only the hint (TR-24, TR-66).
  */
 export function createSettingsStore(area: StorageArea): SettingsStore {
   return {
-    read: () => readRecord(area, SETTINGS_KEY, SettingsSchema),
+    ...createSettingsReader(area),
     write: (settings) => area.set({ [SETTINGS_KEY]: settings }),
     async writeKey(keyId, key) {
       const hint = keyHintOf(key);

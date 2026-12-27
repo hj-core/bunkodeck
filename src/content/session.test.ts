@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import { StorageError } from '@/domain/failure';
 import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
-import { DEFAULT_TRANSLATION_STYLE, type SettingsStore, type ViewMode } from '@/domain/settings';
+import { DEFAULT_TRANSLATION_STYLE, type SettingsReader, type ViewMode } from '@/domain/settings';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { KeyHintSchema } from '@/schemas/records';
@@ -110,7 +110,7 @@ function createHarness(
   initial: Record<string, unknown> = {},
   watchStorage = true,
   sessionEpisode: Episode = episode,
-  wrapSettings: (inner: SettingsStore) => SettingsStore = (inner) => inner,
+  wrapSettings: (inner: SettingsReader) => SettingsReader = (inner) => inner,
 ) {
   const area = memoryArea(initial);
   const sessionStores = stores(area);
@@ -171,9 +171,9 @@ function keyed(): Record<string, unknown> {
 
 /** A settings store whose reads wait for their gate, in call order. */
 function gatedSettings(
-  inner: SettingsStore,
+  inner: SettingsReader,
   gates: Array<Promise<void> | undefined>,
-): SettingsStore {
+): SettingsReader {
   let call = 0;
   return {
     ...inner,
@@ -263,7 +263,7 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   );
   await harness.session.handle({ type: 'startRun' });
   await flush();
-  await harness.stores.settings.write({
+  await createSettingsStore(harness.area).write({
     version: 2,
     view: 'bilingual',
     activeModel: model,
@@ -600,7 +600,7 @@ test('TestSyncWatch_KeySaved_Fired_ReportsKeyHints', async () => {
     activeModel: model,
   });
   await flush();
-  await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
+  await createSettingsStore(harness.area).writeKey('opencode', 'sk-secret-1234');
   harness.fireWatch();
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
@@ -640,7 +640,7 @@ test('TestSyncWatch_CatalogSaved_Fired_ReportsName', async () => {
 test('TestSessionHandle_SetSelectionThenRead_Reports_NewKeyHints', async () => {
   const harness = createHarness();
   await flush();
-  await harness.stores.settings.writeKey('opencode', 'sk-secret-1234');
+  await createSettingsStore(harness.area).writeKey('opencode', 'sk-secret-1234');
   await harness.session.handle({
     type: 'setSelection',
     selectedProvider: model.provider,

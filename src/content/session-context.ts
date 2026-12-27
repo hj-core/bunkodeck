@@ -7,7 +7,7 @@ import {
   keyHintOf,
   keyHintRecordKey,
   SETTINGS_KEY,
-  type SettingsStore,
+  type SettingsReader,
 } from '@/domain/settings';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -30,7 +30,7 @@ export interface TabSelection {
 /** What the cached context reads and reports. */
 export interface ContextDeps {
   episode: Episode;
-  settings: SettingsStore;
+  settings: SettingsReader;
   catalogs: CatalogStore;
   episodes: EpisodeStore;
   /** Sends one request to the service worker. */

@@ -1,3 +1,4 @@
+import '@/schemas/zod';
 import { mount } from 'svelte';
 import '@/ui/theme.css';
 import App from './App.svelte';

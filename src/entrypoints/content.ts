@@ -1,3 +1,4 @@
+import '@/schemas/zod';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { findSiteAdapterEntry } from '@/adapters/registry';
@@ -16,7 +17,7 @@ import { shapeEpisode } from '@/pipeline/paragraph';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
-import { createSettingsStore } from '@/storage/settings';
+import { createSettingsReader } from '@/storage/settings';
 
 /** The 0-based document index at the end of a paragraph ID, which is `episodeId:index` (TR-11). */
 function paragraphIndex(id: string): number {
@@ -50,7 +51,7 @@ export default defineContentScript({
     const episode = shapeEpisode(entry.adapter.parse(document));
     const area = chromeStorageArea(browser.storage.local);
     const stores = {
-      settings: createSettingsStore(area),
+      settings: createSettingsReader(area),
       catalogs: createCatalogStore(area),
       episodes: createEpisodeStore(area),
     };

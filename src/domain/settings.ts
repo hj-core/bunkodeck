@@ -157,6 +157,9 @@ export interface SettingsStore {
   deriveKeyHint(keyId: KeyId): Promise<KeyHint>;
 }
 
+/** The settings read surface used outside the service worker; no key access (TR-24, TR-66). */
+export type SettingsReader = Pick<SettingsStore, 'read'>;
+
 /**
  * The translation style shipped as the default: a catalog with no style
  * inherits it, and the reset control restores it (FR-CAT-06).

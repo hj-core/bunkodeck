@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
-import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '@/domain/settings';
+import { DEFAULT_SETTINGS, type Settings, type SettingsReader } from '@/domain/settings';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import type { StoredTranslationDecision } from '@/pipeline/lookup';
@@ -48,7 +48,7 @@ function createContext(
   area: MemoryArea,
   options: {
     send?: (request: WorkerRequest) => Promise<WorkerReply>;
-    wrapSettings?: (store: SettingsStore) => SettingsStore;
+    wrapSettings?: (store: SettingsReader) => SettingsReader;
     hasStoredTranslation?: () => boolean;
   } = {},
 ) {

@@ -1,7 +1,8 @@
+import '@/schemas/zod';
 import { createGoogle } from '@ai-sdk/google';
-import { z } from 'zod';
 import { ProviderError } from '@/domain/failure';
 import type { Provider } from '@/domain/provider';
+import { z } from '@/schemas/zod';
 import { createCachedPromise } from './cached-promise';
 import { hasInvalidKeyReason } from './errors';
 import { generateTranslations } from './generate';
