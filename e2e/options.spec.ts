@@ -269,6 +269,32 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
   await expect(page.getByText('尚無譯文規則')).toHaveCount(0);
 });
 
+// FR-CAT-01, FR-CAT-07, TR-49, UI-12, UI-27, UI-31; C-20, C-40, C-54, C-75:
+// the action header names the action column with no hidden button text, and the row actions stay in that column.
+test('TestCatalogSection_ActionHeader_Opened_NamesColumnWithoutHiddenButtons', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  const table = page.getByRole('table');
+  const actionHeader = table.getByRole('columnheader', { name: '動作' });
+  await expect(actionHeader).toBeVisible();
+  await expect(actionHeader).toHaveText('動作');
+  await expect(actionHeader.locator('button')).toHaveCount(0);
+  const actionIndex = await actionHeader.evaluate(
+    (element) => (element as HTMLTableCellElement).cellIndex,
+  );
+  expect(actionIndex).toBe(1);
+  const actionCell = table.locator('tbody tr').first().locator('td').nth(actionIndex);
+  await expect(actionCell.getByRole('button', { name: '編輯 作品一' })).toBeVisible();
+  await expect(actionCell.getByRole('button', { name: '刪除 作品一' })).toBeVisible();
+  await expect(actionCell.getByRole('button', { name: '匯出 作品一' })).toBeVisible();
+  const actionCellIndex = await actionCell.evaluate(
+    (element) => (element as HTMLTableCellElement).cellIndex,
+  );
+  expect(actionCellIndex).toBe(actionIndex);
+});
+
 // FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
 // C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69: an edited stored catalog opens with its work identity,
 // its editor headings and C-18 save, and shows C-53 as the style placeholder.

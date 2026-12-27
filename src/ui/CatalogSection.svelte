@@ -125,17 +125,14 @@
   <h2>{copy.catalog}</h2>
   <div class="scroll">
     <table class="list">
+      <colgroup>
+        <col />
+        <col class="action-column" />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col">{copy.catalogName}</th>
-          <th scope="col" class="action">
-            <span class="action-measure" aria-hidden="true">
-              <button disabled tabindex="-1">{copy.edit}</button>
-              <button disabled tabindex="-1">{copy.delete}</button>
-              <button disabled tabindex="-1">{copy.exportCatalog}</button>
-            </span>
-            {copy.actionHeader}
-          </th>
+          <th scope="col" class="action">{copy.actionHeader}</th>
         </tr>
       </thead>
       <tbody>
@@ -251,40 +248,36 @@
 
   .list {
     border-collapse: collapse;
+    table-layout: fixed;
     width: 100%;
+  }
+
+  /* Three 2-glyph actions: control padding, glyphs, borders and two gaps. */
+  .list col.action-column {
+    width: calc(3 * (2 * var(--bd-space-md) + 2em + 2px) + 2 * var(--bd-space-sm));
   }
 
   .list th,
   .list td {
     padding-block: var(--bd-space-xs);
-    text-align: left;
+    text-align: start;
   }
 
   .list th {
     background: var(--bd-background);
     position: sticky;
     top: 0;
+    z-index: 1;
   }
 
   .list .action {
     white-space: nowrap;
   }
 
-  .actions,
-  .action-measure {
+  .actions {
     align-items: center;
     display: flex;
     gap: var(--bd-space-sm);
-  }
-
-  .action-measure {
-    block-size: 0;
-    overflow: hidden;
-    visibility: hidden;
-  }
-
-  .action-measure button {
-    flex: 0 0 auto;
   }
 
   .empty {
