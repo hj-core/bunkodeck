@@ -62,6 +62,10 @@ test.each(requests)('TestWorkerRequestSchema_%s_Parsed_Accepted', (_case, reques
 const invalidRequests: Array<[string, unknown]> = [
   ['UnknownType', { type: 'unknown' }],
   ['MissingWorkID', { type: 'readCatalog', site: 'kakuyomu' }],
+  ['ReadCatalogSeparatorInWorkID', { type: 'readCatalog', site: 'kakuyomu', workId: 'w:1' }],
+  ['SalvageCatalogSeparatorInWorkID', { type: 'salvageCatalog', site: 'narou', workId: 'w:1' }],
+  ['ReadCatalogRawSeparatorInWorkID', { type: 'readCatalogRaw', site: 'kakuyomu', workId: 'w:1' }],
+  ['DeleteCatalogSeparatorInWorkID', { type: 'deleteCatalog', site: 'kakuyomu', workId: 'w:1' }],
   ['UnknownSite', { type: 'readCatalog', site: 'unknown', workId: '101' }],
   ['UnknownProvider', { type: 'listModels', provider: 'unknown' }],
   ['BadRefreshFlag', { type: 'listModels', provider: 'opencode-go', refresh: 'yes' }],

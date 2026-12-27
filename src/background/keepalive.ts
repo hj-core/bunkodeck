@@ -57,8 +57,8 @@ export function createKeepAlive({ ping, timers = DEFAULT_TIMERS }: KeepAliveOpti
     if (running) {
       return;
     }
-    running = true;
     interval = timers.setInterval(pingOnce, KEEP_ALIVE_INTERVAL_MS);
+    running = true;
   }
 
   /** Clears the shared interval. */
@@ -74,10 +74,10 @@ export function createKeepAlive({ ping, timers = DEFAULT_TIMERS }: KeepAliveOpti
   return {
     async run<T>(operation: () => Promise<T>): Promise<T> {
       active += 1;
-      if (active === 1) {
-        start();
-      }
       try {
+        if (active === 1) {
+          start();
+        }
         return await operation();
       } finally {
         active -= 1;

@@ -49,8 +49,8 @@ export const KeyIdSchema = z.enum(KEY_IDS);
 /** A supported novel site. */
 export const SiteSchema = z.enum(SITE_IDS);
 
-/** A key component: non-empty and free of the `:` separator. */
-const IdentifierSchema = z.string().min(1).regex(RECORD_KEY_PART_PATTERN);
+/** A record-key component: non-empty and free of the `:` separator. */
+export const IdentifierSchema = z.string().min(1).regex(RECORD_KEY_PART_PATTERN);
 
 /** Validates a provider and model pair. */
 export const ModelChoiceSchema: z.ZodType<ModelChoice> = z.object({

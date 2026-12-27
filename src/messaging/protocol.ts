@@ -6,6 +6,7 @@ import { FailureSchema } from '@/schemas/failure';
 import {
   CatalogRecordSchema,
   CatalogSchema,
+  IdentifierSchema,
   KeyHintSchema,
   KeyIdSchema,
   ModelChoiceSchema,
@@ -89,7 +90,7 @@ const ReadKeyHintReplySchema = z.object({
 const ReadCatalogRequestSchema = z.object({
   type: z.literal('readCatalog'),
   site: SiteSchema,
-  workId: z.string().min(1),
+  workId: IdentifierSchema,
 });
 
 const ReadCatalogReplySchema = z.object({
@@ -100,7 +101,7 @@ const ReadCatalogReplySchema = z.object({
 const SalvageCatalogRequestSchema = z.object({
   type: z.literal('salvageCatalog'),
   site: SiteSchema,
-  workId: z.string().min(1),
+  workId: IdentifierSchema,
 });
 
 /** A catalog repair: the draft, with invalid text allowed, and its issue paths. */
@@ -122,7 +123,7 @@ const SalvageCatalogReplySchema = z.object({
 const ReadCatalogRawRequestSchema = z.object({
   type: z.literal('readCatalogRaw'),
   site: SiteSchema,
-  workId: z.string().min(1),
+  workId: IdentifierSchema,
 });
 
 const ReadCatalogRawReplySchema = z.object({
@@ -145,7 +146,7 @@ const SaveCatalogRequestSchema = z.object({
 const DeleteCatalogRequestSchema = z.object({
   type: z.literal('deleteCatalog'),
   site: SiteSchema,
-  workId: z.string().min(1),
+  workId: IdentifierSchema,
 });
 
 const ClearTranslationsRequestSchema = z.object({

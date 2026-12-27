@@ -89,6 +89,47 @@ test('TestCreateKeepAlive_PendingOperation_Started_SchedulesInterval', async () 
   expect(pings).toBe(1);
 });
 
+// TR-56: a throwing timer leaves no active leak, so the next operation starts the interval normally.
+test('TestCreateKeepAlive_FirstStartThrows_Retried_StartsInterval', async () => {
+  let attempts = 0;
+  let clears = 0;
+  let interval: FakeInterval | undefined;
+  const timers = {
+    setInterval(callback: () => void, intervalMs: number): unknown {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error('timer failed');
+      }
+      interval = { callback, intervalMs, cleared: false };
+      return interval;
+    },
+    clearInterval(handle: unknown): void {
+      clears += 1;
+      (handle as FakeInterval).cleared = true;
+    },
+  };
+  const keepAlive = createKeepAlive({ ping: () => undefined, timers });
+  let firstOperationCalled = false;
+  await expect(
+    keepAlive.run(() => {
+      firstOperationCalled = true;
+      return Promise.resolve('first');
+    }),
+  ).rejects.toThrow('timer failed');
+  expect(firstOperationCalled).toBe(false);
+  expect(attempts).toBe(1);
+  expect(clears).toBe(0);
+
+  const operation = deferred<string>();
+  const running = keepAlive.run(() => operation.promise);
+  expect(attempts).toBe(2);
+  expect(interval?.intervalMs).toBe(KEEP_ALIVE_INTERVAL_MS);
+  operation.resolve('done');
+  await expect(running).resolves.toBe('done');
+  expect(clears).toBe(1);
+  expect(interval?.cleared).toBe(true);
+});
+
 // TR-56: concurrent operations share one interval and clear it after the last settles.
 test('TestCreateKeepAlive_TwoConcurrentOperations_Started_OneSharedInterval', async () => {
   const fake = fakeTimers();
