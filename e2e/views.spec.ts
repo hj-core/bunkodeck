@@ -132,6 +132,58 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '雙語', true, true, 3);
 });
 
+// FR-VIEW-01, TR-16, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.
+test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['一番目', '<br>', '三番目']),
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const response = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return response.state.phase;
+    })
+    .toBe('idle');
+
+  const popup = await openPopup(extensionContext, { target: page });
+  const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
+  const blocks = page.locator('.bunkodeck-translation');
+  const firstSource = sources.nth(0);
+  const blankSource = sources.nth(1);
+  const lastSource = sources.nth(2);
+  await expect(sources).toHaveCount(3);
+
+  await popup.getByRole('button', { name: '僅譯文' }).click();
+  await expect(firstSource).toBeHidden();
+  await expect(blankSource).toBeVisible();
+  await expect(lastSource).toBeHidden();
+  await expect(blocks.nth(0)).toBeVisible();
+  await expect(blocks.nth(1)).toBeVisible();
+
+  await popup.getByRole('button', { name: '僅原文' }).click();
+  await expect(firstSource).toBeVisible();
+  await expect(blankSource).toBeVisible();
+  await expect(lastSource).toBeVisible();
+  await expect(blocks.nth(0)).toBeHidden();
+  await expect(blocks.nth(1)).toBeHidden();
+
+  await popup.getByRole('button', { name: '雙語' }).click();
+  await expect(firstSource).toBeVisible();
+  await expect(blankSource).toBeVisible();
+  await expect(lastSource).toBeVisible();
+  await expect(blocks.nth(0)).toBeVisible();
+  await expect(blocks.nth(1)).toBeVisible();
+});
+
 // UI-17: reduced motion disables the in-page block transition.
 test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);

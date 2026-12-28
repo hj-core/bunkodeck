@@ -7,7 +7,10 @@ import { copy } from '@/ui/copy';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
 /** The in-page translation over two source paragraphs. */
-function setup(initialView: ViewMode = 'bilingual'): {
+function setup(
+  initialView: ViewMode = 'bilingual',
+  blankIds: readonly string[] = [],
+): {
   inPage: InPageTranslation;
   body: HTMLElement;
   first: HTMLElement;
@@ -28,6 +31,7 @@ function setup(initialView: ViewMode = 'bilingual'): {
   const inPage = createInPageTranslation({
     host: (id) => hosts.get(id) ?? null,
     body,
+    blankSources: new Set(blankIds),
     initialView,
   });
   document.body.append(inPage.element);
@@ -520,11 +524,37 @@ test('TestCreateInPageTranslation_MotionPreferred_EnteringClass_RemovedOnTransit
   }
 });
 
-// FR-VIEW-01, TR-40, TR-48: a first empty translation still hides its source in translation-only view.
+// FR-VIEW-01, TR-40, TR-48: a non-blank source with an empty translation still hides in translation-only view.
 test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceHidden', () => {
   const { inPage, first } = setup('translation');
   inPage.showParagraph({ id: '202:0', text: '' });
   expect(first.style.display).toBe('none');
+});
+
+// FR-VIEW-01, TR-16, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
+test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible', () => {
+  const { inPage, first } = setup('translation', ['202:0']);
+  inPage.showParagraph({ id: '202:0', text: '' });
+  expect(first.style.display).toBe('');
+  expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+});
+
+// FR-VIEW-01, TR-16, TR-40: a blank source stays visible in every view.
+test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () => {
+  const { inPage, first } = setup('bilingual', ['202:0']);
+  inPage.showParagraph({ id: '202:0', text: '' });
+  for (const view of ['translation', 'original', 'bilingual'] as const) {
+    inPage.setView(view);
+    expect(first.style.display).toBe('');
+  }
+});
+
+// FR-VIEW-01, TR-16, TR-40, TR-48: a refusal marker on a blank source keeps the source visible.
+test('TestCreateInPageTranslation_BlankSourceRefused_TranslationView_SourceVisible', () => {
+  const { inPage, first } = setup('translation', ['202:0']);
+  inPage.showRefused('202:0');
+  expect(first.style.display).toBe('');
+  expect(first.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
 });
 
 // UI-16, UI-17: overflow clip applies only while a block is entering or leaving.

@@ -2,6 +2,7 @@ import '@/schemas/zod';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { findSiteAdapterEntry } from '@/adapters/registry';
+import { isBlankText } from '@/domain/text';
 import '@/content/in-page.css';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
@@ -83,9 +84,15 @@ export default defineContentScript({
       },
     });
     const paragraphElements = entry.readParagraphElements(document);
+    const blankSources = new Set(
+      episode.paragraphs
+        .filter((paragraph) => isBlankText(paragraph.text))
+        .map((paragraph) => paragraph.id),
+    );
     const inPage = createInPageTranslation({
       host: (id) => paragraphElements[paragraphIndex(id)] ?? null,
       body,
+      blankSources,
       initialView: session.initialView,
     });
     session.attach(inPage);

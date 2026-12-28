@@ -16,6 +16,8 @@ export interface InPageOptions {
   readonly host: (id: string) => HTMLElement | null;
   /** The episode body element, the fallback host when a paragraph has no source. */
   readonly body: HTMLElement | null;
+  /** Paragraph IDs whose shaped source text is blank (TR-16). */
+  readonly blankSources: ReadonlySet<string>;
   readonly initialView: ViewMode;
 }
 
@@ -95,6 +97,7 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
 export function createInPageTranslation({
   host,
   body,
+  blankSources,
   initialView,
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
@@ -120,23 +123,39 @@ export function createInPageTranslation({
     return created;
   }
 
+  /** Applies a view's rule to one paragraph source; blank sources stay visible (TR-40). */
+  function setSourceDisplay(id: string, state: ParagraphState, next: ViewMode = view): void {
+    if (state.source === null) {
+      return;
+    }
+    state.sourceDisplay = setHidden(
+      state.source,
+      next === 'translation' && !blankSources.has(id),
+      state.sourceDisplay,
+    );
+  }
+
+  /** Applies a view's rule to one paragraph's injected block (TR-40). */
+  function setInjectedDisplay(state: ParagraphState, next: ViewMode = view): void {
+    if (state.injected === null) {
+      return;
+    }
+    if (next === 'original') {
+      entering.get(state.injected.element)?.();
+    }
+    state.injectedDisplay = setHidden(
+      state.injected.element,
+      next === 'original',
+      state.injectedDisplay,
+    );
+  }
+
   function setView(next: ViewMode): void {
     view = next;
     element.dataset.view = next;
-    for (const state of paragraphs.values()) {
-      if (state.injected !== null) {
-        if (next === 'original') {
-          entering.get(state.injected.element)?.();
-        }
-        state.injectedDisplay = setHidden(
-          state.injected.element,
-          next === 'original',
-          state.injectedDisplay,
-        );
-      }
-      if (state.source !== null) {
-        state.sourceDisplay = setHidden(state.source, next === 'translation', state.sourceDisplay);
-      }
+    for (const [id, state] of paragraphs) {
+      setInjectedDisplay(state, next);
+      setSourceDisplay(id, state, next);
     }
     if (next === 'original') {
       for (const finish of [...leaving.values()]) {
@@ -153,11 +172,11 @@ export function createInPageTranslation({
     if (source !== null) {
       source.after(block);
       state.source = source;
-      state.sourceDisplay = setHidden(source, view === 'translation', state.sourceDisplay);
+      setSourceDisplay(id, state);
     } else if (body !== null) {
       body.append(block);
     }
-    state.injectedDisplay = setHidden(block, view === 'original', state.injectedDisplay);
+    setInjectedDisplay(state);
     enter(block);
   }
 
@@ -289,7 +308,7 @@ export function createInPageTranslation({
         const source = state.source ?? host(translation.id);
         if (source !== null) {
           state.source = source;
-          state.sourceDisplay = setHidden(source, view === 'translation', state.sourceDisplay);
+          setSourceDisplay(translation.id, state);
         }
         return;
       }

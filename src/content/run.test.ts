@@ -25,6 +25,15 @@ const episode: Episode = {
   sourceFingerprint: '0123456789abcdef',
 };
 
+/** One blank source paragraph after a non-blank paragraph. */
+const blankEpisode: Episode = {
+  ...episode,
+  paragraphs: [
+    { id: '202:0', text: '一段落目。' },
+    { id: '202:1', text: '' },
+  ],
+};
+
 // 61 characters each, so 21 paragraphs span 2 batches under the 1200 budget.
 const longEpisode: Episode = {
   ...episode,
@@ -1026,6 +1035,20 @@ test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
   });
   expect(decision).toMatchObject({ kind: 'hit', stale: false });
   expect(harness.view.shown).toEqual(['202:0']);
+});
+
+// FR-CACHE-01, FR-VIEW-01, TR-16, TR-28: a stored blank paragraph's empty translation reaches the view.
+test('TestInjectStored_BlankParagraphStored_Injected_Shown', async () => {
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation({
+    ...storedTranslation(['202:0'], blankEpisode.sourceFingerprint),
+    paragraphs: [
+      { id: '202:0', text: '訳-202:0' },
+      { id: '202:1', text: '' },
+    ],
+  });
+  await injectStored(blankEpisode, { episodes: harness.runDeps.episodes, view: harness.view });
+  expect(harness.view.shown).toEqual(['202:0', '202:1']);
 });
 
 // FR-CACHE-01, TR-28: the load path reports a miss and injects nothing.
