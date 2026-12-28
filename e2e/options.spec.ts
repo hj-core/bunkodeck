@@ -1217,6 +1217,84 @@ test('TestOptionsPage_SharedKeyListErrors_Opened_ShowsPriorityAndRetains', async
   await expect(opencodeRow.getByRole('alert')).toHaveCount(0);
 });
 
+// UI-24, FR-UI-01, TR-61; C-29, C-42, C-62: the derived provider display sits above the
+// default-model select showing the selected provider ID or C-62; option labels stay model names.
+test('TestOptionsPage_DefaultModel_Selected_ProviderDisplayed', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'deepseek' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: ['deepseek', 'other'],
+  });
+  const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  const section = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '預設模型' }) });
+  const provider = section.locator('output');
+  const model = page.getByLabel('預設模型');
+  await expect(section.getByText('服務提供者')).toBeVisible();
+  await expect(provider).toHaveAccessibleName('服務提供者');
+  await expect(provider).toHaveText('opencode-go');
+  await expect(model).toHaveValue('opencode-go/deepseek');
+  await expect(model.locator('option:checked')).toHaveText('deepseek');
+
+  const options = await model.locator('option').evaluateAll((entries) =>
+    entries.map((entry) => ({
+      value: (entry as HTMLOptionElement).value,
+      text: entry.textContent?.trim() ?? '',
+    })),
+  );
+  expect(options).toContainEqual({ value: 'opencode-go/deepseek', text: 'deepseek' });
+  expect(options).toContainEqual({ value: 'opencode-go/other', text: 'other' });
+  expect(options).toContainEqual({ value: 'opencode-zen/deepseek', text: 'deepseek' });
+
+  await model.selectOption('opencode-go/other');
+  await expect(model).toHaveValue('opencode-go/other');
+  await expect(provider).toHaveText('opencode-go');
+  await expect
+    .poll(async () => {
+      const stored = ((await readStorage(extensionContext)).settings ?? {}) as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toEqual({ provider: 'opencode-go', model: 'other' });
+
+  await model.selectOption('opencode-zen/deepseek');
+  await expect(model).toHaveValue('opencode-zen/deepseek');
+  await expect(provider).toHaveText('opencode-zen');
+  await expect(model.locator('option[value="opencode-go/other"]')).toHaveText('other');
+  await expect
+    .poll(async () => {
+      const stored = ((await readStorage(extensionContext)).settings ?? {}) as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toEqual({ provider: 'opencode-zen', model: 'deepseek' });
+
+  await model.selectOption('');
+  await expect(model).toHaveValue('');
+  await expect(provider).toHaveText('未選擇');
+  await expect
+    .poll(async () => {
+      const stored = ((await readStorage(extensionContext)).settings ?? {}) as {
+        activeModel?: unknown;
+      };
+      return stored.activeModel;
+    })
+    .toBeNull();
+});
+
 // FR-KEY-05, TR-61, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
 // so a new tab starts with no provider or model selected.
 test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {

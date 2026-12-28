@@ -166,6 +166,11 @@ export function parseModelKey(value: string): ModelChoice | null {
   return { provider, model: value.slice(index + 1) };
 }
 
+/** The derived provider display of the default model: the selected provider ID, or C-62 when unset (UI-24). */
+export function defaultProviderLabel(active: ModelChoice | null): string {
+  return active === null ? copy.unset : active.provider;
+}
+
 /** The model lists of the providers with a saved key and at least one model (FR-KEY-05, FR-KEY-06). */
 export function mergedModels(
   providers: ProviderId[],

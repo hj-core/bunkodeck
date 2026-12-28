@@ -22,6 +22,7 @@
   import ConfirmDialog from '@/ui/ConfirmDialog.svelte';
   import { copy, fill } from '@/ui/copy';
   import {
+    defaultProviderLabel,
     isKeyDraftValid,
     keyDeleteOutcome,
     keyHintText,
@@ -206,6 +207,9 @@
   let modelGroups = $derived(
     modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel),
   );
+
+  /** The derived provider display of the default model (UI-24). */
+  let defaultProvider = $derived(defaultProviderLabel(settings.activeModel));
 
   /** The dropdown value of the active model. */
   let activeModelValue = $derived(
@@ -399,6 +403,10 @@
 
     <section>
       <h2>{copy.defaultModel}</h2>
+      <div class="row">
+        <span>{copy.provider}</span>
+        <output aria-label={copy.provider}>{defaultProvider}</output>
+      </div>
       <select aria-label={copy.defaultModel} value={activeModelValue} onchange={selectModel}>
         <option value="">{copy.unset}</option>
         {#each modelGroups as group}

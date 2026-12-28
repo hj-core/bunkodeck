@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 import type { Failure } from '@/domain/failure';
-import type { KeyId, ProviderId } from '@/domain/provider';
+import type { KeyId, ModelChoice, ProviderId } from '@/domain/provider';
 import { DEFAULT_SETTINGS, type KeyHint } from '@/domain/settings';
 import type { WorkerReply } from '@/messaging/protocol';
 import {
+  defaultProviderLabel,
   isKeyDraftValid,
   keyDeleteOutcome,
   keyHintText,
@@ -134,6 +135,21 @@ test('TestMergedModels_Hints_Read_Groups', () => {
   ]);
   expect(mergedModels(['opencode-go'], hints, {})).toEqual([]);
 });
+
+const defaultProviderLabelCases: Array<[string, ModelChoice | null, string]> = [
+  ['OpenCodeGo', { provider: 'opencode-go', model: 'deepseek' }, 'opencode-go'],
+  ['OpenCodeZen', { provider: 'opencode-zen', model: 'deepseek' }, 'opencode-zen'],
+  ['Gemini', { provider: 'gemini', model: 'deepseek' }, 'gemini'],
+  ['Unset', null, '未選擇'],
+];
+
+// UI-24, FR-UI-01; C-62: the derived provider display shows the selected provider ID or C-62.
+test.each(defaultProviderLabelCases)(
+  'TestDefaultProviderLabel_%s_Read_ProviderOrUnset',
+  (_case, active, expected) => {
+    expect(defaultProviderLabel(active)).toBe(expected);
+  },
+);
 
 // TDD-001 §10: the active model stays listed even when no saved key lists it.
 test('TestModelOptions_ActiveMissing_Kept_Listed', () => {
