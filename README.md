@@ -4,13 +4,14 @@
   <img src="public/icon-128.png" alt="BunkoDeck icon" width="128">
 </p>
 
-A Chrome extension that translates Japanese web novels into Traditional Chinese in the page.
+[English](README.md) | [繁體中文](README.zh-TW.md)
 
-BunkoDeck reads the open episode on Kakuyomu or 小説家になろう and shows a Traditional Chinese
-translation next to each Japanese paragraph. Translation is per novel: a catalog of term pairs,
-notes and one style applies to the open work. The extension has no server - you supply an API key
-for a provider; a request goes only to that provider, and the key and the text are stored only on
-your device.
+A Chrome extension that translates Japanese web novels into Traditional Chinese in the page, with
+translation rules for each work and your own API key.
+
+BunkoDeck is a Chrome extension for Japanese web-novel readers. It injects translations directly
+into episode pages on Kakuyomu and 小説家になろう (Narou), using a BYOK (Bring Your Own Key) design
+so you can use your own model and translation rules for a stable, smooth reading experience.
 
 The interface is in Traditional Chinese for Taiwan.
 
@@ -20,13 +21,33 @@ BunkoDeck is now available in the [Chrome Web Store](https://chromewebstore.goog
 
 ## Features
 
-- In-page translation of the open episode, with bilingual, translation-only and original-only views.
-- One catalog per novel: Japanese-to-Traditional-Chinese term pairs, notes (character voice,
-  terminology or context) and one translation style, with export and import as a JSON file.
-- Stored translations per episode, marked stale when the source changes, with HTML and Markdown
-  export for personal reading.
-- Providers: OpenCode Go, OpenCode Zen and Gemini, with your own API key (BYOK).
-- Supported sites: Kakuyomu and 小説家になろう, including the 18+ works of 小説家になろう.
+### Why BunkoDeck
+
+- Immersive bilingual reading: translations are injected into the original page with the chapter
+  and paragraph structure preserved; switch between Bilingual, Translation only and Original only
+  at any time without disrupting the reading layout.
+- Consistent terminology across episodes: custom translation rules let you keep proper nouns,
+  character names, forms of address and translation style notes for each work, reducing
+  inconsistent names or settings.
+- Keys and data in your hands: the local-only BYOK design stores API keys, translation progress
+  and translation rules in your browser, never on a developer server, and connects directly to
+  the provider endpoint you configure.
+- Built for long novels: batched processing with context, retries and checkpoint resume make it
+  less likely that network fluctuations or long episodes interrupt a run or require translating
+  the whole episode again.
+- Export for offline keeping: completed episodes can be exported as HTML or Markdown for personal
+  organization and collection (for personal reading only).
+
+### Main features
+
+- Supported sites: Kakuyomu, 小説家になろう (Narou), including the 18+ works of 小説家になろう
+- Multiple BYOK providers: OpenCode Go, OpenCode Zen and Gemini, with models you can switch as
+  needed
+- Translation rule editor: term pairs and translation style prompts for each work, with JSON
+  import and export
+- Default translation style: a configurable global translation prompt and tone
+- Local storage management: shows storage usage and lets you view and clear stored translations;
+  marks a translation stale when the source changes
 
 ## Screenshots
 
@@ -38,7 +59,10 @@ More screenshots are in [`screenshots/`](screenshots/).
 
 ## Catalog tip
 
-To build a catalog faster, add a few example term pairs, export the catalog as JSON, ask an external LLM to complete the remaining proper nouns in the file, and import the edited JSON back. The import validates the file before you can save the catalog. The exported catalog contains your translation rules and no API key; review it before sending it to an external service.
+To build a catalog faster, manually add a few example term pairs, export the catalog as JSON, ask an
+external LLM to complete the remaining proper nouns in the file, and import the edited JSON back.
+The import validates the file before you can save the catalog. The exported catalog contains your
+translation rules and no API key; review it before sending it to an external service.
 
 ## Requirements
 
@@ -67,13 +91,18 @@ open a supported episode and translate it from the popup.
 
 ## Speed and cost
 
-From a single off-peak test on 2026-12-27 (OpenCode Zen with `deepseek-v4.1-flash-1214`, during a limited-time 60% discount; rates at the time of testing per 1 million tokens: USD 0.12 input, USD 0.48 output, USD 0.0024 cache read):
+From a single off-peak test on 2026-12-27 (OpenCode Zen with `deepseek-v4.1-flash-1214`, during a
+limited-time 60% discount; rates at the time of testing per 1 million tokens: USD 0.12 input,
+USD 0.48 output, USD 0.0024 cache read):
 
-- Test size: one episode of 6,552 Japanese characters (6 requests, 2 concurrent batches of about 1,000 characters each).
+- Test size: one episode of 6,552 Japanese characters (6 requests, 2 concurrent batches of about
+  1,000 characters each).
 - Speed: about 90 seconds per 2,000 characters.
 - Cost: the provider console reported a total of about USD 0.023 for the episode.
 
-These are rough observations, not guarantees; results vary by provider, model, batch size, catalog and prompt size, peak/off-peak rates, retries, and model pricing over time.
+These are rough observations from a single test, not guarantees; actual speed and cost vary by
+provider, model, batch size, catalog and prompt length, peak/off-peak rates, retries, and model
+pricing over time.
 
 ## Development
 
@@ -112,6 +141,9 @@ source; e2e tests are in `e2e/` and use a mock provider - no test calls a real p
 - The extension requests only local storage and access to Kakuyomu, 小説家になろう and the API
   endpoints of the supported providers.
 
+BunkoDeck does not collect or upload your API key to a developer server; translation requests go
+directly to the third-party API provider you configured only when you start a translation.
+
 The standalone policy is in [PRIVACY.md](PRIVACY.md).
 
 ## Scope
@@ -120,6 +152,9 @@ The extension does not support other sites, bulk episode crawling, sharing trans
 users, links to pirated copies, or accounts, payments and a server.
 
 ## License
+
+BunkoDeck's source code is public under the PolyForm Noncommercial License 1.0.0; you are welcome
+to review the code or open an issue: https://github.com/hj-core/bunkodeck
 
 PolyForm Noncommercial License 1.0.0 - see [LICENSE.md](LICENSE.md).
 
