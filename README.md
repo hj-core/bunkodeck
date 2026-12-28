@@ -14,6 +14,10 @@ your device.
 
 The interface is in Traditional Chinese for Taiwan.
 
+## Chrome Web Store
+
+BunkoDeck is now available in the [Chrome Web Store](https://chromewebstore.google.com/detail/bunkodeck/ofbfkdbcbfhkipkoblphkpbngmepimfa).
+
 ## Features
 
 - In-page translation of the open episode, with bilingual, translation-only and original-only views.
