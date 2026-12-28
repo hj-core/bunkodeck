@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.13 |
+| Version | 1.14 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001, ARCH-001 |
-| Last Updated | 2026-12-27 |
+| Last Updated | 2026-12-28 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -80,7 +80,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Svelte Vite plugin | `@sveltejs/vite-plugin-svelte` | Svelte compilation in Vite |
 | WXT Svelte module | `@wxt-dev/module-svelte` | Svelte support in WXT |
 | Zod | `zod` | Runtime schemas |
-| AI SDK | `ai` | Provider calls, messages and errors |
+| AI SDK | `ai` | Provider calls, messages, errors and the Vercel AI Gateway provider (`createGateway`) |
 | AI SDK OpenCode provider | `@opencode/ai-sdk-provider` | OpenCode Go and OpenCode Zen models |
 | AI SDK Google provider | `@ai-sdk/google` | Gemini models |
 | Biome | `@biomejs/biome` | Lint and format |

@@ -5,7 +5,7 @@
 | Title | Chrome Web Store submission notes for BunkoDeck 0.1.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-27 |
+| Last Updated | 2026-12-28 |
 
 Working notes for the Chrome Web Store listing. They carry no rule; the privacy policy is
 `PRIVACY.md`.
@@ -27,6 +27,7 @@ Working notes for the Chrome Web Store listing. They carry no rule; the privacy 
 | `https://novel18.syosetu.com/*` | The same for the 18+ works of 小説家になろう; see the review note. |
 | `https://opencode.ai/*` | Sends translation requests to OpenCode Go or OpenCode Zen, and sends the API key to the provider's model-list endpoint (`/v1/models`) to list models, when the user selected it; model-list requests carry no novel text. |
 | `https://generativelanguage.googleapis.com/*` | Sends translation requests to Gemini, and sends the API key to the provider's model-list endpoint (`/v1beta/models`) to list models, when the user selected it; model-list requests carry no novel text. |
+| `https://ai-gateway.vercel.sh/*` | Sends translation requests to Vercel AI Gateway, and sends the API key to the provider's model-list endpoint (`/v1/models`) to list models, when the user selected it; model-list requests carry no novel text. |
 
 The extension requests no `tabs` permission: the host permissions expose the tab URL on the
 supported origins (TR-31).
@@ -44,13 +45,16 @@ on those episodes at all.
 
 Every script is bundled and no remote code is loaded or evaluated (TR-34). The built
 `background.js` carries URL string literals from bundled dependencies (`ai`,
-`@opencode/ai-sdk-provider` and `@ai-sdk/google`): `ai-gateway.vercel.sh`,
+`@opencode/ai-sdk-provider`, `@ai-sdk/google` and `@ai-sdk/gateway`): `ai-gateway.vercel.sh`,
 `oidc.vercel.com`, `api.vercel.com`, `api.openai.com`, `api.anthropic.com`, `api.x.ai`,
 `ai-sdk.dev`, `vercel.com`, `ai.google.dev`, `docs.cloud.google.com`, `youtube.com`/`youtu.be`
-and `json-schema.org`. It also carries unreachable `@ai-sdk/google` Live API `WebSocket` code.
-That code and those literals are unreachable at runtime: no code path uses them, and the
-extension contacts only the selected provider (NFR-PRIV-01, TR-36). They are recorded here for
-the automated static scanners, with no code change.
+and `json-schema.org`. `ai-gateway.vercel.sh` is used by the selected Vercel provider. The
+Vercel literals `oidc.vercel.com` and `api.vercel.com` remain unreachable at runtime: the adapter
+always passes the stored `vercel` credential as `apiKey`, so no code path resolves
+`AI_GATEWAY_API_KEY` or OIDC. The remaining provider literals and the unreachable `@ai-sdk/google`
+Live API `WebSocket` code are also unreachable at runtime. The extension contacts only the
+selected provider (NFR-PRIV-01, TR-36). That code and those literals are recorded here for the
+automated static scanners, with no code change.
 
 The built bundles also retain Zod's unreachable JIT fallback (the empty-string `Function` probe
 and the compiler factory). The global Zod config is set before any schema is constructed, so no

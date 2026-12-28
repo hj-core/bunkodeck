@@ -2,7 +2,7 @@
 
 ## 1. Project overview
 
-A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen or Gemini. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
+A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen, Gemini or Vercel. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
 
 Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style, activated by the site and work ID from the URL. Episodes are stored locally and can be exported for offline reading.
 

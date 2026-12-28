@@ -29,7 +29,7 @@ BunkoDeck 現已在 [Chrome 線上應用程式商店](https://chromewebstore.goo
 ### 主要功能
 
 - 支援網站：Kakuyomu、小説家になろう（Narou），包含 小説家になろう 的 18+ 作品
-- 多組 BYOK 服務提供者支援：支援 OpenCode Go、OpenCode Zen 與 Gemini，可依需求自由切換模型
+- 多組 BYOK 服務提供者支援：支援 OpenCode Go、OpenCode Zen、Gemini 與 Vercel，可依需求自由切換模型
 - 譯文規則編輯器：支援針對單一作品設定詞彙對照表與翻譯風格提示，並提供 JSON 匯入與匯出功能
 - 預設翻譯風格：可自訂全域的翻譯提示與語氣要求
 - 本機儲存管理：清楚顯示儲存空間用量，支援檢視與清理已儲存的譯文紀錄；原文變更時會標示譯文已過時

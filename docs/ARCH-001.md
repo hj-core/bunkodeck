@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.33 |
+| Version | 1.34 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
-| Last Updated | 2026-12-27 |
+| Last Updated | 2026-12-28 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -50,7 +50,7 @@ src/
 | `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: rendered-source shaping, batching, prompt assembly, reply validation and source fingerprinting. |
 | `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
-| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter and resolve the shared `opencode` key; Gemini has its own and resolves `gemini`. Successful model lists are cached for 5 minutes and can be refreshed; failed lists are not cached. |
+| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter and resolve the shared `opencode` key; Gemini has its own and resolves `gemini`; Vercel has its own over the AI SDK Gateway provider and resolves `vercel`. Successful model lists are cached for 5 minutes and can be refreshed; failed lists are not cached. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Key and key-hint records are keyed by `KeyId`. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
 | `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
@@ -77,7 +77,7 @@ A module in an inner layer never imports an outer one, except the documented `ex
 | Port | Purpose | Adapters in the first version |
 | --- | --- | --- |
 | `SiteAdapter` | Match a page and read its episode | Kakuyomu, 小説家になろう |
-| `Provider` | Translate one batch, list models and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini |
+| `Provider` | Translate one batch, list models and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini, Vercel |
 | `SettingsStore` | Read and write provider, model and view settings; write API keys keyed by `KeyId`; read the key hint | `chrome.storage.local` |
 | `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |

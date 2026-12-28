@@ -41,7 +41,7 @@ BunkoDeck is now available in the [Chrome Web Store](https://chromewebstore.goog
 ### Main features
 
 - Supported sites: Kakuyomu, 小説家になろう (Narou), including the 18+ works of 小説家になろう
-- Multiple BYOK providers: OpenCode Go, OpenCode Zen and Gemini, with models you can switch as
+- Multiple BYOK providers: OpenCode Go, OpenCode Zen, Gemini and Vercel, with models you can switch as
   needed
 - Translation rule editor: term pairs and translation style prompts for each work, with JSON
   import and export
