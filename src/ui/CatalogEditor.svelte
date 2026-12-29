@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import {
     type Catalog,
     isCatalogValid,
@@ -47,6 +48,7 @@
   let newTerm: TermPair = $state(['', '']);
   let needConfirmDelete = $state(false);
   let dialog: HTMLDialogElement | undefined = $state();
+  let termScroll: HTMLDivElement | undefined = $state();
   let editorOpen = $state(false);
   let editorTarget = $state<CatalogAnchor | null>(null);
   let issues: string[] = $state([]);
@@ -249,10 +251,15 @@
     return newTerm[0].trim() !== '' && newTerm[1].trim() !== '';
   }
 
-  function addTerm(): void {
-    if (draft !== null) {
-      draft = withTermAdded(draft, newTerm, Date.now());
-      newTerm = ['', ''];
+  async function addTerm(): Promise<void> {
+    if (draft === null) {
+      return;
+    }
+    draft = withTermAdded(draft, newTerm, Date.now());
+    newTerm = ['', ''];
+    await tick();
+    if (termScroll !== undefined) {
+      termScroll.scrollTop = termScroll.scrollHeight;
     }
   }
 
@@ -263,7 +270,7 @@
     }
     event.preventDefault();
     if (isNewTermValid()) {
-      addTerm();
+      void addTerm();
     }
   }
 
@@ -378,7 +385,7 @@
     </label>
 
     <h3>{copy.termsHeader}</h3>
-    <div class="scroll">
+    <div class="scroll" bind:this={termScroll}>
       <table class="terms">
         <colgroup>
           <col />
@@ -474,7 +481,7 @@
               />
             </td>
             <td colspan="3">
-              <button type="button" onclick={addTerm} disabled={!isNewTermValid()}>
+              <button type="button" onclick={() => void addTerm()} disabled={!isNewTermValid()}>
                 {copy.addTerm}
               </button>
             </td>
@@ -600,7 +607,10 @@
   }
 
   .scroll {
-    max-height: 12rem;
+    max-height: calc(
+      5 * (var(--bd-control-height) + 2 * var(--bd-space-xs)) + var(--bd-control-height) +
+        var(--bd-space-sm) + 3 * var(--bd-space-xs) + 1lh
+    );
     overflow-y: auto;
     scrollbar-gutter: stable;
   }

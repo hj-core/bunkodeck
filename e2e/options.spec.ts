@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import {
   expect,
   failOptionsModelRequest,
@@ -40,6 +40,51 @@ function catalogRecord(overrides: Record<string, unknown> = {}): Record<string, 
     updatedAtMs: 1,
     ...overrides,
   };
+}
+
+/** Synthetic term pairs for the catalog editor term-list scroll tests. */
+function termPairs(count: number): Array<[string, string]> {
+  return Array.from({ length: count }, (_, index) => [`語${index + 1}`, `訳${index + 1}`]);
+}
+
+/** The term list scroll area's content height, visible height and scroll offset. */
+async function termListMetrics(dialog: Locator): Promise<{
+  clientHeight: number;
+  scrollHeight: number;
+  scrollTop: number;
+}> {
+  return dialog.locator('table').evaluate((table) => {
+    const scroll = table.parentElement;
+    if (scroll === null) {
+      throw new Error('missing term list scroll area');
+    }
+    return {
+      clientHeight: scroll.clientHeight,
+      scrollHeight: scroll.scrollHeight,
+      scrollTop: scroll.scrollTop,
+    };
+  });
+}
+
+/** Whether a term input is fully inside the term list area and clear of its sticky header and footer. */
+async function isTermInputVisibleInList(input: Locator): Promise<boolean> {
+  return input.evaluate((element) => {
+    const table = element.closest('table');
+    const scroll = table?.parentElement ?? null;
+    if (table === null || scroll === null) {
+      return false;
+    }
+    const row = element.getBoundingClientRect();
+    const area = scroll.getBoundingClientRect();
+    const header = table.querySelector('thead')?.getBoundingClientRect();
+    const footer = table.querySelector('tfoot')?.getBoundingClientRect();
+    return (
+      row.top >= area.top &&
+      row.bottom <= area.bottom &&
+      (header === undefined || row.top >= header.bottom) &&
+      (footer === undefined || row.bottom <= footer.top)
+    );
+  });
 }
 
 /** The stored translation the storage section clears. */
@@ -1813,6 +1858,87 @@ test('TestCatalogEditor_NewTerm_EnterPressed_AddsOnlyWhenBothEntered', async ({
   await source.press('Enter');
   await expect(dialog.getByLabel('原文 2')).toHaveValue('魔王');
   await expect(dialog.getByLabel('譯文 2')).toHaveValue('魔王');
+});
+
+// FR-CAT-02, UI-12, UI-29; C-60, C-61: five existing terms fit in the term list area without scrolling.
+test('TestCatalogEditor_FiveStoredTerms_Opened_FitWithoutScrolling', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ terms: termPairs(5) }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const metrics = await termListMetrics(dialog);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
+});
+
+// FR-CAT-02, UI-12, UI-29; C-60, C-61: a sixth existing term overflows and scrolls inside the term list.
+test('TestCatalogEditor_SixStoredTerms_Opened_RequireScrolling', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ terms: termPairs(6) }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const metrics = await termListMetrics(dialog);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+});
+
+// FR-CAT-02, UI-12, UI-29; C-22, C-60, C-61: adding through the add button scrolls the overflowing
+// term list to the added term without moving focus to it or scrolling the outer dialog.
+test('TestCatalogEditor_AddTermButton_OverflowingTermList_ScrollsAddedTermIntoView', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ terms: termPairs(6) }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const source = dialog.getByLabel('原文', { exact: true });
+  const target = dialog.getByLabel('譯文', { exact: true });
+  const add = dialog.getByRole('button', { name: '新增詞彙' });
+  await source.fill('新語');
+  await target.fill('新訳');
+  const dialogScrollBefore = await dialog.evaluate((element) => element.scrollTop);
+  await add.click();
+  const added = dialog.getByLabel('原文 7');
+  await expect(added).toHaveValue('新語');
+  await expect(dialog.getByLabel('譯文 7')).toHaveValue('新訳');
+  await expect(source).toHaveValue('');
+  await expect(target).toHaveValue('');
+  await expect.poll(async () => isTermInputVisibleInList(added)).toBe(true);
+  await expect(added).not.toBeFocused();
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(dialogScrollBefore);
+});
+
+// FR-CAT-02, UI-12, UI-29; C-22, C-60, C-61: Enter-to-add scrolls the overflowing term list to the
+// added term while keeping focus in the new-term input.
+test('TestCatalogEditor_EnterKey_OverflowingTermList_ScrollsAddedTermIntoView', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ terms: termPairs(6) }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const source = dialog.getByLabel('原文', { exact: true });
+  const target = dialog.getByLabel('譯文', { exact: true });
+  await source.fill('新語');
+  await target.fill('新訳');
+  const dialogScrollBefore = await dialog.evaluate((element) => element.scrollTop);
+  await target.press('Enter');
+  const added = dialog.getByLabel('原文 7');
+  await expect(added).toHaveValue('新語');
+  await expect(dialog.getByLabel('譯文 7')).toHaveValue('新訳');
+  await expect(source).toHaveValue('');
+  await expect(target).toHaveValue('');
+  await expect(target).toBeFocused();
+  await expect.poll(async () => isTermInputVisibleInList(added)).toBe(true);
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(dialogScrollBefore);
 });
 
 // FR-CAT-01, TR-46, TR-49, TR-81, UI-12, UI-29, UI-31; C-18, C-59:
