@@ -19,6 +19,7 @@
   import {
     type CatalogAnchor,
     type CatalogFileDraft,
+    catalogDefaultName,
     catalogFileName,
     isReplacementReply,
     repairDetail,
@@ -104,7 +105,7 @@
   }
 
   /** Opens one work's catalog: the strict read first, then the repair read. */
-  export async function openWork(site: SiteId, workId: string): Promise<void> {
+  export async function openWork(site: SiteId, workId: string, workTitle?: string): Promise<void> {
     const token = ++openToken;
     editorTarget = { site, workId };
     draft = null;
@@ -154,7 +155,9 @@
       return;
     }
     draft =
-      reply.catalog === null ? newCatalog(site, workId, workId, Date.now()) : { ...reply.catalog };
+      reply.catalog === null
+        ? newCatalog(site, workId, catalogDefaultName(workTitle, workId), Date.now())
+        : { ...reply.catalog };
     showEditor();
   }
 

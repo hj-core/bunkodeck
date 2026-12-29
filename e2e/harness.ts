@@ -578,6 +578,7 @@ export function kakuyomuEpisodeHtml(paragraphs: string[]): string {
   </head>
   <body>
     <main>
+      <p id="contentMain-header-workTitle">作品名</p>
       <div class="widget-episodeHeader">
         <h1>第一話</h1>
       </div>

@@ -1823,6 +1823,58 @@ test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ exten
   await expect(reopenedDialog.getByLabel('備註')).toHaveValue('語調冷靜');
 });
 
+// FR-CAT-01, TR-32, UI-30; C-39, C-59: a new catalog opened from the popup uses the work title as its default name.
+test('TestCatalogEditor_NewCatalogFromPopup_Opened_PrefillsWorkTitle', async ({
+  extensionContext,
+}) => {
+  const episode = await openEpisode(extensionContext, {
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    html: kakuyomuEpisodeHtml(['段落一']),
+  });
+  const popup = await openPopup(extensionContext, { target: episode });
+  const optionsPromise = extensionContext.waitForEvent('page');
+  await popup.getByRole('button', { name: '建立譯文規則' }).click();
+  const options = await optionsPromise;
+  const dialog = options.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('作品名');
+});
+
+// FR-CAT-01, TR-32, UI-30; C-39, C-59: without a work title, a new catalog from the popup uses the work ID.
+test('TestCatalogEditor_NewCatalogFromPopup_NoWorkTitle_FallsBackToWorkID', async ({
+  extensionContext,
+}) => {
+  const html = kakuyomuEpisodeHtml(['段落一']).replace(
+    '      <p id="contentMain-header-workTitle">作品名</p>\n',
+    '',
+  );
+  const episode = await openEpisode(extensionContext, {
+    url: 'https://kakuyomu.jp/works/101/episodes/202',
+    html,
+  });
+  const popup = await openPopup(extensionContext, { target: episode });
+  const optionsPromise = extensionContext.waitForEvent('page');
+  await popup.getByRole('button', { name: '建立譯文規則' }).click();
+  const options = await optionsPromise;
+  const dialog = options.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('101');
+});
+
+// FR-CAT-01, TR-32, UI-30; C-59: an existing catalog keeps its stored name even when the anchor carries a work title.
+test('TestCatalogEditor_ExistingCatalog_Opened_KeepsStoredName', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '既有作品' }),
+  });
+  const page = await openOptions(
+    extensionContext,
+    `#catalog/kakuyomu/101?workTitle=${encodeURIComponent('作品名')}`,
+  );
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('名稱')).toHaveValue('既有作品');
+});
+
 // FR-CAT-02, TR-49, UI-12, UI-29; C-22, C-60, C-61:
 // the new-term inputs are optional, Enter adds only when both values are present, and a valid add resets them.
 test('TestCatalogEditor_NewTerm_EnterPressed_AddsOnlyWhenBothEntered', async ({

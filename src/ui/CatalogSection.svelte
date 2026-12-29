@@ -56,9 +56,9 @@
   }
 
   /** Opens one work's catalog in the editor. */
-  async function editWork(site: SiteId, workId: string): Promise<void> {
+  async function editWork(site: SiteId, workId: string, workTitle?: string): Promise<void> {
     message = null;
-    await editor?.openWork(site, workId);
+    await editor?.openWork(site, workId, workTitle);
   }
 
   /** Deletes one listed catalog. */
@@ -112,7 +112,7 @@
       const target = anchor;
       if (target !== null) {
         await reportAction(
-          () => editWork(target.site, target.workId),
+          () => editWork(target.site, target.workId, target.workTitle),
           'catalog',
           (text) => (message = text),
         );

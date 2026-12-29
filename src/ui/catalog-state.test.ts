@@ -5,6 +5,7 @@ import type { WorkerReply } from '@/messaging/protocol';
 import {
   canReadCatalogFile,
   catalogAnchor,
+  catalogDefaultName,
   catalogFileName,
   isReplacementReply,
   MAX_CATALOG_FILE_BYTES,
@@ -80,6 +81,17 @@ test('TestParseCatalogAnchor_Hash_Read_SiteAndWorkID', () => {
     site: 'narou',
     workId: 'n1234ab',
   });
+  expect(
+    parseCatalogAnchor(`#catalog/kakuyomu/101?workTitle=${encodeURIComponent('作品名')}`),
+  ).toEqual({
+    site: 'kakuyomu',
+    workId: '101',
+    workTitle: '作品名',
+  });
+  expect(parseCatalogAnchor('#catalog/kakuyomu/101?workTitle=%20%20')).toEqual({
+    site: 'kakuyomu',
+    workId: '101',
+  });
   expect(parseCatalogAnchor('#catalog/101')).toBeNull();
   expect(parseCatalogAnchor('#catalog/unknown/101')).toBeNull();
   expect(parseCatalogAnchor('#catalog/kakuyomu/')).toBeNull();
@@ -90,7 +102,7 @@ test('TestParseCatalogAnchor_Hash_Read_SiteAndWorkID', () => {
   expect(parseCatalogAnchor('')).toBeNull();
 });
 
-// TDD-001 §10: the anchor the popup opens round-trips through the parser.
+// TDD-001 §10, UI-30: the anchor the popup opens round-trips through the parser.
 test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
   expect(catalogAnchor('kakuyomu', '101')).toBe('#catalog/kakuyomu/101');
   expect(parseCatalogAnchor(catalogAnchor('kakuyomu', '101'))).toEqual({
@@ -101,7 +113,32 @@ test('TestCatalogAnchor_SiteAndWorkID_Built_Hash', () => {
     site: 'narou',
     workId: 'n1234ab',
   });
+  expect(catalogAnchor('kakuyomu', '101', ' 作品名 ')).toBe(
+    `#catalog/kakuyomu/101?workTitle=${encodeURIComponent('作品名')}`,
+  );
+  expect(catalogAnchor('kakuyomu', '101', '   ')).toBe('#catalog/kakuyomu/101');
+  const special = '作品/名 &?';
+  expect(parseCatalogAnchor(catalogAnchor('kakuyomu', '101', special))).toEqual({
+    site: 'kakuyomu',
+    workId: '101',
+    workTitle: special,
+  });
 });
+
+const defaultNameCases: Array<[string, string | undefined, string, string]> = [
+  ['Present', ' 作品名 ', '101', '作品名'],
+  ['Blank', '   ', '101', '101'],
+  ['Empty', '', '101', '101'],
+  ['Missing', undefined, '101', '101'],
+];
+
+// UI-30: a new catalog's default name is the trimmed work title, else the work ID.
+test.each(defaultNameCases)(
+  'TestCatalogDefaultName_%s_Read_Name',
+  (_case, workTitle, workId, expected) => {
+    expect(catalogDefaultName(workTitle, workId)).toBe(expected);
+  },
+);
 
 // TR-44, TR-46: a marked repair joins its issue paths.
 test('TestRepairDetail_Issues_Read_Joined', () => {

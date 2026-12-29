@@ -711,7 +711,7 @@
       <button
         type="button"
         class="full"
-        onclick={() => openOptions(catalogAnchor(session.site, session.workId))}
+        onclick={() => openOptions(catalogAnchor(session.site, session.workId, session.workTitle))}
       >
         {session.catalogName === null ? copy.createCatalog : copy.edit}
       </button>

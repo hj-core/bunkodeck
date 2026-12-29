@@ -52,34 +52,56 @@ export type CatalogFileDraft = Exclude<CatalogFileRead, { kind: 'unreadable' }>;
 /** The imperative API of the catalog editor, called by the section. */
 export interface CatalogEditorHandle {
   /** Opens one work's catalog: the strict read first, then the repair read. */
-  openWork(site: SiteId, workId: string): Promise<void>;
+  openWork(site: SiteId, workId: string, workTitle?: string): Promise<void>;
   /** Opens a parsed catalog file in the editor. */
   openImported(read: CatalogFileDraft, replacesStoredCatalog: boolean): void;
 }
 
+/** The default name of a new catalog: the trimmed work title, else the work ID. */
+export function catalogDefaultName(workTitle: string | undefined, workId: string): string {
+  const title = workTitle?.trim() ?? '';
+  return title === '' ? workId : title;
+}
+
 // The catalog anchor
 
-/** One work's catalog identity: its site and work ID. */
+/** One work's catalog identity: its site and work ID, with an optional work title. */
 export interface CatalogAnchor {
   readonly site: SiteId;
   readonly workId: string;
+  readonly workTitle?: string;
 }
 
 /** The options anchor that opens one work's catalog (TDD-001 §10). */
-export function catalogAnchor(site: SiteId, workId: string): string {
-  return `#catalog/${encodeURIComponent(site)}/${encodeURIComponent(workId)}`;
+export function catalogAnchor(site: SiteId, workId: string, workTitle?: string): string {
+  const base = `#catalog/${encodeURIComponent(site)}/${encodeURIComponent(workId)}`;
+  const title = workTitle?.trim() ?? '';
+  return title === '' ? base : `${base}?workTitle=${encodeURIComponent(title)}`;
+}
+
+/** Reads the optional work-title query component of an anchor, or undefined. */
+function anchorWorkTitle(query: string): string | undefined {
+  if (query === '') {
+    return undefined;
+  }
+  const title = new URLSearchParams(query).get('workTitle')?.trim();
+  return title === undefined || title === '' ? undefined : title;
 }
 
 /**
- * The site and work ID of a `#catalog/<site>/<workId>` anchor, or null when it
- * is absent or malformed (TDD-001 §10).
+ * The site, work ID and optional work title of a `#catalog/<site>/<workId>`
+ * anchor, or null when it is absent or malformed (TDD-001 §10).
  */
 export function parseCatalogAnchor(hash: string): CatalogAnchor | null {
   const prefix = '#catalog/';
   if (!hash.startsWith(prefix)) {
     return null;
   }
-  const segments = hash.slice(prefix.length).split('/');
+  const raw = hash.slice(prefix.length);
+  const queryAt = raw.indexOf('?');
+  const path = queryAt === -1 ? raw : raw.slice(0, queryAt);
+  const query = queryAt === -1 ? '' : raw.slice(queryAt + 1);
+  const segments = path.split('/');
   if (segments.length !== 2) {
     return null;
   }
@@ -92,7 +114,8 @@ export function parseCatalogAnchor(hash: string): CatalogAnchor | null {
     if (!isRecordKeyPart(workId) || workId.includes('/')) {
       return null;
     }
-    return { site, workId };
+    const workTitle = anchorWorkTitle(query);
+    return workTitle === undefined ? { site, workId } : { site, workId, workTitle };
   } catch {
     return null;
   }
