@@ -5,6 +5,7 @@ import { expect, test } from './fixtures';
 
 /** The manifest fields this test reads. */
 interface BuiltManifest {
+  version?: string;
   minimum_chrome_version?: string;
   permissions?: string[];
   host_permissions?: string[];
@@ -17,6 +18,7 @@ interface BuiltManifest {
 }
 
 const manifestPath = fileURLToPath(new URL('../.output/chrome-mv3/manifest.json', import.meta.url));
+const packagePath = fileURLToPath(new URL('../package.json', import.meta.url));
 
 const supportedHosts = [
   'https://kakuyomu.jp/*',
@@ -33,6 +35,13 @@ const ZOD_EVAL_PROBE = /try\{return Function\(``\),!0\}catch\{return!1\}/g;
 /** The pinned unreachable Zod JIT fallback: the generated-code compiler factory. */
 const ZOD_COMPILER_FACTORY =
   /compile\(\)\{let ([A-Za-z_$][\w$]*)=Function,[A-Za-z_$][\w$]*=this\?\.content\?\?\[``\];return new \1\(/g;
+
+// TR-01, TDD-001 §1: the built manifest carries the package version.
+test('TestManifest_Version_Declared_MatchesPackageVersion', async () => {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as BuiltManifest;
+  const pkg = JSON.parse(await readFile(packagePath, 'utf8')) as { version?: string };
+  expect(manifest.version).toBe(pkg.version);
+});
 
 // TR-01, TDD-001 §1: the built manifest declares its supported Chrome floor.
 test('TestManifest_MinimumChromeVersion_Declared_Chrome130', async () => {
