@@ -75,6 +75,7 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(html?.name).toBe('episode-kakuyomu-1-2.html');
   expect(markdown?.name).toBe('episode-kakuyomu-1-2.md');
   for (const file of [html, markdown]) {
+    expect(file?.text).toContain('作品名');
     expect(file?.text).toContain('第一話');
     expect(file?.text).toContain(kakuyomuUrl);
     expect(file?.text).toContain('これはテストの段落です。');
@@ -83,6 +84,10 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
     expect(file?.text).toContain('匯出內容僅供個人閱讀使用。');
     expect(file?.text).not.toContain(apiKey);
   }
+  expect(htmlText).toContain('<title>第一話</title>');
+  expect(htmlText).toContain('<h1>作品名</h1>');
+  expect(htmlText).toContain('<h2>第一話</h2>');
+  expect(markdownText).toContain('# 作品名\n\n## 第一話');
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
   expect(htmlText).not.toMatch(/src=|href=/);
@@ -97,6 +102,30 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   );
   expect(markdownText).toContain('> これは測試訳です。');
   expect(markdownText).toContain('> 二番目の訳です。');
+});
+
+// FR-EXPORT-01, TR-29, UI-34: without a work title, both formats fall back to the work ID.
+test('TestExport_NoWorkTitle_Exported_FallsBackToWorkID', async ({ extensionContext }) => {
+  const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
+    '      <p id="contentMain-header-workTitle">作品名</p>\n',
+    '',
+  );
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'key:opencode': apiKey,
+  });
+  const page = await extensionContext.newPage();
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ body: fixture, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const html = await exportTab(extensionContext, 'html');
+  const markdown = await exportTab(extensionContext, 'markdown');
+  expect(html?.text).toContain('<title>第一話</title>');
+  expect(html?.text).toContain('<h1>1</h1>');
+  expect(markdown?.text.startsWith('# 1\n')).toBe(true);
 });
 
 // FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76, UI-34: a blank source paragraph exports no translation in either format.
@@ -178,6 +207,7 @@ test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', 
   const download = await started;
   expect(download.suggestedFilename()).toBe('episode-kakuyomu-1-2.html');
   const text = readFileSync(await download.path(), 'utf8');
+  expect(text).toContain('作品名');
   expect(text).toContain('第一話');
   expect(text).toContain('これは測試訳です。');
   expect(text).toContain('匯出內容僅供個人閱讀使用。');
@@ -188,6 +218,7 @@ test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', 
   const markdown = await startedMarkdown;
   expect(markdown.suggestedFilename()).toBe('episode-kakuyomu-1-2.md');
   const markdownText = readFileSync(await markdown.path(), 'utf8');
+  expect(markdownText).toContain('作品名');
   expect(markdownText).toContain('第一話');
   expect(markdownText).toContain('これは測試訳です。');
   expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');

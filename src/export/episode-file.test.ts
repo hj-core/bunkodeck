@@ -35,11 +35,13 @@ const translation: StoredTranslation = {
 
 const formats: ExportFormat[] = ['html', 'markdown'];
 
-// FR-EXPORT-01, FR-EXPORT-03, TR-29, TR-39: both formats hold the title, the URL, the text and the notice.
+// FR-EXPORT-01, FR-EXPORT-03, TR-29, TR-39: both formats hold the titles, the URL, the text and the notice.
 test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (format) => {
   const file = exportEpisode(episode, translation, format, url);
+  expect(file).toContain('作品名');
   expect(file).toContain('第一話');
   expect(file.match(/kakuyomu\.jp/g)).toHaveLength(1);
+  expect(file.indexOf('作品名')).toBeLessThan(file.indexOf('kakuyomu.jp'));
   expect(file.indexOf('第一話')).toBeLessThan(file.indexOf('kakuyomu.jp'));
   expect(file.indexOf('kakuyomu.jp')).toBeLessThan(file.indexOf('太郎は扉を開けた。'));
   expect(file).toContain('太郎打開了門。');
@@ -47,6 +49,37 @@ test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (for
   expect(file).toContain('勁敵（好友）');
   expect(file).toContain(copy.personalUse);
 });
+
+const headingCases: Array<[ExportFormat, string]> = [
+  ['html', '<title>第一話</title>'],
+  ['html', '<h1>作品名</h1>'],
+  ['html', '<h2>第一話</h2>'],
+  ['markdown', '# 作品名'],
+  ['markdown', '## 第一話'],
+];
+
+// FR-EXPORT-01, TR-29, UI-34: both formats use the work-title and episode-title headings.
+test.each(headingCases)(
+  'TestExportEpisodeHeading_%s_Exported_MatchesExpected',
+  (format, expected) => {
+    expect(exportEpisode(episode, translation, format, url)).toContain(expected);
+  },
+);
+
+const fallbackCases: Array<[ExportFormat, string]> = [
+  ['html', '<title>第一話</title>'],
+  ['html', '<h1>101</h1>'],
+  ['markdown', '# 101\n'],
+];
+
+// FR-EXPORT-01, TR-29: a blank work title falls back to the work ID in both formats.
+test.each(fallbackCases)(
+  'TestExportEpisodeFallback_%sBlankWorkTitle_Exported_WorkID',
+  (format, expected) => {
+    const blank = { ...episode, workTitle: '   ' };
+    expect(exportEpisode(blank, translation, format, url)).toContain(expected);
+  },
+);
 
 // FR-EXPORT-01: a paragraph with no stored translation is exported as its Japanese text.
 test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
@@ -61,12 +94,13 @@ test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
 
 // FR-EXPORT-02, TR-30: the HTML escapes every text node, the URL included.
 test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
-  const marked: Episode = { ...episode, episodeTitle: '<第一話>' };
+  const marked: Episode = { ...episode, workTitle: '<作品>', episodeTitle: '<第一話>' };
   const markedTranslation: StoredTranslation = {
     ...translation,
     paragraphs: [{ id: '202:0', text: '<譯文>&"' }],
   };
   const html = exportEpisode(marked, markedTranslation, 'html', url);
+  expect(html).toContain('&lt;作品&gt;');
   expect(html).toContain('&lt;第一話&gt;');
   expect(html).toContain('&lt;譯文&gt;&amp;&quot;');
   expect(html).toContain('https://kakuyomu.jp/works/101/episodes/202');
@@ -159,9 +193,10 @@ test('TestExportEpisode_URLWithMetacharacter_Exported_Escaped', () => {
 
 // TR-29: a title with a newline stays one Markdown heading.
 test('TestExportEpisode_TitleWithNewline_Exported_OneHeading', () => {
-  const wrapped: Episode = { ...episode, episodeTitle: '第一話\n第二話' };
+  const wrapped: Episode = { ...episode, workTitle: '作品\n名', episodeTitle: '第一話\n第二話' };
   const markdown = exportEpisode(wrapped, translation, 'markdown', url);
-  expect(markdown.split('\n')[0]).toBe('# 第一話 第二話');
+  expect(markdown.split('\n')[0]).toBe('# 作品 名');
+  expect(markdown.split('\n')[2]).toBe('## 第一話 第二話');
 });
 
 // TR-29: the paragraphs follow the episode order, each translation after its own source.

@@ -25,6 +25,12 @@ function canonicalUrl(url: string): string {
   }
 }
 
+/** The exported work title: the trimmed work title, else the work ID (TR-29). */
+function exportWorkTitle(episode: Episode): string {
+  const title = episode.workTitle.trim();
+  return title === '' ? episode.workId : title;
+}
+
 /** Escapes a text node for HTML (TR-30). */
 function escapeHtml(text: string): string {
   return text
@@ -55,8 +61,9 @@ function markdownBlockquote(text: string): string {
     .join('\n');
 }
 
-/** One standalone HTML document: the title, the URL, the paragraphs and the notice (TR-29, TR-30). */
+/** One standalone HTML document: the titles, the URL, the paragraphs and the notice (TR-29, TR-30). */
 function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
+  const workTitle = exportWorkTitle(episode);
   const body = paragraphs.flatMap(({ source, translation }) => [
     `<p class="source">${escapeHtml(source)}</p>`,
     ...(translation === null ? [] : [`<p class="translation">${escapeHtml(translation)}</p>`]),
@@ -72,7 +79,8 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
     '</style>',
     '</head>',
     '<body>',
-    `<h1>${escapeHtml(episode.episodeTitle)}</h1>`,
+    `<h1>${escapeHtml(workTitle)}</h1>`,
+    `<h2>${escapeHtml(episode.episodeTitle)}</h2>`,
     `<p class="source-url">${escapeHtml(url)}</p>`,
     ...body,
     `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
@@ -82,15 +90,28 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
   ].join('\n');
 }
 
-/** One Markdown document: the title, the URL, the paragraphs and the notice (TR-29). */
+/** One Markdown document: the titles, the URL, the paragraphs and the notice (TR-29). */
 function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
   const body = paragraphs.flatMap(({ source, translation }) => [
     source,
     ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
     '',
   ]);
+  const workTitle = exportWorkTitle(episode).replace(/\s+/g, ' ').trim();
   const episodeTitle = episode.episodeTitle.replace(/\s+/g, ' ').trim();
-  return [`# ${episodeTitle}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
+  return [
+    `# ${workTitle}`,
+    '',
+    `## ${episodeTitle}`,
+    '',
+    url,
+    '',
+    ...body,
+    '---',
+    '',
+    copy.personalUse,
+    '',
+  ].join('\n');
 }
 
 /**
