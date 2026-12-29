@@ -64,27 +64,6 @@ test.each(retryAfterCases)(
   },
 );
 
-// TR-20: a 400 whose Gemini data names an invalid key is an invalid key.
-test('TestToProviderError_GeminiInvalidKey_Mapped_InvalidKey', () => {
-  const data = { error: { details: [{ reason: 'API_KEY_INVALID' }] } };
-  expect(toProviderError(apiError({ status: 400, data }))).toMatchObject({
-    code: 'invalid-key',
-  });
-});
-
-// TR-20, TR-35: a Gemini invalid key named only in the response body still maps, without the body.
-test('TestToProviderError_GeminiInvalidKeyBody_Mapped_InvalidKey', () => {
-  const error = apiError({
-    status: 400,
-    body: `{"error":{"message":"body-marker ${apiKey}","details":[{"reason":"API_KEY_INVALID"}]}}`,
-  });
-  const mapped = toProviderError(error);
-  expect(mapped).toMatchObject({ code: 'invalid-key' });
-  expect(mapped.message).not.toContain('body-marker');
-  expect(mapped.message).not.toContain(apiKey);
-  expect(mapped.message).not.toContain(prompt);
-});
-
 // TR-20: a retry error is unwrapped to its last failure, with its code and delay.
 test('TestToProviderError_RetryError_Mapped_UnwrapsLastError', () => {
   const error = new RetryError({

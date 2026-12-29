@@ -10,16 +10,16 @@ import {
   providerIdsOfKey,
 } from './provider';
 
-// FR-KEY-01, FR-KEY-06: the first version lists the 3 providers.
+// FR-KEY-01, FR-KEY-06: the first version lists the 4 providers in support order.
 test('TestProviderIDs_FirstVersion_Listed_SupportedProviders', () => {
-  expect(new Set(PROVIDER_IDS)).toEqual(new Set(['opencode-go', 'opencode-zen', 'gemini']));
-  expect(PROVIDER_IDS).toHaveLength(3);
+  expect(PROVIDER_IDS).toEqual(['opencode-go', 'opencode-zen', 'gemini', 'vercel']);
 });
 
 const cases: Array<[string, string, boolean]> = [
   ['OpenCodeGo', 'opencode-go', true],
   ['OpenCodeZen', 'opencode-zen', true],
   ['Gemini', 'gemini', true],
+  ['Vercel', 'vercel', true],
   ['Unknown', 'openai', false],
   ['Empty', '', false],
   ['Uppercase', 'Gemini', false],
@@ -59,17 +59,18 @@ test.each(modelChoiceCases)(
   },
 );
 
-// FR-KEY-01: the two key identities are listed.
+// FR-KEY-01: the 3 key identities are listed.
 test('TestKeyIDs_FirstVersion_Listed_KeyIDs', () => {
-  expect(new Set(KEY_IDS)).toEqual(new Set(['opencode', 'gemini']));
-  expect(KEY_IDS).toHaveLength(2);
+  expect(KEY_IDS).toEqual(['opencode', 'gemini', 'vercel']);
 });
 
 const keyIdCases: Array<[string, string, boolean]> = [
   ['OpenCode', 'opencode', true],
   ['Gemini', 'gemini', true],
+  ['Vercel', 'vercel', true],
   ['ProviderOpenCodeGo', 'opencode-go', false],
   ['ProviderOpenCodeZen', 'opencode-zen', false],
+  ['ProviderVercel', 'vercel-ai-gateway', false],
   ['Unknown', 'other', false],
 ];
 
@@ -79,21 +80,23 @@ test.each(keyIdCases)('TestIsKeyID_%s_Checked_MatchesSupportedList', (_case, val
 });
 
 const keyIdOfCases: Array<
-  [string, 'opencode-go' | 'opencode-zen' | 'gemini', 'opencode' | 'gemini']
+  [string, 'opencode-go' | 'opencode-zen' | 'gemini' | 'vercel', 'opencode' | 'gemini' | 'vercel']
 > = [
   ['Go', 'opencode-go', 'opencode'],
   ['Zen', 'opencode-zen', 'opencode'],
   ['Gemini', 'gemini', 'gemini'],
+  ['Vercel', 'vercel', 'vercel'],
 ];
 
-// FR-KEY-06: both OpenCode providers map to the shared key, and Gemini to its own.
+// FR-KEY-06, FR-KEY-01: both OpenCode providers map to the shared key, and Gemini and Vercel to their own.
 test.each(keyIdOfCases)('TestKeyIDOf_%s_Read_SharedKey', (_case, provider, expected) => {
   expect(keyIdOf(provider)).toBe(expected);
 });
 
-const providersOfKeyCases: Array<[string, 'opencode' | 'gemini', string[]]> = [
+const providersOfKeyCases: Array<[string, 'opencode' | 'gemini' | 'vercel', string[]]> = [
   ['OpenCode', 'opencode', ['opencode-go', 'opencode-zen']],
   ['Gemini', 'gemini', ['gemini']],
+  ['Vercel', 'vercel', ['vercel']],
 ];
 
 // FR-KEY-06: one key identity serves its providers as separate entries.

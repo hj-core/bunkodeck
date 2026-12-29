@@ -123,6 +123,12 @@ test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
   };
   expect(withoutModelOfDeletedKey(gemini, 'opencode')).toEqual(gemini);
   expect(withoutModelOfDeletedKey(gemini, 'gemini')).toEqual({ ...gemini, activeModel: null });
+  const vercel: Settings = {
+    ...settings,
+    activeModel: { provider: 'vercel', model: 'v1' },
+  };
+  expect(withoutModelOfDeletedKey(vercel, 'gemini')).toEqual(vercel);
+  expect(withoutModelOfDeletedKey(vercel, 'vercel')).toEqual({ ...vercel, activeModel: null });
   const withoutActive = { ...go, activeModel: null };
   expect(withoutModelOfDeletedKey(withoutActive, 'opencode')).toEqual(withoutActive);
 });
@@ -144,6 +150,15 @@ test('TestWithoutModelWithoutKey_KeylessActive_Read_Cleared', () => {
   expect(unchanged).not.toBe(current);
   expect(withoutModelWithoutKey(current, { gemini: hint(true) })).toEqual({
     ...current,
+    activeModel: null,
+  });
+  const vercel: Settings = {
+    ...current,
+    activeModel: { provider: 'vercel', model: 'v1' },
+  };
+  expect(withoutModelWithoutKey(vercel, { vercel: hint(true) })).toEqual(vercel);
+  expect(withoutModelWithoutKey(vercel, { vercel: hint(false) })).toEqual({
+    ...vercel,
     activeModel: null,
   });
   const withoutActive = { ...current, activeModel: null };
@@ -200,10 +215,12 @@ test('TestSettingsKey_NoInput_Read_IsSettings', () => {
 test('TestAPIKeyRecordKey_KeyID_Computed_Prefixed', () => {
   expect(apiKeyRecordKey('opencode')).toBe('key:opencode');
   expect(apiKeyRecordKey('gemini')).toBe('key:gemini');
+  expect(apiKeyRecordKey('vercel')).toBe('key:vercel');
 });
 
 // TR-22, FR-KEY-01, FR-KEY-06: a key hint is stored under its key ID.
 test('TestKeyHintRecordKey_KeyID_Computed_Prefixed', () => {
   expect(keyHintRecordKey('opencode')).toBe('keyHint:opencode');
   expect(keyHintRecordKey('gemini')).toBe('keyHint:gemini');
+  expect(keyHintRecordKey('vercel')).toBe('keyHint:vercel');
 });

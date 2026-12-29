@@ -66,6 +66,18 @@ export function readRetryAfterMs(response: Response): number | undefined {
   return parseRetryAfterMs(response.headers.get('retry-after'));
 }
 
+/** Reads Retry-After from a header record, as milliseconds, or undefined when absent or malformed. */
+export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
+  if (headers === undefined) {
+    return undefined;
+  }
+  try {
+    return parseRetryAfterMs(new Headers(headers).get('retry-after'));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Throws the mapped error of a failed HTTP status, carrying the provider's
  * retry delay when one is given.

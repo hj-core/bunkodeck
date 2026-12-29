@@ -1,5 +1,5 @@
 import type { Failure } from '@/domain/failure';
-import { type KeyId, keyIdOf, type ProviderId } from '@/domain/provider';
+import { KEY_IDS, type KeyId, keyIdOf, type ProviderId } from '@/domain/provider';
 import type { KeyHint } from '@/domain/settings';
 import type { SessionReply, SessionState } from '@/messaging/protocol';
 import { copy, fill } from './copy';
@@ -27,7 +27,7 @@ export function primaryLabel(session: SessionState): string {
 
 /** Whether any API key is saved (FR-KEY-04). */
 export function hasAnyKey(keyHints: Record<KeyId, KeyHint>): boolean {
-  return keyHints.opencode.present || keyHints.gemini.present;
+  return KEY_IDS.some((keyId) => keyHints[keyId].present === true);
 }
 
 /** The providers with a saved key, in provider order (FR-KEY-05). */

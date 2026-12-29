@@ -38,7 +38,9 @@ const requests: Array<[string, unknown]> = [
   ],
   ['SaveKey', { type: 'saveKey', keyId: 'opencode', key: 'sk-test' }],
   ['DeleteKey', { type: 'deleteKey', keyId: 'gemini' }],
+  ['DeleteKeyVercel', { type: 'deleteKey', keyId: 'vercel' }],
   ['ReadKeyHint', { type: 'readKeyHint', keyId: 'opencode' }],
+  ['ReadKeyHintVercel', { type: 'readKeyHint', keyId: 'vercel' }],
   ['ReadCatalog', { type: 'readCatalog', site: 'kakuyomu', workId: '101' }],
   ['SalvageCatalog', { type: 'salvageCatalog', site: 'narou', workId: 'n1234ab' }],
   ['ReadCatalogRaw', { type: 'readCatalogRaw', site: 'kakuyomu', workId: '101' }],
@@ -215,6 +217,7 @@ test('TestSessionRequestSchema_WorkerRequest_Parsed_Rejected', () => {
 const absentHints = {
   opencode: { version: 1, present: false, last4: '' },
   gemini: { version: 1, present: false, last4: '' },
+  vercel: { version: 1, present: false, last4: '' },
 };
 
 const sessionState = {

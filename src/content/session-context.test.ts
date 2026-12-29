@@ -197,8 +197,8 @@ test('TestSessionContextSelection_SelectionSetDuringPendingFailure_Read_KeepsSel
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// FR-KEY-01, TR-24, TR-67: both key hints are watched and updated live.
-test('TestSessionContextRefresh_KeySaved_Fired_ReportsBothKeyHints', async () => {
+// FR-KEY-01, TR-24, TR-67: every key hint is watched and updated live.
+test('TestSessionContextRefresh_KeySaved_Fired_ReportsAllKeyHints', async () => {
   const area = memoryArea();
   const { context, watched, fireWatch } = createContext(area, {
     send: (request) =>
@@ -215,16 +215,20 @@ test('TestSessionContextRefresh_KeySaved_Fired_ReportsBothKeyHints', async () =>
   await context.refreshContext();
   expect(context.keyHints().opencode.present).toBe(false);
   expect(context.keyHints().gemini.present).toBe(false);
+  expect(context.keyHints().vercel.present).toBe(false);
   expect(watched.at(-1)).toContain('keyHint:opencode');
   expect(watched.at(-1)).toContain('keyHint:gemini');
+  expect(watched.at(-1)).toContain('keyHint:vercel');
   await area.set({
     'keyHint:opencode': { version: 1, present: true, last4: '1234' },
     'keyHint:gemini': { version: 1, present: true, last4: '5678' },
+    'keyHint:vercel': { version: 1, present: true, last4: '9012' },
   });
   fireWatch();
   await context.settled();
   expect(context.keyHints().opencode.present).toBe(true);
   expect(context.keyHints().gemini.present).toBe(true);
+  expect(context.keyHints().vercel.present).toBe(true);
 });
 
 // TR-21, TR-61: a chosen tab selection is kept when the saved default model changes.
@@ -313,6 +317,18 @@ test('TestSessionContextRefresh_KeyDeleted_Refreshed_ClearsAffectedSelectionOnly
     activeModel: gemini,
   });
   area.values.delete('keyHint:gemini');
+  fireWatch();
+  await context.settled();
+  await expect(context.selection()).resolves.toEqual({
+    selectedProvider: null,
+    activeModel: null,
+  });
+
+  const vercel: ModelChoice = { provider: 'vercel', model: 'openai/gpt-test' };
+  area.values.set('keyHint:vercel', { version: 1, present: true, last4: '9012' });
+  context.setSelection({ selectedProvider: 'vercel', activeModel: vercel });
+  await context.settled();
+  area.values.delete('keyHint:vercel');
   fireWatch();
   await context.settled();
   await expect(context.selection()).resolves.toEqual({
@@ -521,8 +537,8 @@ test('TestSessionContextSettled_WatchFiresWhileRefreshPending_Fired_AwaitsNewWor
   expect(settledDone).toBe(true);
 });
 
-// FR-KEY-01, FR-KEY-06, TR-24, TR-67: both shared key hints are watched together.
-test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
+// FR-KEY-01, FR-KEY-06, TR-24, TR-67: every key hint is watched together.
+test('TestSyncWatch_SharedKeys_Watches_AllHintRecords', async () => {
   const area = memoryArea({
     settings: { ...settings, activeModel: { provider: 'opencode-zen', model: 'm1' } },
   });
@@ -530,6 +546,7 @@ test('TestSyncWatch_SharedKeys_Watches_BothHintRecords', async () => {
   await context.refreshContext();
   expect(watched.at(-1)).toContain('keyHint:opencode');
   expect(watched.at(-1)).toContain('keyHint:gemini');
+  expect(watched.at(-1)).toContain('keyHint:vercel');
 });
 
 // FR-CACHE-01, FR-CACHE-03, TR-47, TR-71: the watch covers both episode record keys.

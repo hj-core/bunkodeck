@@ -651,7 +651,7 @@ test('TestSessionHandle_TranslationWriteFailed_Reported_EpisodeRecord', async ()
   });
 });
 
-// TR-31, TR-67: both key hint records are watched and stay bound across selections.
+// TR-31, TR-67: every key hint record is watched and stays bound across selections.
 test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   const harness = createHarness();
   await flush();
@@ -663,7 +663,28 @@ test('TestSyncWatch_SetSelection_Subscribed_HintKeys', async () => {
   await flush();
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:opencode');
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:gemini');
+  expect(harness.watches.at(-1)?.keys).toContain('keyHint:vercel');
   expect(harness.watches.at(-1)?.active).toBe(true);
+});
+
+// FR-KEY-01, FR-KEY-05, TR-21, TR-24, TR-67: a Vercel key and selection start a run on the Vercel provider.
+test('TestSessionHandle_VercelKeyAndSelection_StartRun_SendsBatch', async () => {
+  const vercelModel: ModelChoice = { provider: 'vercel', model: 'openai/gpt-test' };
+  const harness = createHarness({
+    settings: { version: 2, view: 'bilingual', activeModel: vercelModel, defaultStyle: null },
+    'key:vercel': 'sk-vercel-1234',
+    'keyHint:vercel': { version: 1, present: true, last4: '1234' },
+  });
+  harness.sent.replies.push({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [{ id: '202:0', text: '訳' }],
+  });
+  await harness.session.handle({ type: 'startRun' });
+  await flush();
+  const batch = harness.sent.requests.find((request) => request.type === 'translateBatch');
+  expect(batch?.type === 'translateBatch' ? batch.model : null).toEqual(vercelModel);
+  expect(harness.inPage.shown).toEqual(['202:0']);
 });
 
 // TR-67: a key saved while the tab is open is reported by the next read.
@@ -737,7 +758,11 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: {
-      keyHints: { opencode: { present: false }, gemini: { present: false } },
+      keyHints: {
+        opencode: { present: false },
+        gemini: { present: false },
+        vercel: { present: false },
+      },
       catalogName: null,
     },
   });

@@ -22,11 +22,13 @@ import {
 const absentHints: SessionState['keyHints'] = {
   opencode: { version: 1, present: false, last4: '' },
   gemini: { version: 1, present: false, last4: '' },
+  vercel: { version: 1, present: false, last4: '' },
 };
 
 const opencodeHint: SessionState['keyHints'] = {
   opencode: { version: 1, present: true, last4: '1234' },
   gemini: { version: 1, present: false, last4: '' },
+  vercel: { version: 1, present: false, last4: '' },
 };
 
 const idle: SessionState = {
@@ -115,25 +117,29 @@ test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   ).toBeNull();
 });
 
-// FR-KEY-04, FR-KEY-05: a key hint is present when either key is saved.
+// FR-KEY-04, FR-KEY-05: a key hint is present when any key is saved.
 test('TestHasAnyKey_Hints_Read_Presence', () => {
   expect(hasAnyKey(absentHints)).toBe(false);
   expect(hasAnyKey(opencodeHint)).toBe(true);
   expect(hasAnyKey({ ...absentHints, gemini: { version: 1, present: true, last4: '5678' } })).toBe(
     true,
   );
+  expect(hasAnyKey({ ...absentHints, vercel: { version: 1, present: true, last4: '5678' } })).toBe(
+    true,
+  );
 });
 
 // FR-KEY-05, UI-20: the popup provider list keeps only keyed providers in order.
 test('TestAvailableProviders_Hints_Read_KeyedProvidersInOrder', () => {
-  const providers = ['opencode-go', 'opencode-zen', 'gemini'] as const;
+  const providers = ['opencode-go', 'opencode-zen', 'gemini', 'vercel'] as const;
   expect(availableProviders(providers, opencodeHint)).toEqual(['opencode-go', 'opencode-zen']);
   expect(
     availableProviders(providers, {
       opencode: { version: 1, present: false, last4: '' },
       gemini: { version: 1, present: true, last4: '5678' },
+      vercel: { version: 1, present: true, last4: '6789' },
     }),
-  ).toEqual(['gemini']);
+  ).toEqual(['gemini', 'vercel']);
   expect(availableProviders(providers, absentHints)).toEqual([]);
 });
 

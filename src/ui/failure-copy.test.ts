@@ -82,6 +82,24 @@ const cases: Array<[string, Failure, string]> = [
     '無法存取模型清單，請稍後再試。',
   ],
   [
+    'ModelListVercelInvalidKey',
+    {
+      concept: 'model-list',
+      subject: { provider: 'vercel' },
+      cause: { source: 'provider', code: 'invalid-key' },
+    },
+    'API 金鑰無效。',
+  ],
+  [
+    'ModelListVercelProvider',
+    {
+      concept: 'model-list',
+      subject: { provider: 'vercel' },
+      cause: { source: 'provider', code: 'provider' },
+    },
+    '無法存取模型清單，請稍後再試。',
+  ],
+  [
     'ModelListStorageCorrupt',
     {
       concept: 'model-list',

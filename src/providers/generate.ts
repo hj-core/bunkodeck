@@ -7,6 +7,9 @@ import { parseReplyContent } from './reply';
 /** The options one AI SDK text call takes. */
 type GenerateOptions = Parameters<typeof generateText>[0];
 
+/** Maps one caught AI SDK failure to the provider error of its adapter. */
+export type ProviderErrorMapper = (error: unknown, signal?: AbortSignal) => ProviderError;
+
 /**
  * Calls one AI SDK model for the request and reads its reply as translation
  * JSON (TR-19, TR-20). A refusal is a refusal, and an empty reply is a
@@ -16,6 +19,7 @@ export async function generateTranslations(
   model: GenerateOptions['model'],
   request: ProviderRequest,
   providerOptions?: GenerateOptions['providerOptions'],
+  mapError: ProviderErrorMapper = toProviderError,
 ): Promise<ProviderReply> {
   const reply = await generateText({
     model,
@@ -24,7 +28,7 @@ export async function generateTranslations(
     abortSignal: request.signal,
     providerOptions,
   }).catch((error: unknown) => {
-    throw toProviderError(error, request.signal);
+    throw mapError(error, request.signal);
   });
   if (reply.finishReason === 'content-filter') {
     throw new ProviderError('refused', 'provider refused the reply');

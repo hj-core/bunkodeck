@@ -242,10 +242,11 @@ export type WorkerRequest = z.infer<typeof WorkerRequestSchema>;
 /** One reply. */
 export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
-/** The key presence and hint of both key identities (TR-06, TR-24). */
+/** The key presence and hint of every key identity (TR-06, TR-24). */
 const KeyHintsSchema: z.ZodType<Record<KeyId, KeyHint>> = z.object({
   opencode: KeyHintSchema,
   gemini: KeyHintSchema,
+  vercel: KeyHintSchema,
 });
 
 /** Whether the nullable selection is in an allowed state (TR-21). */

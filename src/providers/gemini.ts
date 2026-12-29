@@ -1,15 +1,18 @@
 import '@/schemas/zod';
 import { createGoogle } from '@ai-sdk/google';
+import { APICallError, RetryError } from 'ai';
 import { ProviderError } from '@/domain/failure';
 import type { Provider } from '@/domain/provider';
 import { z } from '@/schemas/zod';
 import { createCachedPromise } from './cached-promise';
-import { hasInvalidKeyReason } from './errors';
+import { toProviderError } from './errors';
 import { generateTranslations } from './generate';
 import {
   newMalformedReplyError,
+  parseJsonText,
   readJsonBody,
   readRetryAfterMs,
+  retryAfterOf,
   sendListRequest,
   throwForStatus,
 } from './http';
@@ -54,6 +57,54 @@ const ModelListPageSchema: z.ZodType<ModelListPage> = z.object({
     .optional(),
   nextPageToken: z.string().optional(),
 });
+
+/** Whether one Gemini error body names an invalid API key (TR-20). */
+function hasInvalidKeyReason(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+  const error = (data as { error?: unknown }).error;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const details = (error as { details?: unknown }).details;
+  return (
+    Array.isArray(details) &&
+    details.some(
+      (detail) =>
+        typeof detail === 'object' &&
+        detail !== null &&
+        (detail as { reason?: unknown }).reason === 'API_KEY_INVALID',
+    )
+  );
+}
+
+/** Whether a Gemini failure names an invalid API key, in its data or its body (TR-20). */
+function namesInvalidKey(error: APICallError): boolean {
+  return (
+    hasInvalidKeyReason(error.data) || hasInvalidKeyReason(parseJsonText(error.responseBody ?? ''))
+  );
+}
+
+/**
+ * Maps a caught Gemini failure to our error (TR-19, TR-20, TR-35): a 400
+ * whose body names API_KEY_INVALID is an invalid key, and every other failure
+ * uses the shared provider mapper. The message never carries a body or key.
+ */
+export function toGeminiProviderError(error: unknown, signal?: AbortSignal): ProviderError {
+  if (signal?.aborted === true) {
+    return toProviderError(error, signal);
+  }
+  if (RetryError.isInstance(error)) {
+    return toGeminiProviderError(error.lastError, signal);
+  }
+  if (APICallError.isInstance(error) && error.statusCode === 400 && namesInvalidKey(error)) {
+    return new ProviderError('invalid-key', `provider request failed: ${error.statusCode}`, {
+      retryAfterMs: retryAfterOf(error.responseHeaders),
+    });
+  }
+  return toProviderError(error, signal);
+}
 
 /**
  * Throws the mapped error of the native API: a 400 whose reason is
@@ -117,7 +168,8 @@ async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions):
 export function createGeminiProvider(options: GeminiProviderOptions): Provider {
   const google = createGoogle({ apiKey: options.apiKey, fetch: options.fetch });
   return {
-    translate: (request) => generateTranslations(google(request.model), request),
+    translate: (request) =>
+      generateTranslations(google(request.model), request, undefined, toGeminiProviderError),
     listModels: () => fetchModelIds(options),
   };
 }

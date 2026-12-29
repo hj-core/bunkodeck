@@ -1,7 +1,13 @@
+import { APICallError } from 'ai';
 import { expect, test, vi } from 'vitest';
 import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
-import { createGeminiProvider, GEMINI_ENTRY, GEMINI_PROFILE } from './gemini';
+import {
+  createGeminiProvider,
+  GEMINI_ENTRY,
+  GEMINI_PROFILE,
+  toGeminiProviderError,
+} from './gemini';
 import type { Fetch } from './types';
 import { MODEL_LIST_CACHE_TTL_MS } from './types';
 
@@ -187,6 +193,45 @@ test('TestCreateGeminiProvider_InvalidKey400_Rejected_AsInvalidKey', async () =>
   await expect(geminiProvider(fetch).translate(request)).rejects.toMatchObject({
     code: 'invalid-key',
   });
+});
+
+/** Builds a Gemini API call error carrying a body marker and the key, to prove they never surface. */
+function apiError(options: {
+  status?: number;
+  headers?: Record<string, string>;
+  data?: unknown;
+  body?: string;
+}): APICallError {
+  return new APICallError({
+    message: 'failed',
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    requestBodyValues: { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+    statusCode: options.status,
+    responseHeaders: options.headers,
+    responseBody: options.body ?? `body-marker ${apiKey}`,
+    data: options.data,
+  });
+}
+
+// TR-20: a 400 whose Gemini data names an invalid key is an invalid key.
+test('TestToGeminiProviderError_InvalidKeyData_Mapped_InvalidKey', () => {
+  const data = { error: { details: [{ reason: 'API_KEY_INVALID' }] } };
+  expect(toGeminiProviderError(apiError({ status: 400, data }))).toMatchObject({
+    code: 'invalid-key',
+  });
+});
+
+// TR-20, TR-35: a Gemini invalid key named only in the response body still maps, without the body.
+test('TestToGeminiProviderError_InvalidKeyBody_Mapped_InvalidKey', () => {
+  const error = apiError({
+    status: 400,
+    body: `{"error":{"message":"body-marker ${apiKey}","details":[{"reason":"API_KEY_INVALID"}]}}`,
+  });
+  const mapped = toGeminiProviderError(error);
+  expect(mapped).toMatchObject({ code: 'invalid-key' });
+  expect(mapped.message).not.toContain('body-marker');
+  expect(mapped.message).not.toContain(apiKey);
+  expect(mapped.message).not.toContain(prompt);
 });
 
 // TR-18: Retry-After becomes retryAfterMs.

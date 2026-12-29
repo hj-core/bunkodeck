@@ -116,17 +116,23 @@ test('TestModelKey_Choice_Written_Parsed', () => {
 
 // FR-KEY-05, FR-KEY-06: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
-  const hints = { opencode: hint(true), gemini: hint(true) };
-  const lists = { 'opencode-go': ['m1'], gemini: ['c1', 'c2'], 'opencode-zen': ['g1'] };
-  expect(mergedModels(['opencode-go', 'opencode-zen', 'gemini'], hints, lists)).toEqual([
+  const hints = { opencode: hint(true), gemini: hint(true), vercel: hint(true) };
+  const lists = {
+    'opencode-go': ['m1'],
+    gemini: ['c1', 'c2'],
+    'opencode-zen': ['g1'],
+    vercel: ['v1'],
+  };
+  expect(mergedModels(['opencode-go', 'opencode-zen', 'gemini', 'vercel'], hints, lists)).toEqual([
     { provider: 'opencode-go', models: ['m1'] },
     { provider: 'opencode-zen', models: ['g1'] },
     { provider: 'gemini', models: ['c1', 'c2'] },
+    { provider: 'vercel', models: ['v1'] },
   ]);
   expect(
     mergedModels(
-      ['opencode-go', 'opencode-zen', 'gemini'],
-      { opencode: hint(true), gemini: hint(false) },
+      ['opencode-go', 'opencode-zen', 'gemini', 'vercel'],
+      { opencode: hint(true), gemini: hint(false), vercel: hint(false) },
       lists,
     ),
   ).toEqual([
@@ -140,6 +146,7 @@ const defaultProviderLabelCases: Array<[string, ModelChoice | null, string]> = [
   ['OpenCodeGo', { provider: 'opencode-go', model: 'deepseek' }, 'opencode-go'],
   ['OpenCodeZen', { provider: 'opencode-zen', model: 'deepseek' }, 'opencode-zen'],
   ['Gemini', { provider: 'gemini', model: 'deepseek' }, 'gemini'],
+  ['Vercel', { provider: 'vercel', model: 'deepseek' }, 'vercel'],
   ['Unset', null, '未選擇'],
 ];
 
@@ -366,6 +373,20 @@ const rowErrorCases: Array<
     { 'opencode-go': providerListFailure('opencode-go', 'invalid-key') },
     null,
   ],
+  [
+    'VercelOwnFailure',
+    'vercel',
+    undefined,
+    { vercel: providerListFailure('vercel', 'invalid-key') },
+    'API 金鑰無效。',
+  ],
+  [
+    'VercelUnaffectedByGemini',
+    'vercel',
+    undefined,
+    { gemini: providerListFailure('gemini', 'invalid-key') },
+    null,
+  ],
 ];
 
 // TR-64, TR-79, UI-14, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
@@ -379,6 +400,7 @@ test.each(rowErrorCases)(
 const goFailure = providerListFailure('opencode-go', 'provider');
 const zenFailure = providerListFailure('opencode-zen', 'invalid-key');
 const geminiFailure = providerListFailure('gemini', 'provider');
+const vercelFailure = providerListFailure('vercel', 'provider');
 const invalidKeyFailure = providerListFailure('opencode-go', 'invalid-key');
 
 const nextErrorCases: Array<
@@ -420,6 +442,16 @@ const nextErrorCases: Array<
     ['opencode-go'],
     [],
     { 'opencode-go': goFailure },
+  ],
+  [
+    'VercelSuccessClearsVercelOnly',
+    { vercel: vercelFailure, gemini: geminiFailure },
+    ['gemini', 'vercel'],
+    [
+      { provider: 'gemini', failure: geminiFailure },
+      { provider: 'vercel', failure: null },
+    ],
+    { gemini: geminiFailure },
   ],
 ];
 

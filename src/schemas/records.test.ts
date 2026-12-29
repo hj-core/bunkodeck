@@ -44,10 +44,11 @@ const storedTranslation = {
   updatedAtMs: 1,
 } as const;
 
-// TR-03, TR-22: a key identity schema accepts only the two key IDs.
+// TR-03, TR-22: a key identity schema accepts only the 3 key IDs.
 test('TestKeyIDSchema_KeyIDs_Parsed_KeepsIDsAndRejectsProviders', () => {
   expect(KeyIdSchema.parse('opencode')).toBe('opencode');
   expect(KeyIdSchema.parse('gemini')).toBe('gemini');
+  expect(KeyIdSchema.parse('vercel')).toBe('vercel');
   expect(KeyIdSchema.safeParse('opencode-go').success).toBe(false);
   expect(KeyIdSchema.safeParse('opencode-zen').success).toBe(false);
 });
@@ -85,6 +86,16 @@ test('TestSettingsSchema_ValidRecord_Parsed_KeepsActiveModel', () => {
 // TR-21: no active model parses as null.
 test('TestSettingsSchema_NoActiveModel_Parsed_Kept', () => {
   expect(SettingsSchema.parse({ ...settings, activeModel: null }).activeModel).toBeNull();
+});
+
+// TR-03, FR-KEY-01: a Vercel provider and key identity parse in the settings record.
+test('TestSettingsSchema_VercelActiveModel_Parsed_Kept', () => {
+  expect(
+    SettingsSchema.parse({
+      ...settings,
+      activeModel: { provider: 'vercel', model: 'openai/gpt-test' },
+    }).activeModel,
+  ).toEqual({ provider: 'vercel', model: 'openai/gpt-test' });
 });
 
 // TR-50: an absent default style is rejected at version 2.

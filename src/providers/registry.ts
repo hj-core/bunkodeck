@@ -17,12 +17,14 @@ import {
   type ProviderHandle,
   type ProviderProfile,
 } from './types';
+import { VERCEL_ENTRY } from './vercel';
 
 /** The implemented provider entries. */
 export const PROVIDER_ENTRIES: readonly ProviderEntry[] = [
   OPENCODE_GO_ENTRY,
   OPENCODE_ZEN_ENTRY,
   GEMINI_ENTRY,
+  VERCEL_ENTRY,
 ];
 
 /** One batch to translate through a provider. */

@@ -421,6 +421,26 @@ test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () 
   expect(messageDeps.modelClears).toEqual(['gemini', 'gemini']);
 });
 
+// FR-KEY-01, FR-KEY-08, TR-22, TR-24, TR-37, TR-63: a Vercel key save and delete clear only the Vercel cache and its hint never carries the key.
+test('TestHandleMessage_VercelKeySavedThenDeleted_Cleared_VercelOnlyAndHint', async () => {
+  const messageDeps = createMessageDeps();
+  await handleMessage({ type: 'saveKey', keyId: 'vercel', key: 'sk-vercel-5678' }, messageDeps);
+  const hint = await handleMessage({ type: 'readKeyHint', keyId: 'vercel' }, messageDeps);
+  expect(hint).toEqual({
+    type: 'keyHint',
+    hint: { version: 1, present: true, last4: '5678' },
+  });
+  expect(JSON.stringify(hint)).not.toContain('sk-vercel-5678');
+  await handleMessage({ type: 'deleteKey', keyId: 'vercel' }, messageDeps);
+  expect(messageDeps.modelClears).toEqual(['vercel', 'vercel']);
+  await expect(
+    handleMessage({ type: 'readKeyHint', keyId: 'vercel' }, messageDeps),
+  ).resolves.toEqual({
+    type: 'keyHint',
+    hint: { version: 1, present: false, last4: '' },
+  });
+});
+
 // TR-06, TR-25, TR-46: a catalog read routes to the store.
 test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });

@@ -238,6 +238,34 @@ test('TestSettingsStoreWriteKey_Replaced_Written_HintUpdated', async () => {
   });
 });
 
+// FR-KEY-01, TR-22, TR-24: the Vercel key saves and reads its hint under key:vercel.
+test('TestSettingsStoreWriteKey_VercelKey_Saved_StoredWithHint', async () => {
+  const area = memoryArea();
+  const store = createSettingsStore(area);
+  await store.writeKey('vercel', 'sk-vercel-9876');
+  expect(area.values.get(apiKeyRecordKey('vercel'))).toBe('sk-vercel-9876');
+  await expect(store.readKeyHint('vercel')).resolves.toEqual({
+    version: 1,
+    present: true,
+    last4: '9876',
+  });
+  await expect(readApiKey(area, 'vercel')).resolves.toBe('sk-vercel-9876');
+});
+
+// FR-KEY-08, TR-22, TR-24, TR-37: deleting the Vercel key removes key:vercel and leaves an absent hint.
+test('TestSettingsStoreDeleteKey_VercelKeySaved_Deleted_KeyRemovedHintAbsent', async () => {
+  const area = memoryArea();
+  const store = createSettingsStore(area);
+  await store.writeKey('vercel', 'sk-vercel-9876');
+  await store.deleteKey('vercel');
+  expect(area.values.has(apiKeyRecordKey('vercel'))).toBe(false);
+  await expect(store.readKeyHint('vercel')).resolves.toEqual({
+    version: 1,
+    present: false,
+    last4: '',
+  });
+});
+
 // TR-24: an absent key reads as null.
 test('TestReadAPIKey_Absent_Read_Null', async () => {
   await expect(readApiKey(memoryArea(), 'opencode')).resolves.toBeNull();

@@ -37,13 +37,12 @@ function gateway(
   });
 }
 
-// TR-19: the gateway lists the Go, Zen and Gemini entries.
-test('TestProviderGatewayList_NoInput_Listed_GoZenAndGemini', () => {
+// TR-19: the gateway lists the Go, Zen, Gemini and Vercel entries in support order.
+test('TestProviderGatewayList_NoInput_Listed_GoZenGeminiAndVercel', () => {
   const ids = gateway(() => Promise.resolve(response()))
     .list()
     .map((entry) => entry.id);
-  expect(new Set(ids)).toEqual(new Set(['opencode-go', 'opencode-zen', 'gemini']));
-  expect(ids).toHaveLength(3);
+  expect(ids).toEqual(['opencode-go', 'opencode-zen', 'gemini', 'vercel']);
 });
 
 // TR-19, TR-63: the Go entry lists its models from the provider.
@@ -89,6 +88,7 @@ test('TestProviderGatewayListModels_MissingKey_Fetched_Empty', async () => {
   };
   await expect(gateway(fetch, [], null).listModels('opencode-go')).resolves.toEqual([]);
   await expect(gateway(fetch, [], null).listModels('gemini')).resolves.toEqual([]);
+  await expect(gateway(fetch, [], null).listModels('vercel')).resolves.toEqual([]);
   expect(calls).toBe(0);
 });
 
@@ -306,6 +306,71 @@ test('TestProviderGatewayTranslate_GeminiBatch_Sent_Translations', async () => {
   );
 });
 
+/** Builds a Gateway language-model reply. */
+function gatewayReply(content: string): Response {
+  return new Response(
+    JSON.stringify({
+      content: [{ type: 'text', text: content }],
+      finishReason: { unified: 'stop', raw: 'stop' },
+      usage: {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      },
+    }),
+    { headers: { 'content-type': 'application/json' } },
+  );
+}
+
+// TR-07, TR-19: a Vercel batch goes to the Gateway adapter and returns its translations.
+test('TestProviderGatewayTranslate_VercelBatch_Sent_Translations', async () => {
+  const urls: string[] = [];
+  const fetch = (input: RequestInfo | URL): Promise<Response> => {
+    urls.push(String(input));
+    return Promise.resolve(gatewayReply('{"translations":[{"id":"1:0","text":"訳文"}]}'));
+  };
+  const reply = await gateway(fetch).translate({
+    requestId: 'r1',
+    model: { provider: 'vercel', model: 'openai/gpt-test' },
+    messages,
+  });
+  expect(reply.translations).toEqual([{ id: '1:0', text: '訳文' }]);
+  expect(urls[0]).toBe('https://ai-gateway.vercel.sh/v4/ai/language-model');
+});
+
+// TR-18, TR-19, TR-20: a Vercel Gateway 5xx is retried with backoff, then succeeds.
+test('TestProviderGatewayTranslate_VercelServerErrorThenSuccess_Retried_Slept', async () => {
+  const responses = [new Response('{}', { status: 500 }), gatewayReply('{"translations":[]}')];
+  let calls = 0;
+  const fetch = (): Promise<Response> => {
+    const reply = responses[Math.min(calls, responses.length - 1)];
+    calls += 1;
+    return Promise.resolve(reply ?? new Response('{}', { status: 500 }));
+  };
+  const sleeps: number[] = [];
+  await gateway(fetch, sleeps).translate({
+    requestId: 'r1',
+    model: { provider: 'vercel', model: 'openai/gpt-test' },
+    messages,
+  });
+  expect(calls).toBe(2);
+  expect(sleeps).toEqual([1000]);
+});
+
+// TR-19, TR-63: the Vercel model list uses the Gateway REST endpoint.
+test('TestProviderGatewayListModels_VercelWithKey_Fetched_Models', async () => {
+  const urls: string[] = [];
+  const fetch = (input: RequestInfo | URL): Promise<Response> => {
+    urls.push(String(input));
+    return Promise.resolve(
+      new Response(JSON.stringify({ data: [{ id: 'openai/gpt-test', type: 'language' }] }), {
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  };
+  await expect(gateway(fetch).listModels('vercel')).resolves.toEqual(['openai/gpt-test']);
+  expect(urls).toEqual(['https://ai-gateway.vercel.sh/v1/models']);
+});
+
 // TR-18: a retryable error is retried with the backoff, then succeeds.
 test('TestProviderGatewayTranslate_ServerErrorThenSuccess_Retried_Slept', async () => {
   const failures = [
@@ -451,7 +516,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   expect(calls).toBe(0);
 });
 
-// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini uses gemini.
+// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini and Vercel use their own.
 test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   const keys = new Map<string, string>();
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -459,6 +524,14 @@ test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
     if (url.includes('generativelanguage.googleapis.com')) {
       keys.set('gemini', new Headers(init?.headers).get('x-goog-api-key') ?? '');
       return Promise.resolve(geminiModels());
+    }
+    if (url.includes('ai-gateway.vercel.sh')) {
+      keys.set('vercel', new Headers(init?.headers).get('authorization') ?? '');
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: [{ id: 'openai/gpt-test', type: 'language' }] }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
     }
     const provider = url.includes('/inference/go/') ? 'opencode-go' : 'opencode-zen';
     keys.set(provider, new Headers(init?.headers).get('authorization') ?? '');
@@ -472,9 +545,11 @@ test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   await providers.listModels('opencode-go');
   await providers.listModels('opencode-zen');
   await providers.listModels('gemini');
+  await providers.listModels('vercel');
   expect(keys.get('opencode-go')).toBe('Bearer key-opencode');
   expect(keys.get('opencode-zen')).toBe('Bearer key-opencode');
   expect(keys.get('gemini')).toBe('key-gemini');
+  expect(keys.get('vercel')).toBe('Bearer key-vercel');
 });
 
 // FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.

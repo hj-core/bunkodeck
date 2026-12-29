@@ -55,7 +55,7 @@ export interface SessionContext {
   activeModel(): Promise<ModelChoice | null>;
   /** The default style, read at each run (FR-CAT-06, FR-CAT-09). */
   defaultStyle(): Promise<string | null>;
-  /** The current key presence and hint of both key identities (TR-24, TR-67). */
+  /** The current key presence and hint of every key identity (TR-24, TR-67). */
   keyHints(): Record<KeyId, KeyHint>;
   /** The name of the work's catalog, or null. */
   catalogName(): string | null;
@@ -69,9 +69,9 @@ export interface SessionContext {
   setSelection(selection: TabSelection): void;
 }
 
-/** The absent hint of both key identities. */
+/** The absent hint of every key identity. */
 function absentKeyHints(): Record<KeyId, KeyHint> {
-  return { opencode: keyHintOf(null), gemini: keyHintOf(null) };
+  return { opencode: keyHintOf(null), gemini: keyHintOf(null), vercel: keyHintOf(null) };
 }
 
 /** The cleared selection state; it is cached so a clear persists for the tab (TR-21). */
@@ -175,7 +175,7 @@ export function createSessionContext({
 
   /**
    * Keeps the storage subscription on the records the session caches: the
-   * settings, the work's catalog, the episode record and both key hints.
+   * settings, the work's catalog, the episode record and every key hint.
    */
   function syncWatch(): void {
     if (watchBound) {

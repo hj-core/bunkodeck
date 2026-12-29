@@ -24,6 +24,7 @@ const supportedHosts = [
   'https://novel18.syosetu.com/*',
   'https://opencode.ai/*',
   'https://generativelanguage.googleapis.com/*',
+  'https://ai-gateway.vercel.sh/*',
 ];
 
 /** The pinned unreachable Zod JIT fallback: the empty-string eval probe. */
