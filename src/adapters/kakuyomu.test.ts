@@ -69,10 +69,11 @@ test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow();
 });
 
-// TR-10, TR-11, FR-TRANS-02: the title and the raw paragraphs of the fixture, in order.
+// TR-10, TR-11, FR-TRANS-02: the titles and the raw paragraphs of the fixture, in order.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
-  expect(episode.title).toBe('第一話 テスト');
+  expect(episode.workTitle).toBe('テスト作品');
+  expect(episode.episodeTitle).toBe('第一話 テスト');
   expect(episode.paragraphs).toEqual([
     { id: '202:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
     { id: '202:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
@@ -105,10 +106,10 @@ test('TestKakuyomuAdapterParse_WhitespaceParagraph_Loaded_KeptUntrimmed', () => 
   expect(paragraph?.parts).toEqual([{ kind: 'text', text: '   ' }]);
 });
 
-// TR-10: the title falls back to the header when the class is absent.
+// TR-10: the episode title falls back to the header when the class is absent.
 test('TestKakuyomuAdapterParse_NoTitleClass_Loaded_FallsBackToHeader', () => {
   const html = '<h1>別の見出し</h1><header class="widget-episodeHeader"><h1>本物の題</h1></header>';
-  expect(kakuyomuAdapter.parse(pageAt(html)).title).toBe('本物の題');
+  expect(kakuyomuAdapter.parse(pageAt(html)).episodeTitle).toBe('本物の題');
 });
 
 /** Wraps paragraph HTML in the episode body. */
@@ -194,6 +195,21 @@ const partCases: Array<[string, string, ParagraphPart[]]> = [
 // FR-TRANS-03, TR-12: each case reads the expected raw parts.
 test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
   expect(kakuyomuAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual(parts);
+});
+
+// TR-10: the work title is read from the work-title element, not the episode title.
+test('TestKakuyomuWorkTitle_Fixture_Read_WorkTitle', () => {
+  expect(kakuyomuAdapter.parse(pageAt(fixture)).workTitle).toBe('テスト作品');
+});
+
+// TR-10: an absent or blank work title reads empty and never uses the episode title.
+test('TestKakuyomuWorkTitle_AbsentOrBlank_Read_Empty', () => {
+  expect(kakuyomuAdapter.parse(pageAt('<p class="widget-episodeTitle">第一話</p>')).workTitle).toBe(
+    '',
+  );
+  expect(
+    kakuyomuAdapter.parse(pageAt('<p id="contentMain-header-workTitle">  </p>')).workTitle,
+  ).toBe('');
 });
 
 // TR-10: the episode body element is found by the adapter's selector.

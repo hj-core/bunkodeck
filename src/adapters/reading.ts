@@ -74,8 +74,12 @@ export type PageKind = 'episode' | 'work';
 
 /** The selectors one adapter reads an episode page with. */
 export interface EpisodeSelectors {
-  /** The title selectors, tried in order. */
-  readonly title: readonly string[];
+  /** The work-title selectors, tried in order. */
+  readonly workTitle: readonly string[];
+  /** The short-story work-title selectors, tried in order; falls back to workTitle. */
+  readonly shortStoryWorkTitle?: readonly string[];
+  /** The episode-title selectors, tried in order. */
+  readonly episodeTitle: readonly string[];
   /** The episode body. */
   readonly body: string;
   /** The body paragraphs. */
@@ -92,12 +96,25 @@ export interface PageReaders {
 
 /** The readers of one adapter's episode page. */
 export interface EpisodeReading {
-  /** The body and paragraph readers, as the registry needs them. */
+  /** The body, paragraph and work-title readers, as the registry needs them. */
   readonly page: PageReaders;
+  /** Reads the work title, trimmed, or empty text when it is absent. */
+  readWorkTitle(document: Document, shortStory?: boolean): string;
   /** Reads the episode title from the first non-empty selector match, or ''. */
-  readTitle(document: Document): string;
+  readEpisodeTitle(document: Document): string;
   /** Reads the body paragraphs, keeping the document index. */
   readParagraphs(document: Document, episodeId: string): RawParagraph[];
+}
+
+/** Reads the first matched non-empty trimmed text of the selectors, or ''. */
+function readFirstText(document: Document, selectors: readonly string[]): string {
+  for (const selector of selectors) {
+    const text = document.querySelector(selector)?.textContent?.trim();
+    if (text !== undefined && text !== '') {
+      return text;
+    }
+  }
+  return '';
 }
 
 /** Creates the readers of one adapter's episode page over its own selectors. */
@@ -105,20 +122,20 @@ export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReadin
   const readParagraphElements = (document: Document): HTMLElement[] => [
     ...document.querySelectorAll<HTMLElement>(selectors.bodyParagraph),
   ];
+  const readWorkTitle = (document: Document, shortStory = false): string =>
+    readFirstText(
+      document,
+      shortStory ? (selectors.shortStoryWorkTitle ?? selectors.workTitle) : selectors.workTitle,
+    );
+  const readEpisodeTitle = (document: Document): string =>
+    readFirstText(document, selectors.episodeTitle);
   return {
     page: {
       readBodyElement: (document) => document.querySelector<HTMLElement>(selectors.body),
       readParagraphElements,
     },
-    readTitle(document) {
-      for (const selector of selectors.title) {
-        const title = document.querySelector(selector)?.textContent?.trim();
-        if (title !== undefined && title !== '') {
-          return title;
-        }
-      }
-      return '';
-    },
+    readWorkTitle,
+    readEpisodeTitle,
     readParagraphs(document, episodeId) {
       return readParagraphElements(document).map((node, index) => ({
         id: `${episodeId}:${index}`,

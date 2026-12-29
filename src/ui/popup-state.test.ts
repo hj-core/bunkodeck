@@ -34,6 +34,7 @@ const opencodeHint: SessionState['keyHints'] = {
 const idle: SessionState = {
   site: 'kakuyomu',
   workId: '101',
+  workTitle: '作品名',
   phase: 'idle',
   done: 1,
   total: 2,

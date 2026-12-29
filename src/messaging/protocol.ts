@@ -267,6 +267,8 @@ const SessionStateSchema = z
     // The open episode.
     site: SiteSchema,
     workId: IdentifierSchema,
+    /** The work title, or empty text when it is unavailable. */
+    workTitle: z.string(),
     // The run.
     phase: z.enum(['idle', 'running', 'finishing']),
     /** The translated paragraph count. */

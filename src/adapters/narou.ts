@@ -12,7 +12,9 @@ const EPISODE_PATH = /^\/(n\d+[a-z]+)\/(\d+)\/?$/i;
 const WORK_PATH = /^\/(n\d+[a-z]+)\/?$/i;
 
 const SELECTORS: EpisodeSelectors = {
-  title: ['.p-novel__title'],
+  workTitle: ['.c-announce:not(.c-announce--note) a[href^="/n"]'],
+  shortStoryWorkTitle: ['h1.p-novel__title'],
+  episodeTitle: ['.p-novel__title'],
   body: '.p-novel__body',
   bodyParagraph:
     '.p-novel__body .p-novel__text:not(.p-novel__text--preface):not(.p-novel__text--afterword) p',
@@ -22,6 +24,13 @@ const reading = createEpisodeReading(SELECTORS);
 
 /** The page readers the content script needs. */
 export const narouPage = reading.page;
+
+/** Reads the work title, using the short-story selector for a short story. */
+function readNarouWorkTitle(document: Document): string {
+  const ids = parseEpisodeUrl(document.location.href);
+  const shortStory = ids !== null && ids.workId === ids.episodeId;
+  return reading.readWorkTitle(document, shortStory);
+}
 
 /**
  * Reports a work page without an episode body as such: the `/<ncode>/` shape is
@@ -81,7 +90,8 @@ export const narouAdapter: SiteAdapter = {
     }
     const episode: RawEpisode = {
       ...ids,
-      title: reading.readTitle(document),
+      workTitle: readNarouWorkTitle(document),
+      episodeTitle: reading.readEpisodeTitle(document),
       paragraphs: reading.readParagraphs(document, ids.episodeId),
     };
     return episode;

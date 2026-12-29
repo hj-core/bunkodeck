@@ -20,7 +20,8 @@ const episode: Episode = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  title: '第一話',
+  workTitle: '作品名',
+  episodeTitle: '第一話',
   paragraphs: [{ id: '202:0', text: '一段落目。' }],
   sourceFingerprint: '0123456789abcdef',
 };
@@ -408,7 +409,8 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     site: 'narou',
     workId: 'n1234ab',
     episodeId: '1',
-    title: '第一話',
+    workTitle: '作品名',
+    episodeTitle: '第一話',
     paragraphs: [{ id: '1:0', text: '一段落目。' }],
     sourceFingerprint: '0123456789abcdef',
   };
@@ -417,6 +419,16 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
   expect(reply).toMatchObject({
     type: 'sessionState',
     state: { site: 'narou', workId: 'n1234ab' },
+  });
+});
+
+// TR-32: the session state carries the work title from the open page.
+test('TestSessionHandle_ReadSessionState_ReportsWorkTitle', async () => {
+  const harness = createHarness();
+  const reply = await harness.session.handle({ type: 'readSessionState' });
+  expect(reply).toMatchObject({
+    type: 'sessionState',
+    state: { workTitle: '作品名' },
   });
 });
 
@@ -800,7 +812,8 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => 
     site: 'kakuyomu',
     workId: '1'.repeat(80),
     episodeId: '2'.repeat(80),
-    title: '第一話',
+    workTitle: '作品名',
+    episodeTitle: '第一話',
     paragraphs: [{ id: `${'2'.repeat(80)}:0`, text: '一段落目。' }],
     sourceFingerprint: '0123456789abcdef',
   };

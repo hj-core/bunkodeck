@@ -66,13 +66,13 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
     '<html lang="ja">',
     '<head>',
     '<meta charset="utf-8">',
-    `<title>${escapeHtml(episode.title)}</title>`,
+    `<title>${escapeHtml(episode.episodeTitle)}</title>`,
     '<style>',
     translationStyle,
     '</style>',
     '</head>',
     '<body>',
-    `<h1>${escapeHtml(episode.title)}</h1>`,
+    `<h1>${escapeHtml(episode.episodeTitle)}</h1>`,
     `<p class="source-url">${escapeHtml(url)}</p>`,
     ...body,
     `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
@@ -89,8 +89,8 @@ function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: 
     ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
     '',
   ]);
-  const title = episode.title.replace(/\s+/g, ' ').trim();
-  return [`# ${title}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
+  const episodeTitle = episode.episodeTitle.replace(/\s+/g, ' ').trim();
+  return [`# ${episodeTitle}`, '', url, '', ...body, '---', '', copy.personalUse, ''].join('\n');
 }
 
 /**

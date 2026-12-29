@@ -9,7 +9,8 @@ const episode: Episode = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  title: '第一話',
+  workTitle: '作品名',
+  episodeTitle: '第一話',
   paragraphs: [
     { id: '202:0', text: '太郎は扉を開けた。' },
     { id: '202:1', text: '強敵（とも）' },
@@ -60,7 +61,7 @@ test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
 
 // FR-EXPORT-02, TR-30: the HTML escapes every text node, the URL included.
 test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
-  const marked: Episode = { ...episode, title: '<第一話>' };
+  const marked: Episode = { ...episode, episodeTitle: '<第一話>' };
   const markedTranslation: StoredTranslation = {
     ...translation,
     paragraphs: [{ id: '202:0', text: '<譯文>&"' }],
@@ -158,7 +159,7 @@ test('TestExportEpisode_URLWithMetacharacter_Exported_Escaped', () => {
 
 // TR-29: a title with a newline stays one Markdown heading.
 test('TestExportEpisode_TitleWithNewline_Exported_OneHeading', () => {
-  const wrapped: Episode = { ...episode, title: '第一話\n第二話' };
+  const wrapped: Episode = { ...episode, episodeTitle: '第一話\n第二話' };
   const markdown = exportEpisode(wrapped, translation, 'markdown', url);
   expect(markdown.split('\n')[0]).toBe('# 第一話 第二話');
 });

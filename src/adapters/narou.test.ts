@@ -92,10 +92,11 @@ test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow();
 });
 
-// FR-TRANS-03, TR-10, TR-11, TR-12: the title and the raw body of the fixture, without the preface or afterword.
+// FR-TRANS-03, TR-10, TR-11, TR-12: the titles and the raw body of the fixture, without the preface or afterword.
 test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
-  expect(episode.title).toBe('第一話 テスト');
+  expect(episode.workTitle).toBe('テスト作品');
+  expect(episode.episodeTitle).toBe('第一話 テスト');
   expect(episode.paragraphs).toEqual([
     { id: '1:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
     { id: '1:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
@@ -124,7 +125,8 @@ test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
 test('TestNarouAdapterParse_ShortStoryFixture_Loaded_ReturnsWorkAsEpisode', () => {
   const episode = narouAdapter.parse(pageAt(shortFixture, 'https://ncode.syosetu.com/n1234ab/'));
   expect(episode.episodeId).toBe(episode.workId);
-  expect(episode.title).toBe('短編の題');
+  expect(episode.workTitle).toBe('短編の題');
+  expect(episode.episodeTitle).toBe('短編の題');
   expect(episode.paragraphs).toHaveLength(2);
 });
 
@@ -134,6 +136,39 @@ test('TestNarouAdapterParse_PaddedText_Loaded_Untrimmed', () => {
   expect(narouAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([
     { kind: 'text', text: ' 文章 ' },
   ]);
+});
+
+// TR-10: a serialized episode reads the work-title link, not its episode title.
+test('TestNarouWorkTitle_SerializedFixture_Read_WorkTitle', () => {
+  expect(narouAdapter.parse(pageAt(fixture)).workTitle).toBe('テスト作品');
+});
+
+// TR-10: a serialized page's episode title is never a work-title fallback.
+test('TestNarouWorkTitle_SerializedEpisodeTitleOnly_Read_Empty', () => {
+  const page = pageAt('<h1 class="p-novel__title">第一話 テスト</h1>');
+  expect(narouAdapter.parse(page).workTitle).toBe('');
+});
+
+// TR-10: a short story reads its work title from the novel title.
+test('TestNarouWorkTitle_ShortStoryFixture_Read_WorkTitle', () => {
+  const page = pageAt(shortFixture, 'https://ncode.syosetu.com/n1234ab/');
+  expect(narouAdapter.parse(page).workTitle).toBe('短編の題');
+});
+
+// TR-10: the novel18 host uses the same work-title selector.
+test('TestNarouWorkTitle_Novel18_Read_WorkTitle', () => {
+  const page = pageAt(fixture, 'https://novel18.syosetu.com/n1234ab/1/');
+  expect(narouAdapter.parse(page).workTitle).toBe('テスト作品');
+});
+
+// TR-10: the announcement note is skipped and blank work titles read empty.
+test('TestNarouWorkTitle_NoteOrBlank_Read_Empty', () => {
+  const note = '<div class="c-announce c-announce--note"><a href="/n1234ab/">テスト作品</a></div>';
+  expect(narouAdapter.parse(pageAt(note)).workTitle).toBe('');
+  expect(
+    narouAdapter.parse(pageAt('<div class="c-announce"><a href="/n1234ab/">   </a></div>'))
+      .workTitle,
+  ).toBe('');
 });
 
 // TR-10: the episode body element is found by the adapter's selector.

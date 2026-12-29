@@ -26,7 +26,8 @@ export function shapeEpisode(raw: RawEpisode): Episode {
     site: raw.site,
     workId: raw.workId,
     episodeId: raw.episodeId,
-    title: raw.title,
+    workTitle: raw.workTitle,
+    episodeTitle: raw.episodeTitle,
     paragraphs: raw.paragraphs.map((paragraph) => ({
       id: paragraph.id,
       text: renderRawParts(paragraph.parts),

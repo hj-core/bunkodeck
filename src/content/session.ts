@@ -366,6 +366,7 @@ export function createSession({
     return {
       site: episode.site,
       workId: episode.workId,
+      workTitle: episode.workTitle,
       phase: finishing ? 'finishing' : isRunning() ? 'running' : 'idle',
       done: progress.done,
       total: progress.total,

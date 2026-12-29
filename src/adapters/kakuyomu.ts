@@ -4,7 +4,8 @@ import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './re
 const EPISODE_PATH = /^\/works\/(\d+)\/episodes\/(\d+)\/?$/;
 
 const SELECTORS: EpisodeSelectors = {
-  title: ['.widget-episodeTitle', '.widget-episodeHeader h1'],
+  workTitle: ['#contentMain-header-workTitle'],
+  episodeTitle: ['.widget-episodeTitle', '.widget-episodeHeader h1'],
   body: '.widget-episodeBody',
   bodyParagraph: '.widget-episodeBody p',
 };
@@ -51,7 +52,8 @@ export const kakuyomuAdapter: SiteAdapter = {
     }
     const episode: RawEpisode = {
       ...ids,
-      title: reading.readTitle(document),
+      workTitle: reading.readWorkTitle(document),
+      episodeTitle: reading.readEpisodeTitle(document),
       paragraphs: reading.readParagraphs(document, ids.episodeId),
     };
     return episode;

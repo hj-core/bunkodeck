@@ -11,7 +11,8 @@ export interface Paragraph {
 
 /** An episode read from a supported page and shaped into rendered source text. */
 export interface Episode extends EpisodeUrl {
-  readonly title: string;
+  readonly workTitle: string;
+  readonly episodeTitle: string;
   readonly paragraphs: Paragraph[];
   /** The fingerprint of the raw source parts this episode was shaped from (TR-28). */
   readonly sourceFingerprint: string;

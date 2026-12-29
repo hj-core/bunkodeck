@@ -14,7 +14,8 @@ const episode: RawEpisode = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  title: '第一話',
+  workTitle: '作品名',
+  episodeTitle: '第一話',
   paragraphs: [
     { id: '202:0', parts: [textPart('太郎は扉を開けた。')] },
     { id: '202:1', parts: [rubyPart('強敵', 'とも')] },
@@ -23,7 +24,8 @@ const episode: RawEpisode = {
 
 const variants: Array<[string, RawEpisode, boolean]> = [
   ['SameSource', episode, true],
-  ['Title', { ...episode, title: '別の題' }, true],
+  ['EpisodeTitle', { ...episode, episodeTitle: '別の題' }, true],
+  ['WorkTitle', { ...episode, workTitle: '別作品' }, true],
   ['AnotherSite', { ...episode, site: 'narou' }, true],
   [
     'RubyPadding',

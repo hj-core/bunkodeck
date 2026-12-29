@@ -9,7 +9,8 @@ function rawEpisode(parts: ParagraphPart[]): RawEpisode {
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
-    title: '第一話',
+    workTitle: '作品名',
+    episodeTitle: '第一話',
     paragraphs: [{ id: '202:0', parts }],
   };
 }
@@ -108,13 +109,14 @@ test.each(shapingCases)(
   },
 );
 
-// TR-05, TR-09, TR-11: shaping keeps the episode identity, title and paragraph IDs.
+// TR-05, TR-09, TR-11: shaping keeps the episode identity, titles and paragraph IDs.
 test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () => {
   const raw: RawEpisode = {
     site: 'narou',
     workId: 'n1234ab',
     episodeId: '1',
-    title: '第一話',
+    workTitle: '作品名',
+    episodeTitle: '第一話',
     paragraphs: [
       {
         id: '1:0',
@@ -131,7 +133,8 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () =
     site: 'narou',
     workId: 'n1234ab',
     episodeId: '1',
-    title: '第一話',
+    workTitle: '作品名',
+    episodeTitle: '第一話',
     paragraphs: [
       { id: '1:0', text: '前漢字（かんじ）後' },
       { id: '1:1', text: '' },

@@ -223,6 +223,7 @@ const absentHints = {
 const sessionState = {
   site: 'kakuyomu',
   workId: '101',
+  workTitle: '作品名',
   phase: 'idle',
   done: 0,
   total: 0,
@@ -287,6 +288,12 @@ test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
 // TR-06, TR-22: the session state work ID is a canonical identifier without the separator.
 test('TestSessionReplySchema_SessionStateWorkIDSeparator_Parsed_Rejected', () => {
   const state = { ...sessionState, workId: 'w:1' };
+  expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
+});
+
+// TR-32: the session state work title is text.
+test('TestSessionReplySchema_SessionStateWorkTitleNonString_Parsed_Rejected', () => {
+  const state = { ...sessionState, workTitle: 1 };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 

@@ -46,7 +46,8 @@ export interface EpisodeUrl {
 
 /** A raw episode extracted from a supported page, before shaping. */
 export interface RawEpisode extends EpisodeUrl {
-  readonly title: string;
+  readonly workTitle: string;
+  readonly episodeTitle: string;
   readonly paragraphs: RawParagraph[];
 }
 
