@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Title | Chrome Web Store submission notes for BunkoDeck 0.2.0 |
+| Title | Chrome Web Store submission notes for BunkoDeck 0.3.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
 | Last Updated | 2026-12-29 |
