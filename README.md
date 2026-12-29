@@ -41,8 +41,7 @@ BunkoDeck is now available in the [Chrome Web Store](https://chromewebstore.goog
 ### Main features
 
 - Supported sites: Kakuyomu, 小説家になろう (Narou), including the 18+ works of 小説家になろう
-- Multiple BYOK providers: OpenCode Go, OpenCode Zen, Gemini and Vercel, with models you can switch as
-  needed
+- Multiple BYOK providers: OpenCode, Gemini and Vercel, with models you can switch as needed
 - Translation rule editor: term pairs and translation style prompts for each work, with JSON
   import and export
 - Default translation style: a configurable global translation prompt and tone
@@ -59,10 +58,10 @@ More screenshots are in [`screenshots/`](screenshots/).
 
 ## Catalog tip
 
-To build a catalog faster, manually add a few example term pairs, export the catalog as JSON, ask an
-external LLM to complete the remaining proper nouns in the file, and import the edited JSON back.
-The import validates the file before you can save the catalog. The exported catalog contains your
-translation rules and no API key; review it before sending it to an external service.
+To build a complete glossary faster, manually add a few example term pairs, export the translation
+rules, ask an external LLM to complete the remaining proper nouns, and import the edited translation
+rules back. The import validates the format first, and the exported translation rules contain no
+API key; review them before sending them to an external service.
 
 ## Requirements
 
