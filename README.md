@@ -91,7 +91,7 @@ open a supported episode and translate it from the popup.
 ## Speed and cost
 
 From a single off-peak test on 2026-12-27 (OpenCode Zen with `deepseek-v4.1-flash-1214`, during a
-limited-time 60% discount; rates at the time of testing per 1 million tokens: USD 0.12 input,
+limited-time 60% discount; the actual rates at the time of testing per 1 million tokens: USD 0.12 input,
 USD 0.48 output, USD 0.0024 cache read):
 
 - Test size: one episode of 6,552 Japanese characters (6 requests, 2 concurrent batches of about
