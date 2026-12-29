@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.14 |
+| Version | 1.15 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001, ARCH-001 |
-| Last Updated | 2026-12-28 |
+| Last Updated | 2026-12-29 |
 
 This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
 
@@ -62,7 +62,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 
 ## 6. Tests
 
-- The gate is `pnpm biome check .`, `pnpm check:svelte`, `pnpm exec tsc --noEmit`, `pnpm exec svelte-check --tsconfig ./tsconfig.json`, `pnpm test` and `pnpm test:e2e`. The `check` package script runs the same commands.
+- The gate is `pnpm biome check .`, `pnpm check:svelte`, `pnpm exec tsc --noEmit --runExternalCode`, `pnpm exec svelte-check --tsconfig ./tsconfig.json`, `pnpm test` and `pnpm test:e2e`. The `check` package script runs the same commands.
 - `pnpm test` runs the Vitest unit suite. `pnpm test:e2e` runs the Playwright extension suite.
 - A unit test is next to its source as `<module>.test.ts`. An end-to-end test lives in `e2e/`.
 - The Playwright suite builds the extension, loads it into a persistent Chromium profile (the Playwright browser; the extension targets Chrome) and routes Kakuyomu and 小説家になろう to local fixtures. A mock provider is added when a provider call exists. No test calls a real provider.
@@ -88,6 +88,7 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Playwright | `@playwright/test` | Extension end-to-end tests |
 | Happy DOM | `happy-dom` | The document in unit tests |
 | Svelte check | `svelte-check` | Type checking of Svelte files |
+| TypeScript content mapper | `@sveltejs/ts-content-mapper` | TypeScript 7 content mapping for checking Svelte files |
 | Prettier | `prettier` | Formatting of Svelte files |
 | Prettier plugin | `prettier-plugin-svelte` | Svelte parser for Prettier |
 | Node types | `@types/node` | Configuration files |

@@ -9,14 +9,14 @@ removed or upgraded.
 
 | Package | Version | License |
 | --- | --- | --- |
-| `@ai-sdk/anthropic` | 4.0.126 | Apache-2.0 |
-| `@ai-sdk/gateway` | 4.0.177 | Apache-2.0 |
-| `@ai-sdk/google` | 4.0.147 | Apache-2.0 |
-| `@ai-sdk/openai` | 4.0.142 | Apache-2.0 |
-| `@ai-sdk/openai-compatible` | 3.0.110 | Apache-2.0 |
+| `@ai-sdk/anthropic` | 4.0.129 | Apache-2.0 |
+| `@ai-sdk/gateway` | 4.0.181 | Apache-2.0 |
+| `@ai-sdk/google` | 4.0.149 | Apache-2.0 |
+| `@ai-sdk/openai` | 4.0.145 | Apache-2.0 |
+| `@ai-sdk/openai-compatible` | 3.0.112 | Apache-2.0 |
 | `@ai-sdk/provider` | 4.0.43 | Apache-2.0 |
-| `@ai-sdk/provider-utils` | 5.0.97 | Apache-2.0 |
-| `@ai-sdk/xai` | 5.0.68 | Apache-2.0 |
+| `@ai-sdk/provider-utils` | 5.0.99 | Apache-2.0 |
+| `@ai-sdk/xai` | 5.0.70 | Apache-2.0 |
 | `@jridgewell/gen-mapping` | 0.3.13 | MIT |
 | `@jridgewell/remapping` | 2.3.5 | MIT |
 | `@jridgewell/resolve-uri` | 3.1.3 | MIT |
@@ -32,14 +32,14 @@ removed or upgraded.
 | `@workflow/serde` | 4.1.0 | Apache-2.0 |
 | `@wxt-dev/browser` | 0.3.10 | MIT |
 | `acorn` | 8.19.2 | MIT |
-| `ai` | 7.1.16 | Apache-2.0 |
+| `ai` | 7.1.21 | Apache-2.0 |
 | `aria-query` | 5.3.1 | Apache-2.0 |
 | `axobject-query` | 4.1.0 | Apache-2.0 |
 | `cross-spawn` | 7.1.2 | MIT |
 | `devalue` | 6.0.4 | MIT |
 | `esm-env` | 1.2.2 | MIT |
 | `esrap` | 2.4.2 | MIT |
-| `eventsource-parser` | 3.1.1 | MIT |
+| `eventsource-parser` | 3.1.2 | MIT |
 | `execa` | 5.1.1 | MIT |
 | `get-stream` | 6.0.1 | MIT |
 | `human-signals` | 2.1.0 | Apache-2.0 |
@@ -59,7 +59,7 @@ removed or upgraded.
 | `shebang-regex` | 3.0.0 | MIT |
 | `signal-exit` | 3.0.7 | ISC |
 | `strip-final-newline` | 2.0.0 | MIT |
-| `svelte` | 5.62.0 | MIT |
+| `svelte` | 5.63.0 | MIT |
 | `which` | 2.0.2 | ISC |
 | `wxt` | 0.21.5 | MIT |
 | `xdg-app-paths` | 5.1.0 | MIT |
@@ -71,7 +71,7 @@ removed or upgraded.
 
 ### Apache-2.0
 
-Applies to: `@ai-sdk/anthropic` 4.0.126, `@ai-sdk/gateway` 4.0.177, `@ai-sdk/google` 4.0.147, `@ai-sdk/openai` 4.0.142, `@ai-sdk/openai-compatible` 3.0.110, `@ai-sdk/provider` 4.0.43, `@ai-sdk/xai` 5.0.68, `ai` 7.1.16.
+Applies to: `@ai-sdk/anthropic` 4.0.129, `@ai-sdk/gateway` 4.0.181, `@ai-sdk/google` 4.0.149, `@ai-sdk/openai` 4.0.145, `@ai-sdk/openai-compatible` 3.0.112, `@ai-sdk/provider` 4.0.43, `@ai-sdk/xai` 5.0.70, `ai` 7.1.21.
 
 Copyright 2023 Vercel, Inc.
 
@@ -89,7 +89,7 @@ limitations under the License.
 
 ### Apache-2.0
 
-Applies to: `@ai-sdk/provider-utils` 5.0.97.
+Applies to: `@ai-sdk/provider-utils` 5.0.99.
 
 No license text file was found in these packages; their declared license applies.
 
@@ -782,7 +782,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### MIT
 
-Applies to: `eventsource-parser` 3.1.1.
+Applies to: `eventsource-parser` 3.1.2.
 
 MIT License
 
@@ -1356,7 +1356,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ### MIT
 
-Applies to: `svelte` 5.62.0.
+Applies to: `svelte` 5.63.0.
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
