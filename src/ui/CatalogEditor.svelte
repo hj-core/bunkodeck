@@ -582,7 +582,6 @@
   .terms tfoot td {
     background: var(--bd-surface);
     bottom: 0;
-    padding-block-start: var(--bd-space-sm);
     position: sticky;
     z-index: 1;
   }
@@ -608,8 +607,8 @@
 
   .scroll {
     max-height: calc(
-      5 * (var(--bd-control-height) + 2 * var(--bd-space-xs)) + var(--bd-control-height) +
-        var(--bd-space-sm) + 3 * var(--bd-space-xs) + 1lh
+      5 * (var(--bd-control-height) + 2 * var(--bd-space-xs)) + var(--bd-control-height) + 4 *
+        var(--bd-space-xs) + 1lh
     );
     overflow-y: auto;
     scrollbar-gutter: stable;
