@@ -16,8 +16,15 @@ export type ProviderReply =
   | { kind: 'refuse' }
   | { kind: 'status'; status: number; retryAfterSeconds?: number };
 
-/** One model the mock lists: an ID, or an ID with its API metadata. */
-export type MockModel = string | { id: string; api?: Record<string, unknown> };
+/** One model the mock lists: an ID, or an ID with its metadata. */
+export type MockModel =
+  | string
+  | {
+      id: string;
+      api?: Record<string, unknown>;
+      type?: string;
+      modalities?: { output?: string[] };
+    };
 
 /** What the provider mock does, declaratively. */
 export interface ProviderMockPlan {
@@ -168,11 +175,13 @@ export async function installProviderMock(
 
     /** The last user turn's text, in each family's body shape. */
     const lastUserText = (url: string, body: Record<string, unknown>): string => {
-      const items = url.includes('/openai/v1/responses')
-        ? body.input
-        : url.includes('/google/v1beta/') || url.includes('generativelanguage.googleapis.com')
-          ? body.contents
-          : body.messages;
+      const items = url.includes('/v4/ai/')
+        ? body.prompt
+        : url.includes('/openai/v1/responses')
+          ? body.input
+          : url.includes('/google/v1beta/') || url.includes('generativelanguage.googleapis.com')
+            ? body.contents
+            : body.messages;
       const last = (Array.isArray(items) ? [...items] : [])
         .reverse()
         .find(
@@ -190,6 +199,16 @@ export async function installProviderMock(
       translations: Array<{ id: string; text: string }>,
     ): unknown => {
       const content = JSON.stringify({ translations });
+      if (url.includes('/v4/ai/')) {
+        return {
+          content: [{ type: 'text', text: content }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+        };
+      }
       if (url.includes('generativelanguage.googleapis.com')) {
         return {
           candidates: [
@@ -242,6 +261,16 @@ export async function installProviderMock(
 
     /** The refusal envelope of the family the URL names. */
     const refusalEnvelope = (url: string): unknown => {
+      if (url.includes('/v4/ai/')) {
+        return {
+          content: [],
+          finishReason: { unified: 'content-filter', raw: 'content_filter' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 0, text: 0, reasoning: 0 },
+          },
+        };
+      }
       if (url.includes('generativelanguage.googleapis.com')) {
         return {
           candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }],
@@ -292,7 +321,11 @@ export async function installProviderMock(
         headers,
         body: typeof init?.body === 'string' ? init.body : null,
       });
-      if (!/^https:\/\/(opencode\.ai|generativelanguage\.googleapis\.com)\//.test(url)) {
+      if (
+        !/^https:\/\/(opencode\.ai|generativelanguage\.googleapis\.com|ai-gateway\.vercel\.sh)\//.test(
+          url,
+        )
+      ) {
         throw new Error(`unexpected request: ${url}`);
       }
       if (url.endsWith('/v1/models')) {

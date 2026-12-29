@@ -911,6 +911,59 @@ test('TestPopupModel_ProviderChosen_Run_UsesItAndKeepsDefault', async ({ extensi
   await expect(freshPopup.getByLabel('模型')).toHaveValue('mock-model');
 });
 
+// FR-KEY-01, FR-KEY-05, FR-TRANS-01, TR-19, TR-21, UI-20, UI-21; C-01, C-29, C-30:
+// Vercel is selectable when keyed, auto-selects its first model, and translates through the Gateway.
+test('TestPopupModel_VercelProviderChosen_Run_UsesVercel', async ({ extensionContext }) => {
+  const vercelKey = 'sk-vercel-9876543210';
+  const sourceParagraph = 'これはテストの段落です。';
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'opencode-go', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:opencode': 'sk-test-0123456789',
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+    'key:vercel': vercelKey,
+    'keyHint:vercel': { version: 1, present: true, last4: '3210' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: [{ id: 'vercel-model', type: 'language', modalities: { output: ['text'] } }],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml([sourceParagraph]),
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  const provider = popup.getByLabel('服務提供者');
+  const model = popup.getByLabel('模型');
+  await expect(provider).toHaveValue('opencode-go');
+  await expect(provider.locator('option')).toHaveText([
+    '未選擇',
+    'opencode-go',
+    'opencode-zen',
+    'vercel',
+  ]);
+
+  await provider.selectOption('vercel');
+  await expect(provider).toHaveValue('vercel');
+  await expect(model).toHaveValue('vercel-model');
+
+  await popup.getByRole('button', { name: '翻譯此章節' }).click();
+  await expect(page.locator('.bunkodeck-translation').first()).toBeVisible();
+  const posts = (await providerCalls(extensionContext)).filter((call) => call.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.url).toBe('https://ai-gateway.vercel.sh/v4/ai/language-model');
+  expect(posts[0]?.headers.authorization).toBe(`Bearer ${vercelKey}`);
+  expect(posts[0]?.body).toContain(sourceParagraph);
+  const stored = (await readStorage(extensionContext)).settings as {
+    activeModel?: unknown;
+  };
+  expect(stored.activeModel).toEqual({ provider: 'opencode-go', model: 'vercel-model' });
+});
+
 // FR-TRANS-04, FR-TRANS-07, TR-31, TR-32, TR-63, UI-21; C-01, C-17:
 // the popup is ready and polls local progress while model list replies are pending,
 // resolves tabs.query once, and repeats no provider or model request per poll tick.

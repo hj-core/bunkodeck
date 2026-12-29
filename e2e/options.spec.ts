@@ -68,7 +68,7 @@ function storageSection(page: Page) {
 }
 
 /** One provider's key row on the options page. */
-function keyRow(page: Page, id: 'opencode' | 'gemini') {
+function keyRow(page: Page, id: 'opencode' | 'gemini' | 'vercel') {
   return page.locator('.key-row').filter({ has: page.getByText(id, { exact: true }) });
 }
 
@@ -889,7 +889,7 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
 });
 
 // FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-68, TR-80, UI-11, UI-25, UI-26, UI-36;
-// C-18, C-19, C-20, C-40, C-76: the two key rows show order, C-76, disabled delete when unset,
+// C-18, C-19, C-20, C-40, C-76: the three key rows show order, C-76, disabled delete when unset,
 // single-row editing, outside-click retention and save validation.
 test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async ({
   extensionContext,
@@ -901,13 +901,23 @@ test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async 
   });
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
   const opencodeRow = keyRow(page, 'opencode');
   const geminiRow = keyRow(page, 'gemini');
+  const vercelRow = keyRow(page, 'vercel');
+  expect(await page.locator('.key-row > span').allTextContents()).toEqual([
+    'opencode',
+    'gemini',
+    'vercel',
+  ]);
   await expect(opencodeRow.getByText('opencode', { exact: true })).toBeVisible();
   await expect(geminiRow.getByText('gemini', { exact: true })).toBeVisible();
+  await expect(vercelRow.getByText('vercel', { exact: true })).toBeVisible();
   await expect(opencodeRow).toContainText('••••••••6789');
   await expect(geminiRow).toContainText('未設定');
+  await expect(vercelRow).toContainText('未設定');
   await expect(geminiRow.getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+  await expect(vercelRow.getByRole('button', { name: '刪除 vercel' })).toBeDisabled();
 
   await opencodeRow.getByRole('button', { name: '編輯 opencode' }).click();
   const input = page.getByLabel('API 金鑰 opencode');
@@ -916,6 +926,8 @@ test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async 
   await expect(opencodeRow.getByRole('button', { name: '取消' })).toBeVisible();
   await expect(geminiRow.getByRole('button', { name: '編輯 gemini' })).toBeDisabled();
   await expect(geminiRow.getByRole('button', { name: '刪除 gemini' })).toBeDisabled();
+  await expect(vercelRow.getByRole('button', { name: '編輯 vercel' })).toBeDisabled();
+  await expect(vercelRow.getByRole('button', { name: '刪除 vercel' })).toBeDisabled();
 
   await input.fill('abc');
   await expect(opencodeRow.getByRole('button', { name: '儲存' })).toBeDisabled();
@@ -1542,6 +1554,195 @@ test('TestOptionsPage_KeyReplaced_Run_UsesNewKey', async ({ extensionContext }) 
   await expect(episode.locator('.bunkodeck-translation').first()).toBeVisible();
   const call = (await providerCalls(extensionContext)).find((entry) => entry.method === 'POST');
   expect(call?.headers.authorization).toBe('Bearer sk-replaced-9876543210');
+});
+
+// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-22, TR-24, TR-68, TR-80, UI-11, UI-25, UI-26, UI-36;
+// C-09, C-18, C-19, C-20, C-40, C-73, C-76: the Vercel key saves, replaces, shows its masked
+// hint, clears its model cache and deletes with confirmation.
+test('TestOptionsPage_VercelKey_SavedReplacedDeleted_StoredAndHinted', async ({
+  extensionContext,
+}) => {
+  const vercelModel = {
+    id: 'vercel-model',
+    type: 'language',
+    modalities: { output: ['text'] },
+  };
+  await seedStorage(extensionContext, {
+    settings: { version: 2, view: 'bilingual', activeModel: null, defaultStyle: null },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: [vercelModel],
+  });
+  const page = await openOptions(extensionContext);
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+  const vercelRow = keyRow(page, 'vercel');
+
+  await vercelRow.getByRole('button', { name: '編輯 vercel' }).click();
+  await page.getByLabel('API 金鑰 vercel').fill('sk-vercel-first-1111');
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:vercel'])
+    .toBe('sk-vercel-first-1111');
+  expect((await readStorage(extensionContext))['keyHint:vercel']).toEqual({
+    version: 1,
+    present: true,
+    last4: '1111',
+  });
+  await expect(vercelRow).toContainText('••••••••1111');
+  await expect
+    .poll(async () =>
+      (await providerCalls(extensionContext)).some(
+        (call) =>
+          call.url === 'https://ai-gateway.vercel.sh/v1/models' &&
+          call.headers.authorization === 'Bearer sk-vercel-first-1111',
+      ),
+    )
+    .toBe(true);
+
+  await vercelRow.getByRole('button', { name: '編輯 vercel' }).click();
+  await page.getByLabel('API 金鑰 vercel').fill('sk-vercel-second-2222');
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:vercel'])
+    .toBe('sk-vercel-second-2222');
+  expect((await readStorage(extensionContext))['keyHint:vercel']).toEqual({
+    version: 1,
+    present: true,
+    last4: '2222',
+  });
+  await expect(vercelRow).toContainText('••••••••2222');
+  await expect(vercelRow).not.toContainText('1111');
+
+  await vercelRow.getByRole('button', { name: '刪除 vercel' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toHaveAccessibleName('確定刪除 vercel 的 API 金鑰？');
+  await confirmDialog.getByRole('button', { name: '刪除' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:vercel'])
+    .toBeUndefined();
+  expect((await readStorage(extensionContext))['keyHint:vercel']).toBeUndefined();
+  await expect(vercelRow).toContainText('未設定');
+  await expect(vercelRow.getByRole('button', { name: '刪除 vercel' })).toBeDisabled();
+});
+
+// FR-KEY-01, FR-KEY-03, TR-19, TR-22, TR-24, TR-63, UI-11, UI-25; C-09, C-18, C-40:
+// a replaced Vercel key is used by the next model-list and translation request.
+test('TestOptionsPage_VercelKeyReplaced_Run_UsesNewKey', async ({ extensionContext }) => {
+  const url = 'https://kakuyomu.jp/works/1/episodes/2';
+  const replacedKey = 'sk-vercel-replaced-9876543210';
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': 'sk-vercel-old-0123456789',
+    'keyHint:vercel': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: [{ id: 'vercel-model', type: 'language' }],
+  });
+  const page = await openOptions(extensionContext);
+  const keySection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'API 金鑰' }) });
+
+  await page.getByRole('button', { name: '編輯 vercel' }).click();
+  await page.getByLabel('API 金鑰 vercel').fill(replacedKey);
+  await keySection.getByRole('button', { name: '儲存' }).click();
+  await expect
+    .poll(async () => (await readStorage(extensionContext))['key:vercel'])
+    .toBe(replacedKey);
+  await expect
+    .poll(async () =>
+      (await providerCalls(extensionContext)).some(
+        (call) =>
+          call.url === 'https://ai-gateway.vercel.sh/v1/models' &&
+          call.headers.authorization === `Bearer ${replacedKey}`,
+      ),
+    )
+    .toBe(true);
+
+  const episode = await openEpisode(extensionContext, {
+    url,
+    html: kakuyomuEpisodeHtml(['段落一']),
+  });
+  const tabId = await tabIdOf(extensionContext, url);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(episode.locator('.bunkodeck-translation').first()).toBeVisible();
+  const call = (await providerCalls(extensionContext)).find(
+    (entry) => entry.method === 'POST' && entry.url.includes('/v4/ai/'),
+  );
+  expect(call?.url).toBe('https://ai-gateway.vercel.sh/v4/ai/language-model');
+  expect(call?.headers.authorization).toBe(`Bearer ${replacedKey}`);
+});
+
+// FR-KEY-01, FR-KEY-07, FR-KEY-13, TR-19, TR-63, TR-64, TR-79, UI-11, UI-14, UI-25;
+// C-09, C-42, C-77, C-78, C-79: a Vercel model-list failure shows on the Vercel key row, keeps
+// the stored default, and a successful refresh clears the row alert and lists the model.
+test('TestOptionsPage_VercelModelListFailed_Refreshed_ClearedAndListed', async ({
+  extensionContext,
+}) => {
+  const vercelModel = {
+    id: 'vercel-model',
+    type: 'language',
+    modalities: { output: ['text'] },
+  };
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': 'sk-vercel-0123456789',
+    'keyHint:vercel': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: [vercelModel],
+    modelsFailFor: ['ai-gateway.vercel.sh/v1/models'],
+  });
+  const page = await openOptions(extensionContext);
+  const vercelRow = keyRow(page, 'vercel');
+  const modelSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '預設模型' }) });
+  const model = page.getByLabel('預設模型');
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(vercelRow.getByRole('alert')).toHaveText('無法存取模型清單，請稍後再試。');
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
+  await expect(model).toHaveValue('vercel/vercel-model');
+  const failedCalls = await providerCalls(extensionContext);
+  expect(
+    failedCalls.some(
+      (call) =>
+        call.url === 'https://ai-gateway.vercel.sh/v1/models' &&
+        call.headers.authorization === 'Bearer sk-vercel-0123456789',
+    ),
+  ).toBe(true);
+
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models: [vercelModel],
+  });
+  await modelSection.getByRole('button', { name: '重新整理模型清單' }).click();
+  await expect(vercelRow.getByRole('alert')).toHaveCount(0);
+  await expect(modelSection.getByRole('alert')).toHaveCount(0);
+  await expect(model.locator('option[value="vercel/vercel-model"]')).toHaveCount(1);
+  await expect(model).toHaveValue('vercel/vercel-model');
+  expect(
+    (await providerCalls(extensionContext)).some(
+      (call) =>
+        call.url === 'https://ai-gateway.vercel.sh/v1/models' &&
+        call.headers.authorization === 'Bearer sk-vercel-0123456789',
+    ),
+  ).toBe(true);
 });
 
 // FR-CAT-01, FR-CAT-02, FR-CAT-03, TR-49, TR-81, UI-12, UI-30;

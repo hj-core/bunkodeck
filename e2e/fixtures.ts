@@ -19,7 +19,7 @@ export const test = base.extend<{ extensionContext: BrowserContext }>({
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
         // A provider request that escapes the mock fails locally instead of reaching the provider.
-        '--host-resolver-rules=MAP opencode.ai ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND',
+        '--host-resolver-rules=MAP opencode.ai ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND, MAP ai-gateway.vercel.sh ~NOTFOUND',
       ],
     });
     if (context.serviceWorkers().length === 0) {

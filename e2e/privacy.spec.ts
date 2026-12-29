@@ -185,3 +185,117 @@ test('TestPrivacy_TranslationRun_Started_NoAnalytics', async ({ extensionContext
   expect(consoleLines.join('\n')).not.toMatch(ANALYTICS_PATTERN);
   expect((await workerConsole(extensionContext)).join('\n')).not.toMatch(ANALYTICS_PATTERN);
 });
+
+// FR-KEY-01, FR-KEY-02, NFR-PRIV-01, NFR-PRIV-02, TR-19, TR-24, TR-35, TR-67:
+// a Vercel run sends text and its key only to the Gateway host and auth header, leaves no
+// key or novel text in logs, exports or page, masks the options hint, and never contacts
+// another saved provider's host.
+test('TestPrivacy_VercelTranslationRun_Started_OnlyVercelHostContacted', async ({
+  extensionContext,
+}) => {
+  const vercelKey = 'sk-vercel-privacy-4321';
+  const opencodeKey = 'sk-opencode-unused-1111';
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': vercelKey,
+    'keyHint:vercel': { version: 1, present: true, last4: '4321' },
+    'key:opencode': opencodeKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '1111' },
+  });
+  const models = [{ id: 'vercel-model', type: 'language', modalities: { output: ['text'] } }];
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models,
+  });
+  const optionsUrl = new URL(workerOf(extensionContext).url());
+  const options = await extensionContext.newPage();
+  const optionsConsole = captureConsole(options);
+  await options.goto(`${optionsUrl.protocol}//${optionsUrl.host}/options.html`);
+  await expect(options.getByText('••••••••4321')).toBeVisible();
+  await expect(options.getByText(vercelKey)).toHaveCount(0);
+  expect(optionsConsole.join('\n')).not.toContain(vercelKey);
+  await options.close();
+
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translate' }],
+    models,
+  });
+  const page = await extensionContext.newPage();
+  const consoleLines = captureConsole(page);
+  const pageUrls: string[] = [];
+  page.on('request', (request) => pageUrls.push(request.url()));
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ path: kakuyomuFixture, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await page.locator('.bunkodeck').waitFor({ state: 'attached' });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return state.state.phase;
+    })
+    .toBe('idle');
+
+  const calls = await providerCalls(extensionContext);
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls) {
+    expect(call.url).toMatch(/^https:\/\/ai-gateway\.vercel\.sh\//);
+    expect(call.url).not.toContain('opencode.ai');
+  }
+  const posts = calls.filter((call) => call.method === 'POST');
+  expect(posts.length).toBeGreaterThan(0);
+  expect(
+    posts.some(
+      (call) =>
+        call.url === 'https://ai-gateway.vercel.sh/v4/ai/language-model' &&
+        (call.body ?? '').includes(sourceParagraph),
+    ),
+  ).toBe(true);
+  for (const call of posts) {
+    expect(call.headers.authorization).toBe(`Bearer ${vercelKey}`);
+    expect(call.url).not.toContain(vercelKey);
+    expect(call.body ?? '').not.toContain(vercelKey);
+    expect(call.body ?? '').not.toContain(opencodeKey);
+    for (const [name, value] of Object.entries(call.headers)) {
+      if (name !== 'authorization') {
+        expect(value).not.toContain(vercelKey);
+      }
+    }
+  }
+  for (const url of pageUrls) {
+    expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
+  }
+  const stored = await readStorage(extensionContext);
+  expect(stored['key:vercel']).toBe(vercelKey);
+  expect(stored['key:opencode']).toBe(opencodeKey);
+  for (const [key, value] of Object.entries(stored)) {
+    if (key === 'key:vercel' || key === 'key:opencode') {
+      continue;
+    }
+    expect(JSON.stringify(value)).not.toContain(vercelKey);
+    expect(JSON.stringify(value)).not.toContain(opencodeKey);
+  }
+  for (const block of await page.locator('.bunkodeck-translation').all()) {
+    expect(await block.innerText()).not.toContain(vercelKey);
+  }
+  const exported = (await sendToTab(extensionContext, tabId, {
+    type: 'exportEpisode',
+    format: 'html',
+  })) as { file: { text: string } };
+  expect(exported.file.text).not.toContain(vercelKey);
+  expect(exported.file.text).not.toContain(opencodeKey);
+  const logs = [...consoleLines, ...(await workerConsole(extensionContext))].join('\n');
+  expect(logs).not.toContain(vercelKey);
+  expect(logs).not.toContain(opencodeKey);
+  expect(logs).not.toContain(sourceParagraph);
+});

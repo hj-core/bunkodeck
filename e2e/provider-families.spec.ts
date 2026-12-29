@@ -5,6 +5,7 @@ import {
   kakuyomuEpisodeHtml,
   type MockModel,
   openEpisode,
+  openPopup,
   providerCalls,
   seedStorage,
   sendToTab,
@@ -82,4 +83,99 @@ test('TestRunEpisode_GoModel_Started_SendsSessionHeader', async ({ extensionCont
   const session = (await translationCall(extensionContext))?.headers['x-opencode-session'];
   expect(session).toBeTruthy();
   expect(session).not.toMatch(/:f\d+$/);
+});
+
+// FR-TRANS-01, FR-KEY-01, TR-19: a Vercel model translates through the AI Gateway endpoint and is injected.
+test('TestRunEpisode_VercelProvider_Started_UsesGatewayEndpoint', async ({ extensionContext }) => {
+  const vercelKey = 'sk-vercel-0123456789';
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': vercelKey,
+    'keyHint:vercel': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  await run(extensionContext, page);
+  const call = await translationCall(extensionContext);
+  expect(call?.url).toBe('https://ai-gateway.vercel.sh/v4/ai/language-model');
+  expect(call?.headers.authorization).toBe(`Bearer ${vercelKey}`);
+  expect(call?.headers['ai-language-model-id']).toBe('vercel-model');
+  const body = JSON.parse(call?.body ?? '{}') as Record<string, unknown>;
+  expect(body).toHaveProperty('prompt');
+});
+
+// FR-ERR-02, TR-20, TR-60: a Vercel Gateway content-filter refusal marks the paragraph and stops.
+test('TestRunEpisode_VercelRefusal_Started_MarksRefused', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': 'sk-vercel-0123456789',
+    'keyHint:vercel': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'refuse' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['第一段。']),
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-refused')).toHaveCount(1);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return state.state.phase;
+    })
+    .toBe('idle');
+  expect((await translationCall(extensionContext))?.url).toBe(
+    'https://ai-gateway.vercel.sh/v4/ai/language-model',
+  );
+});
+
+// FR-ERR-01, TR-20, UI-08; C-13: a Vercel Gateway 401 maps to an invalid key and shows C-13.
+test('TestRunEpisode_VercelInvalidKey_Started_StopsWithC13', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    settings: {
+      version: 2,
+      view: 'bilingual',
+      activeModel: { provider: 'vercel', model: 'vercel-model' },
+      defaultStyle: null,
+    },
+    'key:vercel': 'sk-vercel-0123456789',
+    'keyHint:vercel': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'status', status: 401 }],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml(['第一段。']),
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return state.state.phase;
+    })
+    .toBe('idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByRole('alert')).toHaveText('API 金鑰無效。');
+  expect((await translationCall(extensionContext))?.url).toBe(
+    'https://ai-gateway.vercel.sh/v4/ai/language-model',
+  );
 });
