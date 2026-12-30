@@ -129,21 +129,32 @@ function partsHaveText(parts: readonly SourcePart[]): boolean {
   );
 }
 
-/** Reads the first matched element whose extracted parts have text, or null. */
-function readFirstElement(document: Document, selectors: readonly string[]): HTMLElement | null {
+/** Reads the first matched element whose extracted parts have text, with those parts, or null. */
+function readFirstSource(
+  document: Document,
+  selectors: readonly string[],
+): { element: HTMLElement; parts: SourcePart[] } | null {
   for (const selector of selectors) {
     const element = document.querySelector<HTMLElement>(selector);
-    if (element !== null && partsHaveText(readSourceParts(element))) {
-      return element;
+    if (element === null) {
+      continue;
+    }
+    const parts = readSourceParts(element);
+    if (partsHaveText(parts)) {
+      return { element, parts };
     }
   }
   return null;
 }
 
+/** Reads the first matched element whose extracted parts have text, or null. */
+function readFirstElement(document: Document, selectors: readonly string[]): HTMLElement | null {
+  return readFirstSource(document, selectors)?.element ?? null;
+}
+
 /** Reads the raw parts of the first matched non-empty element, or empty parts. */
 function readFirstParts(document: Document, selectors: readonly string[]): SourcePart[] {
-  const element = readFirstElement(document, selectors);
-  return element === null ? [] : readSourceParts(element);
+  return readFirstSource(document, selectors)?.parts ?? [];
 }
 
 /** Creates the readers of one adapter's episode page over its own selectors. */

@@ -64,7 +64,7 @@ async function progress(context: BrowserContext, tabId: number): Promise<string>
 
 // FR-TRANS-01, FR-TRANS-04, FR-TRANS-07, FR-CACHE-01, TR-07, TR-26, TR-43, TR-45, TR-48,
 // TR-73, UI-08, UI-10, UI-35; C-17: a Kakuyomu episode translates through the provider with two
-// batches in flight, rises to 5 of 5, keeps the in-flight badge, then stores the record.
+// batches in flight, rises to 6 of 6, keeps the in-flight badge, then stores the record.
 test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async ({
   extensionContext,
 }) => {

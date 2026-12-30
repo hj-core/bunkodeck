@@ -123,7 +123,7 @@ test('TestExportEpisode_HTML_Exported_TranslationDistinguished', () => {
   expect(html.indexOf('太郎は扉を開けた。')).toBeLessThan(html.indexOf('太郎打開了門。'));
 });
 
-// FR-EXPORT-01, TR-29: Markdown writes each translation as a blockquote with every line prefixed.
+// FR-EXPORT-01, TR-29, UI-34: Markdown writes each translation as a blockquote with every line prefixed.
 test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   const multiline: StoredTranslation = {
     ...translation,
@@ -132,6 +132,16 @@ test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   const markdown = exportEpisode(episode, multiline, 'markdown', url);
   expect(markdown).toContain('\n> 一行目\n> 二行目\n');
   expect(markdown).not.toContain('\n一行目\n二行目\n');
+});
+
+// FR-EXPORT-01, TR-29, UI-34: Markdown blockquote prefixes lines split by a bare CR.
+test('TestExportEpisode_MultilineCRTranslation_Exported_BlockquoteLines', () => {
+  const multiline: StoredTranslation = {
+    ...translation,
+    paragraphs: [{ id: '202:0', text: '一行目\r二行目' }],
+  };
+  const markdown = exportEpisode(episode, multiline, 'markdown', url);
+  expect(markdown).toContain('\n> 一行目\n> 二行目\n');
 });
 
 // FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76: a blank source paragraph exports no translation, and its source stays.

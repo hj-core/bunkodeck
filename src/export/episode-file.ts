@@ -61,10 +61,10 @@ function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation
   return translation.episodeTitle;
 }
 
-/** One Markdown blockquote whose every line carries the prefix (TR-29). */
+/** One Markdown blockquote whose every line carries the prefix (TR-29, UI-34). */
 function markdownBlockquote(text: string): string {
   return text
-    .split('\n')
+    .split(/\r\n|\r|\n/)
     .map((line) => `> ${line}`)
     .join('\n');
 }
