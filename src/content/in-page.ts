@@ -14,8 +14,6 @@ export interface InPageView {
 export interface InPageOptions {
   /** The page element of one translation item, by item ID. */
   readonly host: (id: string) => HTMLElement | null;
-  /** The episode body element, the fallback host when an item has no source. */
-  readonly body: HTMLElement | null;
   /** Translation-item IDs whose shaped source text is blank (TR-16). */
   readonly blankSources: ReadonlySet<string>;
   readonly initialView: ViewMode;
@@ -96,7 +94,6 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
  */
 export function createInPageTranslation({
   host,
-  body,
   blankSources,
   initialView,
 }: InPageOptions): InPageTranslation {
@@ -164,18 +161,18 @@ export function createInPageTranslation({
     }
   }
 
-  /** Inserts one block after its source, or into the body, and applies the view to it. */
-  function insert(id: string, block: HTMLElement): void {
-    const state = itemOf(id);
+  /** Inserts one block after its source; an item with no source injects no block (TR-48). */
+  function insert(id: string, block: HTMLElement, kind: Injected['kind']): void {
     const source = host(id);
-    block.classList.add('bunkodeck-entering');
-    if (source !== null) {
-      source.after(block);
-      state.source = source;
-      setSourceDisplay(id, state);
-    } else if (body !== null) {
-      body.append(block);
+    if (source === null) {
+      return;
     }
+    const state = itemOf(id);
+    block.classList.add('bunkodeck-entering');
+    source.after(block);
+    state.source = source;
+    state.injected = { element: block, kind };
+    setSourceDisplay(id, state);
     setInjectedDisplay(state);
     enter(block);
   }
@@ -318,8 +315,7 @@ export function createInPageTranslation({
       }
       remove(translation.id);
       const block = injectedBlock(translation.id, translation.text, 'bunkodeck-translation');
-      state.injected = { element: block, kind: 'translation' };
-      insert(translation.id, block);
+      insert(translation.id, block, 'translation');
     },
     showRefused(id) {
       const state = itemOf(id);
@@ -328,8 +324,7 @@ export function createInPageTranslation({
       }
       remove(id);
       const block = injectedBlock(id, copy.refused, 'bunkodeck-refused');
-      state.injected = { element: block, kind: 'refused' };
-      insert(id, block);
+      insert(id, block, 'refused');
     },
   };
 }

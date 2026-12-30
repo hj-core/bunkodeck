@@ -159,6 +159,39 @@ test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async (
   await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
 });
 
+const refusedTitleCases: Array<[string, string]> = [
+  [
+    'Blank',
+    kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '<h1>   </h1>'),
+  ],
+  ['Absent', kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '')],
+];
+
+for (const [caseName, html] of refusedTitleCases) {
+  // FR-ERR-02, TR-10, TR-48, TR-60, TR-83, TR-92, UI-06, UI-37; C-28: a refused blank
+  // or absent title keeps its refusal ID and popup summary but injects no body-end marker.
+  test(`TestTranslateBatch_${caseName}TitleRefused_Started_NoBodyEndMarker`, async ({
+    extensionContext,
+  }) => {
+    const { page, tabId } = await startEpisode(extensionContext, {
+      html,
+      replies: [{ kind: 'refuse' }],
+    });
+    await waitForProviderCalls(extensionContext, 1);
+    await settled(extensionContext, tabId);
+    await expect(page.locator('.bunkodeck-refused')).toHaveCount(3);
+    await expect(page.locator('.widget-episodeBody .bunkodeck-refused')).toHaveCount(3);
+    await expect(page.locator('.widget-episodeHeader .bunkodeck-refused')).toHaveCount(0);
+    await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
+    const reply = (await sendToTab(extensionContext, tabId, {
+      type: 'readSessionState',
+    })) as { state: { refusedItemIds: string[] } };
+    expect(reply.state.refusedItemIds).toContain('2:title');
+    const popup = await openPopup(extensionContext, { target: page });
+    await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
+  });
+}
+
 // FR-ERR-01, TR-20, UI-08, UI-14; C-13: an invalid key is not retried, keeps the Japanese text, and shows C-13.
 test('TestTranslateBatch_InvalidKey_Rejected_KeyMessageShown', async ({ extensionContext }) => {
   const { page, tabId } = await startEpisode(extensionContext, {

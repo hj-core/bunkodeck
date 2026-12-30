@@ -10,9 +10,9 @@ import { createInPageTranslation, type InPageTranslation } from './in-page';
 function setup(
   initialView: ViewMode = 'bilingual',
   blankIds: readonly string[] = [],
+  includeTitleHost = true,
 ): {
   inPage: InPageTranslation;
-  body: HTMLElement;
   title: HTMLElement;
   first: HTMLElement;
   second: HTMLElement;
@@ -28,19 +28,20 @@ function setup(
   second.id = '202:1';
   body.append(first, second);
   document.body.append(title, body);
-  const hosts = new Map([
-    ['202:title', title],
+  const hosts = new Map<string, HTMLElement>([
     ['202:0', first],
     ['202:1', second],
   ]);
+  if (includeTitleHost) {
+    hosts.set('202:title', title);
+  }
   const inPage = createInPageTranslation({
     host: (id) => hosts.get(id) ?? null,
-    body,
     blankSources: new Set(blankIds),
     initialView,
   });
   document.body.append(inPage.element);
-  return { inPage, body, title, first, second };
+  return { inPage, title, first, second };
 }
 
 const translated: TranslatedItem = { id: '202:0', text: '訳文' };
@@ -62,11 +63,18 @@ test('TestCreateInPageTranslation_ShowTranslationTwice_Updated_OneBlock', () => 
   expect(document.querySelector('.bunkodeck-translation')?.textContent).toBe('第二訳');
 });
 
-// TR-40: an item without a source element falls back to the body.
-test('TestCreateInPageTranslation_ShowTranslationWithoutHost_Appended_ToBody', () => {
-  const { inPage, body } = setup();
+// TR-48: an item with no source element injects no block.
+test('TestCreateInPageTranslation_ShowTranslationWithoutHost_Injected_NoBlock', () => {
+  const { inPage } = setup();
   inPage.showTranslation({ id: '202:9', text: '孤立' });
-  expect(body.lastElementChild?.textContent).toBe('孤立');
+  expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
+});
+
+// TR-48: a refusal for an item with no source element injects no block.
+test('TestCreateInPageTranslation_ShowRefusedWithoutHost_Injected_NoBlock', () => {
+  const { inPage } = setup();
+  inPage.showRefused('202:9');
+  expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
 });
 
 // FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
@@ -656,13 +664,13 @@ test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
   }
 });
 
-// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, UI-37: a refused blank title stays visible in translation-only.
-test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisible', () => {
-  const { inPage, title } = setup('translation', ['202:title']);
+// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, TR-48, UI-37: a refused blank title with no host stays visible in translation-only without an in-page marker.
+test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisibleNoMarker', () => {
+  const { inPage, title } = setup('translation', ['202:title'], false);
   title.textContent = '';
   inPage.showRefused('202:title');
   expect(title.style.display).toBe('');
-  expect(title.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
+  expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
 });
 
 // UI-16, UI-17: overflow clip applies only while a block is entering or leaving.

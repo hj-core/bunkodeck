@@ -32,8 +32,8 @@ export interface StoredTitleTranslation {
 /**
  * Interprets a stored translated title against the current source title: an
  * empty stored title is valid when the source title is blank and missing when
- * it is nonblank; a blank source accepts any stored title with the title unit
- * counted as done (TR-28, TR-92).
+ * it is nonblank; a blank source accepts any stored title as an empty shown
+ * translation with the title unit counted as done (TR-28, TR-48, TR-92).
  */
 export function storedTitleTranslation(
   episode: Episode,
@@ -41,7 +41,7 @@ export function storedTitleTranslation(
 ): StoredTitleTranslation {
   const id = episode.episodeTitle.id;
   if (isBlankText(episode.episodeTitle.text)) {
-    return { accepted: true, translation: { id, text: storedTitle } };
+    return { accepted: true, translation: { id, text: '' } };
   }
   if (isBlankText(storedTitle)) {
     return { accepted: false, translation: null };

@@ -121,6 +121,7 @@ function batchReply(requestId: string, ids: string[]): WorkerReply {
 /** A view that records what it was shown. */
 interface RecordingView extends RunView {
   shown: string[];
+  shownTexts: string[];
   progressLog: string[];
   refusedIds: string[];
   staleCount: number;
@@ -131,6 +132,7 @@ interface RecordingView extends RunView {
 
 function recordingView(): RecordingView {
   const shown: string[] = [];
+  const shownTexts: string[] = [];
   const progressLog: string[] = [];
   const refusedIds: string[] = [];
   let staleCount = 0;
@@ -139,6 +141,7 @@ function recordingView(): RecordingView {
   const failures: Failure[] = [];
   return {
     shown,
+    shownTexts,
     progressLog,
     refusedIds,
     get staleCount() {
@@ -149,6 +152,7 @@ function recordingView(): RecordingView {
     failures,
     showTranslation(value) {
       shown.push(value.id);
+      shownTexts.push(value.text);
     },
     showProgress(done, total) {
       progressLog.push(`${done}/${total}`);
@@ -1481,6 +1485,36 @@ test('TestRunEpisode_MigratedV3Record_BlankTitle_CountsTitleDoneStale', async ()
   });
   await runEpisode(blankTitle, harness.runDeps);
   expect(harness.view.shown).toEqual(['202:title', '202:0', '202:1']);
+  expect(harness.view.staleCount).toBe(1);
+  expect(harness.view.progressLog).toEqual(['3/3']);
+  expect(harness.requests).toEqual([]);
+});
+
+// FR-CACHE-02, TR-28, TR-48, TR-92: a stale non-empty stored title under a blank current title is accepted empty, counts the title unit done and stays stale.
+test('TestRunEpisode_StaleStoredTitleBlankSource_Shown_EmptyTitleDoneStale', async () => {
+  const blankTitle: Episode = {
+    ...episode,
+    episodeTitle: { id: '202:title', text: '' },
+  };
+  const harness = createHarness({
+    'translation:kakuyomu:101:202': {
+      version: 4,
+      site: 'kakuyomu',
+      workId: '101',
+      episodeId: '202',
+      translatedBy: model,
+      episodeTitle: '旧題',
+      paragraphs: [
+        { id: '202:0', text: '旧訳0' },
+        { id: '202:1', text: '旧訳1' },
+      ],
+      sourceFingerprint: '5b11f61b9f64ff1c',
+      updatedAtMs: 1,
+    },
+  });
+  await runEpisode(blankTitle, harness.runDeps);
+  expect(harness.view.shown).toEqual(['202:title', '202:0', '202:1']);
+  expect(harness.view.shownTexts[0]).toBe('');
   expect(harness.view.staleCount).toBe(1);
   expect(harness.view.progressLog).toEqual(['3/3']);
   expect(harness.requests).toEqual([]);

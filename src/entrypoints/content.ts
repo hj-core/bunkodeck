@@ -89,7 +89,6 @@ export default defineContentScript({
     }
     const inPage = createInPageTranslation({
       host: (id) => sourceElements.get(id) ?? null,
-      body,
       blankSources,
       initialView: session.initialView,
     });

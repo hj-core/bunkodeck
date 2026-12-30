@@ -81,10 +81,13 @@ async function runAndStore(context: BrowserContext): Promise<{ page: Page; tabId
 
 /** Serves another episode body on the same URL. */
 async function changeSource(page: Page): Promise<void> {
+  await serveSource(page, changedHtml);
+}
+
+/** Serves one episode HTML on the episode URL. */
+async function serveSource(page: Page, html: string): Promise<void> {
   await page.unroute(kakuyomuUrl);
-  await page.route(kakuyomuUrl, (route) =>
-    route.fulfill({ body: changedHtml, contentType: 'text/html' }),
-  );
+  await page.route(kakuyomuUrl, (route) => route.fulfill({ body: html, contentType: 'text/html' }));
 }
 
 // FR-CACHE-01, TR-28, UI-08; C-17: reopening an episode injects its stored translation with no request.
@@ -343,3 +346,31 @@ test('TestInjectStored_MigratedV3BlankTitle_Opened_TitleDoneStale', async ({
   await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
   await expect(popup.getByText('原文已更新')).toBeVisible();
 });
+
+const staleTitleCases: Array<[string, string]> = [
+  [
+    'Blank',
+    kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '<h1>   </h1>'),
+  ],
+  ['Absent', kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '')],
+];
+
+for (const [caseName, html] of staleTitleCases) {
+  // FR-CACHE-02, TR-28, TR-48, TR-92, UI-08, UI-10, UI-35, UI-37; C-17, C-36:
+  // a stale non-empty stored title on a blank or absent source title shows no title
+  // block, keeps the stale state and counts the title unit done.
+  test(`TestInjectStored_StaleTitle${caseName}Source_Opened_NoTitleBlockStale`, async ({
+    extensionContext,
+  }) => {
+    const { page, tabId } = await runAndStore(extensionContext);
+    await serveSource(page, html);
+    await page.reload();
+    await expect(page.locator('.widget-episodeHeader .bunkodeck-translation')).toHaveCount(0);
+    await expect(page.locator('.widget-episodeBody .bunkodeck-translation')).toHaveCount(3);
+    await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+    await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
+    const popup = await openPopup(extensionContext, { target: page });
+    await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
+    await expect(popup.getByText('原文已更新')).toBeVisible();
+  });
+}
