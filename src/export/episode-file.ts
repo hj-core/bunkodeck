@@ -53,6 +53,14 @@ function pairParagraphs(episode: Episode, translation: StoredTranslation): Expor
   });
 }
 
+/** The translated episode title to export, or null when the source title or the translation is blank (TR-29, TR-76). */
+function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation): string | null {
+  if (isBlankText(episode.episodeTitle.text) || isBlankText(translation.episodeTitle)) {
+    return null;
+  }
+  return translation.episodeTitle;
+}
+
 /** One Markdown blockquote whose every line carries the prefix (TR-29). */
 function markdownBlockquote(text: string): string {
   return text
@@ -62,7 +70,12 @@ function markdownBlockquote(text: string): string {
 }
 
 /** One standalone HTML document: the titles, the URL, the paragraphs and the notice (TR-29, TR-30). */
-function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
+function htmlDocument(
+  episode: Episode,
+  paragraphs: ExportParagraph[],
+  translatedTitle: string | null,
+  url: string,
+): string {
   const workTitle = exportWorkTitle(episode);
   const body = paragraphs.flatMap(({ source, translation }) => [
     `<p class="source">${escapeHtml(source)}</p>`,
@@ -81,6 +94,9 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
     '<body>',
     `<h1>${escapeHtml(workTitle)}</h1>`,
     `<h2>${escapeHtml(episode.episodeTitle.text)}</h2>`,
+    ...(translatedTitle === null
+      ? []
+      : [`<p class="translation">${escapeHtml(translatedTitle)}</p>`]),
     `<p class="source-url">${escapeHtml(url)}</p>`,
     ...body,
     `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
@@ -91,7 +107,12 @@ function htmlDocument(episode: Episode, paragraphs: ExportParagraph[], url: stri
 }
 
 /** One Markdown document: the titles, the URL, the paragraphs and the notice (TR-29). */
-function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: string): string {
+function markdownDocument(
+  episode: Episode,
+  paragraphs: ExportParagraph[],
+  translatedTitle: string | null,
+  url: string,
+): string {
   const body = paragraphs.flatMap(({ source, translation }) => [
     source,
     ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
@@ -103,6 +124,7 @@ function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: 
     `# ${workTitle}`,
     '',
     `## ${episodeTitle}`,
+    ...(translatedTitle === null ? [] : ['', markdownBlockquote(translatedTitle)]),
     '',
     url,
     '',
@@ -116,9 +138,10 @@ function markdownDocument(episode: Episode, paragraphs: ExportParagraph[], url: 
 
 /**
  * Serializes the open episode and its stored translation as one standalone
- * file (TR-29): the title, the source URL, each Japanese paragraph and its
- * translation, the personal-use notice, and no extension control, cookie or
- * token. The URL is text, never a link.
+ * file (TR-29): the title, the translated episode title when non-empty, the
+ * source URL, each Japanese paragraph and its translation, the personal-use
+ * notice, and no extension control, cookie or token. The URL is text, never a
+ * link.
  */
 export function exportEpisode(
   episode: Episode,
@@ -128,7 +151,8 @@ export function exportEpisode(
 ): string {
   const paragraphs = pairParagraphs(episode, translation);
   const sourceUrl = canonicalUrl(url);
+  const translatedTitle = translatedEpisodeTitle(episode, translation);
   return format === 'html'
-    ? htmlDocument(episode, paragraphs, sourceUrl)
-    : markdownDocument(episode, paragraphs, sourceUrl);
+    ? htmlDocument(episode, paragraphs, translatedTitle, sourceUrl)
+    : markdownDocument(episode, paragraphs, translatedTitle, sourceUrl);
 }

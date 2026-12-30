@@ -78,6 +78,7 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   for (const file of [html, markdown]) {
     expect(file?.text).toContain('作品名');
     expect(file?.text).toContain('第一話');
+    expect(file?.text).toContain('第一話の訳');
     expect(file?.text).toContain(kakuyomuUrl);
     expect(file?.text).toContain('これはテストの段落です。');
     expect(file?.text).toContain('これは測試訳です。');
@@ -87,8 +88,12 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   }
   expect(htmlText).toContain('<title>第一話</title>');
   expect(htmlText).toContain('<h1>作品名</h1>');
-  expect(htmlText).toContain('<h2>第一話</h2>');
-  expect(markdownText).toContain('# 作品名\n\n## 第一話');
+  expect(htmlText).toContain(
+    '<h2>第一話</h2>\n<p class="translation">第一話の訳</p>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>',
+  );
+  expect(markdownText).toContain(
+    '# 作品名\n\n## 第一話\n\n> 第一話の訳\n\nhttps://kakuyomu.jp/works/1/episodes/2',
+  );
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
   expect(htmlText).not.toMatch(/src=|href=/);
@@ -159,7 +164,8 @@ test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensio
   expect(html?.text.match(/二番目の訳です。/g)).toHaveLength(1);
   expect(html?.text).not.toContain('空白的段落譯文。');
   expect(markdown?.text).not.toContain('空白的段落譯文。');
-  expect(markdown?.text.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
+  expect(markdown?.text).toContain('> 第一話の訳');
+  expect(markdown?.text.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(3);
 });
 
 /** Opens the episode page from the fixture. */
@@ -224,4 +230,68 @@ test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', 
   expect(markdownText).toContain('これは測試訳です。');
   expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');
   expect(markdownText).not.toContain(apiKey);
+});
+
+// FR-EXPORT-04, TR-29, TR-76, UI-34; C-16: an empty or blank translated title emits no
+// title-translation block in either format while the original title headings stay.
+test('TestExport_TitleTranslationEmptyOrBlank_Exported_NoTitleBlock', async ({
+  extensionContext,
+}) => {
+  for (const episodeTitle of ['', '   ']) {
+    await seedStorage(extensionContext, {
+      [translationKey]: { ...storedTranslation, episodeTitle, paragraphs: [] },
+      'key:opencode': apiKey,
+    });
+    const page = await openEpisodePage(extensionContext);
+    const html = await exportTab(extensionContext, 'html');
+    const markdown = await exportTab(extensionContext, 'markdown');
+    expect(html?.text).toContain(
+      '<h2>第一話</h2>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>',
+    );
+    expect(html?.text).not.toContain('第一話の訳');
+    expect(html?.text).not.toContain('<p class="translation">');
+    expect(markdown?.text).toContain('## 第一話\n\nhttps://kakuyomu.jp/works/1/episodes/2');
+    expect(markdown?.text).not.toContain('> 第一話の訳');
+    await page.close();
+  }
+});
+
+// FR-EXPORT-01, TR-29, TR-30, UI-34: the HTML escapes the translated episode title text.
+test('TestExport_TitleTranslationMetacharacters_Exported_Escaped', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    [translationKey]: { ...storedTranslation, episodeTitle: '<標題>&"', paragraphs: [] },
+    'key:opencode': apiKey,
+  });
+  await openEpisodePage(extensionContext);
+  const html = await exportTab(extensionContext, 'html');
+  expect(html?.text).toContain(
+    '<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>\n<p class="source-url">',
+  );
+  expect(html?.text).not.toContain('<標題>');
+});
+
+// FR-TRANS-03, FR-EXPORT-01, TR-29, UI-34: a ruby-shaped work title appears unchanged
+// in both export formats while the title headings stay original.
+test('TestExport_RubyShapedWorkTitle_Exported_Unchanged', async ({ extensionContext }) => {
+  const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
+    '<p id="contentMain-header-workTitle">作品名</p>',
+    '<p id="contentMain-header-workTitle">作品名<ruby>強敵<rt>とも</rt></ruby></p>',
+  );
+  await seedStorage(extensionContext, {
+    [translationKey]: storedTranslation,
+    'key:opencode': apiKey,
+  });
+  const page = await extensionContext.newPage();
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ body: fixture, status: 200, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+  const html = await exportTab(extensionContext, 'html');
+  const markdown = await exportTab(extensionContext, 'markdown');
+  expect(html?.text).toContain('<h1>作品名強敵（とも）</h1>');
+  expect(html?.text).toContain('<title>第一話</title>');
+  expect(html?.text).toContain('<h2>第一話</h2>');
+  expect(markdown?.text).toContain('# 作品名強敵（とも）');
+  expect(markdown?.text).toContain('## 第一話');
 });

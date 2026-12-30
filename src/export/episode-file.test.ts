@@ -84,7 +84,7 @@ test.each(fallbackCases)(
 
 // FR-EXPORT-01: a paragraph with no stored translation is exported as its Japanese text.
 test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
-  const untranslated: StoredTranslation = { ...translation, paragraphs: [] };
+  const untranslated: StoredTranslation = { ...translation, episodeTitle: '', paragraphs: [] };
   const html = exportEpisode(episode, untranslated, 'html', url);
   expect(html).toContain('太郎は扉を開けた。');
   expect(html.match(/太郎は扉を開けた。/g)).toHaveLength(1);
@@ -152,7 +152,8 @@ test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   const markdown = exportEpisode(withBlank, blankTranslation, 'markdown', url);
   expect(markdown.split('\n')).toContain('   ');
   expect(markdown).not.toContain('空白的譯文');
-  expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(2);
+  expect(markdown).toContain('> 第一話の訳');
+  expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(3);
 });
 
 // FR-EXPORT-02, TR-29, TR-30: the URL is text, and the export embeds no resource and no control.
@@ -214,4 +215,108 @@ test('TestExportEpisode_Paragraphs_Exported_InDocumentOrder', () => {
   expect(markdown.indexOf('太郎は扉を開けた。')).toBeLessThan(markdown.indexOf('太郎打開了門。'));
   expect(markdown.indexOf('太郎打開了門。')).toBeLessThan(markdown.indexOf('強敵（とも）'));
   expect(markdown.indexOf('強敵（とも）')).toBeLessThan(markdown.indexOf('勁敵（好友）'));
+});
+
+// FR-EXPORT-01, TR-29, TR-30, UI-34: the translated title sits immediately after the
+// original title heading in both formats while the original title and headings stay unchanged.
+test.each([
+  ['HTML', 'html'],
+  ['Markdown', 'markdown'],
+] as const)('TestExportEpisode_%sTitle_Exported_PlacedAfterOriginal', (_case, format) => {
+  const file = exportEpisode(episode, translation, format, url);
+  expect(file).toContain('第一話');
+  expect(file).toContain('第一話の訳');
+  expect(file).toContain('作品名');
+  if (format === 'html') {
+    expect(file).toContain('<title>第一話</title>');
+    expect(file).toContain('<h1>作品名</h1>');
+    expect(file).toContain(
+      '<h2>第一話</h2>\n<p class="translation">第一話の訳</p>\n<p class="source-url">',
+    );
+  } else {
+    expect(file).toContain(
+      '# 作品名\n\n## 第一話\n\n> 第一話の訳\n\nhttps://kakuyomu.jp/works/101/episodes/202',
+    );
+  }
+});
+
+const omittedTitleCases: Array<[string, ExportFormat, string]> = [
+  ['HTMLEmpty', 'html', ''],
+  ['HTMLBlank', 'html', '   '],
+  ['MarkdownEmpty', 'markdown', ''],
+  ['MarkdownBlank', 'markdown', '   '],
+];
+
+// FR-EXPORT-04, TR-76, UI-34: an empty or blank translated title emits no title-translation block.
+test.each(omittedTitleCases)(
+  'TestExportEpisode_%sTitle_Exported_NoTitleBlock',
+  (_case, format, title) => {
+    const file = exportEpisode(episode, { ...translation, episodeTitle: title }, format, url);
+    expect(file).toContain('第一話');
+    expect(file).not.toContain('第一話の訳');
+    if (format === 'html') {
+      expect(file).toContain('<h2>第一話</h2>\n<p class="source-url">');
+    } else {
+      expect(file).toContain('## 第一話\n\nhttps://kakuyomu.jp/works/101/episodes/202');
+    }
+  },
+);
+
+// FR-EXPORT-04, TR-76, UI-34: a blank source title emits no title-translation block and keeps the source heading.
+test('TestExportEpisode_TitleBlankSource_Exported_NoTitleBlock', () => {
+  const blankSource: Episode = {
+    ...episode,
+    episodeTitle: { ...episode.episodeTitle, text: '   ' },
+  };
+  const html = exportEpisode(blankSource, translation, 'html', url);
+  expect(html).not.toContain('第一話の訳');
+  expect(html).toContain('<h2>   </h2>\n<p class="source-url">');
+  const markdown = exportEpisode(blankSource, translation, 'markdown', url);
+  expect(markdown).not.toContain('第一話の訳');
+  expect(markdown).toContain('## \n\nhttps://kakuyomu.jp/works/101/episodes/202');
+});
+
+// FR-EXPORT-01, TR-29, TR-30: the HTML escapes the translated title text.
+test('TestExportEpisode_TitleHTMLMetacharacters_Exported_Escaped', () => {
+  const marked: StoredTranslation = { ...translation, episodeTitle: '<標題>&"' };
+  const html = exportEpisode(episode, marked, 'html', url);
+  expect(html).toContain(
+    '<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>\n<p class="source-url">',
+  );
+  expect(html).not.toContain('<標題>');
+});
+
+// FR-TRANS-03, FR-EXPORT-01, TR-29, UI-34: a shaped ruby reading in the work and episode
+// titles appears unchanged in both export formats.
+test.each([
+  ['HTML', 'html'],
+  ['Markdown', 'markdown'],
+] as const)('TestExportEpisode_%sTitleRuby_Exported_Unchanged', (_case, format) => {
+  const rubyEpisode: Episode = {
+    ...episode,
+    workTitle: '作品名強敵（とも）',
+    episodeTitle: { ...episode.episodeTitle, text: '第一話強敵（とも）' },
+  };
+  const file = exportEpisode(rubyEpisode, translation, format, url);
+  expect(file).toContain('作品名強敵（とも）');
+  expect(file).toContain('第一話強敵（とも）');
+  if (format === 'html') {
+    expect(file).toContain('<title>第一話強敵（とも）</title>');
+    expect(file).toContain('<h1>作品名強敵（とも）</h1>');
+    expect(file).toContain('<h2>第一話強敵（とも）</h2>');
+  } else {
+    expect(file).toContain('# 作品名強敵（とも）');
+    expect(file).toContain('## 第一話強敵（とも）');
+  }
+});
+
+// FR-EXPORT-01, TR-29, TR-76, UI-34: a multiline translated title uses the blockquote prefix on every line.
+test('TestExportEpisode_TitleMultilineTranslation_Exported_BlockquoteLines', () => {
+  const multilineTitle: StoredTranslation = {
+    ...translation,
+    episodeTitle: '一行目\n二行目',
+  };
+  const markdown = exportEpisode(episode, multilineTitle, 'markdown', url);
+  expect(markdown).toContain('## 第一話\n\n> 一行目\n> 二行目\n');
+  expect(markdown).not.toContain('\n一行目\n二行目\n');
 });
