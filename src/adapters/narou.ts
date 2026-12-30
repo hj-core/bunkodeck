@@ -1,4 +1,4 @@
-import type { EpisodeUrl, RawEpisode, SiteAdapter } from '@/domain/site';
+import type { EpisodeUrl, RawEpisode, RawWorkTitle, SiteAdapter } from '@/domain/site';
 import { createEpisodeReading, type EpisodeSelectors, type PageKind } from './reading';
 
 /**
@@ -26,7 +26,7 @@ const reading = createEpisodeReading(SELECTORS);
 export const narouPage = reading.page;
 
 /** Reads the work title, using the short-story selector for a short story. */
-function readNarouWorkTitle(document: Document): string {
+function readNarouWorkTitle(document: Document): RawWorkTitle {
   const ids = parseEpisodeUrl(document.location.href);
   const shortStory = ids !== null && ids.workId === ids.episodeId;
   return reading.readWorkTitle(document, shortStory);
@@ -91,7 +91,7 @@ export const narouAdapter: SiteAdapter = {
     const episode: RawEpisode = {
       ...ids,
       workTitle: readNarouWorkTitle(document),
-      episodeTitle: reading.readEpisodeTitle(document),
+      episodeTitle: reading.readEpisodeTitle(document, ids.episodeId),
       paragraphs: reading.readParagraphs(document, ids.episodeId),
     };
     return episode;

@@ -6,25 +6,30 @@ import type { ViewMode } from '@/domain/settings';
 import { copy } from '@/ui/copy';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
-/** The in-page translation over two source paragraphs. */
+/** The in-page translation over an episode title and two source paragraphs. */
 function setup(
   initialView: ViewMode = 'bilingual',
   blankIds: readonly string[] = [],
 ): {
   inPage: InPageTranslation;
   body: HTMLElement;
+  title: HTMLElement;
   first: HTMLElement;
   second: HTMLElement;
 } {
   const body = document.createElement('div');
   document.body.replaceChildren();
+  const title = document.createElement('h1');
+  title.id = '202:title';
+  title.textContent = '第一話';
   const first = document.createElement('p');
   first.id = '202:0';
   const second = document.createElement('p');
   second.id = '202:1';
   body.append(first, second);
-  document.body.append(body);
+  document.body.append(title, body);
   const hosts = new Map([
+    ['202:title', title],
     ['202:0', first],
     ['202:1', second],
   ]);
@@ -35,48 +40,48 @@ function setup(
     initialView,
   });
   document.body.append(inPage.element);
-  return { inPage, body, first, second };
+  return { inPage, body, title, first, second };
 }
 
 const translated: TranslatedParagraph = { id: '202:0', text: '訳文' };
 
 // TR-40: a translation is injected right after its source paragraph.
-test('TestCreateInPageTranslation_ShowParagraph_Injected_AfterSource', () => {
+test('TestCreateInPageTranslation_ShowTranslation_Injected_AfterSource', () => {
   const { inPage, first } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   const block = first.nextElementSibling;
   expect(block?.textContent).toBe('訳文');
 });
 
 // TR-40: a repeated ID updates its block instead of adding another.
-test('TestCreateInPageTranslation_ShowParagraphTwice_Updated_OneBlock', () => {
+test('TestCreateInPageTranslation_ShowTranslationTwice_Updated_OneBlock', () => {
   const { inPage } = setup();
-  inPage.showParagraph(translated);
-  inPage.showParagraph({ id: '202:0', text: '第二訳' });
+  inPage.showTranslation(translated);
+  inPage.showTranslation({ id: '202:0', text: '第二訳' });
   expect(inPage.element.ownerDocument.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
   expect(document.querySelector('.bunkodeck-translation')?.textContent).toBe('第二訳');
 });
 
 // TR-40: a paragraph without a source element falls back to the body.
-test('TestCreateInPageTranslation_ShowParagraphWithoutHost_Appended_ToBody', () => {
+test('TestCreateInPageTranslation_ShowTranslationWithoutHost_Appended_ToBody', () => {
   const { inPage, body } = setup();
-  inPage.showParagraph({ id: '202:9', text: '孤立' });
+  inPage.showTranslation({ id: '202:9', text: '孤立' });
   expect(body.lastElementChild?.textContent).toBe('孤立');
 });
 
 // FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
-test('TestCreateInPageTranslation_ShowParagraphEmpty_Injected_NoBlock', () => {
+test('TestCreateInPageTranslation_ShowTranslationEmpty_Injected_NoBlock', () => {
   const { inPage, second } = setup();
-  inPage.showParagraph({ id: '202:1', text: '' });
+  inPage.showTranslation({ id: '202:1', text: '' });
   expect(second.nextElementSibling).toBeNull();
   expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
 
 // TR-41: the block carries no frozen writing mode, so it inherits its source's.
-test('TestCreateInPageTranslation_ShowParagraph_Injected_NoInlineWritingMode', () => {
+test('TestCreateInPageTranslation_ShowTranslation_Injected_NoInlineWritingMode', () => {
   const { inPage, first } = setup();
   first.style.writingMode = 'vertical-rl';
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   const block = first.nextElementSibling as HTMLElement | null;
   expect(block?.style.writingMode).toBe('');
 });
@@ -84,7 +89,7 @@ test('TestCreateInPageTranslation_ShowParagraph_Injected_NoInlineWritingMode', (
 // TR-40: original-only hides the translation, translation-only hides the source, bilingual shows both.
 test('TestCreateInPageTranslation_SetView_Toggled_HidesNamedText', () => {
   const { inPage, first } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   const block = first.nextElementSibling as HTMLElement;
   inPage.setView('original');
   expect(block.style.display).toBe('none');
@@ -101,7 +106,7 @@ test('TestCreateInPageTranslation_SetView_Toggled_HidesNamedText', () => {
 test('TestCreateInPageTranslation_SetViewWithPriorDisplay_Restored_Display', () => {
   const { inPage, first } = setup();
   first.style.display = 'inline';
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   inPage.setView('translation');
   inPage.setView('bilingual');
   expect(first.style.display).toBe('inline');
@@ -126,7 +131,7 @@ test('TestCreateInPageTranslation_ShowRefusedTwice_Appended_OneMarker', () => {
 // TR-40: a block inserted in the original-only view is hidden, and a later view shows it.
 test('TestCreateInPageTranslation_OriginalViewWithInsertion_Hidden_Block', () => {
   const { inPage, first } = setup('original');
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   const block = first.nextElementSibling as HTMLElement | null;
   expect(block?.style.display).toBe('none');
   inPage.setView('bilingual');
@@ -136,7 +141,7 @@ test('TestCreateInPageTranslation_OriginalViewWithInsertion_Hidden_Block', () =>
 // TR-40: a source inserted in the translation-only view is hidden, and a later view shows it.
 test('TestCreateInPageTranslation_TranslationViewWithInsertion_Hidden_Source', () => {
   const { inPage, first } = setup('translation');
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   expect(first.style.display).toBe('none');
   inPage.setView('bilingual');
   expect(first.style.display).toBe('');
@@ -146,7 +151,7 @@ test('TestCreateInPageTranslation_TranslationViewWithInsertion_Hidden_Source', (
 test('TestCreateInPageTranslation_SharedSource_PriorDisplay_Restored', () => {
   const { inPage, first } = setup('translation');
   first.style.display = 'inline';
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   inPage.showRefused('202:0');
   expect(first.style.display).toBe('none');
   inPage.setView('bilingual');
@@ -154,9 +159,9 @@ test('TestCreateInPageTranslation_SharedSource_PriorDisplay_Restored', () => {
 });
 
 // TR-48: a translation declares the language of its text.
-test('TestCreateInPageTranslation_ShowParagraph_Injected_WithChineseLanguage', () => {
+test('TestCreateInPageTranslation_ShowTranslation_Injected_WithChineseLanguage', () => {
   const { inPage, first } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   expect((first.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
 });
 
@@ -170,15 +175,15 @@ test('TestCreateInPageTranslation_ShowRefused_Appended_WithChineseLanguage', () 
 // TR-48: the style is the bundled content-script CSS, not an injected element.
 test('TestCreateInPageTranslation_Element_Injected_NoStyle', () => {
   const { inPage } = setup();
-  inPage.showParagraph(translated);
-  inPage.showParagraph({ id: '202:1', text: '別' });
+  inPage.showTranslation(translated);
+  inPage.showTranslation({ id: '202:1', text: '別' });
   expect(document.querySelectorAll('style')).toHaveLength(0);
 });
 
 // UI-16, TR-48: the injected block carries its presentation class and language with no inline style.
-test('TestCreateInPageTranslation_ShowParagraph_Injected_StyledByBundle', () => {
+test('TestCreateInPageTranslation_ShowTranslation_Injected_StyledByBundle', () => {
   const { inPage, first } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   const block = first.nextElementSibling as HTMLElement | null;
   expect(block?.classList.contains('bunkodeck-translation')).toBe(true);
   expect(block?.lang).toBe('zh-Hant');
@@ -189,16 +194,16 @@ test('TestCreateInPageTranslation_ShowParagraph_Injected_StyledByBundle', () => 
 // UI-06, TR-48: the in-page surface holds no controls.
 test('TestCreateInPageTranslation_ShowRefused_Injected_HoldsNoControls', () => {
   const { inPage } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   inPage.showRefused('202:1');
   expect(document.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0);
 });
 
 // TR-48: a translation replaces its paragraph's refusal marker.
-test('TestCreateInPageTranslation_ShowParagraphAfterRefused_Replaced_OneTranslation', () => {
+test('TestCreateInPageTranslation_ShowTranslationAfterRefused_Replaced_OneTranslation', () => {
   const { inPage, first } = setup();
   inPage.showRefused('202:0');
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(1);
 });
@@ -210,9 +215,9 @@ test('TestCreateInPageTranslation_MotionPreferred_Remove_LeavesOnTransitionEnd',
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(first.nextElementSibling).toBe(block);
     block.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
@@ -228,8 +233,8 @@ test('TestCreateInPageTranslation_ReducedMotion_Remove_Immediate', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation(translated);
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
   } finally {
     style.mockRestore();
@@ -245,7 +250,7 @@ test('TestCreateInPageTranslation_MotionPreferred_RefusalRemoved_LeavesOnTransit
     const { inPage, first } = setup();
     inPage.showRefused('202:0');
     const marker = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(first.nextElementSibling).toBe(marker);
     marker.dispatchEvent(new Event('transitionend'));
     expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
@@ -261,7 +266,7 @@ test('TestCreateInPageTranslation_MotionPreferred_Replace_LeavesOldThenShowsNew'
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const oldTranslation = first.nextElementSibling as HTMLElement;
     inPage.showRefused('202:0');
     const refusal = first.parentElement?.querySelector<HTMLElement>('.bunkodeck-refused');
@@ -271,7 +276,7 @@ test('TestCreateInPageTranslation_MotionPreferred_Replace_LeavesOldThenShowsNew'
     expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
     expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 
-    inPage.showParagraph({ id: '202:0', text: '新訳' });
+    inPage.showTranslation({ id: '202:0', text: '新訳' });
     const newTranslation = [
       ...(first.parentElement?.querySelectorAll<HTMLElement>('.bunkodeck-translation') ?? []),
     ].find((element) => element.textContent === '新訳');
@@ -287,7 +292,7 @@ test('TestCreateInPageTranslation_MotionPreferred_Replace_LeavesOldThenShowsNew'
 // TR-48: a refusal replaces its paragraph's translation.
 test('TestCreateInPageTranslation_ShowRefusedAfterParagraph_Replaced_OneMarker', () => {
   const { inPage, first } = setup();
-  inPage.showParagraph(translated);
+  inPage.showTranslation(translated);
   inPage.showRefused('202:0');
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
@@ -297,7 +302,7 @@ test('TestCreateInPageTranslation_ShowRefusedAfterParagraph_Replaced_OneMarker',
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('bilingual');
   inPage.showRefused('202:0');
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
   expect(first.style.display).toBe('');
@@ -307,20 +312,18 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemoved
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('original');
   inPage.showRefused('202:0');
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
   expect(first.style.display).toBe('');
 });
 
-// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal keeps the source hidden in translation-only and shows it on view switch.
-test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceStaysHiddenThenShown', () => {
+// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal leaves no block, so the source stays visible in translation-only.
+test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceVisible', () => {
   const { inPage, first } = setup('translation');
   inPage.showRefused('202:0');
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
-  expect(first.style.display).toBe('none');
-  inPage.setView('bilingual');
   expect(first.style.display).toBe('');
 });
 
@@ -331,7 +334,7 @@ test('TestCreateInPageTranslation_WithBlocks_Clear_RemovesAllBlocks', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     inPage.showRefused('202:1');
     inPage.clear();
     expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
@@ -348,7 +351,7 @@ test('TestCreateInPageTranslation_TranslationView_Clear_ShowsSource', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup('translation');
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     expect(first.style.display).toBe('none');
     inPage.clear();
     expect(first.style.display).toBe('');
@@ -365,7 +368,7 @@ test('TestCreateInPageTranslation_PriorSourceDisplay_Clear_Restored', () => {
   try {
     const { inPage, first } = setup('translation');
     first.style.display = 'inline';
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     expect(first.style.display).toBe('none');
     inPage.clear();
     expect(first.style.display).toBe('inline');
@@ -388,10 +391,10 @@ test('TestCreateInPageTranslation_OriginalView_Clear_KeepsViewState', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup('original');
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     inPage.clear();
     expect(inPage.element.dataset.view).toBe('original');
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     expect((first.nextElementSibling as HTMLElement | null)?.style.display).toBe('none');
   } finally {
     style.mockRestore();
@@ -405,7 +408,7 @@ test('TestCreateInPageTranslation_MotionPreferred_Clear_LeavesOnTransitionEnd', 
   } as CSSStyleDeclaration);
   try {
     const { inPage, first, second } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     inPage.showRefused('202:1');
     const translation = first.nextElementSibling as HTMLElement;
     const refusal = second.nextElementSibling as HTMLElement;
@@ -429,9 +432,9 @@ test('TestCreateInPageTranslation_HiddenBlock_Removed_Immediate', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(block.isConnected).toBe(false);
   } finally {
     style.mockRestore();
@@ -445,9 +448,9 @@ test('TestCreateInPageTranslation_MotionPreferred_TransitionCancelled_Removed', 
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(block.isConnected).toBe(true);
     block.dispatchEvent(new Event('transitioncancel'));
     expect(block.isConnected).toBe(false);
@@ -463,9 +466,9 @@ test('TestCreateInPageTranslation_LeavingBlock_ViewSwitchedOriginal_Removed', ()
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(block.isConnected).toBe(true);
     inPage.setView('original');
     expect(block.isConnected).toBe(false);
@@ -481,9 +484,9 @@ test('TestCreateInPageTranslation_LeavingBlock_Cleared_Removed', () => {
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
-    inPage.showParagraph({ id: '202:0', text: '' });
+    inPage.showTranslation({ id: '202:0', text: '' });
     expect(block.isConnected).toBe(true);
     inPage.clear();
     expect(block.isConnected).toBe(false);
@@ -499,7 +502,7 @@ test('TestCreateInPageTranslation_ReducedMotion_EnteringClass_RemovedImmediately
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
     expect(block.classList.contains('bunkodeck-entering')).toBe(false);
   } finally {
@@ -514,7 +517,7 @@ test('TestCreateInPageTranslation_MotionPreferred_EnteringClass_RemovedOnTransit
   } as CSSStyleDeclaration);
   try {
     const { inPage, first } = setup();
-    inPage.showParagraph(translated);
+    inPage.showTranslation(translated);
     const block = first.nextElementSibling as HTMLElement;
     expect(block.classList.contains('bunkodeck-entering')).toBe(true);
     block.dispatchEvent(new Event('transitionend'));
@@ -524,17 +527,33 @@ test('TestCreateInPageTranslation_MotionPreferred_EnteringClass_RemovedOnTransit
   }
 });
 
-// FR-VIEW-01, TR-40, TR-48: a non-blank source with an empty translation still hides in translation-only view.
-test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceHidden', () => {
+// FR-VIEW-01, TR-40, TR-48: a non-blank source with no block stays visible in translation-only view.
+test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation');
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
+  expect(first.style.display).toBe('');
+});
+
+// FR-VIEW-01, TR-40: a paragraph with no translation or refusal block stays visible beside a translated paragraph in translation-only view.
+test('TestCreateInPageTranslation_UntranslatedParagraph_TranslationView_SourceVisible', () => {
+  const { inPage, first, second } = setup('translation');
+  inPage.showTranslation(translated);
   expect(first.style.display).toBe('none');
+  expect(second.style.display).toBe('');
+});
+
+// FR-VIEW-01, FR-ERR-02, TR-40: a refused non-blank paragraph hides its source in translation-only and shows the marker.
+test('TestCreateInPageTranslation_RefusedParagraph_TranslationView_SourceHiddenMarkerShown', () => {
+  const { inPage, second } = setup('translation');
+  inPage.showRefused('202:1');
+  expect(second.style.display).toBe('none');
+  expect(second.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
 });
 
 // FR-VIEW-01, TR-16, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
 test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation', ['202:0']);
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
   expect(first.style.display).toBe('');
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
@@ -542,7 +561,7 @@ test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible
 // FR-VIEW-01, TR-16, TR-40: a blank source stays visible in every view.
 test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () => {
   const { inPage, first } = setup('bilingual', ['202:0']);
-  inPage.showParagraph({ id: '202:0', text: '' });
+  inPage.showTranslation({ id: '202:0', text: '' });
   for (const view of ['translation', 'original', 'bilingual'] as const) {
     inPage.setView(view);
     expect(first.style.display).toBe('');
@@ -555,6 +574,95 @@ test('TestCreateInPageTranslation_BlankSourceRefused_TranslationView_SourceVisib
   inPage.showRefused('202:0');
   expect(first.style.display).toBe('');
   expect(first.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
+});
+
+// FR-TRANS-10, TR-48, UI-37: the translated title is injected after the original title with the translation presentation.
+test('TestCreateInPageTranslation_ShowTitle_Injected_AfterTitleWithPresentation', () => {
+  const { inPage, title } = setup();
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement | null;
+  expect(block?.textContent).toBe('譯題');
+  expect(block?.classList.contains('bunkodeck-translation')).toBe(true);
+  expect(block?.lang).toBe('zh-Hant');
+});
+
+// TR-41: the title block carries no frozen writing mode, so it inherits its source's.
+test('TestCreateInPageTranslation_ShowTitle_Injected_NoInlineWritingMode', () => {
+  const { inPage, title } = setup();
+  title.style.writingMode = 'vertical-rl';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement | null;
+  expect(block?.style.writingMode).toBe('');
+});
+
+// FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: each view shows or hides the two titles.
+test('TestCreateInPageTranslation_TitleViews_Toggled_HidesNamedText', () => {
+  const { inPage, title } = setup();
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement;
+  inPage.setView('original');
+  expect(title.style.display).toBe('');
+  expect(block.style.display).toBe('none');
+  inPage.setView('translation');
+  expect(title.style.display).toBe('none');
+  expect(block.style.display).toBe('');
+  inPage.setView('bilingual');
+  expect(title.style.display).toBe('');
+  expect(block.style.display).toBe('');
+});
+
+// FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: an empty title translation injects no block and keeps the original title visible in translation-only.
+test('TestCreateInPageTranslation_EmptyTitle_TranslationView_TitleVisible', () => {
+  const { inPage, title } = setup('translation');
+  inPage.showTranslation({ id: '202:title', text: '' });
+  expect(title.style.display).toBe('');
+  expect(title.nextElementSibling?.classList.contains('bunkodeck-translation')).toBe(false);
+});
+
+// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: a refused title hides in translation-only and shows the refusal marker.
+test('TestCreateInPageTranslation_RefusedTitle_TranslationView_TitleHiddenMarkerShown', () => {
+  const { inPage, title } = setup('translation');
+  inPage.showRefused('202:title');
+  expect(title.style.display).toBe('none');
+  expect(title.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
+  expect(title.nextElementSibling?.textContent).toBe(copy.refused);
+});
+
+// FR-VIEW-01, FR-TRANS-10, TR-40, TR-48, UI-37: clearing the title block restores the original title.
+test('TestCreateInPageTranslation_TitleTranslationView_Clear_RestoresTitle', () => {
+  const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    transitionDuration: '0s',
+  } as CSSStyleDeclaration);
+  try {
+    const { inPage, title } = setup('translation');
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    expect(title.style.display).toBe('none');
+    inPage.clear();
+    expect(title.style.display).toBe('');
+    expect(title.nextElementSibling?.classList.contains('bunkodeck-translation')).not.toBe(true);
+  } finally {
+    style.mockRestore();
+  }
+});
+
+// FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, UI-37: a blank title stays visible in every view.
+test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
+  const { inPage, title } = setup('bilingual', ['202:title']);
+  title.textContent = '';
+  inPage.showTranslation({ id: '202:title', text: '' });
+  for (const view of ['translation', 'original', 'bilingual'] as const) {
+    inPage.setView(view);
+    expect(title.style.display).toBe('');
+  }
+});
+
+// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, UI-37: a refused blank title stays visible in translation-only.
+test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisible', () => {
+  const { inPage, title } = setup('translation', ['202:title']);
+  title.textContent = '';
+  inPage.showRefused('202:title');
+  expect(title.style.display).toBe('');
+  expect(title.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
 });
 
 // UI-16, UI-17: overflow clip applies only while a block is entering or leaving.

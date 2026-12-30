@@ -22,8 +22,19 @@ export interface RubyPart {
   readonly reading: string;
 }
 
-/** One piece of a paragraph: plain text, or a base with its ruby reading. */
-export type ParagraphPart = TextPart | RubyPart;
+/** One piece of a title or paragraph: plain text, or a base with its ruby reading. */
+export type SourcePart = TextPart | RubyPart;
+
+/** The raw parts of a work title before shaping. */
+export type RawWorkTitle = SourcePart[];
+
+/** One raw episode title as extracted from the page, before shaping. */
+export interface RawEpisodeTitle {
+  /** The episode ID and the reserved title suffix (TR-92). */
+  readonly id: string;
+  /** The episode title as raw parts, keeping each ruby pair as base and reading. */
+  readonly parts: SourcePart[];
+}
 
 /** One raw body paragraph as extracted from the page, before shaping. */
 export interface RawParagraph {
@@ -33,7 +44,17 @@ export interface RawParagraph {
    */
   readonly id: string;
   /** The Japanese source as raw parts, keeping each ruby pair as base and reading. */
-  readonly parts: ParagraphPart[];
+  readonly parts: SourcePart[];
+}
+
+/** The translation-item ID of one 0-based body paragraph (TR-11). */
+export function paragraphId(episodeId: string, index: number): string {
+  return `${episodeId}:${index}`;
+}
+
+/** The reserved translation-item ID of an episode's title (TR-92). */
+export function episodeTitleId(episodeId: string): string {
+  return `${episodeId}:title`;
 }
 
 /** The identity of an episode from its URL: its site, work and episode IDs. */
@@ -46,8 +67,10 @@ export interface EpisodeUrl {
 
 /** A raw episode extracted from a supported page, before shaping. */
 export interface RawEpisode extends EpisodeUrl {
-  readonly workTitle: string;
-  readonly episodeTitle: string;
+  /** The work title as raw parts, keeping ruby base and reading (TR-09, TR-11). */
+  readonly workTitle: RawWorkTitle;
+  /** The episode-title item with its reserved ID and raw parts (TR-09, TR-11). */
+  readonly episodeTitle: RawEpisodeTitle;
   readonly paragraphs: RawParagraph[];
 }
 

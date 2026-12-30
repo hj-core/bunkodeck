@@ -1,4 +1,4 @@
-import type { ParagraphPart, RawEpisode } from '@/domain/site';
+import type { RawEpisode, SourcePart } from '@/domain/site';
 
 const FNV_OFFSET_BASIS = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
@@ -21,7 +21,7 @@ function fnv1a64(input: string): string {
 }
 
 /** One raw part as a tagged array, with ruby base and reading trimmed. */
-function canonicalPart(part: ParagraphPart): [string, string] | [string, string, string] {
+function canonicalPart(part: SourcePart): [string, string] | [string, string, string] {
   return part.kind === 'text'
     ? ['text', part.text]
     : ['ruby', part.base.trim(), part.reading.trim()];

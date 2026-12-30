@@ -92,11 +92,14 @@ test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow();
 });
 
-// FR-TRANS-03, TR-10, TR-11, TR-12: the titles and the raw body of the fixture, without the preface or afterword.
+// FR-TRANS-03, TR-09, TR-10, TR-11, TR-12: the titles and the raw body of the fixture, without the preface or afterword.
 test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
-  expect(episode.workTitle).toBe('テスト作品');
-  expect(episode.episodeTitle).toBe('第一話 テスト');
+  expect(episode.workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);
+  expect(episode.episodeTitle).toEqual({
+    id: '1:title',
+    parts: [{ kind: 'text', text: '第一話 テスト' }],
+  });
   expect(episode.paragraphs).toEqual([
     { id: '1:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
     { id: '1:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
@@ -125,9 +128,34 @@ test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
 test('TestNarouAdapterParse_ShortStoryFixture_Loaded_ReturnsWorkAsEpisode', () => {
   const episode = narouAdapter.parse(pageAt(shortFixture, 'https://ncode.syosetu.com/n1234ab/'));
   expect(episode.episodeId).toBe(episode.workId);
-  expect(episode.workTitle).toBe('短編の題');
-  expect(episode.episodeTitle).toBe('短編の題');
+  expect(episode.workTitle).toEqual([{ kind: 'text', text: '短編の題' }]);
+  expect(episode.episodeTitle).toEqual({
+    id: 'n1234ab:title',
+    parts: [{ kind: 'text', text: '短編の題' }],
+  });
   expect(episode.paragraphs).toHaveLength(2);
+});
+
+// TR-10, TR-12: ruby in the shared short-story title is read for both titles.
+test('TestNarouAdapterParse_ShortStoryRubyTitle_Loaded_ReadsRubyParts', () => {
+  const html =
+    '<h1 class="p-novel__title"><ruby>短編<rt>たんぺん</rt></ruby></h1>' +
+    '<div class="p-novel__body"><div class="p-novel__text"><p>本文</p></div></div>';
+  const episode = narouAdapter.parse(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'));
+  expect(episode.workTitle).toEqual([{ kind: 'ruby', base: '短編', reading: 'たんぺん' }]);
+  expect(episode.episodeTitle).toEqual({
+    id: 'n1234ab:title',
+    parts: [{ kind: 'ruby', base: '短編', reading: 'たんぺん' }],
+  });
+});
+
+// TR-10: the page reader maps the non-empty title element to the reserved title ID.
+test('TestNarouPage_SourceElements_Title_Read_MapsTitleElement', () => {
+  const sources = narouPage.readSourceElements(
+    pageAt('<h1 class="p-novel__title">第一話</h1>'),
+    '1',
+  );
+  expect(sources.get('1:title')?.textContent).toBe('第一話');
 });
 
 // TR-10: a raw text part keeps its padding.
@@ -140,35 +168,47 @@ test('TestNarouAdapterParse_PaddedText_Loaded_Untrimmed', () => {
 
 // TR-10: a serialized episode reads the work-title link, not its episode title.
 test('TestNarouWorkTitle_SerializedFixture_Read_WorkTitle', () => {
-  expect(narouAdapter.parse(pageAt(fixture)).workTitle).toBe('テスト作品');
+  expect(narouAdapter.parse(pageAt(fixture)).workTitle).toEqual([
+    { kind: 'text', text: 'テスト作品' },
+  ]);
 });
 
 // TR-10: a serialized page's episode title is never a work-title fallback.
 test('TestNarouWorkTitle_SerializedEpisodeTitleOnly_Read_Empty', () => {
   const page = pageAt('<h1 class="p-novel__title">第一話 テスト</h1>');
-  expect(narouAdapter.parse(page).workTitle).toBe('');
+  expect(narouAdapter.parse(page).workTitle).toEqual([]);
 });
 
 // TR-10: a short story reads its work title from the novel title.
 test('TestNarouWorkTitle_ShortStoryFixture_Read_WorkTitle', () => {
   const page = pageAt(shortFixture, 'https://ncode.syosetu.com/n1234ab/');
-  expect(narouAdapter.parse(page).workTitle).toBe('短編の題');
+  expect(narouAdapter.parse(page).workTitle).toEqual([{ kind: 'text', text: '短編の題' }]);
 });
 
 // TR-10: the novel18 host uses the same work-title selector.
 test('TestNarouWorkTitle_Novel18_Read_WorkTitle', () => {
   const page = pageAt(fixture, 'https://novel18.syosetu.com/n1234ab/1/');
-  expect(narouAdapter.parse(page).workTitle).toBe('テスト作品');
+  expect(narouAdapter.parse(page).workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);
 });
 
 // TR-10: the announcement note is skipped and blank work titles read empty.
 test('TestNarouWorkTitle_NoteOrBlank_Read_Empty', () => {
   const note = '<div class="c-announce c-announce--note"><a href="/n1234ab/">テスト作品</a></div>';
-  expect(narouAdapter.parse(pageAt(note)).workTitle).toBe('');
+  expect(narouAdapter.parse(pageAt(note)).workTitle).toEqual([]);
   expect(
     narouAdapter.parse(pageAt('<div class="c-announce"><a href="/n1234ab/">   </a></div>'))
       .workTitle,
-  ).toBe('');
+  ).toEqual([]);
+});
+
+// TR-10: a serialized ruby episode title is read as raw ruby parts.
+test('TestNarouAdapterParse_RubyEpisodeTitle_Loaded_ReadsRubyParts', () => {
+  const html = '<h1 class="p-novel__title"><ruby>強敵<rt>とも</rt></ruby></h1>';
+  const episode = narouAdapter.parse(pageAt(html));
+  expect(episode.episodeTitle).toEqual({
+    id: '1:title',
+    parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }],
+  });
 });
 
 // TR-10: the episode body element is found by the adapter's selector.
@@ -183,14 +223,15 @@ test('TestEpisodeBody_WorkPage_Read_Null', () => {
   expect(narouPage.readBodyElement(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'))).toBeNull();
 });
 
-// TR-10: the body paragraph elements are read in document order.
-test('TestEpisodeParagraphs_Fixture_Read_ReturnsParagraphs', () => {
-  const paragraphs = narouPage.readParagraphElements(pageAt(fixture));
+// TR-10: body paragraph elements are mapped in document order.
+test('TestNarouPage_SourceElements_Paragraphs_Read_MapsElements', () => {
+  const sources = narouPage.readSourceElements(pageAt(fixture), '1');
+  const paragraphs = [...sources.entries()].filter(([id]) => id !== '1:title');
   expect(paragraphs).toHaveLength(6);
-  expect(paragraphs[0]?.tagName).toBe('P');
+  expect(paragraphs[0]?.[1].tagName).toBe('P');
 });
 
-// TR-10: a page without the body reads no paragraphs.
-test('TestEpisodeParagraphs_EmptyDocument_Read_Empty', () => {
-  expect(narouPage.readParagraphElements(pageAt(''))).toEqual([]);
+// TR-10: an empty document maps no source elements.
+test('TestNarouPage_SourceElements_EmptyDocument_Read_EmptyMap', () => {
+  expect(narouPage.readSourceElements(pageAt(''), '1').size).toBe(0);
 });

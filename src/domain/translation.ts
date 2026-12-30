@@ -9,10 +9,18 @@ export interface Paragraph {
   readonly text: string;
 }
 
+/** The shaped episode title: its reserved item ID and rendered source text. */
+export interface EpisodeTitle {
+  /** The episode ID and the reserved title suffix (TR-92). */
+  readonly id: string;
+  /** The rendered Japanese source text, with ruby readings preserved. */
+  readonly text: string;
+}
+
 /** An episode read from a supported page and shaped into rendered source text. */
 export interface Episode extends EpisodeUrl {
   readonly workTitle: string;
-  readonly episodeTitle: string;
+  readonly episodeTitle: EpisodeTitle;
   readonly paragraphs: Paragraph[];
   /** The fingerprint of the raw source parts this episode was shaped from (TR-28). */
   readonly sourceFingerprint: string;

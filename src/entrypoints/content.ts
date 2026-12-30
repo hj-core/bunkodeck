@@ -20,11 +20,6 @@ import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { createSettingsReader } from '@/storage/settings';
 
-/** The 0-based document index at the end of a paragraph ID, which is `episodeId:index` (TR-11). */
-function paragraphIndex(id: string): number {
-  return Number(id.slice(id.lastIndexOf(':') + 1));
-}
-
 export default defineContentScript({
   matches: [
     'https://kakuyomu.jp/works/*/episodes/*',
@@ -83,14 +78,17 @@ export default defineContentScript({
         return WorkerReplySchema.parse(reply);
       },
     });
-    const paragraphElements = entry.readParagraphElements(document);
+    const sourceElements = entry.readSourceElements(document, episode.episodeId);
     const blankSources = new Set(
       episode.paragraphs
         .filter((paragraph) => isBlankText(paragraph.text))
         .map((paragraph) => paragraph.id),
     );
+    if (isBlankText(episode.episodeTitle.text)) {
+      blankSources.add(episode.episodeTitle.id);
+    }
     const inPage = createInPageTranslation({
-      host: (id) => paragraphElements[paragraphIndex(id)] ?? null,
+      host: (id) => sourceElements.get(id) ?? null,
       body,
       blankSources,
       initialView: session.initialView,

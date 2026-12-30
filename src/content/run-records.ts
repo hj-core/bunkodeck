@@ -13,7 +13,7 @@ import {
 
 /** What a stored decision shows in the in-page view. */
 export interface StoredView {
-  showParagraph(translation: TranslatedParagraph): void;
+  showTranslation(translation: TranslatedParagraph): void;
   showStale(): void;
 }
 
@@ -70,7 +70,7 @@ export function showStored(
   }
   const paragraphs = storedParagraphsForEpisode(episode, decision.storedTranslation.paragraphs);
   for (const translation of paragraphs) {
-    view.showParagraph(translation);
+    view.showTranslation(translation);
   }
   if (decision.stale) {
     view.showStale();
@@ -112,7 +112,7 @@ export async function resumeFromCheckpoint(
       break;
     }
     translated.push(translation);
-    deps.view.showParagraph(translation);
+    deps.view.showTranslation(translation);
   }
   return translated;
 }

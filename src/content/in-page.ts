@@ -4,19 +4,19 @@ import { copy } from '@/ui/copy';
 
 /** What the in-page surface shows. */
 export interface InPageView {
-  /** Injects or updates one translation, by paragraph ID. */
-  showParagraph(translation: TranslatedParagraph): void;
-  /** Marks one paragraph the provider refused. */
+  /** Injects or updates one translation item, by item ID. */
+  showTranslation(translation: TranslatedParagraph): void;
+  /** Marks one translation item the provider refused. */
   showRefused(id: string): void;
 }
 
 /** What the in-page translation is given. */
 export interface InPageOptions {
-  /** The page element of one paragraph, by paragraph ID. */
+  /** The page element of one translation item, by item ID. */
   readonly host: (id: string) => HTMLElement | null;
-  /** The episode body element, the fallback host when a paragraph has no source. */
+  /** The episode body element, the fallback host when an item has no source. */
   readonly body: HTMLElement | null;
-  /** Paragraph IDs whose shaped source text is blank (TR-16). */
+  /** Translation-item IDs whose shaped source text is blank (TR-16). */
   readonly blankSources: ReadonlySet<string>;
   readonly initialView: ViewMode;
 }
@@ -38,10 +38,10 @@ interface Injected {
 }
 
 /**
- * One paragraph's in-page state: its source, then its injected element, each
- * with the inline display saved when a view hid it (null when it is shown).
+ * One item's in-page state: its source, then its injected element, each with
+ * the inline display saved when a view hid it (null when it is shown).
  */
-interface ParagraphState {
+interface ItemState {
   source: HTMLElement | null;
   sourceDisplay: string | null;
   injected: Injected | null;
@@ -102,41 +102,41 @@ export function createInPageTranslation({
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
-  const paragraphs = new Map<string, ParagraphState>();
+  const items = new Map<string, ItemState>();
   const entering = new Map<HTMLElement, () => void>();
   const leaving = new Map<HTMLElement, () => void>();
   let view: ViewMode = initialView;
 
-  /** One paragraph's state, created on first use. */
-  function paragraphOf(id: string): ParagraphState {
-    const existing = paragraphs.get(id);
+  /** One item's state, created on first use. */
+  function itemOf(id: string): ItemState {
+    const existing = items.get(id);
     if (existing !== undefined) {
       return existing;
     }
-    const created: ParagraphState = {
+    const created: ItemState = {
       source: null,
       sourceDisplay: null,
       injected: null,
       injectedDisplay: null,
     };
-    paragraphs.set(id, created);
+    items.set(id, created);
     return created;
   }
 
-  /** Applies a view's rule to one paragraph source; blank sources stay visible (TR-40). */
-  function setSourceDisplay(id: string, state: ParagraphState, next: ViewMode = view): void {
+  /** Applies a view's rule to one source; it hides only with a block and never when blank (TR-40). */
+  function setSourceDisplay(id: string, state: ItemState, next: ViewMode = view): void {
     if (state.source === null) {
       return;
     }
     state.sourceDisplay = setHidden(
       state.source,
-      next === 'translation' && !blankSources.has(id),
+      next === 'translation' && state.injected !== null && !blankSources.has(id),
       state.sourceDisplay,
     );
   }
 
-  /** Applies a view's rule to one paragraph's injected block (TR-40). */
-  function setInjectedDisplay(state: ParagraphState, next: ViewMode = view): void {
+  /** Applies a view's rule to one item's injected block (TR-40). */
+  function setInjectedDisplay(state: ItemState, next: ViewMode = view): void {
     if (state.injected === null) {
       return;
     }
@@ -153,7 +153,7 @@ export function createInPageTranslation({
   function setView(next: ViewMode): void {
     view = next;
     element.dataset.view = next;
-    for (const [id, state] of paragraphs) {
+    for (const [id, state] of items) {
       setInjectedDisplay(state, next);
       setSourceDisplay(id, state, next);
     }
@@ -166,7 +166,7 @@ export function createInPageTranslation({
 
   /** Inserts one block after its source, or into the body, and applies the view to it. */
   function insert(id: string, block: HTMLElement): void {
-    const state = paragraphOf(id);
+    const state = itemOf(id);
     const source = host(id);
     block.classList.add('bunkodeck-entering');
     if (source !== null) {
@@ -266,9 +266,9 @@ export function createInPageTranslation({
     timer = setTimeout(finish, duration + 60);
   }
 
-  /** Removes one paragraph's injected element and its saved display. */
+  /** Removes one item's injected element and its saved display. */
   function remove(id: string): void {
-    const state = paragraphs.get(id);
+    const state = items.get(id);
     if (state === undefined || state.injected === null) {
       return;
     }
@@ -283,7 +283,7 @@ export function createInPageTranslation({
     for (const finish of [...leaving.values()]) {
       finish();
     }
-    for (const state of paragraphs.values()) {
+    for (const state of items.values()) {
       if (state.injected !== null) {
         dismiss(state.injected.element);
       }
@@ -291,7 +291,7 @@ export function createInPageTranslation({
         setHidden(state.source, false, state.sourceDisplay);
       }
     }
-    paragraphs.clear();
+    items.clear();
   }
 
   setView(initialView);
@@ -299,8 +299,8 @@ export function createInPageTranslation({
     element,
     setView,
     clear,
-    showParagraph(translation) {
-      const state = paragraphOf(translation.id);
+    showTranslation(translation) {
+      const state = itemOf(translation.id);
       if (translation.text === '') {
         // An empty translation injects no block; remove a stale marker and
         // keep the source governed by the current view (TR-16, TR-40, TR-48).
@@ -322,7 +322,7 @@ export function createInPageTranslation({
       insert(translation.id, block);
     },
     showRefused(id) {
-      const state = paragraphOf(id);
+      const state = itemOf(id);
       if (state.injected?.kind === 'refused') {
         return;
       }

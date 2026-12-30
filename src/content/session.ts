@@ -199,7 +199,7 @@ export function createSession({
   }
 
   const runView: RunView = {
-    showParagraph: (translation) => inPage?.showParagraph(translation),
+    showTranslation: (translation) => inPage?.showTranslation(translation),
     showRefused: (id) => {
       progress.refusedParagraphIds.push(id);
       inPage?.showRefused(id);

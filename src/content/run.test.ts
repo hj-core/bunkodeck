@@ -18,7 +18,7 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: '第一話',
+  episodeTitle: { id: '202:title', text: '第一話' },
   paragraphs: [
     { id: '202:0', text: '一段落目。' },
     { id: '202:1', text: '二段落目。' },
@@ -139,7 +139,7 @@ function recordingView(): RecordingView {
     errors,
     storageErrors,
     failures,
-    showParagraph(value) {
+    showTranslation(value) {
       shown.push(value.id);
     },
     showProgress(done, total) {
@@ -489,8 +489,8 @@ test('TestRunEpisode_ShapedRawEpisode_MatchingCheckpoint_Resumed', async () => {
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
-    workTitle: '作品名',
-    episodeTitle: '第一話',
+    workTitle: [{ kind: 'text', text: '作品名' }],
+    episodeTitle: { id: '202:title', parts: [{ kind: 'text', text: '第一話' }] },
     paragraphs: [
       { id: '202:0', parts: [{ kind: 'text', text: '一段落目。' }] },
       { id: '202:1', parts: [{ kind: 'text', text: '二段落目。' }] },

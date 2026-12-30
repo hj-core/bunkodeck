@@ -26,11 +26,11 @@ export type RunMode = 'run' | 'refresh';
 
 /** What one run reports to the in-page view; it is not the session state. */
 export interface RunView {
-  /** Injects one translated paragraph; it may repeat for a resumed paragraph, so the view injects by ID. */
-  showParagraph(translation: TranslatedParagraph): void;
+  /** Injects one translated item; it may repeat for a resumed item, so the view injects by ID. */
+  showTranslation(translation: TranslatedParagraph): void;
   /** Shows the translated count out of the total. */
   showProgress(done: number, total: number): void;
-  /** Marks one paragraph the provider refused. */
+  /** Marks one translated item the provider refused. */
   showRefused(id: string): void;
   /** Shows the hint that the stored translation came from an earlier source. */
   showStale(): void;
@@ -297,7 +297,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
       if (outcome.kind === 'complete') {
         completed.set(index, outcome.translations);
         for (const translation of outcome.translations) {
-          deps.view.showParagraph(translation);
+          deps.view.showTranslation(translation);
         }
         shown += outcome.translations.length;
         deps.view.showProgress(shown, total);

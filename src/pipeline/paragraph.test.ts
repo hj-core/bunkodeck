@@ -1,21 +1,21 @@
 import { expect, test } from 'vitest';
-import type { ParagraphPart, RawEpisode } from '@/domain/site';
+import type { RawEpisode, SourcePart } from '@/domain/site';
 import { shapeEpisode } from './paragraph';
 import { sourceFingerprint } from './source-fingerprint';
 
 /** Builds a raw episode with one paragraph of the given raw parts. */
-function rawEpisode(parts: ParagraphPart[]): RawEpisode {
+function rawEpisode(parts: SourcePart[]): RawEpisode {
   return {
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
-    workTitle: '作品名',
-    episodeTitle: '第一話',
+    workTitle: [{ kind: 'text', text: '作品名' }],
+    episodeTitle: { id: '202:title', parts: [{ kind: 'text', text: '第一話' }] },
     paragraphs: [{ id: '202:0', parts }],
   };
 }
 
-const shapingCases: Array<[string, ParagraphPart[], string]> = [
+const shapingCases: Array<[string, SourcePart[], string]> = [
   ['PlainText', [{ kind: 'text', text: '文章' }], '文章'],
   ['OuterWhitespace', [{ kind: 'text', text: ' 文章 ' }], '文章'],
   [
@@ -115,8 +115,8 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () =
     site: 'narou',
     workId: 'n1234ab',
     episodeId: '1',
-    workTitle: '作品名',
-    episodeTitle: '第一話',
+    workTitle: [{ kind: 'text', text: '作品名' }],
+    episodeTitle: { id: '1:title', parts: [{ kind: 'text', text: '第一話' }] },
     paragraphs: [
       {
         id: '1:0',
@@ -134,11 +134,38 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () =
     workId: 'n1234ab',
     episodeId: '1',
     workTitle: '作品名',
-    episodeTitle: '第一話',
+    episodeTitle: { id: '1:title', text: '第一話' },
     paragraphs: [
       { id: '1:0', text: '前漢字（かんじ）後' },
       { id: '1:1', text: '' },
     ],
     sourceFingerprint: sourceFingerprint(raw),
   });
+});
+
+// FR-TRANS-03, TR-09, TR-12: ruby readings in both titles shape to base（reading）.
+test('TestShapeEpisode_RubyTitles_Shaped_KeepsBaseAndReading', () => {
+  const raw: RawEpisode = {
+    ...rawEpisode([{ kind: 'text', text: '本文' }]),
+    workTitle: [{ kind: 'ruby', base: ' 作品 ', reading: ' さくひん ' }],
+    episodeTitle: {
+      id: '202:title',
+      parts: [{ kind: 'ruby', base: ' 強敵 ', reading: ' とも ' }],
+    },
+  };
+  const shaped = shapeEpisode(raw);
+  expect(shaped.workTitle).toBe('作品（さくひん）');
+  expect(shaped.episodeTitle.text).toBe('強敵（とも）');
+});
+
+// TR-10: blank title parts shape to empty text.
+test('TestShapeEpisode_BlankTitles_Shaped_Empty', () => {
+  const raw: RawEpisode = {
+    ...rawEpisode([{ kind: 'text', text: '本文' }]),
+    workTitle: [{ kind: 'text', text: '   ' }],
+    episodeTitle: { id: '202:title', parts: [] },
+  };
+  const shaped = shapeEpisode(raw);
+  expect(shaped.workTitle).toBe('');
+  expect(shaped.episodeTitle.text).toBe('');
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import type { ParagraphPart } from '@/domain/site';
+import type { SourcePart } from '@/domain/site';
 import { createPageBuilder } from './fixtures/page.fixture';
 import { kakuyomuAdapter, kakuyomuPage, kakuyomuPageKind, parseEpisodeUrl } from './kakuyomu';
 
@@ -69,11 +69,14 @@ test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow();
 });
 
-// TR-10, TR-11, FR-TRANS-02: the titles and the raw paragraphs of the fixture, in order.
+// TR-09, TR-10, TR-11, FR-TRANS-02: the titles and the raw paragraphs of the fixture, in order.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
-  expect(episode.workTitle).toBe('テスト作品');
-  expect(episode.episodeTitle).toBe('第一話 テスト');
+  expect(episode.workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);
+  expect(episode.episodeTitle).toEqual({
+    id: '202:title',
+    parts: [{ kind: 'text', text: '第一話 テスト' }],
+  });
   expect(episode.paragraphs).toEqual([
     { id: '202:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
     { id: '202:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
@@ -109,7 +112,23 @@ test('TestKakuyomuAdapterParse_WhitespaceParagraph_Loaded_KeptUntrimmed', () => 
 // TR-10: the episode title falls back to the header when the class is absent.
 test('TestKakuyomuAdapterParse_NoTitleClass_Loaded_FallsBackToHeader', () => {
   const html = '<h1>別の見出し</h1><header class="widget-episodeHeader"><h1>本物の題</h1></header>';
-  expect(kakuyomuAdapter.parse(pageAt(html)).episodeTitle).toBe('本物の題');
+  expect(kakuyomuAdapter.parse(pageAt(html)).episodeTitle).toEqual({
+    id: '202:title',
+    parts: [{ kind: 'text', text: '本物の題' }],
+  });
+});
+
+// TR-10, TR-12: ruby in the work and episode titles is read as raw ruby parts.
+test('TestKakuyomuAdapterParse_RubyTitles_Loaded_ReadsRubyParts', () => {
+  const html =
+    '<p id="contentMain-header-workTitle"><ruby>作品<rt>さくひん</rt></ruby></p>' +
+    '<h1 class="widget-episodeTitle"><ruby>強敵<rt>とも</rt></ruby></h1>';
+  const episode = kakuyomuAdapter.parse(pageAt(html));
+  expect(episode.workTitle).toEqual([{ kind: 'ruby', base: '作品', reading: 'さくひん' }]);
+  expect(episode.episodeTitle).toEqual({
+    id: '202:title',
+    parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }],
+  });
 });
 
 /** Wraps paragraph HTML in the episode body. */
@@ -117,7 +136,7 @@ function body(html: string): string {
   return `<div class="widget-episodeBody"><p>${html}</p></div>`;
 }
 
-const partCases: Array<[string, string, ParagraphPart[]]> = [
+const partCases: Array<[string, string, SourcePart[]]> = [
   [
     'Ruby',
     body('強敵<ruby>強敵<rt>とも</rt></ruby>'),
@@ -199,17 +218,28 @@ test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, ht
 
 // TR-10: the work title is read from the work-title element, not the episode title.
 test('TestKakuyomuWorkTitle_Fixture_Read_WorkTitle', () => {
-  expect(kakuyomuAdapter.parse(pageAt(fixture)).workTitle).toBe('テスト作品');
+  expect(kakuyomuAdapter.parse(pageAt(fixture)).workTitle).toEqual([
+    { kind: 'text', text: 'テスト作品' },
+  ]);
 });
 
 // TR-10: an absent or blank work title reads empty and never uses the episode title.
 test('TestKakuyomuWorkTitle_AbsentOrBlank_Read_Empty', () => {
-  expect(kakuyomuAdapter.parse(pageAt('<p class="widget-episodeTitle">第一話</p>')).workTitle).toBe(
-    '',
-  );
+  expect(
+    kakuyomuAdapter.parse(pageAt('<p class="widget-episodeTitle">第一話</p>')).workTitle,
+  ).toEqual([]);
   expect(
     kakuyomuAdapter.parse(pageAt('<p id="contentMain-header-workTitle">  </p>')).workTitle,
-  ).toBe('');
+  ).toEqual([]);
+});
+
+// TR-10: the page reader maps the non-empty title element to the reserved title ID.
+test('TestKakuyomuPage_SourceElements_Title_Read_MapsTitleElement', () => {
+  const sources = kakuyomuPage.readSourceElements(
+    pageAt('<h1 class="widget-episodeTitle">第一話</h1>'),
+    '202',
+  );
+  expect(sources.get('202:title')?.textContent).toBe('第一話');
 });
 
 // TR-10: the episode body element is found by the adapter's selector.
@@ -223,14 +253,17 @@ test('TestEpisodeBody_EmptyDocument_Read_Null', () => {
   expect(kakuyomuPage.readBodyElement(pageAt(''))).toBeNull();
 });
 
-// TR-10: the body paragraph elements are read in document order.
-test('TestEpisodeParagraphs_Fixture_Read_ReturnsParagraphs', () => {
-  const paragraphs = kakuyomuPage.readParagraphElements(pageAt(fixture));
+// TR-10: body paragraph elements are mapped in document order.
+test('TestKakuyomuPage_SourceElements_Paragraphs_Read_MapsElements', () => {
+  const sources = kakuyomuPage.readSourceElements(pageAt(fixture), '202');
+  const paragraphs = [...sources.entries()]
+    .filter(([id]) => id !== '202:title')
+    .map(([, element]) => element);
   expect(paragraphs.length).toBeGreaterThan(0);
   expect(paragraphs[0]?.tagName).toBe('P');
 });
 
-// TR-10: a page without the body reads no paragraphs.
-test('TestEpisodeParagraphs_EmptyDocument_Read_Empty', () => {
-  expect(kakuyomuPage.readParagraphElements(pageAt(''))).toEqual([]);
+// TR-10: a page without a title or body maps no source elements.
+test('TestKakuyomuPage_SourceElements_EmptyDocument_Read_EmptyMap', () => {
+  expect(kakuyomuPage.readSourceElements(pageAt(''), '202').size).toBe(0);
 });

@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import type { ParagraphPart } from '@/domain/site';
+import type { SourcePart } from '@/domain/site';
 import { createPageBuilder } from './fixtures/page.fixture';
-import { createEpisodeReading, readParagraphParts } from './reading';
+import { createEpisodeReading, readSourceParts } from './reading';
 
-/** Reads one paragraph built from the HTML. */
-function partsOf(html: string): ParagraphPart[] {
-  const paragraph = document.createElement('p');
-  paragraph.innerHTML = html;
-  return readParagraphParts(paragraph);
+/** Reads one source built from the HTML. */
+function partsOf(html: string): SourcePart[] {
+  const source = document.createElement('p');
+  source.innerHTML = html;
+  return readSourceParts(source);
 }
 
-const cases: Array<[string, string, ParagraphPart[]]> = [
+const cases: Array<[string, string, SourcePart[]]> = [
   ['PlainText', '文章', [{ kind: 'text', text: '文章' }]],
   ['OuterWhitespace', ' 文章 ', [{ kind: 'text', text: ' 文章 ' }]],
   [
@@ -87,7 +87,7 @@ const cases: Array<[string, string, ParagraphPart[]]> = [
 ];
 
 // FR-TRANS-03, TR-11, TR-12: the adapter reads raw parts without merging or trimming.
-test.each(cases)('TestReadParagraphParts_%s_Read_MatchesExpected', (_case, html, expected) => {
+test.each(cases)('TestReadSourceParts_%s_Read_MatchesExpected', (_case, html, expected) => {
   expect(partsOf(html)).toEqual(expected);
 });
 
@@ -100,31 +100,80 @@ const reading = createEpisodeReading({
 });
 const pageAt = createPageBuilder('https://example.com/');
 
-// TR-10: the work title is the first non-empty trimmed selector match.
-test('TestEpisodeReadingWorkTitle_Present_Read_Trimmed', () => {
+// TR-10, TR-11, TR-12: the work title is the raw parts of the first non-empty selector match.
+test('TestEpisodeReadingWorkTitle_Present_Read_RawParts', () => {
   const page = pageAt('<p class="work-title">  テスト作品  </p>');
-  expect(reading.readWorkTitle(page)).toBe('テスト作品');
+  expect(reading.readWorkTitle(page)).toEqual([{ kind: 'text', text: '  テスト作品  ' }]);
 });
 
-// TR-10: absent or blank work-title selectors read empty text.
-test('TestEpisodeReadingWorkTitle_AbsentOrBlank_Read_Empty', () => {
-  expect(reading.readWorkTitle(pageAt(''))).toBe('');
-  expect(reading.readWorkTitle(pageAt('<p class="work-title">   </p>'))).toBe('');
+// TR-10: absent or blank work-title selectors read empty parts.
+test('TestEpisodeReadingWorkTitle_AbsentOrBlank_Read_EmptyParts', () => {
+  expect(reading.readWorkTitle(pageAt(''))).toEqual([]);
+  expect(reading.readWorkTitle(pageAt('<p class="work-title">   </p>'))).toEqual([]);
 });
 
 // TR-10: a short story uses its short-story work-title selectors.
-test('TestEpisodeReadingWorkTitle_ShortStory_Read_ShortStoryTitle', () => {
+test('TestEpisodeReadingWorkTitle_ShortStory_Read_ShortStoryTitleParts', () => {
   const page = pageAt(
     '<p class="work-title">連載作品</p><h1 class="short-story-title">短編作品</h1>',
   );
-  expect(reading.readWorkTitle(page, true)).toBe('短編作品');
+  expect(reading.readWorkTitle(page, true)).toEqual([{ kind: 'text', text: '短編作品' }]);
 });
 
-// TR-10: the episode title is read trimmed, or empty when absent or blank.
-test('TestEpisodeReadingEpisodeTitle_PresentOrBlank_Read_TrimmedOrEmpty', () => {
-  expect(reading.readEpisodeTitle(pageAt('<h1 class="episode-title"> 第一話 </h1>'))).toBe(
-    '第一話',
+// TR-10: the episode title is read as raw parts, or empty parts when absent or blank.
+test('TestEpisodeReadingEpisodeTitle_PresentOrBlank_Read_RawPartsOrEmpty', () => {
+  expect(
+    reading.readEpisodeTitle(pageAt('<h1 class="episode-title"> 第一話 </h1>'), '202'),
+  ).toEqual({ id: '202:title', parts: [{ kind: 'text', text: ' 第一話 ' }] });
+  expect(reading.readEpisodeTitle(pageAt('<h1 class="episode-title">  </h1>'), '202')).toEqual({
+    id: '202:title',
+    parts: [],
+  });
+  expect(reading.readEpisodeTitle(pageAt(''), '202')).toEqual({ id: '202:title', parts: [] });
+});
+
+// TR-10, TR-12: ruby in a title is kept as its base and reading parts.
+test('TestEpisodeReadingEpisodeTitle_Ruby_Read_RubyPart', () => {
+  const page = pageAt('<h1 class="episode-title"><ruby>強敵<rt>とも</rt></ruby></h1>');
+  expect(reading.readEpisodeTitle(page, '202')).toEqual({
+    id: '202:title',
+    parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }],
+  });
+});
+
+// TR-10: the source-element map contains the title element when non-empty and every paragraph element.
+test('TestEpisodeReadingSourceElements_Present_Read_MapsTitleAndParagraphs', () => {
+  const page = pageAt(
+    '<h1 class="episode-title"> 第一話 </h1><div class="body"><p>一</p><p>二</p></div>',
   );
-  expect(reading.readEpisodeTitle(pageAt('<h1 class="episode-title">  </h1>'))).toBe('');
-  expect(reading.readEpisodeTitle(pageAt(''))).toBe('');
+  const sources = reading.page.readSourceElements(page, '202');
+  expect(sources.get('202:title')?.textContent).toBe(' 第一話 ');
+  expect(sources.get('202:0')?.textContent).toBe('一');
+  expect(sources.get('202:1')?.textContent).toBe('二');
+  expect(
+    reading.page.readSourceElements(pageAt('<h1 class="episode-title">  </h1>'), '202').size,
+  ).toBe(0);
+});
+
+// TR-10, TR-11: non-empty selection uses raw parts and skips script/style content.
+test('TestEpisodeReadingEpisodeTitle_ScriptOnly_Read_EmptyParts', () => {
+  const page = pageAt('<h1 class="episode-title"><script>消す</script></h1>');
+  expect(reading.readEpisodeTitle(page, '202')).toEqual({ id: '202:title', parts: [] });
+});
+
+// TR-10: raw-part non-empty selection falls through to the next selector after a skipped-only match.
+test('TestEpisodeReadingEpisodeTitle_SkippedOnlyMatch_Read_FallsThrough', () => {
+  const fallback = createEpisodeReading({
+    workTitle: ['.work-title'],
+    episodeTitle: ['.empty-title', '.episode-title'],
+    body: '.body',
+    bodyParagraph: '.body p',
+  });
+  const page = pageAt(
+    '<h1 class="empty-title"><style>消す</style></h1><h1 class="episode-title">本当の題</h1>',
+  );
+  expect(fallback.readEpisodeTitle(page, '202')).toEqual({
+    id: '202:title',
+    parts: [{ kind: 'text', text: '本当の題' }],
+  });
 });

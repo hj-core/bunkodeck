@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import type { ParagraphPart, RawEpisode } from '@/domain/site';
+import type { RawEpisode, SourcePart } from '@/domain/site';
 import { shapeEpisode } from './paragraph';
 import { sourceFingerprint } from './source-fingerprint';
 
-const textPart = (text: string): ParagraphPart => ({ kind: 'text', text });
-const rubyPart = (base: string, reading: string): ParagraphPart => ({
+const textPart = (text: string): SourcePart => ({ kind: 'text', text });
+const rubyPart = (base: string, reading: string): SourcePart => ({
   kind: 'ruby',
   base,
   reading,
@@ -14,8 +14,8 @@ const episode: RawEpisode = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
-  workTitle: '作品名',
-  episodeTitle: '第一話',
+  workTitle: [textPart('作品名')],
+  episodeTitle: { id: '202:title', parts: [textPart('第一話')] },
   paragraphs: [
     { id: '202:0', parts: [textPart('太郎は扉を開けた。')] },
     { id: '202:1', parts: [rubyPart('強敵', 'とも')] },
@@ -24,8 +24,12 @@ const episode: RawEpisode = {
 
 const variants: Array<[string, RawEpisode, boolean]> = [
   ['SameSource', episode, true],
-  ['EpisodeTitle', { ...episode, episodeTitle: '別の題' }, true],
-  ['WorkTitle', { ...episode, workTitle: '別作品' }, true],
+  [
+    'EpisodeTitle',
+    { ...episode, episodeTitle: { ...episode.episodeTitle, parts: [textPart('別の題')] } },
+    true,
+  ],
+  ['WorkTitle', { ...episode, workTitle: [textPart('別作品')] }, true],
   ['AnotherSite', { ...episode, site: 'narou' }, true],
   [
     'RubyPadding',

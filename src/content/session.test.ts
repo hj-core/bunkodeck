@@ -21,7 +21,7 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: '第一話',
+  episodeTitle: { id: '202:title', text: '第一話' },
   paragraphs: [{ id: '202:0', text: '一段落目。' }],
   sourceFingerprint: '0123456789abcdef',
 };
@@ -74,7 +74,7 @@ function fakeInPage(): InPageTranslation & {
     setView(view: ViewMode) {
       views.push(view);
     },
-    showParagraph(value: TranslatedParagraph) {
+    showTranslation(value: TranslatedParagraph) {
       shown.push(value.id);
     },
     showRefused(id: string) {
@@ -410,7 +410,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     workId: 'n1234ab',
     episodeId: '1',
     workTitle: '作品名',
-    episodeTitle: '第一話',
+    episodeTitle: { id: '1:title', text: '第一話' },
     paragraphs: [{ id: '1:0', text: '一段落目。' }],
     sourceFingerprint: '0123456789abcdef',
   };
@@ -813,7 +813,7 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => 
     workId: '1'.repeat(80),
     episodeId: '2'.repeat(80),
     workTitle: '作品名',
-    episodeTitle: '第一話',
+    episodeTitle: { id: `${'2'.repeat(80)}:title`, text: '第一話' },
     paragraphs: [{ id: `${'2'.repeat(80)}:0`, text: '一段落目。' }],
     sourceFingerprint: '0123456789abcdef',
   };

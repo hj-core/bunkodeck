@@ -18,7 +18,7 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: '第一話',
+  episodeTitle: { id: '202:title', text: '第一話' },
   paragraphs: [{ id: '202:0', text: '一段落目。' }],
   sourceFingerprint: '0123456789abcdef',
 };

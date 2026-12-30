@@ -1,4 +1,11 @@
-import type { ParagraphPart, RawParagraph } from '@/domain/site';
+import {
+  episodeTitleId,
+  paragraphId,
+  type RawEpisodeTitle,
+  type RawParagraph,
+  type RawWorkTitle,
+  type SourcePart,
+} from '@/domain/site';
 
 // Paragraph parts
 
@@ -24,14 +31,14 @@ function rubyBaseText(node: Node): string {
 }
 
 /** Reads a ruby element as a raw ruby part with its untrimmed base and reading. */
-function readRubyPart(element: Element): ParagraphPart {
+function readRubyPart(element: Element): SourcePart {
   const reading = [...element.querySelectorAll('rt')].map((rt) => rt.textContent ?? '').join('');
   const base = rubyBaseText(element);
   return { kind: 'ruby', base, reading };
 }
 
 /** Yields the parts of one element. */
-function* collectElementParts(element: Element): Generator<ParagraphPart> {
+function* collectElementParts(element: Element): Generator<SourcePart> {
   if (isSkippedElement(element)) {
     return;
   }
@@ -48,7 +55,7 @@ function* collectElementParts(element: Element): Generator<ParagraphPart> {
 }
 
 /** Yields the raw parts of a node, in document order. */
-function* collectNodeParts(node: Node): Generator<ParagraphPart> {
+function* collectNodeParts(node: Node): Generator<SourcePart> {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       yield { kind: 'text', text: child.textContent ?? '' };
@@ -63,7 +70,7 @@ function* collectNodeParts(node: Node): Generator<ParagraphPart> {
  * every `<br>` as a newline text part, and every ruby element as a ruby part
  * with its untrimmed base and reading, in document order (FR-TRANS-03, TR-11, TR-12).
  */
-export function readParagraphParts(node: Node): ParagraphPart[] {
+export function readSourceParts(node: Node): SourcePart[] {
   return [...collectNodeParts(node)];
 }
 
@@ -90,31 +97,53 @@ export interface EpisodeSelectors {
 export interface PageReaders {
   /** Reads the episode body element, or null when the page has none. */
   readonly readBodyElement: (document: Document) => HTMLElement | null;
-  /** Reads the body paragraph elements, in document order. */
-  readonly readParagraphElements: (document: Document) => HTMLElement[];
+  /**
+   * Maps each translation-item ID to its source element for one episode: the
+   * title ID to its non-empty title element, when present, and every body
+   * paragraph ID to its paragraph element (TR-10).
+   */
+  readonly readSourceElements: (
+    document: Document,
+    episodeId: string,
+  ) => ReadonlyMap<string, HTMLElement>;
 }
 
 /** The readers of one adapter's episode page. */
 export interface EpisodeReading {
-  /** The body, paragraph and work-title readers, as the registry needs them. */
+  /** The body, source-element, episode-title and work-title readers, as the registry needs them. */
   readonly page: PageReaders;
-  /** Reads the work title, trimmed, or empty text when it is absent. */
-  readWorkTitle(document: Document, shortStory?: boolean): string;
-  /** Reads the episode title from the first non-empty selector match, or ''. */
-  readEpisodeTitle(document: Document): string;
+  /** Reads the work title as raw parts, or empty parts when it is absent. */
+  readWorkTitle(document: Document, shortStory?: boolean): RawWorkTitle;
+  /** Reads the episode-title item with its reserved ID and raw parts. */
+  readEpisodeTitle(document: Document, episodeId: string): RawEpisodeTitle;
   /** Reads the body paragraphs, keeping the document index. */
   readParagraphs(document: Document, episodeId: string): RawParagraph[];
 }
 
-/** Reads the first matched non-empty trimmed text of the selectors, or ''. */
-function readFirstText(document: Document, selectors: readonly string[]): string {
+/** Whether extracted raw parts contain any non-blank text or ruby reading. */
+function partsHaveText(parts: readonly SourcePart[]): boolean {
+  return parts.some((part) =>
+    part.kind === 'text'
+      ? part.text.trim() !== ''
+      : part.base.trim() !== '' || part.reading.trim() !== '',
+  );
+}
+
+/** Reads the first matched element whose extracted parts have text, or null. */
+function readFirstElement(document: Document, selectors: readonly string[]): HTMLElement | null {
   for (const selector of selectors) {
-    const text = document.querySelector(selector)?.textContent?.trim();
-    if (text !== undefined && text !== '') {
-      return text;
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element !== null && partsHaveText(readSourceParts(element))) {
+      return element;
     }
   }
-  return '';
+  return null;
+}
+
+/** Reads the raw parts of the first matched non-empty element, or empty parts. */
+function readFirstParts(document: Document, selectors: readonly string[]): SourcePart[] {
+  const element = readFirstElement(document, selectors);
+  return element === null ? [] : readSourceParts(element);
 }
 
 /** Creates the readers of one adapter's episode page over its own selectors. */
@@ -122,24 +151,36 @@ export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReadin
   const readParagraphElements = (document: Document): HTMLElement[] => [
     ...document.querySelectorAll<HTMLElement>(selectors.bodyParagraph),
   ];
-  const readWorkTitle = (document: Document, shortStory = false): string =>
-    readFirstText(
+  const readWorkTitle = (document: Document, shortStory = false): RawWorkTitle =>
+    readFirstParts(
       document,
       shortStory ? (selectors.shortStoryWorkTitle ?? selectors.workTitle) : selectors.workTitle,
     );
-  const readEpisodeTitle = (document: Document): string =>
-    readFirstText(document, selectors.episodeTitle);
+  const readEpisodeTitle = (document: Document, episodeId: string): RawEpisodeTitle => ({
+    id: episodeTitleId(episodeId),
+    parts: readFirstParts(document, selectors.episodeTitle),
+  });
   return {
     page: {
       readBodyElement: (document) => document.querySelector<HTMLElement>(selectors.body),
-      readParagraphElements,
+      readSourceElements(document, episodeId) {
+        const elements = new Map<string, HTMLElement>();
+        const title = readFirstElement(document, selectors.episodeTitle);
+        if (title !== null) {
+          elements.set(episodeTitleId(episodeId), title);
+        }
+        for (const [index, element] of readParagraphElements(document).entries()) {
+          elements.set(paragraphId(episodeId, index), element);
+        }
+        return elements;
+      },
     },
     readWorkTitle,
     readEpisodeTitle,
     readParagraphs(document, episodeId) {
       return readParagraphElements(document).map((node, index) => ({
-        id: `${episodeId}:${index}`,
-        parts: readParagraphParts(node),
+        id: paragraphId(episodeId, index),
+        parts: readSourceParts(node),
       }));
     },
   };
