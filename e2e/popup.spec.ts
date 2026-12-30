@@ -35,11 +35,12 @@ const settings = {
 
 /** The stored translation the export case uses. */
 const storedTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '譯題',
   paragraphs: [{ id: '2:0', text: 'これは測試訳です。' }],
   sourceFingerprint: null,
   updatedAtMs: 1,
@@ -735,7 +736,7 @@ test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extension
     .locator('section')
     .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
   await expect(translationSection.getByRole('alert')).toHaveText(
-    'translation:kakuyomu:1:2 無法讀取（version: invalid_value; site: invalid_value; workId: invalid_type; episodeId: invalid_type; translatedBy: invalid_type; paragraphs: invalid_type; sourceFingerprint: invalid_type; updatedAtMs: invalid_type），已略過。',
+    'translation:kakuyomu:1:2 無法讀取（version: invalid_value; site: invalid_value; workId: invalid_type; episodeId: invalid_type; translatedBy: invalid_type; episodeTitle: invalid_type; paragraphs: invalid_type; sourceFingerprint: invalid_type; updatedAtMs: invalid_type），已略過。',
   );
 });
 
@@ -790,16 +791,16 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
   const status = popup.getByText(/翻譯進度/);
 
   await popup.getByRole('button', { name: '翻譯此章節' }).click();
-  await expect(status).toHaveText('翻譯進度 0/5');
+  await expect(status).toHaveText('翻譯進度 0/6');
   await waitForProviderCalls(extensionContext, 1);
 
   await releaseProviderGate(extensionContext);
-  await expect(status).toHaveText('翻譯進度 3/5');
+  await expect(status).toHaveText('翻譯進度 4/6');
 
   await popup.getByRole('button', { name: '停止翻譯' }).click();
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
-  await expect(status).toHaveText('翻譯進度 3/5');
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(status).toHaveText('翻譯進度 4/6');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   const translationSection = popup
     .locator('section')
     .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
@@ -986,7 +987,7 @@ test('TestPopup_SlowModelReply_Opened_ReadyPollingAndSingleTabResolve', async ({
   await expect(popup.getByLabel('模型')).toBeDisabled();
 
   await popup.getByRole('button', { name: '翻譯此章節' }).click();
-  await expect(popup.getByText(/翻譯進度/)).toHaveText('翻譯進度 1/1');
+  await expect(popup.getByText(/翻譯進度/)).toHaveText('翻譯進度 2/2');
   await popup.waitForTimeout(1100);
   expect(await popupTabsQueryCalls(popup)).toBe(1);
   const workerRequests = await popupWorkerRequests(popup);

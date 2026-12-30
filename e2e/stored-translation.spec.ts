@@ -22,13 +22,14 @@ const episodeHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目'])
 const changedHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目', '四番目']);
 
 /** One stored translation record of the episode with the given paragraph IDs. */
-function storedRecord(ids: string[], textPrefix = '譯文：') {
+function storedRecord(ids: string[], textPrefix = '譯文：', episodeTitle = '譯題') {
   return {
-    version: 3,
+    version: 4,
     site: 'kakuyomu',
     workId: '1',
     episodeId: '2',
     translatedBy: { provider: 'opencode-go', model: 'mock-model' },
+    episodeTitle,
     paragraphs: ids.map((id) => ({ id, text: `${textPrefix}${id}` })),
     sourceFingerprint: null,
     updatedAtMs: 1,
@@ -73,7 +74,7 @@ async function runAndStore(context: BrowserContext): Promise<{ page: Page; tabId
   const page = await openEpisode(context, { url: kakuyomuUrl, html: episodeHtml });
   const tabId = await tabIdOf(context, kakuyomuUrl);
   await sendToTab(context, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await settled(context, tabId);
   return { page, tabId };
 }
@@ -94,12 +95,17 @@ test('TestInjectStored_StoredTranslation_Reopened_InjectedWithoutRequest', async
   const calls = (await translationCalls(extensionContext)).length;
 
   await page.reload();
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
-  await expect(page.locator('.bunkodeck-translation').first()).toHaveText('譯文：2:0');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect(page.locator('.widget-episodeHeader .bunkodeck-translation')).toHaveText(
+    '譯文：2:title',
+  );
+  await expect(page.locator('.widget-episodeBody .bunkodeck-translation').first()).toHaveText(
+    '譯文：2:0',
+  );
   expect((await translationCalls(extensionContext)).length).toBe(calls);
 
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
 });
 
 // FR-CACHE-02, TR-28, TR-45, TR-74, UI-08, UI-10, UI-35; C-36: a changed source keeps the stored translation and marks it stale.
@@ -108,7 +114,7 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
   await changeSource(page);
 
   await page.reload();
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
   const popup = await openPopup(extensionContext, { target: page });
   await expect(popup.getByText('原文已更新')).toBeVisible();
@@ -121,9 +127,9 @@ test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extens
     [translationKey]: storedRecord(['2:0', '2:1', '2:2', '2:9']),
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
 });
 
 // FR-TRANS-04, TR-28, UI-08; C-17: a grown episode counts only the stored IDs it has.
@@ -131,9 +137,9 @@ test('TestInjectStored_GrownStored_Opened_ProgressWithinTotal', async ({ extensi
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, { [translationKey]: storedRecord(['2:0']) });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(1);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 1/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 2/4')).toBeVisible();
 });
 
 // FR-TRANS-04, TR-28, UI-08; C-17: a missing stored ID is not counted or injected.
@@ -145,23 +151,23 @@ test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
     [translationKey]: storedRecord(['2:0', '2:9']),
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(1);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 1/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 2/4')).toBeVisible();
 });
 
 // FR-CACHE-06, TR-47, TR-48, UI-08; C-11, C-17: clearing stored translations while idle clears the page and resets progress.
 test('TestClearStored_Idle_Cleared_ClearsBlocksAndResetsProgress', async ({ extensionContext }) => {
   const { page } = await runAndStore(extensionContext);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
   const storage = popup
     .locator('section')
     .filter({ has: popup.getByRole('heading', { name: '儲存空間' }) });
   await storage.getByRole('button', { name: '清除翻譯' }).click();
   await popup.getByRole('dialog').getByRole('button', { name: '清除翻譯' }).click();
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
-  await expect(popup.getByText('翻譯進度 0/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 0/4')).toBeVisible();
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
 });
 
@@ -178,7 +184,7 @@ test('TestClearStored_DuringFinishing_Finished_ClearsBlocksAndProgress', async (
     },
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await expect
@@ -203,7 +209,7 @@ test('TestClearStored_DuringFinishing_Finished_ClearsBlocksAndProgress', async (
     .toBe('idle');
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 0/3')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 0/4')).toBeVisible();
 });
 
 // FR-CACHE-02, FR-CACHE-04, TR-14, TR-15, TR-26, TR-28, UI-08, UI-19;
@@ -230,14 +236,19 @@ test('TestRefreshRun_StaleStoredTranslation_Refreshed_Replaced', async ({ extens
   await expect(popup.getByText('原文已更新')).toBeVisible();
   await popup.getByRole('button', { name: '重新翻譯' }).click();
 
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(5);
   await expect
     .poll(async () => {
       const stored = await readStorage(extensionContext);
-      const record = stored[translationKey] as { paragraphs?: unknown[] } | undefined;
-      return record?.paragraphs?.length ?? 0;
+      const record = stored[translationKey] as
+        | {
+            episodeTitle?: string;
+            paragraphs?: unknown[];
+          }
+        | undefined;
+      return `${record?.episodeTitle ?? ''}/${record?.paragraphs?.length ?? 0}`;
     })
-    .toBe(4);
+    .toBe('譯文：2:title/4');
   const calls = await translationCalls(extensionContext);
   expect(calls).toHaveLength(2);
   const refreshCall = calls[1];
@@ -262,4 +273,73 @@ test('TestRefreshRun_StaleStoredTranslation_Refreshed_Replaced', async ({ extens
   expect(record.workId).toBe('1');
   expect(record.episodeId).toBe('2');
   expect(record.translatedBy).toEqual({ provider: 'opencode-go', model: 'mock-model' });
+});
+
+/** A legacy version 3 stored translation record with the given body paragraphs. */
+function legacyRecord(ids: string[]) {
+  return {
+    version: 3,
+    site: 'kakuyomu',
+    workId: '1',
+    episodeId: '2',
+    translatedBy: { provider: 'opencode-go', model: 'mock-model' },
+    paragraphs: ids.map((id) => ({ id, text: `旧訳：${id}` })),
+    sourceFingerprint: '5b11f61b9f64ff1c',
+    updatedAtMs: 1,
+  };
+}
+
+// FR-CACHE-01, FR-CACHE-02, TR-26, TR-28, TR-74, TR-75, UI-08, UI-10, UI-35; C-17, C-36:
+// a migrated version 3 record opens with its body only, shows no title block, is stale,
+// counts (N-1)/N, leaves the original title visible in translation-only, and is not rewritten.
+test('TestInjectStored_MigratedV3Translation_Opened_BodyOnlyStaleAndProgress', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [translationKey]: legacyRecord(['2:0', '2:1', '2:2']),
+  });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.widget-episodeHeader .bunkodeck-translation')).toHaveCount(0);
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 3/4')).toBeVisible();
+  await expect(popup.getByText('原文已更新')).toBeVisible();
+  await popup.getByRole('button', { name: '僅譯文' }).click();
+  await expect(page.locator('.widget-episodeHeader h1')).toBeVisible();
+  await expect(
+    page.locator('.widget-episodeBody p:not(.bunkodeck-translation)').first(),
+  ).toBeHidden();
+
+  const stored = await readStorage(extensionContext);
+  expect(stored[translationKey]).toMatchObject({
+    version: 3,
+    sourceFingerprint: '5b11f61b9f64ff1c',
+  });
+});
+
+// FR-CACHE-02, TR-26, TR-28, TR-74, TR-92, UI-08, UI-10, UI-35; C-17, C-36:
+// a migrated version 3 record under a blank current title counts the title unit done,
+// shows no title block and is still stale.
+test('TestInjectStored_MigratedV3BlankTitle_Opened_TitleDoneStale', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  const blankTitleHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace(
+    '<h1>第一話</h1>',
+    '<h1>   </h1>',
+  );
+  await seedStorage(extensionContext, {
+    [translationKey]: legacyRecord(['2:0', '2:1', '2:2']),
+  });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: blankTitleHtml });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
+  await expect(popup.getByText('原文已更新')).toBeVisible();
 });

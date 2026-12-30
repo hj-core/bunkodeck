@@ -6,11 +6,12 @@ import { createEpisodeStore } from './episodes';
 import { memoryArea } from './memory-area.fixture';
 
 const storedTranslation: StoredTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '訳題',
   paragraphs: [{ id: '202:0', text: '訳文' }],
   sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
@@ -117,19 +118,88 @@ test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () 
   expect((failure as StorageError).recordKey).toBe(key);
 });
 
-// FR-STOR-01, TR-23, TR-84: a version 2 episode record was never released and has no migration.
-test('TestEpisodeStoreRead_Version2_Read_ThrowsCorrupt', async () => {
+// FR-STOR-01, TR-23, TR-84: versions 1 and 2 of an episode record were never released and have no migration.
+test.each([
+  ['Version1', 1],
+  ['Version2', 2],
+] as const)('TestEpisodeStoreRead_%s_Read_ThrowsCorrupt', async (_case, version) => {
   const translationKey = 'translation:kakuyomu:101:202';
   const checkpointKey = 'checkpoint:kakuyomu:101:202';
   const area = memoryArea({
-    [translationKey]: { ...storedTranslation, version: 2 },
-    [checkpointKey]: { ...storedTranslation, version: 2 },
+    [translationKey]: { ...storedTranslation, version },
+    [checkpointKey]: { ...storedTranslation, version },
   });
   const store = createEpisodeStore(area);
   await expect(store.readTranslation(translationKey)).rejects.toBeInstanceOf(StorageError);
   await expect(store.readCheckpoint(checkpointKey)).rejects.toBeInstanceOf(StorageError);
   expect(area.values.has(translationKey)).toBe(true);
   expect(area.values.has(checkpointKey)).toBe(true);
+});
+
+const version3Record = {
+  version: 3,
+  site: 'kakuyomu',
+  workId: '101',
+  episodeId: '202',
+  translatedBy: { provider: 'opencode-go', model: 'm1' },
+  paragraphs: [{ id: '202:0', text: '旧訳' }],
+  sourceFingerprint: 'a1b2c3d4e5f60718',
+  updatedAtMs: 1,
+};
+
+// FR-CACHE-02, TR-26: a valid version 3 translation migrates on read to version 4 with an empty title and keeps its fields.
+test('TestEpisodeStoreRead_Version3Translation_Read_MigratedWithEmptyTitle', async () => {
+  const key = 'translation:kakuyomu:101:202';
+  const area = memoryArea({ [key]: version3Record });
+  const migrated = await createEpisodeStore(area).readTranslation(key);
+  expect(migrated).toEqual({
+    ...version3Record,
+    version: 4,
+    episodeTitle: '',
+  });
+  expect(area.values.get(key)).toEqual(version3Record);
+});
+
+// FR-CACHE-01, FR-CACHE-02, TR-26, TR-72: a valid version 3 checkpoint migrates on read to version 4 with an empty title and keeps its fields.
+test('TestEpisodeStoreRead_Version3Checkpoint_Read_MigratedWithEmptyTitle', async () => {
+  const key = 'checkpoint:kakuyomu:101:202';
+  const area = memoryArea({ [key]: version3Record });
+  const migrated = await createEpisodeStore(area).readCheckpoint(key);
+  expect(migrated).toEqual({
+    ...version3Record,
+    version: 4,
+    episodeTitle: '',
+  });
+  expect(area.values.get(key)).toEqual(version3Record);
+});
+
+// FR-STOR-01, TR-23, TR-26: a malformed version 3 record is corrupt and stays stored.
+test('TestEpisodeStoreRead_MalformedVersion3_Read_ThrowsCorrupt', async () => {
+  const key = 'translation:kakuyomu:101:202';
+  const malformed = { ...version3Record, paragraphs: 'broken' };
+  const area = memoryArea({ [key]: malformed });
+  const failure: unknown = await createEpisodeStore(area)
+    .readTranslation(key)
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).detail).toContain('paragraphs: invalid_type');
+  expect(area.values.get(key)).toEqual(malformed);
+});
+
+// FR-STOR-01, TR-23, TR-26: a version 4 record without a title is corrupt.
+test('TestEpisodeStoreRead_Version4WithoutTitle_Read_ThrowsCorrupt', async () => {
+  const key = 'translation:kakuyomu:101:202';
+  const missingTitle: Record<string, unknown> = { ...storedTranslation };
+  delete missingTitle.episodeTitle;
+  const area = memoryArea({ [key]: missingTitle });
+  const failure: unknown = await createEpisodeStore(area)
+    .readTranslation(key)
+    .catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(StorageError);
+  expect((failure as StorageError).code).toBe('corrupt');
+  expect((failure as StorageError).message).not.toContain('旧訳');
+  expect((failure as StorageError).detail).toContain('episodeTitle: invalid_type');
 });
 
 // FR-CACHE-01, TR-26: deleting a checkpoint leaves the translation.

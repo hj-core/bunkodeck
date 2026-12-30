@@ -89,11 +89,12 @@ async function isTermInputVisibleInList(input: Locator): Promise<boolean> {
 
 /** The stored translation the storage section clears. */
 const storedTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '7',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '譯題',
   paragraphs: [{ id: '7:0', text: 'これは測試訳です。' }],
   sourceFingerprint: null,
   updatedAtMs: 1,

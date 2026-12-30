@@ -21,6 +21,7 @@ import type { StoredTranslationDecision } from '@/pipeline/lookup';
 import { buildFileName } from '@/ui/file-name';
 import type { InPageTranslation } from './in-page';
 import { injectStored, type RunMode, type RunView, runEpisode } from './run';
+import { translationUnitCount } from './run-records';
 import { createSessionContext, type TabSelection, type WatchStorage } from './session-context';
 
 /** The storage subscription the session accepts; re-exported for the entrypoint. */
@@ -107,7 +108,7 @@ export function createSession({
   let pendingStoredClear = false;
   const progress: SessionProgress = {
     done: 0,
-    total: episode.paragraphs.length,
+    total: translationUnitCount(episode),
     runFailure: null,
     refusedParagraphIds: [],
     storedTranslationIsStale: false,
@@ -169,7 +170,7 @@ export function createSession({
     syncBadge();
     inPage?.clear();
     progress.done = 0;
-    progress.total = episode.paragraphs.length;
+    progress.total = translationUnitCount(episode);
     progress.refusedParagraphIds.length = 0;
   }
 
@@ -258,7 +259,7 @@ export function createSession({
       }
       inPage?.clear();
       progress.done = 0;
-      progress.total = episode.paragraphs.length;
+      progress.total = translationUnitCount(episode);
       syncBadge();
       inRun = true;
       const stored = await runEpisode(episode, {

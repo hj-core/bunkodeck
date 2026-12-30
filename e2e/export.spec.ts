@@ -11,11 +11,12 @@ const apiKey = 'sk-secret-e2e-9876';
 
 /** The stored translation the test exports. */
 const storedTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '第一話の訳',
   paragraphs: [
     { id: '2:0', text: 'これは測試訳です。' },
     { id: '2:1', text: '二番目の訳です。' },

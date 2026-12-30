@@ -7,6 +7,7 @@ import {
   KeyIdSchema,
   SettingsSchema,
   StoredTranslationSchema,
+  StoredTranslationSchemaV3,
   salvageCatalogRecord,
   TermPairSchema,
   TranslatedParagraphSchema,
@@ -34,11 +35,12 @@ const catalog = {
 } as const;
 
 const storedTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: 'w1',
   episodeId: 'e1',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '訳題',
   paragraphs: [paragraph],
   sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
@@ -172,14 +174,25 @@ test('TestStoredTranslationSchema_NullFingerprint_Parsed_Kept', () => {
   expect(StoredTranslationSchema.parse(value).sourceFingerprint).toBeNull();
 });
 
+// TR-26, TR-92: a blank translated title parses as an empty string.
+test('TestStoredTranslationSchema_EmptyEpisodeTitle_Parsed_Kept', () => {
+  const value = { ...storedTranslation, episodeTitle: '' };
+  expect(StoredTranslationSchema.parse(value).episodeTitle).toBe('');
+});
+
 const invalidTranslations: Array<[string, unknown]> = [
   ['SeparatorInEpisodeID', { ...storedTranslation, episodeId: 'e:1' }],
   ['MissingUpdatedAtMs', { ...storedTranslation, updatedAtMs: undefined }],
+  ['MissingEpisodeTitle', { ...storedTranslation, episodeTitle: undefined }],
+  ['NullEpisodeTitle', { ...storedTranslation, episodeTitle: null }],
+  ['NonStringEpisodeTitle', { ...storedTranslation, episodeTitle: 42 }],
   ['NonStringFingerprint', { ...storedTranslation, sourceFingerprint: 42 }],
   ['EmptyFingerprint', { ...storedTranslation, sourceFingerprint: '' }],
   ['UnknownSite', { ...storedTranslation, site: 'unknown' }],
   ['MissingSite', { ...storedTranslation, site: undefined }],
+  ['Version1', { ...storedTranslation, version: 1 }],
   ['Version2', { ...storedTranslation, version: 2 }],
+  ['Version3', { ...storedTranslation, version: 3 }],
 ];
 
 // TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
@@ -204,11 +217,28 @@ test('TestCheckpointSchema_MissingProvider_Parsed_Rejected', () => {
 const unreleasedVersions: Array<[string, number]> = [
   ['Version1', 1],
   ['Version2', 2],
+  ['Version3', 3],
 ];
 
-// TR-23: an unreleased checkpoint version has no migration and is rejected.
+// TR-23, TR-26: a checkpoint under a version other than the current 4 is rejected by the v4 schema.
 test.each(unreleasedVersions)('TestCheckpointSchema_%s_Parsed_Rejected', (_case, version) => {
   expect(CheckpointSchema.safeParse({ ...storedTranslation, version }).success).toBe(false);
+});
+
+// TR-26: the version 3 record schema parses a legacy record without a title.
+test('TestStoredTranslationSchemaV3_LegacyRecord_Parsed_KeptParagraphs', () => {
+  const parsed = StoredTranslationSchemaV3.parse({
+    version: 3,
+    site: storedTranslation.site,
+    workId: storedTranslation.workId,
+    episodeId: storedTranslation.episodeId,
+    translatedBy: storedTranslation.translatedBy,
+    paragraphs: storedTranslation.paragraphs,
+    sourceFingerprint: storedTranslation.sourceFingerprint,
+    updatedAtMs: storedTranslation.updatedAtMs,
+  });
+  expect(parsed.version).toBe(3);
+  expect(parsed.paragraphs).toEqual([paragraph]);
 });
 
 // TR-24: a hint keeps presence and the last 4 characters, whatever they are.

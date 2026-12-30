@@ -127,7 +127,7 @@ test('TestRunEpisode_LongEpisode_Run_ResponsiveUnderBudget', async ({ extensionC
   // A batch was injected during the measured window.
   expect(await page.locator('.bunkodeck-translation').count()).toBeGreaterThan(countBefore);
 
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(200);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(201);
   const translationCalls = (await providerCalls(extensionContext)).filter((call) =>
     call.url.endsWith('/chat/completions'),
   );

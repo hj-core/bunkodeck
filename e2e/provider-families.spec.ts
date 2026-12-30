@@ -31,11 +31,11 @@ async function openWith(context: BrowserContext, model: string): Promise<Page> {
   return openEpisode(context, { url: kakuyomuUrl, html: episodeHtml });
 }
 
-/** Starts a run and waits for both paragraphs. */
+/** Starts a run and waits for the title and both paragraphs. */
 async function run(context: BrowserContext, page: Page): Promise<void> {
   const tabId = await tabIdOf(context, kakuyomuUrl);
   await sendToTab(context, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
 }
 
 /** The first request with a body, which is the translation call. */
@@ -128,7 +128,7 @@ test('TestRunEpisode_VercelRefusal_Started_MarksRefused', async ({ extensionCont
   });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-refused')).toHaveCount(1);
+  await expect(page.locator('.bunkodeck-refused')).toHaveCount(2);
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   await expect
     .poll(async () => {

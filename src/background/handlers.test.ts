@@ -32,11 +32,12 @@ const catalog: Catalog = {
 };
 
 const translation: StoredTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-zen', model: 'm1' },
+  episodeTitle: '訳題',
   paragraphs: [{ id: '202:0', text: '訳文' }],
   sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,

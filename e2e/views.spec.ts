@@ -5,9 +5,11 @@ import {
   kakuyomuEpisodeHtml,
   openEpisode,
   openPopup,
+  releaseProviderGate,
   seedStorage,
   sendToTab,
   tabIdOf,
+  waitForProviderCalls,
 } from './harness';
 
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -68,7 +70,7 @@ async function runEpisode(
   const page = await openEpisode(context, { url, html });
   const tabId = await tabIdOf(context, url);
   await sendToTab(context, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(paragraphs);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(paragraphs + 1);
   await expect
     .poll(async () => {
       const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
@@ -82,7 +84,7 @@ async function runEpisode(
 
 /**
  * Clicks one view and asserts the pressed state of the group and the shown
- * text of every source and translation.
+ * text of the title, every source and every translation.
  */
 async function expectView(
   page: Page,
@@ -99,7 +101,14 @@ async function expectView(
       String(name === label),
     );
   }
-  const blocks = page.locator('.bunkodeck-translation');
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  await expect(titleSource).toContainText('第一話');
+  await expect(titleBlock).toHaveCount(1);
+  await expect(titleBlock).toHaveText('譯文：2:title');
+  await expectShown(titleBlock, blockShown);
+  await expectShown(titleSource, sourceShown);
+  const blocks = page.locator('.widget-episodeBody .bunkodeck-translation');
   const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
   await expect(blocks).toHaveCount(paragraphs);
   await expect(sources).toHaveCount(paragraphs);
@@ -144,7 +153,7 @@ test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async
   });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
   await expect
     .poll(async () => {
       const response = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
@@ -155,14 +164,20 @@ test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async
     .toBe('idle');
 
   const popup = await openPopup(extensionContext, { target: page });
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
   const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
-  const blocks = page.locator('.bunkodeck-translation');
+  const blocks = page.locator('.widget-episodeBody .bunkodeck-translation');
   const firstSource = sources.nth(0);
   const blankSource = sources.nth(1);
   const lastSource = sources.nth(2);
   await expect(sources).toHaveCount(3);
+  await expect(blocks).toHaveCount(2);
+  await expect(titleBlock).toHaveCount(1);
 
   await popup.getByRole('button', { name: '僅譯文' }).click();
+  await expect(titleSource).toBeHidden();
+  await expect(titleBlock).toBeVisible();
   await expect(firstSource).toBeHidden();
   await expect(blankSource).toBeVisible();
   await expect(lastSource).toBeHidden();
@@ -170,6 +185,8 @@ test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async
   await expect(blocks.nth(1)).toBeVisible();
 
   await popup.getByRole('button', { name: '僅原文' }).click();
+  await expect(titleSource).toBeVisible();
+  await expect(titleBlock).toBeHidden();
   await expect(firstSource).toBeVisible();
   await expect(blankSource).toBeVisible();
   await expect(lastSource).toBeVisible();
@@ -177,6 +194,8 @@ test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async
   await expect(blocks.nth(1)).toBeHidden();
 
   await popup.getByRole('button', { name: '雙語' }).click();
+  await expect(titleSource).toBeVisible();
+  await expect(titleBlock).toBeVisible();
   await expect(firstSource).toBeVisible();
   await expect(blankSource).toBeVisible();
   await expect(lastSource).toBeVisible();
@@ -195,9 +214,11 @@ test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionCont
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  const block = page.locator('.bunkodeck-translation');
-  await expect(block).toHaveCount(1);
-  const duration = await block.evaluate((element) => getComputedStyle(element).transitionDuration);
+  const blocks = page.locator('.bunkodeck-translation');
+  await expect(blocks).toHaveCount(2);
+  const duration = await blocks
+    .first()
+    .evaluate((element) => getComputedStyle(element).transitionDuration);
   expect(duration).toBe('0s');
 });
 
@@ -212,7 +233,7 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
   );
   const { page } = await runEpisode(extensionContext, verticalUrl, html, 2);
   const source = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)').first();
-  const block = page.locator('.bunkodeck-translation').first();
+  const block = page.locator('.widget-episodeBody .bunkodeck-translation').first();
 
   expect(await source.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
     'vertical-rl',
@@ -262,4 +283,49 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
   expect(await block.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
     'horizontal-tb',
   );
+});
+
+// FR-VIEW-01, TR-40, TR-43, TR-48: a stopped run leaves untranslated source paragraphs
+// visible in translation-only while translated title and paragraph sources hide.
+test('TestSetView_PartialStoppedRun_Switched_KeepsNoBlockSourcesVisible', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    html: kakuyomuEpisodeHtml([0, 1, 2, 3, 4].map(() => 'あ'.repeat(500))),
+  });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await waitForProviderCalls(extensionContext, 2);
+  await releaseProviderGate(extensionContext);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await sendToTab(extensionContext, tabId, { type: 'stopRun' });
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return state.state.phase;
+    })
+    .toBe('idle');
+
+  const popup = await openPopup(extensionContext, { target: page });
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
+  const blocks = page.locator('.widget-episodeBody .bunkodeck-translation');
+  await expect(sources).toHaveCount(5);
+  await expect(blocks).toHaveCount(3);
+
+  await popup.getByRole('button', { name: '僅譯文' }).click();
+  await expect(titleSource).toBeHidden();
+  await expect(titleBlock).toBeVisible();
+  for (let index = 0; index < 5; index += 1) {
+    await expectShown(sources.nth(index), index >= 3);
+  }
+  for (let index = 0; index < 3; index += 1) {
+    await expect(blocks.nth(index)).toBeVisible();
+  }
 });

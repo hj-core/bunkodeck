@@ -19,6 +19,7 @@ import {
   showStored,
   storedDecision,
   storedEpisodeRecord,
+  translationUnitCount,
 } from './run-records';
 
 /** Whether a run translates or refreshes the stored translation (FR-CACHE-04). */
@@ -88,7 +89,7 @@ export async function injectStored(
   const decision = await storedDecision(deps.episodes, key, sourceFingerprint);
   const shown = showStored(deps.view, decision, episode);
   if (decision.kind === 'hit') {
-    deps.view.showProgress(shown, episode.paragraphs.length);
+    deps.view.showProgress(shown, translationUnitCount(episode));
   }
   return decision;
 }
@@ -154,6 +155,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     episodeId: episode.episodeId,
   });
 
+  const total = translationUnitCount(episode);
   if (deps.mode !== 'refresh') {
     let decision: StoredTranslationDecision;
     try {
@@ -170,7 +172,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     }
     const shown = showStored(deps.view, decision, episode);
     if (decision.kind === 'hit') {
-      deps.view.showProgress(shown, episode.paragraphs.length);
+      deps.view.showProgress(shown, total);
       return false;
     }
   }
@@ -191,16 +193,19 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     ...baseCatalog,
     style: effectiveStyle(baseCatalog.style, deps.defaultStyle),
   };
+  let titleTranslation: TranslatedParagraph | null = null;
   let translated: TranslatedParagraph[] = [];
   if (deps.mode !== 'refresh') {
     try {
-      translated = await resumeFromCheckpoint(
+      const resumed = await resumeFromCheckpoint(
         deps,
         episode,
         checkpointKey,
         deps.activeModel,
         sourceFingerprint,
       );
+      titleTranslation = resumed.title;
+      translated = resumed.paragraphs;
     } catch (error) {
       if (!(error instanceof StorageError)) {
         throw error;
@@ -209,18 +214,28 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
       if (error.code !== 'corrupt') {
         return false;
       }
+      titleTranslation = null;
       translated = [];
     }
   }
 
-  const total = episode.paragraphs.length;
-  deps.view.showProgress(translated.length, total);
+  deps.view.showProgress((titleTranslation === null ? 0 : 1) + translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
   // The translated list is a prefix, so the remaining paragraphs are the episode's suffix.
   const remaining = episode.paragraphs.slice(translated.length);
   const batches = splitBatches(remaining);
   const firstBatch = batches[0];
-  if (firstBatch !== undefined) {
+  if (titleTranslation === null) {
+    if (firstBatch === undefined) {
+      batches.push({ paragraphs: [episode.episodeTitle], context: [] });
+    } else {
+      batches[0] = {
+        ...firstBatch,
+        paragraphs: [episode.episodeTitle, ...firstBatch.paragraphs],
+        context: contextBefore(episode.paragraphs, translated.length),
+      };
+    }
+  } else if (firstBatch !== undefined) {
     batches[0] = {
       ...firstBatch,
       context: contextBefore(episode.paragraphs, translated.length),
@@ -246,7 +261,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
   const completed = new Map<number, TranslatedParagraph[]>();
   let nextIndex = 0;
   let gap = 0;
-  let shown = translated.length;
+  let shown = (titleTranslation === null ? 0 : 1) + translated.length;
 
   /** Waits for the cancelled tasks still running to settle (TR-43). */
   async function drainActive(): Promise<void> {
@@ -295,10 +310,19 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
       }
       const { index, outcome } = finished;
       if (outcome.kind === 'complete') {
-        completed.set(index, outcome.translations);
         for (const translation of outcome.translations) {
           deps.view.showTranslation(translation);
         }
+        const acceptedTitle = outcome.translations.find(
+          (translation) => translation.id === episode.episodeTitle.id,
+        );
+        if (acceptedTitle !== undefined) {
+          titleTranslation = acceptedTitle;
+        }
+        const bodyTranslations = outcome.translations.filter(
+          (translation) => translation.id !== episode.episodeTitle.id,
+        );
+        completed.set(index, bodyTranslations);
         shown += outcome.translations.length;
         deps.view.showProgress(shown, total);
         let advanced = false;
@@ -311,12 +335,19 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
           gap += 1;
           advanced = true;
         }
-        if (advanced && deps.mode !== 'refresh' && translated.length < total) {
+        if (
+          advanced &&
+          deps.mode !== 'refresh' &&
+          titleTranslation !== null &&
+          translated.length < episode.paragraphs.length
+        ) {
+          const checkpointTitle = titleTranslation.text;
           try {
             await deps.episodes.writeCheckpoint(
               storedEpisodeRecord(
                 episode,
                 sourceFingerprint,
+                checkpointTitle,
                 [...translated],
                 deps.activeModel,
                 deps.now(),
@@ -346,15 +377,22 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     deps.signal?.removeEventListener('abort', onExternalAbort);
   }
 
-  if (stopped || isAborted(deps.signal) || translated.length < total) {
+  if (
+    stopped ||
+    isAborted(deps.signal) ||
+    titleTranslation === null ||
+    translated.length < episode.paragraphs.length
+  ) {
     return false;
   }
+  const titleText = titleTranslation.text;
   let stored = false;
   try {
     await deps.episodes.writeTranslation(
       storedEpisodeRecord(
         episode,
         sourceFingerprint,
+        titleText,
         [...translated],
         deps.activeModel,
         deps.now(),

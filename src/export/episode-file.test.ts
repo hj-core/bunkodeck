@@ -20,11 +20,12 @@ const episode: Episode = {
 };
 
 const translation: StoredTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '第一話の訳',
   paragraphs: [
     { id: '202:1', text: '勁敵（好友）' },
     { id: '202:0', text: '太郎打開了門。' },

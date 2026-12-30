@@ -1,4 +1,5 @@
 import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
+import { isBlankText } from '@/domain/text';
 import {
   EPISODE_RECORD_VERSION,
   type Episode,
@@ -17,10 +18,42 @@ export interface StoredView {
   showStale(): void;
 }
 
+/** The total translation units of an episode: its title and its body paragraphs (TR-92). */
+export function translationUnitCount(episode: Episode): number {
+  return episode.paragraphs.length + 1;
+}
+
+/** The accepted title translation, or null when the stored title is missing (TR-28, TR-92). */
+export interface StoredTitleTranslation {
+  readonly accepted: boolean;
+  readonly translation: TranslatedParagraph | null;
+}
+
+/**
+ * Interprets a stored translated title against the current source title: an
+ * empty stored title is valid when the source title is blank and missing when
+ * it is nonblank; a blank source accepts any stored title with the title unit
+ * counted as done (TR-28, TR-92).
+ */
+export function storedTitleTranslation(
+  episode: Episode,
+  storedTitle: string,
+): StoredTitleTranslation {
+  const id = episode.episodeTitle.id;
+  if (isBlankText(episode.episodeTitle.text)) {
+    return { accepted: true, translation: { id, text: storedTitle } };
+  }
+  if (isBlankText(storedTitle)) {
+    return { accepted: false, translation: null };
+  }
+  return { accepted: true, translation: { id, text: storedTitle } };
+}
+
 /** One episode record, complete or partial, with the fields the run knows. */
 export function storedEpisodeRecord(
   episode: Episode,
   sourceFingerprint: string,
+  episodeTitle: string,
   paragraphs: TranslatedParagraph[],
   model: ModelChoice,
   now: number,
@@ -30,9 +63,10 @@ export function storedEpisodeRecord(
     site: episode.site,
     workId: episode.workId,
     episodeId: episode.episodeId,
-    sourceFingerprint,
-    paragraphs,
     translatedBy: model,
+    episodeTitle,
+    paragraphs,
+    sourceFingerprint,
     updatedAtMs: now,
   };
 }
@@ -59,7 +93,7 @@ export function storedParagraphsForEpisode(
   return paragraphs.filter((paragraph) => currentIds.has(paragraph.id));
 }
 
-/** Shows a stored translation filtered to the episode and its stale hint; returns the shown count. */
+/** Shows a stored translation filtered to the episode, its title and the stale hint; returns the shown unit count. */
 export function showStored(
   view: StoredView,
   decision: StoredTranslationDecision,
@@ -68,6 +102,10 @@ export function showStored(
   if (decision.kind !== 'hit') {
     return 0;
   }
+  const title = storedTitleTranslation(episode, decision.storedTranslation.episodeTitle);
+  if (title.translation !== null) {
+    view.showTranslation(title.translation);
+  }
   const paragraphs = storedParagraphsForEpisode(episode, decision.storedTranslation.paragraphs);
   for (const translation of paragraphs) {
     view.showTranslation(translation);
@@ -75,7 +113,7 @@ export function showStored(
   if (decision.stale) {
     view.showStale();
   }
-  return paragraphs.length;
+  return paragraphs.length + (title.accepted ? 1 : 0);
 }
 
 /** What a checkpoint resume needs. */
@@ -84,10 +122,17 @@ export interface ResumeDeps {
   view: StoredView;
 }
 
+/** What a resumed checkpoint already holds: the accepted title and body prefix (TR-71, TR-72, TR-92). */
+export interface ResumedTranslation {
+  /** The accepted title translation, or null when the checkpoint's title is missing. */
+  readonly title: TranslatedParagraph | null;
+  readonly paragraphs: TranslatedParagraph[];
+}
+
 /**
- * The translated prefix a matching checkpoint already holds, injected again
- * after a reload. A checkpoint that is not a prefix of the episode is
- * truncated to one (TR-26, TR-71).
+ * The translated title and prefix a matching checkpoint already holds,
+ * injected again after a reload. A checkpoint that is not a prefix of the
+ * episode is truncated to one (TR-26, TR-71, TR-92).
  */
 export async function resumeFromCheckpoint(
   deps: ResumeDeps,
@@ -95,15 +140,22 @@ export async function resumeFromCheckpoint(
   key: string,
   model: ModelChoice,
   sourceFingerprint: string,
-): Promise<TranslatedParagraph[]> {
+): Promise<ResumedTranslation> {
   const checkpoint = await deps.episodes.readCheckpoint(key);
   const resumedCheckpoint = decideCheckpointResume({
     checkpoint,
     activeModel: model,
     currentSourceFingerprint: sourceFingerprint,
   });
+  if (resumedCheckpoint === null) {
+    return { title: null, paragraphs: [] };
+  }
+  const title = storedTitleTranslation(episode, resumedCheckpoint.episodeTitle).translation;
+  if (title !== null) {
+    deps.view.showTranslation(title);
+  }
   const byId = new Map(
-    (resumedCheckpoint?.paragraphs ?? []).map((translation) => [translation.id, translation]),
+    resumedCheckpoint.paragraphs.map((translation) => [translation.id, translation]),
   );
   const translated: TranslatedParagraph[] = [];
   for (const paragraph of episode.paragraphs) {
@@ -114,5 +166,5 @@ export async function resumeFromCheckpoint(
     translated.push(translation);
     deps.view.showTranslation(translation);
   }
-  return translated;
+  return { title, paragraphs: translated };
 }

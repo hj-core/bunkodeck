@@ -27,7 +27,26 @@ const variants: Array<[string, RawEpisode, boolean]> = [
   [
     'EpisodeTitle',
     { ...episode, episodeTitle: { ...episode.episodeTitle, parts: [textPart('別の題')] } },
-    true,
+    false,
+  ],
+  [
+    'EpisodeTitleRubyReadingChanged',
+    {
+      ...episode,
+      episodeTitle: {
+        ...episode.episodeTitle,
+        parts: [rubyPart('第一話', 'だいいちわ')],
+      },
+    },
+    false,
+  ],
+  [
+    'EpisodeTitleTextWhitespace',
+    {
+      ...episode,
+      episodeTitle: { ...episode.episodeTitle, parts: [textPart('第一話 ')] },
+    },
+    false,
   ],
   ['WorkTitle', { ...episode, workTitle: [textPart('別作品')] }, true],
   ['AnotherSite', { ...episode, site: 'narou' }, true],
@@ -131,7 +150,23 @@ test('TestSourceFingerprint_ShapedEpisode_Carries_RawDigest', () => {
   expect(shapeEpisode(episode).sourceFingerprint).toBe(sourceFingerprint(episode));
 });
 
+// TR-75: trimming a ruby title's base and reading does not change the digest.
+test('TestSourceFingerprint_TitleRubyPadding_Computed_SameAsUnpadded', () => {
+  const rubyTitle: RawEpisode = {
+    ...episode,
+    episodeTitle: { ...episode.episodeTitle, parts: [rubyPart('第一話', 'だいいちわ')] },
+  };
+  const paddedTitle: RawEpisode = {
+    ...episode,
+    episodeTitle: {
+      ...episode.episodeTitle,
+      parts: [rubyPart(' 第一話 ', ' だいいちわ ')],
+    },
+  };
+  expect(sourceFingerprint(paddedTitle)).toBe(sourceFingerprint(rubyTitle));
+});
+
 // TR-75: a fixed raw source keeps its digest, so a silent algorithm change fails.
 test('TestSourceFingerprint_FixedEpisode_Computed_GoldenDigest', () => {
-  expect(sourceFingerprint(episode)).toBe('5b11f61b9f64ff1c');
+  expect(sourceFingerprint(episode)).toBe('2e2b71b649cbecdd');
 });

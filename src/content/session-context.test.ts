@@ -33,11 +33,12 @@ const settings: Settings = {
 /** One stored translation record of the episode with the given source fingerprint. */
 function storedTranslation(sourceFingerprint: string): StoredTranslation {
   return {
-    version: 3,
+    version: 4,
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
     translatedBy: model,
+    episodeTitle: '訳題',
     paragraphs: [{ id: '202:0', text: '訳' }],
     sourceFingerprint,
     updatedAtMs: 1,

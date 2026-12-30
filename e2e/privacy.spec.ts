@@ -70,7 +70,7 @@ async function runEpisode(
   await page.locator('.bunkodeck').waitFor({ state: 'attached' });
   const tabId = await tabIdOf(context, kakuyomuUrl);
   await sendToTab(context, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect
     .poll(async () => {
       const state = (await sendToTab(context, tabId, { type: 'readSessionState' })) as {
@@ -101,13 +101,18 @@ test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extens
   for (const call of calls) {
     expect(call.url).toMatch(/^https:\/\/opencode\.ai\//);
   }
-  expect((await translationCalls(extensionContext))[0]?.body).toContain(sourceParagraph);
+  const runCalls = await translationCalls(extensionContext);
+  expect(runCalls[0]?.body).toContain(sourceParagraph);
+  expect(runCalls[0]?.body).toContain('第一話');
+  for (const call of runCalls) {
+    expect(call.body ?? '').not.toContain('作品名');
+  }
   for (const url of network.urls) {
     expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
   }
 
   await page.reload();
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   for (const url of network.urls) {
     expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
   }
@@ -154,6 +159,7 @@ test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
   const logs = [...consoleLines, ...(await workerConsole(extensionContext))].join('\n');
   expect(logs).not.toContain(apiKey);
   expect(logs).not.toContain(sourceParagraph);
+  expect(logs).not.toContain('第一話');
 
   const optionsUrl = new URL(workerOf(extensionContext).url());
   const options = await extensionContext.newPage();
@@ -236,7 +242,7 @@ test('TestPrivacy_VercelTranslationRun_Started_OnlyVercelHostContacted', async (
   await page.locator('.bunkodeck').waitFor({ state: 'attached' });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect
     .poll(async () => {
       const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
@@ -258,9 +264,13 @@ test('TestPrivacy_VercelTranslationRun_Started_OnlyVercelHostContacted', async (
     posts.some(
       (call) =>
         call.url === 'https://ai-gateway.vercel.sh/v4/ai/language-model' &&
-        (call.body ?? '').includes(sourceParagraph),
+        (call.body ?? '').includes(sourceParagraph) &&
+        (call.body ?? '').includes('第一話'),
     ),
   ).toBe(true);
+  for (const call of posts) {
+    expect(call.body ?? '').not.toContain('作品名');
+  }
   for (const call of posts) {
     expect(call.headers.authorization).toBe(`Bearer ${vercelKey}`);
     expect(call.url).not.toContain(vercelKey);

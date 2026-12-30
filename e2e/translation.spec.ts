@@ -7,6 +7,7 @@ import {
   kakuyomuEpisodeHtml,
   openEpisode,
   openPopup,
+  providerCalls,
   readStorage,
   releaseProviderGate,
   removeStorage,
@@ -75,14 +76,25 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('...');
   await waitForProviderCalls(extensionContext, 2);
 
-  // The first batch of 3 paragraphs arrives while the second of 2 is held.
+  // The first batch of 3 body paragraphs and the title arrives while the second of 2 is held.
   await releaseProviderGate(extensionContext);
   await waitForGateAcquired(extensionContext, 1);
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('3/5/running');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('4/6/running');
   await releaseProviderGate(extensionContext);
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('6/6/idle');
 
-  const blocks = page.locator('.bunkodeck-translation');
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  await expect(titleSource).toContainText('第一話');
+  await expect(titleBlock).toHaveCount(1);
+  await expect(titleBlock).toHaveAttribute('lang', 'zh-Hant');
+  await expect(titleBlock).toHaveText('譯文：2:title');
+  expect(
+    await titleSource.evaluate((element) =>
+      element.nextElementSibling?.classList.contains('bunkodeck-translation'),
+    ),
+  ).toBe(true);
+  const blocks = page.locator('.widget-episodeBody .bunkodeck-translation');
   const sources = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)');
   await expect(blocks).toHaveCount(5);
   await expect(sources).toHaveCount(5);
@@ -102,16 +114,28 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
 
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 5/5')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 6/6')).toBeVisible();
 
   const stored = await readStorage(extensionContext);
   const record = stored[translationKey] as {
+    version: number;
+    episodeTitle: string;
     paragraphs: Array<{ id: string }>;
     translatedBy: { provider: string; model: string };
   };
+  expect(record.version).toBe(4);
+  expect(record.episodeTitle).toBe('譯文：2:title');
   expect(record.paragraphs).toHaveLength(5);
   expect(record.translatedBy).toEqual({ provider: 'opencode-go', model: 'mock-model' });
   expect(stored[checkpointKey]).toBeUndefined();
+
+  // The title is requested only in the first batch, not in the later batch prompt.
+  const calls = (await providerCalls(extensionContext)).filter((call) =>
+    call.url.endsWith('/chat/completions'),
+  );
+  expect(calls).toHaveLength(2);
+  expect(calls[0]?.body).toContain('[2:title]');
+  expect(calls[1]?.body).not.toContain('[2:title]');
 });
 
 // FR-STOR-01, FR-CACHE-01, TR-44, TR-84; C-43: a corrupt stored translation is treated as absent, replaced on completion, and reported once.
@@ -122,11 +146,11 @@ test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionCon
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(5);
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('6/6/idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
   const stored = await readStorage(extensionContext);
   const record = stored[translationKey] as { version: number; paragraphs: unknown[] };
-  expect(record.version).toBe(3);
+  expect(record.version).toBe(4);
   expect(record.paragraphs).toHaveLength(5);
 
   const popup = await openPopup(extensionContext, { target: page });
@@ -145,8 +169,8 @@ test('TestRunEpisode_CorruptCheckpoint_Started_Replaced', async ({ extensionCont
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('5/5/idle');
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(5);
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('6/6/idle');
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
   const stored = await readStorage(extensionContext);
   expect(stored[translationKey]).toBeDefined();
   expect(stored[checkpointKey]).toBeUndefined();
@@ -166,7 +190,7 @@ test('TestRunEpisode_CorruptCatalog_Started_ReportedCatalogOnce', async ({ exten
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect.poll(() => progress(extensionContext, tabId)).toBe('0/5/idle');
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('0/6/idle');
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
 
   const reply = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
@@ -202,7 +226,10 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   const tabId = await tabIdOf(extensionContext, shortUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  const titleBlock = page.locator('h1.p-novel__title + .bunkodeck-translation');
+  await expect(titleBlock).toHaveCount(1);
+  await expect(titleBlock).toHaveText('譯文：n1234ab:title');
 });
 
 // FR-TRANS-01, FR-CACHE-01, FR-SITE-01, TR-10, TR-22, TR-26: a serialized Narou episode
@@ -224,7 +251,7 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   const tabId = await tabIdOf(extensionContext, episodeUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect
     .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
     .toBe('idle');
@@ -243,21 +270,22 @@ test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionCo
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await waitForProviderCalls(extensionContext, 2);
   await releaseProviderGate(extensionContext);
-  await expect(blocks).toHaveCount(3);
+  await expect(blocks).toHaveCount(4);
   await sendToTab(extensionContext, tabId, { type: 'stopRun' });
 
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('');
-  await expect(blocks).toHaveCount(3);
+  await expect(blocks).toHaveCount(4);
   await expect
     .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
     .toBe('idle');
 
   const stored = await readStorage(extensionContext);
   expect(stored[translationKey]).toBeUndefined();
-  const checkpoint = stored[checkpointKey] as { paragraphs: unknown[] };
+  const checkpoint = stored[checkpointKey] as { episodeTitle: string; paragraphs: unknown[] };
+  expect(checkpoint.episodeTitle).toBe('譯文：2:title');
   expect(checkpoint.paragraphs).toHaveLength(3);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 3/5')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 4/6')).toBeVisible();
 });
 
 // FR-CACHE-06, TR-47, TR-71, TR-83: removing the checkpoint of a stopped run clears its shown state.
@@ -272,16 +300,16 @@ test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress'
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await waitForProviderCalls(extensionContext, 2);
   await releaseProviderGate(extensionContext);
-  await expect(blocks).toHaveCount(3);
+  await expect(blocks).toHaveCount(4);
   await sendToTab(extensionContext, tabId, { type: 'stopRun' });
   await expect
     .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
     .toBe('idle');
-  await expect(blocks).toHaveCount(3);
+  await expect(blocks).toHaveCount(4);
   await removeStorage(extensionContext, [checkpointKey]);
   await expect(blocks).toHaveCount(0);
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('翻譯進度 0/5')).toBeVisible();
+  await expect(popup.getByText('翻譯進度 0/6')).toBeVisible();
 });
 
 // FR-CACHE-06, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
@@ -294,15 +322,158 @@ test('TestClearStored_DuringRun_Cleared_RunContinuesAndStores', async ({ extensi
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await waitForProviderCalls(extensionContext, 2);
   await releaseProviderGate(extensionContext);
-  await expect(blocks).toHaveCount(3);
+  await expect(blocks).toHaveCount(4);
   await removeStorage(extensionContext, [translationKey, checkpointKey]);
   await releaseProviderGate(extensionContext);
-  await expect(blocks).toHaveCount(5);
+  await expect(blocks).toHaveCount(6);
   await expect
     .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
     .toBe('idle');
   const stored = await readStorage(extensionContext);
-  const record = stored[translationKey] as { paragraphs: unknown[] };
+  const record = stored[translationKey] as { episodeTitle: string; paragraphs: unknown[] };
+  expect(record.episodeTitle).toBe('譯文：2:title');
   expect(record.paragraphs).toHaveLength(5);
   expect(stored[checkpointKey]).toBeUndefined();
+});
+
+// FR-TRANS-10, TR-92, UI-06, UI-37; C-17: an episode with no body paragraphs still translates its title in a title-only batch.
+test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
+  extensionContext,
+}) => {
+  const page = await openEpisodeWithKey(extensionContext);
+  const titleOnlyHtml = kakuyomuEpisodeHtml([]);
+  await page.unroute(kakuyomuUrl);
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ body: titleOnlyHtml, contentType: 'text/html' }),
+  );
+  await page.reload();
+  await page.locator('.bunkodeck').waitFor({ state: 'attached' });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('1/1/idle');
+  await expect(page.locator('.widget-episodeHeader .bunkodeck-translation')).toHaveCount(1);
+  const calls = (await providerCalls(extensionContext)).filter((call) =>
+    call.url.endsWith('/chat/completions'),
+  );
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.body).toContain('[2:title]');
+  const stored = await readStorage(extensionContext);
+  expect(stored[translationKey]).toMatchObject({
+    version: 4,
+    episodeTitle: '譯文：2:title',
+    paragraphs: [],
+  });
+});
+
+// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-13, TR-92: a Kakuyomu ruby episode title
+// translates with its reading, the work title carries its reading but is never sent,
+// and the translated title block follows the original title.
+test('TestRunEpisode_KakuyomuRubyTitle_Started_ShapedTitleTranslatedWorkTitleExcluded', async ({
+  extensionContext,
+}) => {
+  const rubyHtml = kakuyomuEpisodeHtml(['一段落。'])
+    .replace(
+      '<p id="contentMain-header-workTitle">作品名</p>',
+      '<p id="contentMain-header-workTitle">作品<ruby>強敵<rt>とも</rt></ruby></p>',
+    )
+    .replace('<h1>第一話</h1>', '<h1>第一話<ruby>強敵<rt>とも</rt></ruby></h1>');
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: rubyHtml });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('2/2/idle');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  await expect(titleBlock).toHaveCount(1);
+  await expect(titleBlock).toHaveText('譯文：2:title');
+  await expect(page.locator('.widget-episodeHeader h1')).toContainText('強敵');
+  await expect(page.locator('.widget-episodeHeader h1 rt')).toHaveText('とも');
+  const calls = await providerCalls(extensionContext);
+  expect(calls.some((call) => (call.body ?? '').includes('第一話強敵（とも）'))).toBe(true);
+  for (const call of calls) {
+    expect(call.body ?? '').not.toContain('作品強敵（とも）');
+  }
+});
+
+// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-92: a Narou ruby episode title and work title
+// shape with their readings, the title is translated and the work title is never sent.
+test('TestRunEpisode_NarouRubyTitles_Started_TitleTranslatedWorkTitleExcluded', async ({
+  extensionContext,
+}) => {
+  const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+  const narouHtml = `<!doctype html>
+<html lang="ja">
+  <head><meta charset="utf-8" /><title>測試作品</title></head>
+  <body>
+    <main>
+      <div class="c-announce"><a href="/n1234ab">作品<ruby>強敵<rt>とも</rt></ruby></a></div>
+      <h1 class="p-novel__title">第一話<ruby>強敵<rt>とも</rt></ruby></h1>
+      <div class="p-novel__body">
+        <div class="p-novel__text"><p>一段落。</p></div>
+      </div>
+    </main>
+  </body>
+</html>`;
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: narouUrl, html: narouHtml });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
+  const titleBlock = page.locator('h1.p-novel__title + .bunkodeck-translation');
+  await expect(titleBlock).toHaveText('譯文：1:title');
+  const calls = await providerCalls(extensionContext);
+  expect(calls.some((call) => (call.body ?? '').includes('第一話強敵（とも）'))).toBe(true);
+  for (const call of calls) {
+    expect(call.body ?? '').not.toContain('作品強敵（とも）');
+  }
+});
+
+// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-92: a Narou short story uses its shared
+// h1 title as the episode title, translates its ruby reading, and places the block after it.
+test('TestRunEpisode_NarouShortStoryRubyTitle_Started_TitleTranslated', async ({
+  extensionContext,
+}) => {
+  const shortUrl = 'https://ncode.syosetu.com/n1234ab/';
+  const shortHtml = `<!doctype html>
+<html lang="ja">
+  <head><meta charset="utf-8" /><title>測試作品</title></head>
+  <body>
+    <main>
+      <h1 class="p-novel__title">作品<ruby>強敵<rt>とも</rt></ruby></h1>
+      <div class="p-novel__body">
+        <div class="p-novel__text"><p>一行目。</p></div>
+      </div>
+    </main>
+  </body>
+</html>`;
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: shortUrl, html: shortHtml });
+  const tabId = await tabIdOf(extensionContext, shortUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
+  const titleBlock = page.locator('h1.p-novel__title + .bunkodeck-translation');
+  await expect(titleBlock).toHaveText('譯文：n1234ab:title');
+  const calls = await providerCalls(extensionContext);
+  expect(calls.some((call) => (call.body ?? '').includes('作品強敵（とも）'))).toBe(true);
 });

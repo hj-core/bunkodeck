@@ -36,11 +36,12 @@ const twoBatchEpisode: Episode = {
 };
 
 const staleTranslation: StoredTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: model,
+  episodeTitle: '旧題',
   paragraphs: [{ id: '202:0', text: '旧訳' }],
   sourceFingerprint: 'ffffffffffffffff',
   updatedAtMs: 1,
@@ -230,11 +231,14 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
   expect(harness.sent.badges).toEqual(['running', 'idle']);
 });
 
@@ -252,7 +256,10 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -263,8 +270,22 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
 test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push(
-    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
-    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
+    {
+      type: 'batch',
+      requestId: '202:0',
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳' },
+      ],
+    },
+    {
+      type: 'batch',
+      requestId: '202:0',
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳' },
+      ],
+    },
   );
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -392,14 +413,17 @@ test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 1, total: 1, phase: 'idle', workId: '101' },
+    state: { done: 2, total: 2, phase: 'idle', workId: '101' },
   });
 });
 
@@ -437,7 +461,7 @@ test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   const harness = createHarness();
   await harness.stores.episodes.writeTranslation(staleTranslation);
   await harness.session.load();
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
   expect(harness.sent.badges).toEqual(['stale']);
 });
 
@@ -465,12 +489,15 @@ test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '新訳' }],
+    translations: [
+      { id: '202:title', text: '新題' },
+      { id: '202:0', text: '新訳' },
+    ],
   });
   await harness.session.handle({ type: 'refreshRun' });
   await flush();
   expect(harness.sent.requests.map((request) => request.type)).toContain('translateBatch');
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
 });
 
 // TR-45: a refresh of a stale record returns the badge to idle.
@@ -481,7 +508,10 @@ test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '新訳' }],
+    translations: [
+      { id: '202:title', text: '新題' },
+      { id: '202:0', text: '新訳' },
+    ],
   });
   await harness.session.handle({ type: 'refreshRun' });
   await flush();
@@ -575,7 +605,10 @@ test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', as
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -586,7 +619,8 @@ test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', as
     state: { contextFailure: null, hasStoredTranslation: true },
   });
   const stored = harness.area.values.get(translationKey) as StoredTranslation;
-  expect(stored.version).toBe(3);
+  expect(stored.version).toBe(4);
+  expect(stored.episodeTitle).toBe('訳題');
   expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
 });
 
@@ -597,14 +631,18 @@ test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   await flush();
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
   const stored = harness.area.values.get(translationKey) as StoredTranslation;
-  expect(stored.version).toBe(3);
+  expect(stored.version).toBe(4);
+  expect(stored.episodeTitle).toBe('訳題');
   expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
 });
 
@@ -642,7 +680,10 @@ test('TestSessionHandle_TranslationWriteFailed_Reported_EpisodeRecord', async ()
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -690,13 +731,16 @@ test('TestSessionHandle_VercelKeyAndSelection_StartRun_SendsBatch', async () => 
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   const batch = harness.sent.requests.find((request) => request.type === 'translateBatch');
   expect(batch?.type === 'translateBatch' ? batch.model : null).toEqual(vercelModel);
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
 });
 
 // TR-67: a key saved while the tab is open is reported by the next read.
@@ -819,11 +863,12 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => 
   };
   const harness = createHarness({}, true, longEpisode);
   await harness.stores.episodes.writeTranslation({
-    version: 3,
+    version: 4,
     site: longEpisode.site,
     workId: longEpisode.workId,
     episodeId: longEpisode.episodeId,
     translatedBy: model,
+    episodeTitle: '旧題',
     paragraphs: [{ id: longEpisode.paragraphs[0]?.id ?? '', text: '訳' }],
     sourceFingerprint: null,
     updatedAtMs: 1,
@@ -857,7 +902,10 @@ test('TestReadSessionState_RunStored_Reported_StoredTrue', async () => {
   harness.sent.replies.push({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -1050,7 +1098,14 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
         },
       },
     },
-    { type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] },
+    {
+      type: 'batch',
+      requestId: '202:0',
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳' },
+      ],
+    },
   );
   await harness.session.handle({ type: 'startRun' });
   await flush();
@@ -1276,12 +1331,15 @@ test.each(['startRun', 'refreshRun'] as const)(
     const during = await harness.session.handle({ type: 'readSessionState' });
     expect(during).toMatchObject({
       type: 'sessionState',
-      state: { phase: 'running', done: 0, total: 1 },
+      state: { phase: 'running', done: 0, total: 2 },
     });
     complete({
       type: 'batch',
       requestId: '202:0',
-      translations: [{ id: '202:0', text: '訳' }],
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳' },
+      ],
     });
     await flush();
     await flush();
@@ -1316,7 +1374,7 @@ test('TestSessionHandle_IdleClear_WithStoredTranslation_ClearsInPageAndProgress'
     type: 'sessionState',
     state: {
       done: 0,
-      total: 1,
+      total: 2,
       hasStoredTranslation: false,
       refusedParagraphIds: [],
     },
@@ -1338,7 +1396,7 @@ test('TestSessionHandle_CheckpointRemovedWithStoredTranslation_Kept_DoesNotClear
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 1, total: 1, hasStoredTranslation: true },
+    state: { done: 2, total: 2, hasStoredTranslation: true },
   });
 });
 
@@ -1350,7 +1408,10 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
     Promise.resolve({
       type: 'batch',
       requestId: '202:0',
-      translations: [{ id: '202:0', text: '訳0' }],
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳0' },
+      ],
     }),
     new Promise<WorkerReply>((resolve) => {
       completeSecond = resolve;
@@ -1375,7 +1436,7 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 0, total: 2, hasStoredTranslation: false, refusedParagraphIds: [] },
+    state: { done: 0, total: 3, hasStoredTranslation: false, refusedParagraphIds: [] },
   });
 });
 
@@ -1392,7 +1453,7 @@ test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => 
   const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({
     type: 'sessionState',
-    state: { refusedParagraphIds: ['202:0'] },
+    state: { refusedParagraphIds: ['202:title', '202:0'] },
   });
   const clears = harness.inPage.clears;
   harness.fireWatch(['translation:kakuyomu:101:202']);
@@ -1424,7 +1485,7 @@ test('TestSessionHandle_IdleStoredWrite_Ignored_KeepsInPage', async () => {
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 1, total: 1, hasStoredTranslation: true },
+    state: { done: 2, total: 2, hasStoredTranslation: true },
   });
 });
 
@@ -1449,14 +1510,17 @@ test('TestSessionHandle_ClearDuringRun_Ignored_RunContinuesAndStores', async () 
   complete({
     type: 'batch',
     requestId: '202:0',
-    translations: [{ id: '202:0', text: '訳' }],
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
   });
   await flush();
   await flush();
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 1, total: 1, hasStoredTranslation: true },
+    state: { phase: 'idle', done: 2, total: 2, hasStoredTranslation: true },
   });
 });
 
@@ -1468,7 +1532,10 @@ test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', asyn
     Promise.resolve({
       type: 'batch',
       requestId: '202:0',
-      translations: [{ id: '202:0', text: '訳0' }],
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳0' },
+      ],
     }),
     new Promise<WorkerReply>((resolve) => {
       completeSecond = resolve;
@@ -1489,7 +1556,7 @@ test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', asyn
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 1, total: 2, hasStoredTranslation: false },
+    state: { phase: 'idle', done: 2, total: 3, hasStoredTranslation: false },
   });
   expect(harness.inPage.clears).toBe(clears);
 });
@@ -1542,7 +1609,10 @@ test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', 
         return Promise.resolve({
           type: 'batch',
           requestId: request.requestId,
-          translations: [{ id: '202:0', text: '訳' }],
+          translations: [
+            { id: '202:title', text: '訳題' },
+            { id: '202:0', text: '訳' },
+          ],
         });
       }
       return Promise.resolve({ type: 'ack' });
@@ -1578,7 +1648,7 @@ test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', 
   const after = await session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 0, total: 1, hasStoredTranslation: false },
+    state: { phase: 'idle', done: 0, total: 2, hasStoredTranslation: false },
   });
 });
 
@@ -1614,7 +1684,14 @@ test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTrans
   holdKeyHint = true;
   harness.area.values.delete('translation:kakuyomu:101:202');
   harness.fireWatch(['translation:kakuyomu:101:202']);
-  complete({ type: 'batch', requestId: '202:0', translations: [{ id: '202:0', text: '訳' }] });
+  complete({
+    type: 'batch',
+    requestId: '202:0',
+    translations: [
+      { id: '202:title', text: '訳題' },
+      { id: '202:0', text: '訳' },
+    ],
+  });
   await flush();
   releaseKeyHint();
   await flush();
@@ -1622,10 +1699,10 @@ test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTrans
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 1, total: 1, hasStoredTranslation: true },
+    state: { phase: 'idle', done: 2, total: 2, hasStoredTranslation: true },
   });
   expect(harness.inPage.clears).toBe(clears);
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
 });
 
 // FR-CACHE-06, TR-47, TR-83: a clear queued during a stopped or failed run does not clear its shown progress.
@@ -1653,7 +1730,10 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
     Promise.resolve({
       type: 'batch',
       requestId: '202:0',
-      translations: [{ id: '202:0', text: '訳0' }],
+      translations: [
+        { id: '202:title', text: '訳題' },
+        { id: '202:0', text: '訳0' },
+      ],
     }),
     new Promise<WorkerReply>((resolve) => {
       completeSecond = resolve;
@@ -1679,10 +1759,10 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 1, total: 2, hasStoredTranslation: false },
+    state: { phase: 'idle', done: 2, total: 3, hasStoredTranslation: false },
   });
   expect(harness.inPage.clears).toBe(clears);
-  expect(harness.inPage.shown).toEqual(['202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
 });
 
 // FR-CACHE-06, TR-47, TR-83: a deferred clear during finishing does not clear when the post-finishing check finds a stored translation.
@@ -1733,7 +1813,10 @@ test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_Keeps
         return Promise.resolve({
           type: 'batch',
           requestId: request.requestId,
-          translations: [{ id: '202:0', text: '訳' }],
+          translations: [
+            { id: '202:title', text: '訳題' },
+            { id: '202:0', text: '訳' },
+          ],
         });
       }
       return Promise.resolve({ type: 'ack' });
@@ -1768,7 +1851,7 @@ test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_Keeps
   const after = await session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { phase: 'idle', done: 1, total: 1, hasStoredTranslation: true },
+    state: { phase: 'idle', done: 2, total: 2, hasStoredTranslation: true },
   });
 });
 
@@ -1785,6 +1868,6 @@ test('TestSessionHandle_WatchOtherKeyChanged_NoClear_KeepsStoredState', async ()
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 1, total: 1, hasStoredTranslation: true },
+    state: { done: 2, total: 2, hasStoredTranslation: true },
   });
 });

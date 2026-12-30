@@ -27,7 +27,7 @@ export interface Episode extends EpisodeUrl {
 }
 
 /** The schema version of the episode records: the translation and the checkpoint. */
-export const EPISODE_RECORD_VERSION = 3 as const;
+export const EPISODE_RECORD_VERSION = 4 as const;
 
 /** The type of the episode records' schema version. */
 export type EpisodeRecordVersion = typeof EPISODE_RECORD_VERSION;
@@ -37,6 +37,8 @@ export interface StoredTranslation extends EpisodeUrl {
   readonly version: EpisodeRecordVersion;
   /** The provider and model that produced the translation. */
   readonly translatedBy: ModelChoice;
+  /** The translated title text; empty for a blank source title or a migrated record (TR-26, TR-92). */
+  readonly episodeTitle: string;
   readonly paragraphs: TranslatedParagraph[];
   /** The fingerprint of the source this translation was made from, or null when unknown. */
   readonly sourceFingerprint: string | null;

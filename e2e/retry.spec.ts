@@ -95,7 +95,7 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
     replies: [{ kind: 'translateExcept', missingIds: ['2:1'] }, { kind: 'translate' }],
   });
 
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect(page.getByText('譯文：2:1')).toBeVisible();
   const calls = await translationCalls(extensionContext);
   expect(calls).toHaveLength(2);
@@ -115,6 +115,27 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
   expect(secondMessages.length).toBeGreaterThan(firstMessages.length);
 });
 
+// FR-TRANS-05, FR-TRANS-10, TR-16, TR-17, TR-92: a reply missing the title ID gets one
+// follow-up naming only the title ID, and the title is injected after its source.
+test('TestFollowUpMissing_BatchMissingTitleID_Replied_OnlyTitleIDRequested', async ({
+  extensionContext,
+}) => {
+  const { page } = await startEpisode(extensionContext, {
+    replies: [{ kind: 'translateExcept', missingIds: ['2:title'] }, { kind: 'translate' }],
+  });
+
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  await expect(titleBlock).toHaveText('譯文：2:title');
+  const calls = await translationCalls(extensionContext);
+  expect(calls).toHaveLength(2);
+  const followUp = lastUserMessage(calls[1]);
+  expect(followUp).toContain('2:title');
+  expect(followUp).not.toContain('2:0');
+  expect(followUp).not.toContain('2:1');
+  expect(followUp).not.toContain('2:2');
+});
+
 // FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
 // paragraph by paragraph, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
@@ -128,7 +149,10 @@ test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async (
   await waitForProviderCalls(extensionContext, 2);
   await releaseProviderGate(extensionContext);
 
-  await expect(page.locator('.bunkodeck-refused')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-refused')).toHaveCount(4);
+  await expect(page.locator('.widget-episodeHeader .bunkodeck-refused')).toHaveText(
+    '此段無法翻譯。',
+  );
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   await settled(extensionContext, tabId);
   const popup = await openPopup(extensionContext, { target: page });
@@ -174,7 +198,7 @@ test('TestTranslateBatch_RateLimitThenSuccess_Retried_Completed', async ({ exten
     replies: [{ kind: 'status', status: 429, retryAfterSeconds: 0 }, { kind: 'translate' }],
   });
 
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await settled(extensionContext, tabId);
   expect(await translationCalls(extensionContext)).toHaveLength(2);
 });

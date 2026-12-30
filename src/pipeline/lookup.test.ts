@@ -11,11 +11,12 @@ import { decideCheckpointResume, decideStoredTranslation } from './lookup';
 const fingerprint = 'a1b2c3d4e5f60718';
 
 const storedTranslation: StoredTranslation = {
-  version: 3,
+  version: 4,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
+  episodeTitle: '訳題',
   paragraphs: [{ id: '202:0', text: '訳文' }],
   sourceFingerprint: fingerprint,
   updatedAtMs: 1000,

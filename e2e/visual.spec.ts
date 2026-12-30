@@ -130,7 +130,7 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html });
   const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
   await expect
     .poll(async () => {
       const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
@@ -171,7 +171,7 @@ test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extens
   const spaceXs = await resolvedSpace(options, '--bd-space-xs');
   const spaceSm = await resolvedSpace(options, '--bd-space-sm');
 
-  const block = page.locator('.bunkodeck-translation').first();
+  const block = page.locator('.widget-episodeBody .bunkodeck-translation').first();
   const source = page.locator('.widget-episodeBody p:not(.bunkodeck-translation)').first();
   expect(await block.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
     await source.evaluate((element) => getComputedStyle(element).fontSize),

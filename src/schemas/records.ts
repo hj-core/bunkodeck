@@ -220,6 +220,22 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
   translatedBy: ModelChoiceSchema,
+  episodeTitle: z.string(),
+  paragraphs: z.array(TranslatedParagraphSchema),
+  sourceFingerprint: z.string().min(1).nullable(),
+  updatedAtMs: TimestampSchema,
+});
+
+/**
+ * The version 3 episode record before migration: it has the same fields without
+ * the translated title (TR-26).
+ */
+export const StoredTranslationSchemaV3 = z.object({
+  version: z.literal(3),
+  site: SiteSchema,
+  workId: IdentifierSchema,
+  episodeId: IdentifierSchema,
+  translatedBy: ModelChoiceSchema,
   paragraphs: z.array(TranslatedParagraphSchema),
   sourceFingerprint: z.string().min(1).nullable(),
   updatedAtMs: TimestampSchema,
