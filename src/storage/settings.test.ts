@@ -202,7 +202,7 @@ test('TestSettingsStoreDeriveKeyHint_MinimumLengthKey_Derived_HintWritten', asyn
   });
 });
 
-// FR-KEY-01, TR-24: writeKey keeps no minimum-length guard (Reply D-7).
+// FR-KEY-01, TR-24: writeKey keeps no minimum-length guard.
 test('TestSettingsStoreWriteKey_ShortKey_Written_NoGuard', async () => {
   const area = memoryArea();
   await createSettingsStore(area).writeKey('opencode', 'abc');

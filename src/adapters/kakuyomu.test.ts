@@ -234,7 +234,7 @@ test('TestKakuyomuWorkTitle_AbsentOrBlank_Read_Empty', () => {
 });
 
 // TR-10: the page reader maps the non-empty title element to the reserved title ID.
-test('TestKakuyomuPage_SourceElements_Title_Read_MapsTitleElement', () => {
+test('TestKakuyomuPageSourceElements_Title_Read_MapsTitleElement', () => {
   const sources = kakuyomuPage.readSourceElements(
     pageAt('<h1 class="widget-episodeTitle">第一話</h1>'),
     '202',
@@ -254,7 +254,7 @@ test('TestEpisodeBody_EmptyDocument_Read_Null', () => {
 });
 
 // TR-10: body paragraph elements are mapped in document order.
-test('TestKakuyomuPage_SourceElements_Paragraphs_Read_MapsElements', () => {
+test('TestKakuyomuPageSourceElements_Paragraphs_Read_MapsElements', () => {
   const sources = kakuyomuPage.readSourceElements(pageAt(fixture), '202');
   const paragraphs = [...sources.entries()]
     .filter(([id]) => id !== '202:title')
@@ -264,6 +264,6 @@ test('TestKakuyomuPage_SourceElements_Paragraphs_Read_MapsElements', () => {
 });
 
 // TR-10: a page without a title or body maps no source elements.
-test('TestKakuyomuPage_SourceElements_EmptyDocument_Read_EmptyMap', () => {
+test('TestKakuyomuPageSourceElements_EmptyDocument_Read_EmptyMap', () => {
   expect(kakuyomuPage.readSourceElements(pageAt(''), '202').size).toBe(0);
 });

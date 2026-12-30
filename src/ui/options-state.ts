@@ -78,7 +78,7 @@ export interface ModelListReadResult {
   readonly failure: Failure | null;
 }
 
-/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-79, Reply D-5). */
+/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-79). */
 function modelListFailureRank(failure: Failure): number {
   switch (`${failure.cause.source}:${failure.cause.code}`) {
     case 'provider:invalid-key':

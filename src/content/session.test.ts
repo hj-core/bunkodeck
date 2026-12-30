@@ -447,7 +447,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
 });
 
 // TR-32: the session state carries the work title from the open page.
-test('TestSessionHandle_ReadSessionState_ReportsWorkTitle', async () => {
+test('TestSessionHandle_WorkTitle_ReadSessionState_ReportsWorkTitle', async () => {
   const harness = createHarness();
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
@@ -825,21 +825,21 @@ test('TestSessionAttach_NoWatch_ReadState_ReportsContext', async () => {
 });
 
 // FR-EXPORT-01, FR-EXPORT-05, TR-29: the stored translation exports with the page URL in both formats.
-test.each(['html', 'markdown'] as const)(
-  'TestSessionHandle_%sExport_Stored_ServedWithURL',
-  async (format) => {
-    const harness = createHarness(keyed());
-    await harness.stores.episodes.writeTranslation(staleTranslation);
-    const reply = await harness.session.handle({ type: 'exportEpisode', format });
-    expect(reply).toMatchObject({
-      type: 'export',
-      file: { name: `episode-kakuyomu-101-202.${format === 'html' ? 'html' : 'md'}` },
-    });
-    const file = reply?.type === 'export' ? reply.file : null;
-    expect(file?.text).toContain('https://kakuyomu.jp/works/101/episodes/202');
-    expect(file?.text).toContain('旧訳');
-  },
-);
+test.each([
+  ['HTML', 'html'],
+  ['Markdown', 'markdown'],
+] as const)('TestSessionHandle_%sExport_Stored_ServedWithURL', async (_case, format) => {
+  const harness = createHarness(keyed());
+  await harness.stores.episodes.writeTranslation(staleTranslation);
+  const reply = await harness.session.handle({ type: 'exportEpisode', format });
+  expect(reply).toMatchObject({
+    type: 'export',
+    file: { name: `episode-kakuyomu-101-202.${format === 'html' ? 'html' : 'md'}` },
+  });
+  const file = reply?.type === 'export' ? reply.file : null;
+  expect(file?.text).toContain('https://kakuyomu.jp/works/101/episodes/202');
+  expect(file?.text).toContain('旧訳');
+});
 
 // FR-EXPORT-05, TR-06: no stored translation exports nothing.
 test('TestSessionHandle_Export_NoRecord_ServedNull', async () => {

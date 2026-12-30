@@ -34,10 +34,13 @@ const translation: StoredTranslation = {
   updatedAtMs: 1,
 };
 
-const formats: ExportFormat[] = ['html', 'markdown'];
+const formatCases: Array<[string, ExportFormat]> = [
+  ['HTML', 'html'],
+  ['Markdown', 'markdown'],
+];
 
 // FR-EXPORT-01, FR-EXPORT-03, TR-29, TR-39: both formats hold the titles, the URL, the text and the notice.
-test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (format) => {
+test.each(formatCases)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (_case, format) => {
   const file = exportEpisode(episode, translation, format, url);
   expect(file).toContain('作品名');
   expect(file).toContain('第一話');
@@ -51,32 +54,32 @@ test.each(formats)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (for
   expect(file).toContain(copy.personalUse);
 });
 
-const headingCases: Array<[ExportFormat, string]> = [
-  ['html', '<title>第一話</title>'],
-  ['html', '<h1>作品名</h1>'],
-  ['html', '<h2>第一話</h2>'],
-  ['markdown', '# 作品名'],
-  ['markdown', '## 第一話'],
+const headingCases: Array<[string, ExportFormat, string]> = [
+  ['HTML', 'html', '<title>第一話</title>'],
+  ['HTML', 'html', '<h1>作品名</h1>'],
+  ['HTML', 'html', '<h2>第一話</h2>'],
+  ['Markdown', 'markdown', '# 作品名'],
+  ['Markdown', 'markdown', '## 第一話'],
 ];
 
 // FR-EXPORT-01, TR-29, UI-34: both formats use the work-title and episode-title headings.
 test.each(headingCases)(
   'TestExportEpisodeHeading_%s_Exported_MatchesExpected',
-  (format, expected) => {
+  (_case, format, expected) => {
     expect(exportEpisode(episode, translation, format, url)).toContain(expected);
   },
 );
 
-const fallbackCases: Array<[ExportFormat, string]> = [
-  ['html', '<title>第一話</title>'],
-  ['html', '<h1>101</h1>'],
-  ['markdown', '# 101\n'],
+const fallbackCases: Array<[string, ExportFormat, string]> = [
+  ['HTML', 'html', '<title>第一話</title>'],
+  ['HTML', 'html', '<h1>101</h1>'],
+  ['Markdown', 'markdown', '# 101\n'],
 ];
 
 // FR-EXPORT-01, TR-29: a blank work title falls back to the work ID in both formats.
 test.each(fallbackCases)(
   'TestExportEpisodeFallback_%sBlankWorkTitle_Exported_WorkID',
-  (format, expected) => {
+  (_case, format, expected) => {
     const blank = { ...episode, workTitle: '   ' };
     expect(exportEpisode(blank, translation, format, url)).toContain(expected);
   },
@@ -167,19 +170,22 @@ test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
 });
 
 // FR-EXPORT-02, TR-29, TR-30: the URL is text, and the export embeds no resource and no control.
-test.each(formats)('TestExportEpisode_%s_Exported_URLAsTextNoControlOrResource', (format) => {
-  const file = exportEpisode(episode, translation, format, url);
-  expect(file).not.toMatch(/<(img|script|link|iframe)/i);
-  expect(file).not.toMatch(/src=/);
-  expect(file).not.toMatch(/<(a\s|button|input)/i);
-  expect(file).not.toMatch(/href=/);
-  expect(file).not.toMatch(/\]\(/);
-  expect(file.toLowerCase()).not.toContain('cookie');
-  expect(file.toLowerCase()).not.toContain('token');
-});
+test.each(formatCases)(
+  'TestExportEpisode_%s_Exported_URLAsTextNoControlOrResource',
+  (_case, format) => {
+    const file = exportEpisode(episode, translation, format, url);
+    expect(file).not.toMatch(/<(img|script|link|iframe)/i);
+    expect(file).not.toMatch(/src=/);
+    expect(file).not.toMatch(/<(a\s|button|input)/i);
+    expect(file).not.toMatch(/href=/);
+    expect(file).not.toMatch(/\]\(/);
+    expect(file.toLowerCase()).not.toContain('cookie');
+    expect(file.toLowerCase()).not.toContain('token');
+  },
+);
 
 // FR-EXPORT-02, TR-29: the exported URL drops the query and the hash.
-test.each(formats)('TestExportEpisode_%s_Exported_URLWithoutQueryOrHash', (format) => {
+test.each(formatCases)('TestExportEpisode_%s_Exported_URLWithoutQueryOrHash', (_case, format) => {
   const file = exportEpisode(episode, translation, format, `${url}#section`);
   expect(file).toContain('https://kakuyomu.jp/works/101/episodes/202');
   expect(file).not.toContain('ref=a');

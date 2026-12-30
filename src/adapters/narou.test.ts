@@ -150,7 +150,7 @@ test('TestNarouAdapterParse_ShortStoryRubyTitle_Loaded_ReadsRubyParts', () => {
 });
 
 // TR-10: the page reader maps the non-empty title element to the reserved title ID.
-test('TestNarouPage_SourceElements_Title_Read_MapsTitleElement', () => {
+test('TestNarouPageSourceElements_Title_Read_MapsTitleElement', () => {
   const sources = narouPage.readSourceElements(
     pageAt('<h1 class="p-novel__title">第一話</h1>'),
     '1',
@@ -224,7 +224,7 @@ test('TestEpisodeBody_WorkPage_Read_Null', () => {
 });
 
 // TR-10: body paragraph elements are mapped in document order.
-test('TestNarouPage_SourceElements_Paragraphs_Read_MapsElements', () => {
+test('TestNarouPageSourceElements_Paragraphs_Read_MapsElements', () => {
   const sources = narouPage.readSourceElements(pageAt(fixture), '1');
   const paragraphs = [...sources.entries()].filter(([id]) => id !== '1:title');
   expect(paragraphs).toHaveLength(6);
@@ -232,6 +232,6 @@ test('TestNarouPage_SourceElements_Paragraphs_Read_MapsElements', () => {
 });
 
 // TR-10: an empty document maps no source elements.
-test('TestNarouPage_SourceElements_EmptyDocument_Read_EmptyMap', () => {
+test('TestNarouPageSourceElements_EmptyDocument_Read_EmptyMap', () => {
   expect(narouPage.readSourceElements(pageAt(''), '1').size).toBe(0);
 });
