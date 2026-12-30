@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.35 |
+| Version | 1.36 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
-| Last Updated | 2026-12-30 |
+| Last Updated | 2026-12-31 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -41,7 +41,7 @@ src/
 | Component | Responsibility |
 | --- | --- |
 | `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
-| `entrypoints/content.ts` | Runs on a Kakuyomu or 小説家になろう episode. It extracts paragraphs, injects each translation next to its paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
+| `entrypoints/content.ts` | Runs on a Kakuyomu or 小説家になろう episode. It extracts the episode title and body paragraphs, injects each translation next to its title or paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
 | `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run state - progress, view, errors, refusal, key prompt, stale hint, catalog row, keyed provider list, nullable provider and model selection, key presence - by reading the tab through messages. |
 | `entrypoints/options/` | The options page. It writes API keys, reads the key hint, refreshes model lists, and manages the default model, catalogs, the style and the shared storage section; a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
 | `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
@@ -49,7 +49,7 @@ src/
 | `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. The provider concept holds `ProviderId`, `KeyId` and their mapping; key records and key hints are keyed by `KeyId`. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
 | `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
 | `pipeline/` | Pure functions: rendered-source shaping, batching, prompt assembly, reply validation and source fingerprinting. |
-| `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
+| `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw episode-title and body-paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
 | `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter and resolve the shared `opencode` key; Gemini has its own and resolves `gemini`; Vercel has its own over the AI SDK Gateway provider and resolves `vercel`. Successful model lists are cached for 5 minutes and can be refreshed; failed lists are not cached. |
 | `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Key and key-hint records are keyed by `KeyId`. |
 | `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
@@ -77,7 +77,7 @@ A module in an inner layer never imports an outer one, except the documented `ex
 | Port | Purpose | Adapters in the first version |
 | --- | --- | --- |
 | `SiteAdapter` | Match a page and read its episode | Kakuyomu, 小説家になろう |
-| `Provider` | Translate one batch, list models and return identified paragraphs | OpenCode Go, OpenCode Zen (one adapter), Gemini, Vercel |
+| `Provider` | Translate one batch, list models and return identified translation items | OpenCode Go, OpenCode Zen (one adapter), Gemini, Vercel |
 | `SettingsStore` | Read and write provider, model and view settings; write API keys keyed by `KeyId`; read the key hint | `chrome.storage.local` |
 | `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
 | `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
@@ -89,14 +89,14 @@ The AI SDK provider owns the request shape and the authentication header; the ad
 
 A translation of an open episode:
 
-1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the title and the raw paragraph parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; each paragraph keeps a stable ID and its rendered ruby text, and the shaped episode carries the source fingerprint computed from the raw parts.
+1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the work title, the episode title and the body paragraph raw parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; the episode title and each paragraph keep a stable ID and their rendered ruby text, and the shaped episode carries the source fingerprint computed from the episode-title and paragraph raw parts.
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
-4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
+4. On a miss, the content script's run batches the translation items, with the episode title in the first batch, and assembles each prompt from the catalog, the note, the style and the rolling context.
 5. It sends one typed message per batch to `background.ts`, keeping at most 2 batches in flight.
-6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the parsed paragraphs.
+6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the parsed translation items.
 7. `content.ts` detects missing item IDs and sends an append-only follow-up for them.
-8. It injects each returned paragraph next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
+8. It injects each returned translation item next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
 9. The popup reaches the content script for the run controls and the run state, and reads key presence and model lists from the service worker; saving or deleting a key clears affected model caches and updates presence live; the options page reaches the stores through `messaging/` and has the refresh control for keyed providers.
 
 ## 6. Manifest V3 constraints
