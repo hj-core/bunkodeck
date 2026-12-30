@@ -1,11 +1,6 @@
 import { CATALOG_RECORD_VERSION, type Catalog, type TermPair } from '@/domain/catalog';
 import { ISSUE_CODE_PARAM, issueCode, issueText } from '@/domain/failure';
-import {
-  KEY_IDS,
-  type ModelChoice,
-  PROVIDER_IDS,
-  type TranslatedParagraph,
-} from '@/domain/provider';
+import { KEY_IDS, type ModelChoice, PROVIDER_IDS, type TranslatedItem } from '@/domain/provider';
 import {
   isValidKeyHint,
   KEY_HINT_RECORD_VERSION,
@@ -207,8 +202,8 @@ export function salvageCatalogRecord(
   };
 }
 
-/** Validates one translated paragraph. */
-export const TranslatedParagraphSchema: z.ZodType<TranslatedParagraph> = z.object({
+/** Validates one translated item. */
+export const TranslatedItemSchema: z.ZodType<TranslatedItem> = z.object({
   id: z.string().min(1),
   text: z.string(),
 });
@@ -221,7 +216,7 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
   episodeId: IdentifierSchema,
   translatedBy: ModelChoiceSchema,
   episodeTitle: z.string(),
-  paragraphs: z.array(TranslatedParagraphSchema),
+  paragraphs: z.array(TranslatedItemSchema),
   sourceFingerprint: z.string().min(1).nullable(),
   updatedAtMs: TimestampSchema,
 });
@@ -236,7 +231,7 @@ export const StoredTranslationSchemaV3 = z.object({
   workId: IdentifierSchema,
   episodeId: IdentifierSchema,
   translatedBy: ModelChoiceSchema,
-  paragraphs: z.array(TranslatedParagraphSchema),
+  paragraphs: z.array(TranslatedItemSchema),
   sourceFingerprint: z.string().min(1).nullable(),
   updatedAtMs: TimestampSchema,
 });

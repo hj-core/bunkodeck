@@ -1,6 +1,6 @@
 import type { Failure } from '@/domain/failure';
-import type { ModelChoice, ProviderMessage, TranslatedParagraph } from '@/domain/provider';
-import type { Paragraph } from '@/domain/translation';
+import type { ModelChoice, ProviderMessage, TranslatedItem } from '@/domain/provider';
+import type { TranslationItem } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { followUpMissing } from '@/pipeline/prompt';
 import { validateReply } from '@/pipeline/validate';
@@ -72,7 +72,7 @@ export type BatchFailure =
   | { kind: 'cancelled' };
 
 /** The outcome of one batch, follow-up included. */
-export type BatchOutcome = { kind: 'complete'; translations: TranslatedParagraph[] } | BatchFailure;
+export type BatchOutcome = { kind: 'complete'; translations: TranslatedItem[] } | BatchFailure;
 
 /** The rounds of one batch: the first request and one follow-up (FR-TRANS-05, TR-17). */
 const BATCH_ROUNDS = 2;
@@ -89,10 +89,10 @@ export async function translateBatchWithFollowUp(
   deps: BatchDeps,
   requestId: string,
   model: ModelChoice,
-  batch: Paragraph[],
+  batch: TranslationItem[],
   messages: ProviderMessage[],
 ): Promise<BatchOutcome> {
-  const accepted = new Map<string, TranslatedParagraph>();
+  const accepted = new Map<string, TranslatedItem>();
   let current = messages;
   let requested = batch;
   for (let round = 0; round < BATCH_ROUNDS; round += 1) {
@@ -121,21 +121,25 @@ export async function translateBatchWithFollowUp(
     if (validated.missingIds.length === 0) {
       break;
     }
-    requested = batch.filter((paragraph) => !accepted.has(paragraph.id));
+    requested = batch.filter((item) => !accepted.has(item.id));
     current = followUpMissing(current, { translations: reply.translations }, validated.missingIds);
   }
-  const missingIds = batch.filter((paragraph) => !accepted.has(paragraph.id));
+  const missingIds = batch.filter((item) => !accepted.has(item.id));
   if (missingIds.length > 0) {
     return { kind: 'incomplete' };
   }
   return {
     kind: 'complete',
-    translations: batch.flatMap((paragraph) => accepted.get(paragraph.id) ?? []),
+    translations: batch.flatMap((item) => accepted.get(item.id) ?? []),
   };
 }
 
 /** Reports a failed batch outcome. */
-export function reportFailure(outcome: BatchFailure, batch: Paragraph[], view: BatchView): void {
+export function reportFailure(
+  outcome: BatchFailure,
+  batch: TranslationItem[],
+  view: BatchView,
+): void {
   switch (outcome.kind) {
     case 'cancelled':
       return;
@@ -146,8 +150,8 @@ export function reportFailure(outcome: BatchFailure, batch: Paragraph[], view: B
       });
       return;
     case 'refused':
-      for (const paragraph of batch) {
-        view.showRefused(paragraph.id);
+      for (const item of batch) {
+        view.showRefused(item.id);
       }
       return;
     case 'failure':

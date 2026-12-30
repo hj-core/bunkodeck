@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.34 |
+| Version | 1.35 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
-| Last Updated | 2026-12-28 |
+| Last Updated | 2026-12-30 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -95,7 +95,7 @@ A translation of an open episode:
 4. On a miss, the content script's run batches the paragraphs and assembles each prompt from the catalog, the note, the style and the rolling context.
 5. It sends one typed message per batch to `background.ts`, keeping at most 2 batches in flight.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the parsed paragraphs.
-7. `content.ts` detects missing paragraph IDs and sends an append-only follow-up for them.
+7. `content.ts` detects missing item IDs and sends an append-only follow-up for them.
 8. It injects each returned paragraph next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
 9. The popup reaches the content script for the run controls and the run state, and reads key presence and model lists from the service worker; saving or deleting a key clears affected model caches and updates presence live; the options page reaches the stores through `messaging/` and has the refresh control for keyed providers.
 

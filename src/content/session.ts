@@ -67,7 +67,7 @@ interface SessionProgress {
   total: number;
   /** The run's last failure, shown in the translation section (TR-54). */
   runFailure: Failure | null;
-  refusedParagraphIds: string[];
+  refusedItemIds: string[];
   storedTranslationIsStale: boolean;
 }
 
@@ -110,7 +110,7 @@ export function createSession({
     done: 0,
     total: translationUnitCount(episode),
     runFailure: null,
-    refusedParagraphIds: [],
+    refusedItemIds: [],
     storedTranslationIsStale: false,
   };
 
@@ -171,7 +171,7 @@ export function createSession({
     inPage?.clear();
     progress.done = 0;
     progress.total = translationUnitCount(episode);
-    progress.refusedParagraphIds.length = 0;
+    progress.refusedItemIds.length = 0;
   }
 
   /** Applies a stored removal from the watch: idle clears, running ignores, finishing defers. */
@@ -196,13 +196,13 @@ export function createSession({
   /** Clears the progress and failure of the previous run. */
   function resetRun(): void {
     progress.runFailure = null;
-    progress.refusedParagraphIds.length = 0;
+    progress.refusedItemIds.length = 0;
   }
 
   const runView: RunView = {
     showTranslation: (translation) => inPage?.showTranslation(translation),
     showRefused: (id) => {
-      progress.refusedParagraphIds.push(id);
+      progress.refusedItemIds.push(id);
       inPage?.showRefused(id);
     },
     showProgress: (done, total) => {
@@ -371,7 +371,7 @@ export function createSession({
       phase: finishing ? 'finishing' : isRunning() ? 'running' : 'idle',
       done: progress.done,
       total: progress.total,
-      refusedParagraphIds: [...progress.refusedParagraphIds],
+      refusedItemIds: [...progress.refusedItemIds],
       hasStoredTranslation,
       storedTranslationIsStale: progress.storedTranslationIsStale,
       view,

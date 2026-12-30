@@ -116,9 +116,9 @@ export function progressText(session: SessionState): string {
   return fill(copy.progress, { done: session.done, total: session.total });
 }
 
-/** The refusal summary line, or null when no paragraph was refused (FR-ERR-02, UI-08; C-28). */
+/** The refusal summary line, or null when no item was refused (FR-ERR-02, UI-08; C-28). */
 export function refusalText(session: SessionState): string | null {
-  return session.refusedParagraphIds.length === 0 ? null : copy.refused;
+  return session.refusedItemIds.length === 0 ? null : copy.refused;
 }
 
 /**

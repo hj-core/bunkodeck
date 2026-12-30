@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { RawEpisode, SourcePart } from '@/domain/site';
-import { shapeEpisode } from './paragraph';
+import { shapeEpisode } from './episode';
 import { sourceFingerprint } from './source-fingerprint';
 
 const textPart = (text: string): SourcePart => ({ kind: 'text', text });

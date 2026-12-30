@@ -227,7 +227,7 @@ const sessionState = {
   phase: 'idle',
   done: 0,
   total: 0,
-  refusedParagraphIds: [],
+  refusedItemIds: [],
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
   view: 'bilingual',

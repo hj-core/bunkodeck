@@ -1,4 +1,4 @@
-import type { Paragraph } from '@/domain/translation';
+import type { Paragraph, TranslationItem } from '@/domain/translation';
 
 /** The character budget of one batch (TR-13). */
 export const BATCH_BUDGET = 1200;
@@ -8,8 +8,8 @@ export const CONTEXT_BUDGET = 400;
 
 /** One batch to translate and the context before it (TR-13, TR-57). */
 export interface TranslationBatch {
-  /** The paragraphs to translate, in document order. */
-  readonly paragraphs: Paragraph[];
+  /** The translation items to translate, in document order. */
+  readonly items: TranslationItem[];
   /** The preceding paragraphs within the context budget, in document order. */
   readonly context: Paragraph[];
 }
@@ -67,7 +67,7 @@ export function splitBatches(
   for (const [index, paragraph] of paragraphs.entries()) {
     if (index > start && total >= batchBudget) {
       batches.push({
-        paragraphs: paragraphs.slice(start, index),
+        items: paragraphs.slice(start, index),
         context: contextBefore(paragraphs, start, contextBudget),
       });
       start = index;
@@ -77,7 +77,7 @@ export function splitBatches(
   }
   if (start < paragraphs.length) {
     batches.push({
-      paragraphs: paragraphs.slice(start),
+      items: paragraphs.slice(start),
       context: contextBefore(paragraphs, start, contextBudget),
     });
   }

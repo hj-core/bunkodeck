@@ -14,7 +14,7 @@ import {
   type WorkerRequest,
 } from '@/messaging/protocol';
 import { respondTo } from '@/messaging/respond';
-import { shapeEpisode } from '@/pipeline/paragraph';
+import { shapeEpisode } from '@/pipeline/episode';
 import { chromeStorageArea } from '@/storage/area';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';

@@ -10,7 +10,7 @@ import {
   StoredTranslationSchemaV3,
   salvageCatalogRecord,
   TermPairSchema,
-  TranslatedParagraphSchema,
+  TranslatedItemSchema,
 } from './records';
 
 const paragraph = { id: 'e1:0', text: 'こんにちは' };
@@ -70,14 +70,14 @@ test('TestTermPairSchema_ExtraElement_Parsed_Rejected', () => {
   expect(TermPairSchema.safeParse([...term, 'x']).success).toBe(false);
 });
 
-// TR-03: a translated paragraph parses with its ID.
-test('TestTranslatedParagraphSchema_ValidRecord_Parsed_KeepsID', () => {
-  expect(TranslatedParagraphSchema.parse(paragraph).id).toBe('e1:0');
+// TR-03: a translated item parses with its ID.
+test('TestTranslatedItemSchema_ValidRecord_Parsed_KeepsID', () => {
+  expect(TranslatedItemSchema.parse(paragraph).id).toBe('e1:0');
 });
 
-// TR-03: a translated paragraph without an ID is rejected.
-test('TestTranslatedParagraphSchema_MissingID_Parsed_Rejected', () => {
-  expect(TranslatedParagraphSchema.safeParse({ ...paragraph, id: '' }).success).toBe(false);
+// TR-03: a translated item without an ID is rejected.
+test('TestTranslatedItemSchema_MissingID_Parsed_Rejected', () => {
+  expect(TranslatedItemSchema.safeParse({ ...paragraph, id: '' }).success).toBe(false);
 });
 
 // TR-03: a settings record parses with its fields.

@@ -35,8 +35,8 @@ test.each(batchCases)(
   'TestSplitBatches_%s_Batched_SplitsInOrder',
   (_case, episode, budget, expected) => {
     const batches = budget === undefined ? splitBatches(episode) : splitBatches(episode, budget);
-    expect(batches.map((batch) => batch.paragraphs.length)).toEqual(expected);
-    expect(batches.flatMap((batch) => batch.paragraphs)).toEqual(episode);
+    expect(batches.map((batch) => batch.items.length)).toEqual(expected);
+    expect(batches.flatMap((batch) => batch.items)).toEqual(episode);
   },
 );
 
@@ -61,7 +61,7 @@ test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
 // TR-11, TR-13, FR-TRANS-02: a divider is an ordinary paragraph and stays in its batch.
 test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   const episode = [text('202:0', '前'), text('202:1', '＊＊＊'), text('202:2', '後')];
-  expect(splitBatches(episode, 4).map((batch) => batch.paragraphs)).toEqual([
+  expect(splitBatches(episode, 4).map((batch) => batch.items)).toEqual([
     [episode[0], episode[1]],
     [episode[2]],
   ]);
@@ -70,7 +70,7 @@ test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
 // TR-13, TR-58: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
 test('TestSplitBatches_AstralText_Counted_ByUTF16CodeUnits', () => {
   const source = [text('202:0', '𠮷'), text('202:1', '𠮷'), text('202:2', '𠮷')];
-  expect(splitBatches(source, 4).map((batch) => batch.paragraphs.length)).toEqual([2, 1]);
+  expect(splitBatches(source, 4).map((batch) => batch.items.length)).toEqual([2, 1]);
 });
 
 // TR-57, TR-58: the context budget counts the same UTF-16 length.
@@ -84,7 +84,7 @@ test('TestContextBefore_AstralText_Counted_ByUTF16CodeUnits', () => {
 test('TestSplitBatches_SecondBatch_Context_HasPrecedingIDs', () => {
   const source = paragraphs(7, 100);
   const batches = splitBatches(source, 250, 250);
-  expect(batches.map((batch) => batch.paragraphs.length)).toEqual([3, 3, 1]);
+  expect(batches.map((batch) => batch.items.length)).toEqual([3, 3, 1]);
   expect(batches[0]?.context).toEqual([]);
   expect(batches[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:1', '202:2']);
 });

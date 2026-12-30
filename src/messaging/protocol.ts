@@ -14,7 +14,7 @@ import {
   SettingsSchema,
   SiteSchema,
   TimestampSchema,
-  TranslatedParagraphSchema,
+  TranslatedItemSchema,
 } from '@/schemas/records';
 import { z } from '@/schemas/zod';
 
@@ -34,7 +34,7 @@ const TranslateBatchRequestSchema = z.object({
 const TranslateBatchReplySchema = z.object({
   type: z.literal('batch'),
   requestId: z.string().min(1),
-  translations: z.array(TranslatedParagraphSchema),
+  translations: z.array(TranslatedItemSchema),
 });
 
 /** A failed request reply: one concept failure, and the request ID for a batch request (TR-06, TR-53, TR-54, TR-87). */
@@ -271,11 +271,11 @@ const SessionStateSchema = z
     workTitle: z.string(),
     // The run.
     phase: z.enum(['idle', 'running', 'finishing']),
-    /** The translated paragraph count. */
+    /** The translated item count. */
     done: z.number().int().nonnegative(),
-    /** The episode paragraph count. */
+    /** The translation item count. */
     total: z.number().int().nonnegative(),
-    refusedParagraphIds: z.array(z.string().min(1)),
+    refusedItemIds: z.array(z.string().min(1)),
     // The stored translation of the episode.
     hasStoredTranslation: z.boolean(),
     storedTranslationIsStale: z.boolean(),

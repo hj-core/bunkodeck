@@ -69,15 +69,15 @@ export interface ProviderRequest {
   readonly signal?: AbortSignal;
 }
 
-/** One translated paragraph. */
-export interface TranslatedParagraph {
+/** One translated item. */
+export interface TranslatedItem {
   readonly id: string;
   readonly text: string;
 }
 
-/** A provider reply carrying one entry per translated paragraph. */
+/** A provider reply carrying one entry per translated item. */
 export interface ProviderReply {
-  readonly translations: TranslatedParagraph[];
+  readonly translations: TranslatedItem[];
 }
 
 /**

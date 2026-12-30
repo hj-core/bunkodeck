@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import type { Catalog } from '@/domain/catalog';
 import { StorageError } from '@/domain/failure';
-import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
+import type { ModelChoice, TranslatedItem } from '@/domain/provider';
 import { DEFAULT_TRANSLATION_STYLE, type SettingsReader, type ViewMode } from '@/domain/settings';
 import type { Episode, StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -75,7 +75,7 @@ function fakeInPage(): InPageTranslation & {
     setView(view: ViewMode) {
       views.push(view);
     },
-    showTranslation(value: TranslatedParagraph) {
+    showTranslation(value: TranslatedItem) {
       shown.push(value.id);
     },
     showRefused(id: string) {
@@ -1376,7 +1376,7 @@ test('TestSessionHandle_IdleClear_WithStoredTranslation_ClearsInPageAndProgress'
       done: 0,
       total: 2,
       hasStoredTranslation: false,
-      refusedParagraphIds: [],
+      refusedItemIds: [],
     },
   });
 });
@@ -1436,7 +1436,7 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
   const reply = await harness.session.handle({ type: 'readSessionState' });
   expect(reply).toMatchObject({
     type: 'sessionState',
-    state: { done: 0, total: 3, hasStoredTranslation: false, refusedParagraphIds: [] },
+    state: { done: 0, total: 3, hasStoredTranslation: false, refusedItemIds: [] },
   });
 });
 
@@ -1453,7 +1453,7 @@ test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => 
   const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({
     type: 'sessionState',
-    state: { refusedParagraphIds: ['202:title', '202:0'] },
+    state: { refusedItemIds: ['202:title', '202:0'] },
   });
   const clears = harness.inPage.clears;
   harness.fireWatch(['translation:kakuyomu:101:202']);
@@ -1462,7 +1462,7 @@ test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => 
   const after = await harness.session.handle({ type: 'readSessionState' });
   expect(after).toMatchObject({
     type: 'sessionState',
-    state: { done: 0, refusedParagraphIds: [] },
+    state: { done: 0, refusedItemIds: [] },
   });
 });
 

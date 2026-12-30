@@ -1,19 +1,19 @@
 import { expect, test } from 'vitest';
-import type { ProviderReply, TranslatedParagraph } from '@/domain/provider';
-import type { Paragraph } from '@/domain/translation';
+import type { ProviderReply, TranslatedItem } from '@/domain/provider';
+import type { TranslationItem } from '@/domain/translation';
 import type { ValidatedReply } from './validate';
 import { validateReply } from './validate';
 
-const text = (id: string, source: string): Paragraph => ({
+const text = (id: string, source: string): TranslationItem => ({
   id,
   text: source,
 });
 
-const empty = (id: string): Paragraph => ({ id, text: '' });
+const empty = (id: string): TranslationItem => ({ id, text: '' });
 
-const translation = (id: string, target: string): TranslatedParagraph => ({ id, text: target });
+const translation = (id: string, target: string): TranslatedItem => ({ id, text: target });
 
-const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
+const cases: Array<[string, TranslationItem[], ProviderReply, ValidatedReply]> = [
   [
     'ValidReply',
     [text('1:0', '原文')],
@@ -94,7 +94,7 @@ const cases: Array<[string, Paragraph[], ProviderReply, ValidatedReply]> = [
 // FR-TRANS-05, TR-16: the requested IDs are kept in order, and the missing ones are reported.
 test.each(cases)(
   'TestValidateReply_%s_Checked_MatchesExpected',
-  (_case, requestedParagraphs, reply, expected) => {
-    expect(validateReply(requestedParagraphs, reply)).toEqual(expected);
+  (_case, requestedItems, reply, expected) => {
+    expect(validateReply(requestedItems, reply)).toEqual(expected);
   },
 );

@@ -137,7 +137,7 @@ test('TestFollowUpMissing_BatchMissingTitleID_Replied_OnlyTitleIDRequested', asy
 });
 
 // FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
-// paragraph by paragraph, the run stops and cancels the sibling, and the popup summarises the refusal.
+// item by item, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
 }) => {

@@ -1,4 +1,4 @@
-import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
+import type { ModelChoice, TranslatedItem } from '@/domain/provider';
 import { isBlankText } from '@/domain/text';
 import {
   EPISODE_RECORD_VERSION,
@@ -14,7 +14,7 @@ import {
 
 /** What a stored decision shows in the in-page view. */
 export interface StoredView {
-  showTranslation(translation: TranslatedParagraph): void;
+  showTranslation(translation: TranslatedItem): void;
   showStale(): void;
 }
 
@@ -26,7 +26,7 @@ export function translationUnitCount(episode: Episode): number {
 /** The accepted title translation, or null when the stored title is missing (TR-28, TR-92). */
 export interface StoredTitleTranslation {
   readonly accepted: boolean;
-  readonly translation: TranslatedParagraph | null;
+  readonly translation: TranslatedItem | null;
 }
 
 /**
@@ -54,7 +54,7 @@ export function storedEpisodeRecord(
   episode: Episode,
   sourceFingerprint: string,
   episodeTitle: string,
-  paragraphs: TranslatedParagraph[],
+  paragraphs: TranslatedItem[],
   model: ModelChoice,
   now: number,
 ): StoredTranslation {
@@ -87,8 +87,8 @@ export async function storedDecision(
 /** The stored paragraphs whose IDs exist in the current episode (TR-28, FR-TRANS-04). */
 export function storedParagraphsForEpisode(
   episode: Episode,
-  paragraphs: TranslatedParagraph[],
-): TranslatedParagraph[] {
+  paragraphs: TranslatedItem[],
+): TranslatedItem[] {
   const currentIds = new Set(episode.paragraphs.map((paragraph) => paragraph.id));
   return paragraphs.filter((paragraph) => currentIds.has(paragraph.id));
 }
@@ -125,8 +125,8 @@ export interface ResumeDeps {
 /** What a resumed checkpoint already holds: the accepted title and body prefix (TR-71, TR-72, TR-92). */
 export interface ResumedTranslation {
   /** The accepted title translation, or null when the checkpoint's title is missing. */
-  readonly title: TranslatedParagraph | null;
-  readonly paragraphs: TranslatedParagraph[];
+  readonly title: TranslatedItem | null;
+  readonly paragraphs: TranslatedItem[];
 }
 
 /**
@@ -157,7 +157,7 @@ export async function resumeFromCheckpoint(
   const byId = new Map(
     resumedCheckpoint.paragraphs.map((translation) => [translation.id, translation]),
   );
-  const translated: TranslatedParagraph[] = [];
+  const translated: TranslatedItem[] = [];
   for (const paragraph of episode.paragraphs) {
     const translation = byId.get(paragraph.id);
     if (translation === undefined) {

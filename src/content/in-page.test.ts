@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import type { TranslatedParagraph } from '@/domain/provider';
+import type { TranslatedItem } from '@/domain/provider';
 import type { ViewMode } from '@/domain/settings';
 import { copy } from '@/ui/copy';
 import { createInPageTranslation, type InPageTranslation } from './in-page';
 
-/** The in-page translation over an episode title and two source paragraphs. */
+/** The in-page translation over an episode title and two source elements. */
 function setup(
   initialView: ViewMode = 'bilingual',
   blankIds: readonly string[] = [],
@@ -43,9 +43,9 @@ function setup(
   return { inPage, body, title, first, second };
 }
 
-const translated: TranslatedParagraph = { id: '202:0', text: '訳文' };
+const translated: TranslatedItem = { id: '202:0', text: '訳文' };
 
-// TR-40: a translation is injected right after its source paragraph.
+// TR-40: a translation is injected right after its source element.
 test('TestCreateInPageTranslation_ShowTranslation_Injected_AfterSource', () => {
   const { inPage, first } = setup();
   inPage.showTranslation(translated);
@@ -62,7 +62,7 @@ test('TestCreateInPageTranslation_ShowTranslationTwice_Updated_OneBlock', () => 
   expect(document.querySelector('.bunkodeck-translation')?.textContent).toBe('第二訳');
 });
 
-// TR-40: a paragraph without a source element falls back to the body.
+// TR-40: an item without a source element falls back to the body.
 test('TestCreateInPageTranslation_ShowTranslationWithoutHost_Appended_ToBody', () => {
   const { inPage, body } = setup();
   inPage.showTranslation({ id: '202:9', text: '孤立' });
@@ -112,7 +112,7 @@ test('TestCreateInPageTranslation_SetViewWithPriorDisplay_Restored_Display', () 
   expect(first.style.display).toBe('inline');
 });
 
-// FR-ERR-02, C-28: a refusal marker carries the paragraph's refusal text.
+// FR-ERR-02, C-28: a refusal marker carries the item's refusal text.
 test('TestCreateInPageTranslation_ShowRefused_Appended_Marker', () => {
   const { inPage, second } = setup();
   inPage.showRefused('202:1');
@@ -199,7 +199,7 @@ test('TestCreateInPageTranslation_ShowRefused_Injected_HoldsNoControls', () => {
   expect(document.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0);
 });
 
-// TR-48: a translation replaces its paragraph's refusal marker.
+// TR-48: a translation replaces its item's refusal marker.
 test('TestCreateInPageTranslation_ShowTranslationAfterRefused_Replaced_OneTranslation', () => {
   const { inPage, first } = setup();
   inPage.showRefused('202:0');
@@ -289,8 +289,8 @@ test('TestCreateInPageTranslation_MotionPreferred_Replace_LeavesOldThenShowsNew'
   }
 });
 
-// TR-48: a refusal replaces its paragraph's translation.
-test('TestCreateInPageTranslation_ShowRefusedAfterParagraph_Replaced_OneMarker', () => {
+// TR-48: a refusal replaces its item's translation.
+test('TestCreateInPageTranslation_ShowRefusedAfterItem_Replaced_OneMarker', () => {
   const { inPage, first } = setup();
   inPage.showTranslation(translated);
   inPage.showRefused('202:0');
@@ -534,16 +534,16 @@ test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceVisible
   expect(first.style.display).toBe('');
 });
 
-// FR-VIEW-01, TR-40: a paragraph with no translation or refusal block stays visible beside a translated paragraph in translation-only view.
-test('TestCreateInPageTranslation_UntranslatedParagraph_TranslationView_SourceVisible', () => {
+// FR-VIEW-01, TR-40: an item with no translation or refusal block stays visible beside a translated item in translation-only view.
+test('TestCreateInPageTranslation_UntranslatedItem_TranslationView_SourceVisible', () => {
   const { inPage, first, second } = setup('translation');
   inPage.showTranslation(translated);
   expect(first.style.display).toBe('none');
   expect(second.style.display).toBe('');
 });
 
-// FR-VIEW-01, FR-ERR-02, TR-40: a refused non-blank paragraph hides its source in translation-only and shows the marker.
-test('TestCreateInPageTranslation_RefusedParagraph_TranslationView_SourceHiddenMarkerShown', () => {
+// FR-VIEW-01, FR-ERR-02, TR-40: a refused non-blank item hides its source in translation-only and shows the marker.
+test('TestCreateInPageTranslation_RefusedItem_TranslationView_SourceHiddenMarkerShown', () => {
   const { inPage, second } = setup('translation');
   inPage.showRefused('202:1');
   expect(second.style.display).toBe('none');

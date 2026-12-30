@@ -1,6 +1,6 @@
 import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/domain/catalog';
 import { type Failure, StorageError } from '@/domain/failure';
-import type { ModelChoice, TranslatedParagraph } from '@/domain/provider';
+import type { ModelChoice, TranslatedItem } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
 import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
@@ -28,7 +28,7 @@ export type RunMode = 'run' | 'refresh';
 /** What one run reports to the in-page view; it is not the session state. */
 export interface RunView {
   /** Injects one translated item; it may repeat for a resumed item, so the view injects by ID. */
-  showTranslation(translation: TranslatedParagraph): void;
+  showTranslation(translation: TranslatedItem): void;
   /** Shows the translated count out of the total. */
   showProgress(done: number, total: number): void;
   /** Marks one translated item the provider refused. */
@@ -105,9 +105,9 @@ async function runBatch(
   const prompt = buildPrompt({
     catalog,
     context: batch.context,
-    paragraphs: batch.paragraphs,
+    items: batch.items,
   });
-  return translateBatchWithFollowUp(batchDeps, requestId, model, batch.paragraphs, [
+  return translateBatchWithFollowUp(batchDeps, requestId, model, batch.items, [
     { role: 'user', content: prompt },
   ]);
 }
@@ -135,7 +135,7 @@ type FinishedBatch =
 
 /**
  * Runs one episode: a stored hit is injected, a checkpoint is resumed, and the
- * remaining paragraphs are translated through the ordered two-batch window
+ * remaining body paragraphs are translated through the ordered two-batch window
  * (TR-08, TR-26, TR-28, TR-43, TR-71, TR-72, TR-73, TR-74, TR-83). Out-of-order results are buffered; a
  * checkpoint is written only when the leading prefix advances, outside refresh and before completion.
  * Storage failures are reported through the view; non-storage errors are thrown (TR-44, TR-54).
@@ -193,8 +193,8 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     ...baseCatalog,
     style: effectiveStyle(baseCatalog.style, deps.defaultStyle),
   };
-  let titleTranslation: TranslatedParagraph | null = null;
-  let translated: TranslatedParagraph[] = [];
+  let titleTranslation: TranslatedItem | null = null;
+  let translated: TranslatedItem[] = [];
   if (deps.mode !== 'refresh') {
     try {
       const resumed = await resumeFromCheckpoint(
@@ -221,17 +221,17 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
 
   deps.view.showProgress((titleTranslation === null ? 0 : 1) + translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
-  // The translated list is a prefix, so the remaining paragraphs are the episode's suffix.
+  // The translated list is a prefix, so the remaining body paragraphs are the episode's suffix.
   const remaining = episode.paragraphs.slice(translated.length);
   const batches = splitBatches(remaining);
   const firstBatch = batches[0];
   if (titleTranslation === null) {
     if (firstBatch === undefined) {
-      batches.push({ paragraphs: [episode.episodeTitle], context: [] });
+      batches.push({ items: [episode.episodeTitle], context: [] });
     } else {
       batches[0] = {
         ...firstBatch,
-        paragraphs: [episode.episodeTitle, ...firstBatch.paragraphs],
+        items: [episode.episodeTitle, ...firstBatch.items],
         context: contextBefore(episode.paragraphs, translated.length),
       };
     }
@@ -258,7 +258,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
   }
 
   const active = new Map<number, Promise<FinishedBatch>>();
-  const completed = new Map<number, TranslatedParagraph[]>();
+  const completed = new Map<number, TranslatedItem[]>();
   let nextIndex = 0;
   let gap = 0;
   let shown = (titleTranslation === null ? 0 : 1) + translated.length;
@@ -368,7 +368,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
       } else {
         const batch = batches[index];
         if (batch !== undefined) {
-          reportFailure(outcome, batch.paragraphs, deps.view);
+          reportFailure(outcome, batch.items, deps.view);
         }
         stop();
       }

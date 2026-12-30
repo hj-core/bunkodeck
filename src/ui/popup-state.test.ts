@@ -38,7 +38,7 @@ const idle: SessionState = {
   phase: 'idle',
   done: 1,
   total: 2,
-  refusedParagraphIds: [],
+  refusedItemIds: [],
   hasStoredTranslation: false,
   storedTranslationIsStale: false,
   view: 'bilingual',
@@ -278,10 +278,10 @@ test('TestProgressText_Count_Read_Filled', () => {
   expect(progressText(idle)).toBe('翻譯進度 1/2');
 });
 
-// FR-ERR-02, UI-08; C-28: a refused paragraph shows the summary line.
+// FR-ERR-02, UI-08; C-28: a refused item shows the summary line.
 test('TestRefusalText_Refused_Read_C28', () => {
   expect(refusalText(idle)).toBeNull();
-  expect(refusalText({ ...idle, refusedParagraphIds: ['202:0'] })).toBe('此段無法翻譯。');
+  expect(refusalText({ ...idle, refusedItemIds: ['202:0'] })).toBe('此段無法翻譯。');
 });
 
 // FR-SITE-01, UI-08; C-12, C-15: an unreachable script reports C-12 on a supported page and C-15 otherwise.

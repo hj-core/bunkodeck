@@ -1,11 +1,11 @@
-import type { TranslatedParagraph } from '@/domain/provider';
+import type { TranslatedItem } from '@/domain/provider';
 import type { ViewMode } from '@/domain/settings';
 import { copy } from '@/ui/copy';
 
 /** What the in-page surface shows. */
 export interface InPageView {
   /** Injects or updates one translation item, by item ID. */
-  showTranslation(translation: TranslatedParagraph): void;
+  showTranslation(translation: TranslatedItem): void;
   /** Marks one translation item the provider refused. */
   showRefused(id: string): void;
 }
@@ -80,7 +80,7 @@ function transitionDurationMs(element: HTMLElement): number {
   return longest;
 }
 
-/** Builds one injected block with its class, paragraph ID and language. */
+/** Builds one injected block with its class, item ID and language. */
 function injectedBlock(id: string, text: string, className: string): HTMLElement {
   const block = document.createElement('p');
   block.className = className;
@@ -92,7 +92,7 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
 
 /**
  * Creates the in-page translation: a root for the view state and the injected
- * translation blocks, which sit after their source paragraphs.
+ * translation blocks, which sit after their source elements.
  */
 export function createInPageTranslation({
   host,

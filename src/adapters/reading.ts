@@ -7,12 +7,12 @@ import {
   type SourcePart,
 } from '@/domain/site';
 
-// Paragraph parts
+// Source parts
 
-/** The elements whose content is never paragraph text (TR-11). */
+/** The elements whose content is never source text (TR-11). */
 const SKIPPED_TAGS: ReadonlySet<string> = new Set(['RT', 'RP', 'SCRIPT', 'STYLE']);
 
-/** Whether an element's content is skipped when reading paragraph parts (TR-11). */
+/** Whether an element's content is skipped when reading source parts (TR-11). */
 function isSkippedElement(element: Element): boolean {
   return SKIPPED_TAGS.has(element.tagName);
 }
@@ -66,7 +66,7 @@ function* collectNodeParts(node: Node): Generator<SourcePart> {
 }
 
 /**
- * Reads the raw parts of one paragraph element: every text node untrimmed,
+ * Reads the raw parts of one source element: every text node untrimmed,
  * every `<br>` as a newline text part, and every ruby element as a ruby part
  * with its untrimmed base and reading, in document order (FR-TRANS-03, TR-11, TR-12).
  */

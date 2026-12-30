@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Catalog, TermPair } from '@/domain/catalog';
 import type { ProviderMessage, ProviderReply } from '@/domain/provider';
-import type { Paragraph } from '@/domain/translation';
+import type { TranslationItem } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
@@ -19,8 +19,8 @@ function catalog(overrides: Partial<Catalog> = {}): Catalog {
   };
 }
 
-/** Builds a paragraph of plain text. */
-function textParagraph(id: string, text: string): Paragraph {
+/** Builds a translation item of plain text. */
+function textItem(id: string, text: string): TranslationItem {
   return { id, text };
 }
 
@@ -112,12 +112,12 @@ test('TestBuildPrompt_DifferentBatches_Prompted_ShareExactPrefixWithDifferentSuf
   const first = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    paragraphs: [textParagraph('900:0', '一つ目。')],
+    items: [textItem('900:0', '一つ目。')],
   });
   const second = buildPrompt({
     catalog: catalogFixture,
-    context: [textParagraph('900:0', '一つ目。')],
-    paragraphs: [textParagraph('900:1', '二つ目。')],
+    context: [textItem('900:0', '一つ目。')],
+    items: [textItem('900:1', '二つ目。')],
   });
   expect(first.startsWith(prefix)).toBe(true);
   expect(second.startsWith(prefix)).toBe(true);
@@ -129,33 +129,47 @@ const renderCases: Array<[string, string]> = [
   ['Mixed', '前剣（つるぎ）後'],
 ];
 
-// TR-12: the prompt sends each shaped paragraph's rendered text after its ID.
+// TR-12: the prompt sends each shaped item's rendered text after its ID.
 test.each(renderCases)('TestBuildPrompt_%sText_Prompted_Rendered', (_case, expected) => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    paragraphs: [{ id: '900:0', text: expected }],
+    items: [{ id: '900:0', text: expected }],
   });
   expect(prompt).toContain(`[900:0] ${expected}`);
 });
 
-// TR-16: an empty source paragraph renders as its ID with no text after it.
-test('TestBuildPrompt_EmptyParagraph_Prompted_RendersIDWithoutText', () => {
+// TR-16: an empty source item renders as its ID with no text after it.
+test('TestBuildPrompt_EmptyItem_Prompted_RendersIDWithoutText', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    paragraphs: [{ id: '900:0', text: '' }],
+    items: [{ id: '900:0', text: '' }],
   });
   expect(prompt).toContain('[900:0]');
   expect(prompt).not.toContain('[900:0] ');
+});
+
+// TR-14, TR-92: the prompt names translation items and keeps the item ID format.
+test('TestBuildPrompt_ItemHeading_Prompted_NamesItems', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [textItem('900:0', '前の段落。')],
+    items: [textItem('202:title', '第一話'), textItem('900:1', '次の段落。')],
+  });
+  expect(prompt).toContain('## Items to translate');
+  expect(prompt).toContain('## Item rules');
+  expect(prompt).toContain('<item ID>');
+  expect(prompt).toContain('[202:title] 第一話');
+  expect(prompt).toContain('[900:1] 次の段落。');
 });
 
 // TR-57: the context is rendered before the batch and its IDs are not returned.
 test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
-    context: [textParagraph('900:0', '前の段落。')],
-    paragraphs: [textParagraph('900:1', '次の段落。')],
+    context: [textItem('900:0', '前の段落。')],
+    items: [textItem('900:1', '次の段落。')],
   });
   expect(prompt).toContain('前の段落。');
   expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('次の段落。'));
@@ -177,6 +191,7 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
   expect(next.at(-2)?.role).toBe('assistant');
   expect(JSON.parse(next.at(-2)?.content ?? '')).toEqual(reply);
   expect(next.at(-1)).toMatchObject({ role: 'user' });
+  expect(next.at(-1)?.content).toContain('These item IDs are missing');
   expect(next.at(-1)?.content).toContain('900:1');
   expect(next.at(-1)?.content).toContain('900:2');
   expect(next.at(-1)?.content).not.toContain('900:0');

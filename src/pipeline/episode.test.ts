@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { RawEpisode, SourcePart } from '@/domain/site';
-import { shapeEpisode } from './paragraph';
+import { shapeEpisode } from './episode';
 import { sourceFingerprint } from './source-fingerprint';
 
 /** Builds a raw episode with one paragraph of the given raw parts. */
@@ -109,8 +109,8 @@ test.each(shapingCases)(
   },
 );
 
-// TR-05, TR-09, TR-11: shaping keeps the episode identity, titles and paragraph IDs.
-test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndParagraphIDs', () => {
+// TR-05, TR-09, TR-11: shaping keeps the episode identity, titles and item IDs.
+test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
   const raw: RawEpisode = {
     site: 'narou',
     workId: 'n1234ab',

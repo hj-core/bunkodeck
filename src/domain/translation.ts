@@ -1,4 +1,4 @@
-import type { ModelChoice, TranslatedParagraph } from './provider';
+import type { ModelChoice, TranslatedItem } from './provider';
 import type { EpisodeUrl } from './site';
 
 /** One body paragraph of a shaped episode: its ID and rendered Japanese source text. */
@@ -16,6 +16,9 @@ export interface EpisodeTitle {
   /** The rendered Japanese source text, with ruby readings preserved. */
   readonly text: string;
 }
+
+/** One translation item: a body paragraph or the episode title (TR-92). */
+export type TranslationItem = Paragraph | EpisodeTitle;
 
 /** An episode read from a supported page and shaped into rendered source text. */
 export interface Episode extends EpisodeUrl {
@@ -39,7 +42,7 @@ export interface StoredTranslation extends EpisodeUrl {
   readonly translatedBy: ModelChoice;
   /** The translated title text; empty for a blank source title or a migrated record (TR-26, TR-92). */
   readonly episodeTitle: string;
-  readonly paragraphs: TranslatedParagraph[];
+  readonly paragraphs: TranslatedItem[];
   /** The fingerprint of the source this translation was made from, or null when unknown. */
   readonly sourceFingerprint: string | null;
   /** Epoch milliseconds. */

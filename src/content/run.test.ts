@@ -4,7 +4,7 @@ import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice } from '@/domain/provider';
 import { type Episode, episodeRecordKey, type StoredTranslation } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
-import { shapeEpisode } from '@/pipeline/paragraph';
+import { shapeEpisode } from '@/pipeline/episode';
 import { createCatalogStore } from '@/storage/catalogs';
 import { createEpisodeStore } from '@/storage/episodes';
 import { type MemoryArea, memoryArea } from '@/storage/memory-area.fixture';
@@ -418,7 +418,7 @@ test('TestRunEpisode_SecondRun_Started_UsesDistinctRequestID', async () => {
   expect(ids).toEqual(['run-a:0', 'run-b:0']);
 });
 
-// FR-ERR-02, TR-43, TR-60, TR-83: a refused batch marks its paragraphs, cancels its sibling and starts no later batch.
+// FR-ERR-02, TR-43, TR-60, TR-83: a refused batch marks its items, cancels its sibling and starts no later batch.
 test('TestRunEpisode_RefusedBatch_Marked_SiblingCancelled', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -477,7 +477,7 @@ test('TestRunEpisode_FirstBatchCompleted_Checkpoint_Written', async () => {
   expect(writes[0]?.paragraphs.at(0)).toEqual({ id: '202:0', text: '訳-202:0' });
 });
 
-// FR-CACHE-01, TR-26, TR-71, TR-72: a matching checkpoint resumes and skips its paragraphs.
+// FR-CACHE-01, TR-26, TR-71, TR-72: a matching checkpoint resumes and skips its items.
 test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint(
@@ -1022,7 +1022,7 @@ test('TestRunEpisode_TwoBatchesInFlight_Stopped_CancelsBoth', async () => {
   await expect(harness.runDeps.episodes.readCheckpoint(checkpointKey)).resolves.toBeNull();
 });
 
-// FR-TRANS-04: progress counts the translated paragraphs.
+// FR-TRANS-04: progress counts the translated items.
 test('TestRunEpisode_TwoBatches_Progress_Counted', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -1282,7 +1282,7 @@ test('TestRunEpisode_TitlePrompt_Requested_FirstInFirstBatchOnly', async () => {
   await runEpisode(longEpisode, harness.runDeps);
   const firstPrompt = promptOf(harness.requests[0]);
   const secondPrompt = promptOf(harness.requests[1]);
-  const firstHeading = firstPrompt.slice(firstPrompt.lastIndexOf('## Paragraphs to translate'));
+  const firstHeading = firstPrompt.slice(firstPrompt.lastIndexOf('## Items to translate'));
   expect(firstHeading).toContain('[202:title] 第一話');
   expect(firstHeading.indexOf('[202:title]')).toBeLessThan(firstHeading.indexOf('[202:0]'));
   expect(secondPrompt).not.toContain('[202:title]');

@@ -5,7 +5,7 @@
  * The colours derive from the host page's `currentColor` so they follow its
  * theme. The spacing repeats the shared scale because the host page has no
  * BunkoDeck custom properties. The `[lang]` attribute every block carries
- * raises the selectors above the host's own paragraph rules.
+ * raises the selectors above the host's own source rules.
  */
 
 p.bunkodeck-translation[lang],

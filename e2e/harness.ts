@@ -81,33 +81,33 @@ export async function installProviderMock(
     }
 
     interface Requested {
-      /** The paragraphs to translate, with their source text; null for a follow-up. */
-      paragraphs: Array<{ id: string; text: string | null }>;
+      /** The translation items to translate, with their source text; null for a follow-up. */
+      items: Array<{ id: string; text: string | null }>;
     }
 
     /**
-     * The paragraphs a message asks for: the lines after the batch heading, or
-     * a follow-up's ID list. The few-shot examples before the heading never count.
+     * The translation items a message asks for: the lines after the batch
+     * heading, or a follow-up's ID list. The few-shot examples before the heading never count.
      */
     const requested = (message: string): Requested => {
-      const heading = message.lastIndexOf('## Paragraphs to translate');
+      const heading = message.lastIndexOf('## Items to translate');
       if (heading >= 0) {
-        const paragraphs: Array<{ id: string; text: string | null }> = [];
+        const items: Array<{ id: string; text: string | null }> = [];
         const lines = message.slice(heading).split('\n').slice(1);
         for (const line of lines) {
           const match = /^\[([^\]]+)\](?: (.*))?$/.exec(line);
           if (match !== null) {
-            paragraphs.push({ id: match[1] ?? '', text: match[2] ?? '' });
+            items.push({ id: match[1] ?? '', text: match[2] ?? '' });
           }
         }
-        return { paragraphs };
+        return { items };
       }
       const followUp = /missing from your reply: ([^.]*)\./.exec(message);
       if (followUp === null) {
-        return { paragraphs: [] };
+        return { items: [] };
       }
       return {
-        paragraphs: (followUp[1] ?? '')
+        items: (followUp[1] ?? '')
           .split(', ')
           .filter((id) => id !== '')
           .map((id) => ({ id, text: null })),
@@ -368,14 +368,14 @@ export async function installProviderMock(
       const bodyText = init?.body;
       const body =
         typeof bodyText === 'string' ? (JSON.parse(bodyText) as Record<string, unknown>) : {};
-      const { paragraphs } = requested(lastUserText(url, body));
+      const { items } = requested(lastUserText(url, body));
       const omitted = reply.kind === 'translateExcept' ? reply.missingIds : [];
-      const translations = paragraphs
-        .filter((paragraph) => !omitted.includes(paragraph.id))
-        .map((paragraph) => ({
-          id: paragraph.id,
-          // A follow-up has no source text at hand; an empty source paragraph keeps its empty reply.
-          text: paragraph.text === '' ? '' : `譯文：${paragraph.id}`,
+      const translations = items
+        .filter((item) => !omitted.includes(item.id))
+        .map((item) => ({
+          id: item.id,
+          // A follow-up has no source text at hand; an empty source item keeps its empty reply.
+          text: item.text === '' ? '' : `譯文：${item.id}`,
         }));
       return json(translationEnvelope(url, translations));
     };
