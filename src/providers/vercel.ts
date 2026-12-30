@@ -1,5 +1,5 @@
 import '@/schemas/zod';
-import { APICallError, createGateway } from 'ai';
+import { AISDKError, APICallError, createGateway, RetryError } from 'ai';
 import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider } from '@/domain/provider';
 import { z } from '@/schemas/zod';
@@ -82,19 +82,23 @@ function gatewayRetryAfterOf(error: GatewayFailure): number | undefined {
     : undefined;
 }
 
-/** Maps a Gateway failure by its HTTP status or wrapped failure name (TR-20). */
+/** Maps a Gateway failure by its HTTP status or error markers (TR-20). */
 function gatewayCodeOf(error: GatewayFailure): ProviderErrorCode | null {
+  if (error.type === 'timeout_error' || error.name === 'GatewayTimeoutError') {
+    return 'timeout';
+  }
+  if (error.type === 'authentication_error' || error.name === 'GatewayAuthenticationError') {
+    return 'invalid-key';
+  }
   if (
-    error.statusCode === undefined &&
-    (error.name === 'GatewayAuthenticationError' || error.name === 'GatewayError')
+    typeof error.statusCode !== 'number' &&
+    AISDKError.isInstance(error) &&
+    error.name === 'GatewayError'
   ) {
     return 'invalid-key';
   }
   if (typeof error.statusCode !== 'number') {
     return null;
-  }
-  if (error.type === 'timeout_error' || error.name === 'GatewayTimeoutError') {
-    return 'timeout';
   }
   return codeForStatus(error.statusCode);
 }
@@ -108,10 +112,14 @@ export function toVercelProviderError(error: unknown, signal?: AbortSignal): Pro
   if (signal?.aborted === true) {
     return toProviderError(error, signal);
   }
+  if (RetryError.isInstance(error)) {
+    return toVercelProviderError(error.lastError, signal);
+  }
   if (isGatewayFailure(error)) {
     const code = gatewayCodeOf(error);
     if (code !== null) {
-      const status = typeof error.statusCode === 'number' ? error.statusCode : 401;
+      const status =
+        typeof error.statusCode === 'number' ? error.statusCode : code === 'timeout' ? 408 : 401;
       return new ProviderError(code, `provider request failed: ${status}`, {
         retryAfterMs: gatewayRetryAfterOf(error),
       });

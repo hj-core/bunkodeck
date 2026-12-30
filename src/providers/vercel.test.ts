@@ -1,3 +1,4 @@
+import { AISDKError, RetryError } from 'ai';
 import { expect, test, vi } from 'vitest';
 import { ProviderError, type ProviderErrorCode } from '@/domain/failure';
 import type { Provider, ProviderMessage, ProviderRequest } from '@/domain/provider';
@@ -174,7 +175,41 @@ test('TestCreateVercelProvider_AuthenticationErrorBody_Rejected_AsInvalidKey', a
 
 // TR-20, TR-35: the production wrapped Gateway authentication shape maps to an invalid key with a safe status message.
 test('TestToVercelProviderError_GatewayProductionAuth_Mapped_InvalidKey', () => {
+  const failure = new AISDKError({ name: 'GatewayError', message: 'body-marker' });
+  const mapped = toVercelProviderError(failure);
+  expect(mapped).toMatchObject({
+    code: 'invalid-key',
+    message: 'provider request failed: 401',
+  });
+  expect(mapped.message).not.toContain('body-marker');
+});
+
+// TR-20, TR-35: an arbitrary non-AI error named GatewayError does not map to invalid-key.
+test('TestToVercelProviderError_ArbitraryGatewayNamedError_Mapped_Provider', () => {
   const failure = Object.assign(new Error('body-marker'), { name: 'GatewayError' });
+  const mapped = toVercelProviderError(failure);
+  expect(mapped).toMatchObject({ code: 'provider' });
+  expect(mapped.message).not.toContain('body-marker');
+});
+
+// TR-20: a Gateway timeout without a numeric status maps to timeout, not the generic provider error.
+test('TestToVercelProviderError_GatewayTimeoutNoStatus_Mapped_Timeout', () => {
+  const failure = Object.assign(new Error('body-marker'), {
+    name: 'GatewayTimeoutError',
+    type: 'timeout_error',
+  });
+  const mapped = toVercelProviderError(failure);
+  expect(mapped).toMatchObject({ code: 'timeout', message: 'provider request failed: 408' });
+  expect(mapped.message).not.toContain('body-marker');
+});
+
+// TR-20: a RetryError wrapping a Gateway authentication failure is unwrapped to invalid-key.
+test('TestToVercelProviderError_RetryErrorGatewayAuth_Mapped_UnwrapsLastError', () => {
+  const failure = new RetryError({
+    message: 'failed after 3 attempts',
+    reason: 'maxRetriesExceeded',
+    errors: [new Error('first'), new AISDKError({ name: 'GatewayError', message: 'body-marker' })],
+  });
   const mapped = toVercelProviderError(failure);
   expect(mapped).toMatchObject({
     code: 'invalid-key',
