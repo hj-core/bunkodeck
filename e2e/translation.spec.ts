@@ -341,7 +341,14 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   extensionContext,
 }) => {
   const page = await openEpisodeWithKey(extensionContext);
-  const titleOnlyHtml = kakuyomuEpisodeHtml([]);
+  const titleOnlyHtml = kakuyomuEpisodeHtml([]).replace(
+    '</head>',
+    `<style>
+      .widget-episodeHeader { margin: 0 auto; max-width: 400px; text-align: center; }
+      .widget-episodeHeader h1 { display: inline-block; font-size: 28px; line-height: 36px; }
+      .widget-episodeBody { margin: 0 auto; max-width: 400px; }
+    </style></head>`,
+  );
   await page.unroute(kakuyomuUrl);
   await page.route(kakuyomuUrl, (route) =>
     route.fulfill({ body: titleOnlyHtml, contentType: 'text/html' }),
@@ -353,6 +360,16 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
   await expect.poll(() => progress(extensionContext, tabId)).toBe('1/1/idle');
   await expect(page.locator('.widget-episodeHeader .bunkodeck-translation')).toHaveCount(1);
+  const titleBox = await page.locator('.widget-episodeHeader .bunkodeck-title').boundingBox();
+  const bodyBox = await page.locator('.widget-episodeBody').evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x, width: rect.width };
+  });
+  if (titleBox === null) {
+    throw new Error('missing title box');
+  }
+  expect(Math.abs(titleBox.x - bodyBox.x)).toBeLessThan(1);
+  expect(Math.abs(titleBox.width - bodyBox.width)).toBeLessThan(1);
   const calls = (await providerCalls(extensionContext)).filter((call) =>
     call.url.endsWith('/chat/completions'),
   );
@@ -384,7 +401,12 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
         line-height: 40px;
         margin-bottom: 60px;
       }
-      .widget-episodeBody { margin: 0 auto; max-width: 400px; }
+      .widget-episodeBody {
+        margin: 0 auto;
+        max-width: 400px;
+        padding-left: 16px;
+        border-left: 3px solid transparent;
+      }
     </style></head>`,
   );
   await seedStorage(extensionContext, {
@@ -413,12 +435,17 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
       };
     });
   expect(await readType(titleBlock)).toEqual(await readType(titleSource));
-  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
-    '0.25rem',
-  );
-  expect(await titleBlock.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
-    '60px',
-  );
+  expect(
+    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
+  ).toBe('0.25rem');
+  expect(
+    await titleBlock.evaluate((element) =>
+      (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),
+    ),
+  ).toBe('60px');
+  await expect
+    .poll(() => titleBlock.evaluate((element) => getComputedStyle(element).marginBlockEnd))
+    .toBe('60px');
   const titleBox = await titleBlock.boundingBox();
   const paragraphBox = await page
     .locator('.widget-episodeBody .bunkodeck-translation')
@@ -432,14 +459,27 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
   const popup = await openPopup(extensionContext, { target: page });
   await popup.getByRole('button', { name: '僅原文' }).click();
   await expect(titleBlock).toBeHidden();
-  expect(await titleSource.evaluate((element) => getComputedStyle(element).marginBottom)).toBe(
+  expect(await titleSource.evaluate((element) => getComputedStyle(element).marginBlockEnd)).toBe(
     '60px',
   );
   await popup.getByRole('button', { name: '雙語' }).click();
   await expect(titleBlock).toBeVisible();
-  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
-    '0.25rem',
-  );
+  expect(
+    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
+  ).toBe('0.25rem');
+  await page.setViewportSize({ width: 700, height: 800 });
+  await expect
+    .poll(async () => {
+      const resizedTitle = await titleBlock.boundingBox();
+      const resizedParagraph = await page
+        .locator('.widget-episodeBody .bunkodeck-translation')
+        .first()
+        .boundingBox();
+      return resizedTitle === null || resizedParagraph === null
+        ? Number.POSITIVE_INFINITY
+        : Math.abs(resizedTitle.x - resizedParagraph.x);
+    })
+    .toBeLessThan(1);
 });
 
 // FR-TRANS-01, FR-TRANS-10, TR-48, UI-16, UI-37: the Narou title block follows the Narou
@@ -494,12 +534,17 @@ test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', 
     'center',
   );
   expect(await titleBlock.evaluate((element) => getComputedStyle(element).fontSize)).toBe('27px');
-  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
-    '0.25rem',
-  );
-  expect(await titleBlock.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
-    '20px',
-  );
+  expect(
+    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
+  ).toBe('0.25rem');
+  expect(
+    await titleBlock.evaluate((element) =>
+      (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),
+    ),
+  ).toBe('20px');
+  await expect
+    .poll(() => titleBlock.evaluate((element) => getComputedStyle(element).marginBlockEnd))
+    .toBe('20px');
   const titleBox = await titleBlock.boundingBox();
   const paragraphBox = await page
     .locator('.p-novel__text .bunkodeck-translation')
@@ -509,6 +554,52 @@ test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', 
     throw new Error('missing bounding box');
   }
   expect(Math.abs(titleBox.x - paragraphBox.x)).toBeLessThan(1);
+});
+
+// FR-VIEW-02, TR-41, TR-48, UI-16, UI-37: a vertical-writing title uses logical block-end spacing.
+test('TestRunEpisode_VerticalTitle_Started_LogicalMarginRelocated', async ({
+  extensionContext,
+}) => {
+  const html = kakuyomuEpisodeHtml(['一段落。']).replace(
+    '</head>',
+    `<style>
+      .widget-episodeHeader { writing-mode: vertical-rl; }
+      .widget-episodeHeader h1 {
+        writing-mode: vertical-rl;
+        margin-block-end: 30px;
+        font-size: 24px;
+        line-height: 30px;
+      }
+    </style></head>`,
+  );
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('2/2/idle');
+
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-title');
+  await expect(titleBlock).toHaveText('譯文：2:title');
+  expect(
+    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
+  ).toBe('0.25rem');
+  expect(
+    await titleBlock.evaluate((element) =>
+      (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),
+    ),
+  ).toBe('30px');
+  await expect
+    .poll(() => titleBlock.evaluate((element) => getComputedStyle(element).marginBlockEnd))
+    .toBe('30px');
+  expect(await titleBlock.evaluate((element) => getComputedStyle(element).writingMode)).toBe(
+    'vertical-rl',
+  );
 });
 
 // FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-13, TR-92: a Kakuyomu ruby episode title

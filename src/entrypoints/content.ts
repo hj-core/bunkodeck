@@ -94,7 +94,7 @@ export default defineContentScript({
       titleId: episode.episodeTitle.id,
       readingColumn: () =>
         firstParagraph === undefined
-          ? null
+          ? body
           : (sourceElements.get(firstParagraph.id)?.parentElement ?? body),
       initialView: session.initialView,
     });

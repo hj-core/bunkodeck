@@ -742,65 +742,255 @@ test('TestCreateInPageTranslation_ShowTitle_ReadingColumn_Aligned', () => {
   }
 });
 
-// TR-48, UI-37: the title source's bottom margin moves below the title block and is restored in original-only.
+// TR-48, UI-37: the title source's block-end margin moves below the title block and is restored in original-only.
 test('TestCreateInPageTranslation_TitleMargin_ViewSwitched_RelocatedAndRestored', () => {
   const { inPage, title } = setup();
-  title.style.marginBottom = '60px';
+  title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
   const block = title.nextElementSibling as HTMLElement;
-  expect(title.style.marginBottom).toBe('0.25rem');
-  expect(block.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
+  expect(block.style.marginBottom).toBe('');
   inPage.setView('original');
-  expect(title.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('60px');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('');
   inPage.setView('bilingual');
-  expect(title.style.marginBottom).toBe('0.25rem');
-  expect(block.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
 // TR-48, UI-37: inserting the title block in original-only keeps the source margin until the block is shown.
 test('TestCreateInPageTranslation_TitleOriginalView_Shown_MarginRelocated', () => {
   const { inPage, title } = setup('original');
-  title.style.marginBottom = '60px';
+  title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
   const block = title.nextElementSibling as HTMLElement;
   expect(block.style.display).toBe('none');
-  expect(title.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('60px');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('');
   inPage.setView('bilingual');
-  expect(title.style.marginBottom).toBe('0.25rem');
-  expect(block.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
 // TR-48, UI-37: clearing the title block restores the source title's saved margin.
 test('TestCreateInPageTranslation_TitleTranslation_Clear_RestoresMargin', () => {
   const { inPage, title } = setup();
-  title.style.marginBottom = '60px';
+  title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
-  expect(title.style.marginBottom).toBe('0.25rem');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
   inPage.clear();
-  expect(title.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('60px');
   expect(document.querySelectorAll('.bunkodeck-title')).toHaveLength(0);
 });
 
 // TR-48, UI-37: an empty title translation restores the source title's margin.
 test('TestCreateInPageTranslation_TitleEmpty_Shown_RestoresMargin', () => {
   const { inPage, title } = setup();
-  title.style.marginBottom = '60px';
+  title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
   inPage.showTranslation({ id: '202:title', text: '' });
-  expect(title.style.marginBottom).toBe('60px');
+  expect(title.style.marginBlockEnd).toBe('60px');
   expect(title.nextElementSibling?.classList.contains('bunkodeck-title')).not.toBe(true);
 });
 
 // TR-48, UI-16, UI-37: a refused title uses the title presentation and margin handling with the refusal class.
 test('TestCreateInPageTranslation_RefusedTitle_Injected_HasTitlePresentation', () => {
   const { inPage, title } = setup();
-  title.style.marginBottom = '20px';
+  title.style.marginBlockEnd = '20px';
   inPage.showRefused('202:title');
   const block = title.nextElementSibling as HTMLElement | null;
   expect(block?.classList.contains('bunkodeck-title')).toBe(true);
   expect(block?.classList.contains('bunkodeck-refused')).toBe(true);
-  expect(title.style.marginBottom).toBe('0.25rem');
-  expect(block?.style.marginBottom).toBe('20px');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(block?.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
+});
+
+// TR-48, UI-16, UI-37: the title block aligns to the reading column's content box inside its padding and border.
+test('TestCreateInPageTranslation_ShowTitle_PaddedColumn_AlignedContentBox', () => {
+  const { inPage, title, body } = setup();
+  body.style.paddingLeft = '12px';
+  body.style.paddingRight = '8px';
+  body.style.borderLeftWidth = '4px';
+  body.style.borderRightWidth = '2px';
+  const rect = (left: number, width: number): DOMRect =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      width,
+      height: 100,
+      right: left + width,
+      bottom: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const parentRect = vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(rect(0, 600));
+  const columnRect = vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(rect(65, 400));
+  try {
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement | null;
+    expect(block?.style.inlineSize).toBe('374px');
+    expect(block?.style.marginInlineStart).toBe('81px');
+  } finally {
+    inPage.clear();
+    parentRect.mockRestore();
+    columnRect.mockRestore();
+  }
+});
+
+// TR-48, UI-16, UI-37: a viewport resize recomputes the title block's column alignment.
+test('TestCreateInPageTranslation_ShowTitle_Resized_Recomputed', () => {
+  const { inPage, title, body } = setup();
+  const rect = (left: number, width: number): DOMRect =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      width,
+      height: 100,
+      right: left + width,
+      bottom: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const parentRect = vi.spyOn(document.body, 'getBoundingClientRect');
+  const columnRect = vi.spyOn(body, 'getBoundingClientRect');
+  parentRect.mockReturnValue(rect(0, 600));
+  columnRect.mockReturnValue(rect(65, 400));
+  try {
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement | null;
+    expect(block?.style.inlineSize).toBe('400px');
+    parentRect.mockReturnValue(rect(0, 500));
+    columnRect.mockReturnValue(rect(50, 300));
+    window.dispatchEvent(new Event('resize'));
+    expect(block?.style.inlineSize).toBe('300px');
+    expect(block?.style.marginInlineStart).toBe('50px');
+  } finally {
+    inPage.clear();
+    parentRect.mockRestore();
+    columnRect.mockRestore();
+  }
+});
+
+// TR-48, UI-17: clearing with motion keeps the reduced margin until the leaving block is removed.
+test('TestCreateInPageTranslation_TitleClearWithMotion_Margin_StaysReducedUntilLeave', () => {
+  const original = window.getComputedStyle.bind(window);
+  const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const base = original(element);
+    return new Proxy(base, {
+      get(target, property, receiver) {
+        if (property === 'transitionDuration') {
+          return '100ms';
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as CSSStyleDeclaration;
+  });
+  try {
+    const { inPage, title } = setup();
+    title.style.marginBlockEnd = '60px';
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement;
+    expect(title.style.marginBlockEnd).toBe('0.25rem');
+    inPage.clear();
+    expect(title.style.display).toBe('');
+    expect(title.style.marginBlockEnd).toBe('0.25rem');
+    expect(block.isConnected).toBe(true);
+    block.dispatchEvent(new Event('transitionend'));
+    expect(block.isConnected).toBe(false);
+    expect(title.style.marginBlockEnd).toBe('60px');
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+// FR-ERR-02, TR-48, UI-37: replacing a refused title in translation view keeps the source hidden and presentation applied.
+test('TestCreateInPageTranslation_RefusedTitle_Replaced_TranslationPresentation', () => {
+  const { inPage, title } = setup('translation');
+  title.style.fontSize = '30px';
+  title.style.marginBlockEnd = '20px';
+  inPage.showRefused('202:title');
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement;
+  expect(block.classList.contains('bunkodeck-translation')).toBe(true);
+  expect(block.classList.contains('bunkodeck-title')).toBe(true);
+  expect(block.style.fontSize).toBe('30px');
+  expect(title.style.display).toBe('none');
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
+});
+
+// FR-ERR-02, TR-48, UI-37: replacing a title translation in translation view keeps the source hidden and presentation applied.
+test('TestCreateInPageTranslation_TitleTranslation_Replaced_RefusalPresentation', () => {
+  const { inPage, title } = setup('translation');
+  title.style.fontSize = '28px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  inPage.showRefused('202:title');
+  const block = title.nextElementSibling as HTMLElement;
+  expect(block.classList.contains('bunkodeck-refused')).toBe(true);
+  expect(block.classList.contains('bunkodeck-title')).toBe(true);
+  expect(block.style.fontSize).toBe('28px');
+  expect(title.style.display).toBe('none');
+});
+
+// TR-48, TR-92, UI-37: a title-only episode aligns the title block to the body reading column.
+test('TestCreateInPageTranslation_TitleOnly_ShowTitle_AlignedToBodyColumn', () => {
+  const body = document.createElement('div');
+  const header = document.createElement('div');
+  const title = document.createElement('h1');
+  title.id = '202:title';
+  title.textContent = '第一話';
+  header.append(title);
+  document.body.replaceChildren(header, body);
+  const inPage = createInPageTranslation({
+    host: (id) => (id === '202:title' ? title : null),
+    blankSources: new Set(),
+    titleId: '202:title',
+    readingColumn: () => body,
+    initialView: 'bilingual',
+  });
+  document.body.append(inPage.element);
+  const rect = (left: number, width: number): DOMRect =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      width,
+      height: 100,
+      right: left + width,
+      bottom: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const headerRect = vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(rect(0, 600));
+  const columnRect = vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(rect(65, 400));
+  try {
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement | null;
+    expect(block?.style.inlineSize).toBe('400px');
+    expect(block?.style.marginInlineStart).toBe('65px');
+  } finally {
+    inPage.clear();
+    headerRect.mockRestore();
+    columnRect.mockRestore();
+  }
+});
+
+// TR-41, TR-48: the vertical-writing title margin uses logical block-end properties.
+test('TestCreateInPageTranslation_ShowTitle_VerticalWriting_MarginUsesLogicalProperty', () => {
+  const { inPage, title } = setup();
+  title.style.writingMode = 'vertical-rl';
+  title.style.marginBlockEnd = '30px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement;
+  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expect(title.style.marginBottom).toBe('');
+  expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('30px');
+  expect(block.style.marginBlockEnd).toBe('');
+  expect(block.style.marginBottom).toBe('');
 });
 
 // UI-16, UI-37: the title rule reserves the matching end padding so its centered axis stays aligned.
@@ -809,6 +999,15 @@ test('TestInPageCSS_Title_Read_CenteredAxisPadding', () => {
   expect(css).toMatch(
     /p\.bunkodeck-title\[lang\]\s*\{[^}]*box-sizing:\s*border-box[^}]*padding-inline-end:\s*calc\(0\.5rem \+ 2px\)/,
   );
+});
+
+// TR-48, UI-16, UI-37: the title rule reads its block-end margin from the custom property.
+test('TestInPageCSS_Title_Read_UsesBlockEndMarginVariable', () => {
+  const css = readFileSync('src/content/in-page.css', 'utf8');
+  expect(css).toMatch(
+    /p\.bunkodeck-title\[lang\]\s*\{[^}]*margin-block-end:\s*var\(--bd-title-margin-end/,
+  );
+  expect(css).not.toContain('margin-bottom');
 });
 
 // UI-16, UI-17: overflow clip applies only while a block is entering or leaving.

@@ -50,10 +50,14 @@ interface ItemState {
   injectedDisplay: string | null;
 }
 
-/** The title block's state, with its source title's saved and captured bottom margin (TR-48). */
-interface TitleState extends ItemState {
-  marginSaved: string | null;
-  marginCaptured: string | null;
+/** The title block's state; its source title margin is tracked separately across leave motion (TR-48). */
+type TitleState = ItemState;
+
+/** The source title's relocated margin state while a title block is shown or leaving (TR-48). */
+interface TitleMargin {
+  readonly source: HTMLElement;
+  readonly saved: string;
+  readonly captured: string;
 }
 
 /** The title-specific styling marker on the title translation block (TR-48). */
@@ -62,63 +66,13 @@ const TITLE_CLASS = 'bunkodeck-title';
 /** The small gap between the original and translated title (TR-48). */
 const TITLE_GAP = '0.25rem';
 
+/** The CSS custom property carrying the captured title block-end margin (TR-48, UI-17). */
+const TITLE_MARGIN_PROPERTY = '--bd-title-margin-end';
+
 /** Reads one computed style property safely, trimmed, or empty when absent. */
 function styleValue(style: CSSStyleDeclaration, property: string): string {
   const value = (style as unknown as Record<string, unknown>)[property];
   return typeof value === 'string' ? value.trim() : '';
-}
-
-/** Applies the source title's typography and reading-column geometry to the title block (TR-48, UI-16, UI-37). */
-function applyTitlePresentation(
-  block: HTMLElement,
-  source: HTMLElement,
-  readingColumn: () => HTMLElement | null,
-): void {
-  const sourceStyle = getComputedStyle(source);
-  const fontFamily = styleValue(sourceStyle, 'fontFamily');
-  if (fontFamily !== '') {
-    block.style.fontFamily = fontFamily;
-  }
-  const fontSize = styleValue(sourceStyle, 'fontSize');
-  if (fontSize !== '') {
-    block.style.fontSize = fontSize;
-  }
-  const fontWeight = styleValue(sourceStyle, 'fontWeight');
-  if (fontWeight !== '') {
-    block.style.fontWeight = fontWeight;
-  }
-  const lineHeight = styleValue(sourceStyle, 'lineHeight');
-  if (lineHeight !== '') {
-    block.style.lineHeight = lineHeight;
-  }
-  const textAlign = styleValue(sourceStyle, 'textAlign');
-  if (textAlign !== '') {
-    block.style.textAlign = textAlign;
-  }
-
-  const parent = block.parentElement;
-  if (parent === null) {
-    return;
-  }
-  const column = readingColumn() ?? source;
-  const vertical = styleValue(getComputedStyle(block), 'writingMode').startsWith('vertical');
-  const columnRect = column.getBoundingClientRect();
-  const columnSize = vertical ? columnRect.height : columnRect.width;
-  if (columnSize <= 0) {
-    return;
-  }
-  const parentRect = parent.getBoundingClientRect();
-  const parentStyle = getComputedStyle(parent);
-  const borderStart = vertical
-    ? Number.parseFloat(styleValue(parentStyle, 'borderTopWidth')) || 0
-    : Number.parseFloat(styleValue(parentStyle, 'borderLeftWidth')) || 0;
-  const paddingStart = vertical
-    ? Number.parseFloat(styleValue(parentStyle, 'paddingTop')) || 0
-    : Number.parseFloat(styleValue(parentStyle, 'paddingLeft')) || 0;
-  const columnStart = vertical ? columnRect.top : columnRect.left;
-  const parentStart = (vertical ? parentRect.top : parentRect.left) + borderStart + paddingStart;
-  block.style.inlineSize = `${columnSize}px`;
-  block.style.marginInlineStart = `${columnStart - parentStart}px`;
 }
 
 /**
@@ -163,6 +117,78 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
   return block;
 }
 
+/** Applies the source title's typography and reading-column geometry to the title block (TR-48, UI-16, UI-37). */
+function applyTitlePresentation(
+  block: HTMLElement,
+  source: HTMLElement,
+  readingColumn: () => HTMLElement | null,
+): void {
+  const sourceStyle = getComputedStyle(source);
+  const fontFamily = styleValue(sourceStyle, 'fontFamily');
+  if (fontFamily !== '') {
+    block.style.fontFamily = fontFamily;
+  }
+  const fontSize = styleValue(sourceStyle, 'fontSize');
+  if (fontSize !== '') {
+    block.style.fontSize = fontSize;
+  }
+  const fontWeight = styleValue(sourceStyle, 'fontWeight');
+  if (fontWeight !== '') {
+    block.style.fontWeight = fontWeight;
+  }
+  const lineHeight = styleValue(sourceStyle, 'lineHeight');
+  if (lineHeight !== '') {
+    block.style.lineHeight = lineHeight;
+  }
+  const textAlign = styleValue(sourceStyle, 'textAlign');
+  if (textAlign !== '') {
+    block.style.textAlign = textAlign;
+  }
+
+  const parent = block.parentElement;
+  if (parent === null) {
+    return;
+  }
+  const column = readingColumn() ?? source;
+  const vertical = styleValue(getComputedStyle(block), 'writingMode').startsWith('vertical');
+  const columnRect = column.getBoundingClientRect();
+  const columnStyle = getComputedStyle(column);
+  const columnBorderStart = vertical
+    ? Number.parseFloat(styleValue(columnStyle, 'borderTopWidth')) || 0
+    : Number.parseFloat(styleValue(columnStyle, 'borderLeftWidth')) || 0;
+  const columnBorderEnd = vertical
+    ? Number.parseFloat(styleValue(columnStyle, 'borderBottomWidth')) || 0
+    : Number.parseFloat(styleValue(columnStyle, 'borderRightWidth')) || 0;
+  const columnPaddingStart = vertical
+    ? Number.parseFloat(styleValue(columnStyle, 'paddingTop')) || 0
+    : Number.parseFloat(styleValue(columnStyle, 'paddingLeft')) || 0;
+  const columnPaddingEnd = vertical
+    ? Number.parseFloat(styleValue(columnStyle, 'paddingBottom')) || 0
+    : Number.parseFloat(styleValue(columnStyle, 'paddingRight')) || 0;
+  const columnStart =
+    (vertical ? columnRect.top : columnRect.left) + columnBorderStart + columnPaddingStart;
+  const columnSize =
+    (vertical ? columnRect.height : columnRect.width) -
+    columnBorderStart -
+    columnBorderEnd -
+    columnPaddingStart -
+    columnPaddingEnd;
+  if (columnSize <= 0) {
+    return;
+  }
+  const parentRect = parent.getBoundingClientRect();
+  const parentStyle = getComputedStyle(parent);
+  const borderStart = vertical
+    ? Number.parseFloat(styleValue(parentStyle, 'borderTopWidth')) || 0
+    : Number.parseFloat(styleValue(parentStyle, 'borderLeftWidth')) || 0;
+  const paddingStart = vertical
+    ? Number.parseFloat(styleValue(parentStyle, 'paddingTop')) || 0
+    : Number.parseFloat(styleValue(parentStyle, 'paddingLeft')) || 0;
+  const parentStart = (vertical ? parentRect.top : parentRect.left) + borderStart + paddingStart;
+  block.style.inlineSize = `${columnSize}px`;
+  block.style.marginInlineStart = `${columnStart - parentStart}px`;
+}
+
 /**
  * Creates the in-page translation: a root for the view state and the injected
  * translation blocks, which sit after their source elements.
@@ -177,10 +203,16 @@ export function createInPageTranslation({
   const element = document.createElement('div');
   element.className = 'bunkodeck';
   const items = new Map<string, ItemState>();
-  let titleState: TitleState | null = null;
   const entering = new Map<HTMLElement, () => void>();
   const leaving = new Map<HTMLElement, () => void>();
   let view: ViewMode = initialView;
+
+  // Title state: the source margin spans leave motion and its geometry observers.
+  let titleState: TitleState | null = null;
+  let titleMargin: TitleMargin | null = null;
+  let titleMarginGeneration = 0;
+  let titleResizeObserver: ResizeObserver | null = null;
+  let titleResizeListener: (() => void) | null = null;
 
   /** One paragraph item's state, created on first use. */
   function itemOf(id: string): ItemState {
@@ -206,8 +238,6 @@ export function createInPageTranslation({
         sourceDisplay: null,
         injected: null,
         injectedDisplay: null,
-        marginSaved: null,
-        marginCaptured: null,
       };
     }
     return titleState;
@@ -225,30 +255,6 @@ export function createInPageTranslation({
     );
   }
 
-  /** Captures and relocates the title source's bottom margin below the title block (TR-48). */
-  function syncTitleMargin(showBlock: boolean): void {
-    const title = titleState;
-    if (title === null || title.source === null) {
-      return;
-    }
-    const block = title.injected?.element ?? null;
-    if (showBlock && block !== null) {
-      if (title.marginCaptured === null) {
-        const computed = styleValue(getComputedStyle(title.source), 'marginBottom');
-        title.marginCaptured = computed === '' ? '0px' : computed;
-        title.marginSaved = title.source.style.marginBottom;
-      }
-      title.source.style.marginBottom = TITLE_GAP;
-      block.style.marginBottom = title.marginCaptured;
-      return;
-    }
-    if (title.marginSaved !== null) {
-      title.source.style.marginBottom = title.marginSaved;
-    }
-    title.marginSaved = null;
-    title.marginCaptured = null;
-  }
-
   /** Applies a view's rule to one item's injected block (TR-40). */
   function setInjectedDisplay(state: ItemState, next: ViewMode = view): void {
     if (state.injected === null) {
@@ -262,73 +268,6 @@ export function createInPageTranslation({
       next === 'original',
       state.injectedDisplay,
     );
-  }
-
-  /** Applies the current view and presentation to the title block and its source (TR-40, TR-48). */
-  function syncTitle(next: ViewMode): void {
-    const title = titleState;
-    if (title === null) {
-      return;
-    }
-    setInjectedDisplay(title, next);
-    if (title.source === null) {
-      return;
-    }
-    if (title.injected !== null && next !== 'original') {
-      applyTitlePresentation(title.injected.element, title.source, readingColumn);
-    }
-    syncTitleMargin(title.injected !== null && next !== 'original');
-    setSourceDisplay(titleId, title, next);
-  }
-
-  function setView(next: ViewMode): void {
-    view = next;
-    element.dataset.view = next;
-    syncTitle(next);
-    for (const [id, state] of items) {
-      setInjectedDisplay(state, next);
-      setSourceDisplay(id, state, next);
-    }
-    if (next === 'original') {
-      for (const finish of [...leaving.values()]) {
-        finish();
-      }
-    }
-  }
-
-  /** Inserts the title block after its source; no source injects no block (TR-48). */
-  function insertTitle(block: HTMLElement, kind: Injected['kind']): void {
-    const source = host(titleId);
-    if (source === null) {
-      return;
-    }
-    const title = titleOf();
-    block.classList.add(TITLE_CLASS);
-    block.classList.add('bunkodeck-entering');
-    source.after(block);
-    title.source = source;
-    title.injected = { element: block, kind };
-    applyTitlePresentation(block, source, readingColumn);
-    syncTitleMargin(view !== 'original');
-    setSourceDisplay(titleId, title);
-    setInjectedDisplay(title);
-    enter(block);
-  }
-
-  /** Inserts one paragraph block after its source; an item with no source injects no block (TR-48). */
-  function insert(id: string, block: HTMLElement, kind: Injected['kind']): void {
-    const source = host(id);
-    if (source === null) {
-      return;
-    }
-    const state = itemOf(id);
-    block.classList.add('bunkodeck-entering');
-    source.after(block);
-    state.source = source;
-    state.injected = { element: block, kind };
-    setSourceDisplay(id, state);
-    setInjectedDisplay(state);
-    enter(block);
   }
 
   /** Tracks one entering block and removes its entering class when the transition ends. */
@@ -374,12 +313,13 @@ export function createInPageTranslation({
    * Removes one injected element: immediately when it is hidden or has no
    * transition, or after its collapse transition finishes (UI-17).
    */
-  function dismiss(element: HTMLElement): void {
+  function dismiss(element: HTMLElement, afterRemoved?: () => void): void {
     entering.get(element)?.();
     const style = getComputedStyle(element);
     const duration = transitionDurationMs(element);
     if (style.display === 'none' || duration <= 0) {
       element.remove();
+      afterRemoved?.();
       return;
     }
     if (leaving.has(element)) {
@@ -400,6 +340,7 @@ export function createInPageTranslation({
       element.removeEventListener('transitioncancel', onTransitionCancel);
       leaving.delete(element);
       element.remove();
+      afterRemoved?.();
     };
     const onTransitionEnd = (event: TransitionEvent): void => {
       if (event.target === element) {
@@ -417,19 +358,159 @@ export function createInPageTranslation({
     timer = setTimeout(finish, duration + 60);
   }
 
-  /** Removes one paragraph item's injected element and its saved display. */
-  function remove(id: string): void {
-    const state = items.get(id);
-    if (state === undefined || state.injected === null) {
+  /** Shows the source title while measuring so geometry never reads a hidden source (TR-48). */
+  function showSourceForMeasurement(title: TitleState): void {
+    if (title.source === null) {
       return;
     }
-    const element = state.injected.element;
-    state.injected = null;
-    state.injectedDisplay = null;
-    dismiss(element);
+    title.sourceDisplay = setHidden(title.source, false, title.sourceDisplay);
   }
 
-  /** Removes the title block and restores the source title's saved margin (TR-48). */
+  /** Recomputes the shown title block's presentation after a resize or reflow (TR-48). */
+  function refreshTitlePresentation(): void {
+    const title = titleState;
+    const block = title?.injected?.element ?? null;
+    if (title === null || title.source === null || block === null || view === 'original') {
+      return;
+    }
+    showSourceForMeasurement(title);
+    applyTitlePresentation(block, title.source, readingColumn);
+    setSourceDisplay(titleId, title, view);
+  }
+
+  /** Stops observing the title parent and reading column for layout changes (TR-48). */
+  function stopTitleResize(): void {
+    if (titleResizeObserver !== null) {
+      titleResizeObserver.disconnect();
+      titleResizeObserver = null;
+    }
+    if (titleResizeListener !== null) {
+      window.removeEventListener('resize', titleResizeListener);
+      titleResizeListener = null;
+    }
+  }
+
+  /** Observes the title block's parent and reading column while the block is shown (TR-48). */
+  function startTitleResize(block: HTMLElement): void {
+    stopTitleResize();
+    const parent = block.parentElement;
+    if (parent === null) {
+      return;
+    }
+    const refresh = (): void => {
+      refreshTitlePresentation();
+    };
+    titleResizeListener = refresh;
+    window.addEventListener('resize', refresh);
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(refresh);
+    observer.observe(parent);
+    const column = readingColumn() ?? titleState?.source ?? null;
+    if (column !== null && column !== parent) {
+      observer.observe(column);
+    }
+    titleResizeObserver = observer;
+  }
+
+  /** Captures and relocates the title source's block-end margin below the title block (TR-48). */
+  function syncTitleMargin(showBlock: boolean): void {
+    const title = titleState;
+    if (title === null || title.source === null) {
+      return;
+    }
+    const block = title.injected?.element ?? null;
+    if (showBlock && block !== null) {
+      if (titleMargin === null || titleMargin.source !== title.source) {
+        if (titleMargin !== null) {
+          titleMargin.source.style.marginBlockEnd = titleMargin.saved;
+        }
+        const computed = styleValue(getComputedStyle(title.source), 'marginBlockEnd');
+        titleMargin = {
+          source: title.source,
+          saved: title.source.style.marginBlockEnd,
+          captured: computed === '' ? '0px' : computed,
+        };
+      }
+      titleMarginGeneration += 1;
+      title.source.style.marginBlockEnd = TITLE_GAP;
+      block.style.setProperty(TITLE_MARGIN_PROPERTY, titleMargin.captured);
+      return;
+    }
+    if (title.injected !== null && titleMargin !== null) {
+      titleMargin.source.style.marginBlockEnd = titleMargin.saved;
+      title.injected.element.style.removeProperty(TITLE_MARGIN_PROPERTY);
+      titleMargin = null;
+      titleMarginGeneration += 1;
+    }
+  }
+
+  /** Dismisses a title block and restores the source margin once its leave motion ends (TR-48, UI-17). */
+  function dismissTitleBlock(element: HTMLElement): void {
+    const generation = ++titleMarginGeneration;
+    const margin = titleMargin;
+    dismiss(element, () => {
+      if (generation !== titleMarginGeneration || margin === null) {
+        return;
+      }
+      margin.source.style.marginBlockEnd = margin.saved;
+      if (titleMargin === margin) {
+        titleMargin = null;
+      }
+    });
+  }
+
+  /** Applies the current view and presentation to the title block and its source (TR-40, TR-48). */
+  function syncTitle(next: ViewMode): void {
+    const title = titleState;
+    if (title === null) {
+      stopTitleResize();
+      return;
+    }
+    setInjectedDisplay(title, next);
+    if (title.source === null) {
+      return;
+    }
+    const block = title.injected?.element ?? null;
+    if (block !== null && next !== 'original') {
+      showSourceForMeasurement(title);
+      applyTitlePresentation(block, title.source, readingColumn);
+      syncTitleMargin(true);
+      startTitleResize(block);
+    } else {
+      syncTitleMargin(false);
+      stopTitleResize();
+    }
+    setSourceDisplay(titleId, title, next);
+  }
+
+  /** Inserts the title block after its source; no source injects no block (TR-48). */
+  function insertTitle(block: HTMLElement, kind: Injected['kind']): void {
+    const source = host(titleId);
+    if (source === null) {
+      return;
+    }
+    const title = titleOf();
+    block.classList.add(TITLE_CLASS);
+    block.classList.add('bunkodeck-entering');
+    source.after(block);
+    title.source = source;
+    title.injected = { element: block, kind };
+    showSourceForMeasurement(title);
+    applyTitlePresentation(block, source, readingColumn);
+    syncTitleMargin(view !== 'original');
+    if (view !== 'original') {
+      startTitleResize(block);
+    } else {
+      stopTitleResize();
+    }
+    setSourceDisplay(titleId, title);
+    setInjectedDisplay(title);
+    enter(block);
+  }
+
+  /** Removes the title block and schedules restoring the source margin after leave (TR-48). */
   function removeTitle(): void {
     const title = titleState;
     if (title === null || title.injected === null) {
@@ -438,8 +519,8 @@ export function createInPageTranslation({
     const element = title.injected.element;
     title.injected = null;
     title.injectedDisplay = null;
-    syncTitleMargin(false);
-    dismiss(element);
+    stopTitleResize();
+    dismissTitleBlock(element);
   }
 
   /** Shows or updates the title translation block; an empty translation restores the source (TR-16, TR-48). */
@@ -458,9 +539,14 @@ export function createInPageTranslation({
       title.injected.element.textContent = translation.text;
       if (title.source !== null) {
         if (view !== 'original') {
+          showSourceForMeasurement(title);
           applyTitlePresentation(title.injected.element, title.source, readingColumn);
+          syncTitleMargin(true);
+          startTitleResize(title.injected.element);
+        } else {
+          syncTitleMargin(false);
         }
-        syncTitleMargin(view !== 'original');
+        setSourceDisplay(titleId, title, view);
       }
       return;
     }
@@ -486,14 +572,61 @@ export function createInPageTranslation({
     if (title === null) {
       return;
     }
-    syncTitleMargin(false);
+    stopTitleResize();
     if (title.injected !== null) {
-      dismiss(title.injected.element);
+      const element = title.injected.element;
+      title.injected = null;
+      title.injectedDisplay = null;
+      dismissTitleBlock(element);
     }
     if (title.source !== null) {
       setHidden(title.source, false, title.sourceDisplay);
     }
     titleState = null;
+  }
+
+  /** Inserts one paragraph block after its source; an item with no source injects no block (TR-48). */
+  function insert(id: string, block: HTMLElement, kind: Injected['kind']): void {
+    const source = host(id);
+    if (source === null) {
+      return;
+    }
+    const state = itemOf(id);
+    block.classList.add('bunkodeck-entering');
+    source.after(block);
+    state.source = source;
+    state.injected = { element: block, kind };
+    setSourceDisplay(id, state);
+    setInjectedDisplay(state);
+    enter(block);
+  }
+
+  /** Removes one paragraph item's injected element and its saved display. */
+  function remove(id: string): void {
+    const state = items.get(id);
+    if (state === undefined || state.injected === null) {
+      return;
+    }
+    const element = state.injected.element;
+    state.injected = null;
+    state.injectedDisplay = null;
+    dismiss(element);
+  }
+
+  /** Applies one view to the title and paragraph blocks and their sources (TR-40). */
+  function setView(next: ViewMode): void {
+    view = next;
+    element.dataset.view = next;
+    syncTitle(next);
+    for (const [id, state] of items) {
+      setInjectedDisplay(state, next);
+      setSourceDisplay(id, state, next);
+    }
+    if (next === 'original') {
+      for (const finish of [...leaving.values()]) {
+        finish();
+      }
+    }
   }
 
   /** Removes every injected block and restores its source, keeping the current view. */
