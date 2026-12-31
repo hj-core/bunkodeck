@@ -55,11 +55,11 @@ test.each(formatCases)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', 
 });
 
 const headingCases: Array<[string, ExportFormat, string]> = [
-  ['HTML', 'html', '<title>第一話</title>'],
-  ['HTML', 'html', '<h1>作品名</h1>'],
-  ['HTML', 'html', '<h2>第一話</h2>'],
-  ['Markdown', 'markdown', '# 作品名'],
-  ['Markdown', 'markdown', '## 第一話'],
+  ['HTMLTitle', 'html', '<title>第一話</title>'],
+  ['HTMLWorkHeading', 'html', '<h1>作品名</h1>'],
+  ['HTMLEpisodeHeading', 'html', '<h2>第一話</h2>'],
+  ['MarkdownWorkHeading', 'markdown', '# 作品名'],
+  ['MarkdownEpisodeHeading', 'markdown', '## 第一話'],
 ];
 
 // FR-EXPORT-01, TR-29, UI-34: both formats use the work-title and episode-title headings.
@@ -71,9 +71,9 @@ test.each(headingCases)(
 );
 
 const fallbackCases: Array<[string, ExportFormat, string]> = [
-  ['HTML', 'html', '<title>第一話</title>'],
-  ['HTML', 'html', '<h1>101</h1>'],
-  ['Markdown', 'markdown', '# 101\n'],
+  ['HTMLTitle', 'html', '<title>第一話</title>'],
+  ['HTMLWorkHeading', 'html', '<h1>101</h1>'],
+  ['MarkdownWorkHeading', 'markdown', '# 101\n'],
 ];
 
 // FR-EXPORT-01, TR-29: a blank work title falls back to the work ID in both formats.
