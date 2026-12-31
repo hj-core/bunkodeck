@@ -133,9 +133,12 @@ const cases: CopyCase[] = [
 
 // FR-UI-01; C-01–C-09, C-11–C-20, C-22, C-24, C-27–C-32, C-34, C-36–C-79:
 // every shipped string is the PRD's exact text (PRD-001 §6).
-test.each(cases)('TestCopy_$name_Read_IsPRDText', (item) => {
-  expect(item.actual).toBe(item.expected);
-});
+test.each(cases.map((item) => [item.name, item] as const))(
+  'TestCopy_%s_Read_IsPRDText',
+  (_case, item) => {
+    expect(item.actual).toBe(item.expected);
+  },
+);
 
 const fillCases: Array<[string, string, Record<string, string | number>, string]> = [
   ['Progress', '翻譯進度{done}/{total}', { done: 1, total: 2 }, '翻譯進度 1/2'],

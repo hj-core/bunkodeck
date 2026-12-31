@@ -201,11 +201,14 @@ function normalizeOutcome(outcome: CatalogFileRead): CatalogFileRead {
 }
 
 // FR-CAT-10, FR-CAT-11, TR-51, TR-85, TR-86: each file variant is classified as its expected outcome.
-test.each(cases)('TestParseCatalogFile_$name_Parsed_Classified', (item) => {
-  expect(normalizeOutcome(parseCatalogFile(item.text, now))).toEqual(
-    normalizeOutcome(item.expected),
-  );
-});
+test.each(cases.map((item) => [item.name, item] as const))(
+  'TestParseCatalogFile_%s_Parsed_Classified',
+  (_case, item) => {
+    expect(normalizeOutcome(parseCatalogFile(item.text, now))).toEqual(
+      normalizeOutcome(item.expected),
+    );
+  },
+);
 
 // FR-CAT-07, TR-51: a stored catalog is written with its time and reads back unchanged.
 test('TestSerializeCatalogFile_StoredCatalog_Written_RoundTrips', () => {
