@@ -649,7 +649,7 @@
       <p role="status">{progressText(session)}</p>
       {#if hintOf(session) !== null}
         <p
-          class={hintIsError(session) ? 'error' : 'muted'}
+          class={hintIsError(session) ? 'error' : 'warning'}
           role={hintIsError(session) ? 'alert' : 'status'}
         >
           {hintOf(session)}

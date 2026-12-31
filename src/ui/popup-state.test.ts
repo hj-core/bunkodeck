@@ -93,8 +93,8 @@ test('TestStartDisabled_States_Read_DisabledRules', () => {
   expect(startDisabled(idle, true)).toBe(true);
 });
 
-// FR-CACHE-02, UI-08, UI-14, TR-90; C-12, C-36: the translation hint is a provider failure,
-// then the stale hint while no run is in flight.
+// FR-CACHE-02, UI-03, UI-08, UI-14, TR-90; C-12, C-36: the translation hint is a provider failure,
+// then the stale hint while no run is in flight; only the stale hint is non-error.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
   expect(hintOf({ ...idle, storedTranslationIsStale: true })).toBe('原文已更新');
@@ -102,8 +102,16 @@ test('TestHintOf_States_Read_OneHint', () => {
   expect(
     hintOf({ ...idle, storedTranslationIsStale: true, runFailure: providerFailure('provider') }),
   ).toBe('翻譯失敗，請稍後再試。');
+  expect(
+    hintOf({
+      ...idle,
+      storedTranslationIsStale: true,
+      contextFailure: providerFailure('provider'),
+    }),
+  ).toBe('翻譯失敗，請稍後再試。');
   expect(hintIsError({ ...idle, storedTranslationIsStale: true })).toBe(false);
   expect(hintIsError({ ...idle, runFailure: providerFailure('provider') })).toBe(true);
+  expect(hintIsError({ ...idle, contextFailure: providerFailure('provider') })).toBe(true);
 });
 
 // FR-KEY-04, TR-38, UI-20; C-27: the key prompt shows only when no key is set.

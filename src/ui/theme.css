@@ -7,6 +7,7 @@
   --bd-background: #f6f7f8;
   --bd-accent: #3b5bdb;
   --bd-danger: #b00020;
+  --bd-warning: #b45309;
   --bd-space-xs: 0.25rem;
   --bd-space-sm: 0.5rem;
   --bd-space-md: 0.75rem;
@@ -27,6 +28,7 @@
     --bd-background: #16181b;
     --bd-accent: #8ba4ff;
     --bd-danger: #ff7b8a;
+    --bd-warning: #fbbf24;
   }
 }
 
@@ -96,6 +98,10 @@ textarea {
 .error {
   color: var(--bd-danger);
   overflow-wrap: anywhere;
+}
+
+.warning {
+  color: var(--bd-warning);
 }
 
 .danger {

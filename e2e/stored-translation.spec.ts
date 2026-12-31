@@ -120,7 +120,10 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
   await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
   const popup = await openPopup(extensionContext, { target: page });
-  await expect(popup.getByText('原文已更新')).toBeVisible();
+  const staleHint = popup.getByText('原文已更新');
+  await expect(staleHint).toBeVisible();
+  await expect(staleHint).toHaveClass('warning');
+  await expect(staleHint).toHaveAttribute('role', 'status');
 });
 
 // FR-TRANS-04, TR-28, UI-08; C-17: stored progress counts only IDs present in the current episode.

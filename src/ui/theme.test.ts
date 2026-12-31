@@ -65,11 +65,11 @@ test('TestThemeCSS_Schemes_Declared_CompleteTokenSets', () => {
     'surface',
     'text',
   ]);
-  for (const name of Object.keys(lightScheme)) {
+  expect(Object.keys(darkScheme)).toEqual(Object.keys(lightScheme));
+  for (const name of [...Object.keys(lightScheme), 'warning']) {
     expect(light.filter((token) => token === name)).toHaveLength(1);
     expect(dark.filter((token) => token === name)).toHaveLength(1);
   }
-  expect(Object.keys(darkScheme)).toEqual(Object.keys(lightScheme));
 });
 
 // UI-02: the static stylesheet declares the shared token values.
@@ -112,12 +112,13 @@ test('TestThemeCSS_States_Read_UseSharedTokens', () => {
   expect(themeCss).toContain(':disabled');
   expect(themeCss).toContain('not-allowed');
   expect(themeCss).toContain('.error');
+  expect(themeCss).toContain('.warning');
   expect(themeCss).toContain('.danger');
   expect(themeCss).toContain('.muted');
   expect(themeCss).toContain('.import');
   expect(themeCss).toContain('position: relative');
   expect(themeCss).toContain('button.danger:not(:disabled):active');
-  for (const token of ['accent', 'danger', 'surface', 'muted']) {
+  for (const token of ['accent', 'danger', 'warning', 'surface', 'muted']) {
     expect(themeCss).toContain(`var(--bd-${token})`);
   }
 });
