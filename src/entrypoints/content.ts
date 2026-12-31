@@ -87,9 +87,15 @@ export default defineContentScript({
     if (isBlankText(episode.episodeTitle.text)) {
       blankSources.add(episode.episodeTitle.id);
     }
+    const firstParagraph = episode.paragraphs[0];
     const inPage = createInPageTranslation({
       host: (id) => sourceElements.get(id) ?? null,
       blankSources,
+      titleId: episode.episodeTitle.id,
+      readingColumn: () =>
+        firstParagraph === undefined
+          ? null
+          : (sourceElements.get(firstParagraph.id)?.parentElement ?? body),
       initialView: session.initialView,
     });
     session.attach(inPage);

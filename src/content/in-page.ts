@@ -16,6 +16,10 @@ export interface InPageOptions {
   readonly host: (id: string) => HTMLElement | null;
   /** Translation-item IDs whose shaped source text is blank (TR-16). */
   readonly blankSources: ReadonlySet<string>;
+  /** The reserved episode-title item ID (TR-92). */
+  readonly titleId: string;
+  /** The body reading-column element the title block aligns with (TR-48). */
+  readonly readingColumn: () => HTMLElement | null;
   readonly initialView: ViewMode;
 }
 
@@ -44,6 +48,77 @@ interface ItemState {
   sourceDisplay: string | null;
   injected: Injected | null;
   injectedDisplay: string | null;
+}
+
+/** The title block's state, with its source title's saved and captured bottom margin (TR-48). */
+interface TitleState extends ItemState {
+  marginSaved: string | null;
+  marginCaptured: string | null;
+}
+
+/** The title-specific styling marker on the title translation block (TR-48). */
+const TITLE_CLASS = 'bunkodeck-title';
+
+/** The small gap between the original and translated title (TR-48). */
+const TITLE_GAP = '0.25rem';
+
+/** Reads one computed style property safely, trimmed, or empty when absent. */
+function styleValue(style: CSSStyleDeclaration, property: string): string {
+  const value = (style as unknown as Record<string, unknown>)[property];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Applies the source title's typography and reading-column geometry to the title block (TR-48, UI-16, UI-37). */
+function applyTitlePresentation(
+  block: HTMLElement,
+  source: HTMLElement,
+  readingColumn: () => HTMLElement | null,
+): void {
+  const sourceStyle = getComputedStyle(source);
+  const fontFamily = styleValue(sourceStyle, 'fontFamily');
+  if (fontFamily !== '') {
+    block.style.fontFamily = fontFamily;
+  }
+  const fontSize = styleValue(sourceStyle, 'fontSize');
+  if (fontSize !== '') {
+    block.style.fontSize = fontSize;
+  }
+  const fontWeight = styleValue(sourceStyle, 'fontWeight');
+  if (fontWeight !== '') {
+    block.style.fontWeight = fontWeight;
+  }
+  const lineHeight = styleValue(sourceStyle, 'lineHeight');
+  if (lineHeight !== '') {
+    block.style.lineHeight = lineHeight;
+  }
+  const textAlign = styleValue(sourceStyle, 'textAlign');
+  if (textAlign !== '') {
+    block.style.textAlign = textAlign;
+  }
+
+  const parent = block.parentElement;
+  if (parent === null) {
+    return;
+  }
+  const column = readingColumn() ?? source;
+  const vertical = styleValue(getComputedStyle(block), 'writingMode').startsWith('vertical');
+  const columnRect = column.getBoundingClientRect();
+  const columnSize = vertical ? columnRect.height : columnRect.width;
+  if (columnSize <= 0) {
+    return;
+  }
+  const parentRect = parent.getBoundingClientRect();
+  const parentStyle = getComputedStyle(parent);
+  const borderStart = vertical
+    ? Number.parseFloat(styleValue(parentStyle, 'borderTopWidth')) || 0
+    : Number.parseFloat(styleValue(parentStyle, 'borderLeftWidth')) || 0;
+  const paddingStart = vertical
+    ? Number.parseFloat(styleValue(parentStyle, 'paddingTop')) || 0
+    : Number.parseFloat(styleValue(parentStyle, 'paddingLeft')) || 0;
+  const columnStart = vertical ? columnRect.top : columnRect.left;
+  const parentStart = (vertical ? parentRect.top : parentRect.left) + borderStart + paddingStart;
+  block.style.inlineSize = `${columnSize}px`;
+  block.style.marginInlineStart = `${columnStart - parentStart}px`;
 }
 
 /**
@@ -95,16 +170,19 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
 export function createInPageTranslation({
   host,
   blankSources,
+  titleId,
+  readingColumn,
   initialView,
 }: InPageOptions): InPageTranslation {
   const element = document.createElement('div');
   element.className = 'bunkodeck';
   const items = new Map<string, ItemState>();
+  let titleState: TitleState | null = null;
   const entering = new Map<HTMLElement, () => void>();
   const leaving = new Map<HTMLElement, () => void>();
   let view: ViewMode = initialView;
 
-  /** One item's state, created on first use. */
+  /** One paragraph item's state, created on first use. */
   function itemOf(id: string): ItemState {
     const existing = items.get(id);
     if (existing !== undefined) {
@@ -120,6 +198,21 @@ export function createInPageTranslation({
     return created;
   }
 
+  /** The title block's state, created on first use. */
+  function titleOf(): TitleState {
+    if (titleState === null) {
+      titleState = {
+        source: null,
+        sourceDisplay: null,
+        injected: null,
+        injectedDisplay: null,
+        marginSaved: null,
+        marginCaptured: null,
+      };
+    }
+    return titleState;
+  }
+
   /** Applies a view's rule to one source; it hides only with a block and never when blank (TR-40). */
   function setSourceDisplay(id: string, state: ItemState, next: ViewMode = view): void {
     if (state.source === null) {
@@ -130,6 +223,30 @@ export function createInPageTranslation({
       next === 'translation' && state.injected !== null && !blankSources.has(id),
       state.sourceDisplay,
     );
+  }
+
+  /** Captures and relocates the title source's bottom margin below the title block (TR-48). */
+  function syncTitleMargin(showBlock: boolean): void {
+    const title = titleState;
+    if (title === null || title.source === null) {
+      return;
+    }
+    const block = title.injected?.element ?? null;
+    if (showBlock && block !== null) {
+      if (title.marginCaptured === null) {
+        const computed = styleValue(getComputedStyle(title.source), 'marginBottom');
+        title.marginCaptured = computed === '' ? '0px' : computed;
+        title.marginSaved = title.source.style.marginBottom;
+      }
+      title.source.style.marginBottom = TITLE_GAP;
+      block.style.marginBottom = title.marginCaptured;
+      return;
+    }
+    if (title.marginSaved !== null) {
+      title.source.style.marginBottom = title.marginSaved;
+    }
+    title.marginSaved = null;
+    title.marginCaptured = null;
   }
 
   /** Applies a view's rule to one item's injected block (TR-40). */
@@ -147,9 +264,27 @@ export function createInPageTranslation({
     );
   }
 
+  /** Applies the current view and presentation to the title block and its source (TR-40, TR-48). */
+  function syncTitle(next: ViewMode): void {
+    const title = titleState;
+    if (title === null) {
+      return;
+    }
+    setInjectedDisplay(title, next);
+    if (title.source === null) {
+      return;
+    }
+    if (title.injected !== null && next !== 'original') {
+      applyTitlePresentation(title.injected.element, title.source, readingColumn);
+    }
+    syncTitleMargin(title.injected !== null && next !== 'original');
+    setSourceDisplay(titleId, title, next);
+  }
+
   function setView(next: ViewMode): void {
     view = next;
     element.dataset.view = next;
+    syncTitle(next);
     for (const [id, state] of items) {
       setInjectedDisplay(state, next);
       setSourceDisplay(id, state, next);
@@ -161,7 +296,26 @@ export function createInPageTranslation({
     }
   }
 
-  /** Inserts one block after its source; an item with no source injects no block (TR-48). */
+  /** Inserts the title block after its source; no source injects no block (TR-48). */
+  function insertTitle(block: HTMLElement, kind: Injected['kind']): void {
+    const source = host(titleId);
+    if (source === null) {
+      return;
+    }
+    const title = titleOf();
+    block.classList.add(TITLE_CLASS);
+    block.classList.add('bunkodeck-entering');
+    source.after(block);
+    title.source = source;
+    title.injected = { element: block, kind };
+    applyTitlePresentation(block, source, readingColumn);
+    syncTitleMargin(view !== 'original');
+    setSourceDisplay(titleId, title);
+    setInjectedDisplay(title);
+    enter(block);
+  }
+
+  /** Inserts one paragraph block after its source; an item with no source injects no block (TR-48). */
   function insert(id: string, block: HTMLElement, kind: Injected['kind']): void {
     const source = host(id);
     if (source === null) {
@@ -263,7 +417,7 @@ export function createInPageTranslation({
     timer = setTimeout(finish, duration + 60);
   }
 
-  /** Removes one item's injected element and its saved display. */
+  /** Removes one paragraph item's injected element and its saved display. */
   function remove(id: string): void {
     const state = items.get(id);
     if (state === undefined || state.injected === null) {
@@ -275,11 +429,79 @@ export function createInPageTranslation({
     dismiss(element);
   }
 
+  /** Removes the title block and restores the source title's saved margin (TR-48). */
+  function removeTitle(): void {
+    const title = titleState;
+    if (title === null || title.injected === null) {
+      return;
+    }
+    const element = title.injected.element;
+    title.injected = null;
+    title.injectedDisplay = null;
+    syncTitleMargin(false);
+    dismiss(element);
+  }
+
+  /** Shows or updates the title translation block; an empty translation restores the source (TR-16, TR-48). */
+  function showTitle(translation: TranslatedItem): void {
+    const title = titleOf();
+    if (translation.text === '') {
+      removeTitle();
+      const source = title.source ?? host(titleId);
+      if (source !== null) {
+        title.source = source;
+        setSourceDisplay(titleId, title);
+      }
+      return;
+    }
+    if (title.injected?.kind === 'translation') {
+      title.injected.element.textContent = translation.text;
+      if (title.source !== null) {
+        if (view !== 'original') {
+          applyTitlePresentation(title.injected.element, title.source, readingColumn);
+        }
+        syncTitleMargin(view !== 'original');
+      }
+      return;
+    }
+    removeTitle();
+    const block = injectedBlock(titleId, translation.text, 'bunkodeck-translation');
+    insertTitle(block, 'translation');
+  }
+
+  /** Shows the title refusal block in the title slot (FR-ERR-02, TR-48). */
+  function showTitleRefused(): void {
+    const title = titleOf();
+    if (title.injected?.kind === 'refused') {
+      return;
+    }
+    removeTitle();
+    const block = injectedBlock(titleId, copy.refused, 'bunkodeck-refused');
+    insertTitle(block, 'refused');
+  }
+
+  /** Removes the title block and its saved state, restoring the source title and its margin (TR-48). */
+  function clearTitle(): void {
+    const title = titleState;
+    if (title === null) {
+      return;
+    }
+    syncTitleMargin(false);
+    if (title.injected !== null) {
+      dismiss(title.injected.element);
+    }
+    if (title.source !== null) {
+      setHidden(title.source, false, title.sourceDisplay);
+    }
+    titleState = null;
+  }
+
   /** Removes every injected block and restores its source, keeping the current view. */
   function clear(): void {
     for (const finish of [...leaving.values()]) {
       finish();
     }
+    clearTitle();
     for (const state of items.values()) {
       if (state.injected !== null) {
         dismiss(state.injected.element);
@@ -297,6 +519,10 @@ export function createInPageTranslation({
     setView,
     clear,
     showTranslation(translation) {
+      if (translation.id === titleId) {
+        showTitle(translation);
+        return;
+      }
       const state = itemOf(translation.id);
       if (translation.text === '') {
         // An empty translation injects no block; remove a stale marker and
@@ -318,6 +544,10 @@ export function createInPageTranslation({
       insert(translation.id, block, 'translation');
     },
     showRefused(id) {
+      if (id === titleId) {
+        showTitleRefused();
+        return;
+      }
       const state = itemOf(id);
       if (state.injected?.kind === 'refused') {
         return;

@@ -366,6 +366,151 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   });
 });
 
+// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, TR-48, UI-16, UI-37: the Kakuyomu title block follows
+// the source title's typography and alignment, aligns with the body reading column, and moves
+// the source title's bottom margin below the block, restoring it in original-only view.
+test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated', async ({
+  extensionContext,
+}) => {
+  const html = kakuyomuEpisodeHtml(['一番目。', '二番目。']).replace(
+    '</head>',
+    `<style>
+      .widget-episodeHeader { text-align: center; }
+      .widget-episodeHeader h1 {
+        display: inline-block;
+        font-family: Georgia, serif;
+        font-size: 32px;
+        font-weight: 700;
+        line-height: 40px;
+        margin-bottom: 60px;
+      }
+      .widget-episodeBody { margin: 0 auto; max-width: 400px; }
+    </style></head>`,
+  );
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('3/3/idle');
+
+  const titleSource = page.locator('.widget-episodeHeader h1');
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-title');
+  await expect(titleBlock).toHaveClass(/bunkodeck-title/);
+  const readType = (locator: typeof titleSource) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        textAlign: style.textAlign,
+      };
+    });
+  expect(await readType(titleBlock)).toEqual(await readType(titleSource));
+  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
+    '0.25rem',
+  );
+  expect(await titleBlock.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
+    '60px',
+  );
+  const titleBox = await titleBlock.boundingBox();
+  const paragraphBox = await page
+    .locator('.widget-episodeBody .bunkodeck-translation')
+    .first()
+    .boundingBox();
+  if (titleBox === null || paragraphBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(Math.abs(titleBox.x - paragraphBox.x)).toBeLessThan(1);
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await popup.getByRole('button', { name: '僅原文' }).click();
+  await expect(titleBlock).toBeHidden();
+  expect(await titleSource.evaluate((element) => getComputedStyle(element).marginBottom)).toBe(
+    '60px',
+  );
+  await popup.getByRole('button', { name: '雙語' }).click();
+  await expect(titleBlock).toBeVisible();
+  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
+    '0.25rem',
+  );
+});
+
+// FR-TRANS-01, FR-TRANS-10, TR-48, UI-16, UI-37: the Narou title block follows the Narou
+// title typography and alignment, aligns with the inset text column, and relocates its margin.
+test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', async ({
+  extensionContext,
+}) => {
+  const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+  const html = `<!doctype html>
+<html lang="ja">
+  <head><meta charset="utf-8" /><title>測試作品</title>
+    <style>
+      .p-novel { max-width: 800px; margin: 0 auto; }
+      .p-novel__title {
+        text-align: center;
+        font-family: Georgia, serif;
+        font-size: 27px;
+        font-weight: 700;
+        line-height: 36px;
+        margin-bottom: 20px;
+      }
+      .p-novel__text { margin-left: 65px; margin-right: 65px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article class="p-novel">
+        <div class="c-announce"><a href="/n1234ab">作品名</a></div>
+        <h1 class="p-novel__title">第一話</h1>
+        <div class="p-novel__body">
+          <div class="js-novel-text p-novel__text"><p>一段落。</p></div>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>`;
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: narouUrl, html });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('2/2/idle');
+
+  const titleSource = page.locator('h1.p-novel__title');
+  const titleBlock = page.locator('h1.p-novel__title + .bunkodeck-title');
+  await expect(titleBlock).toHaveText('譯文：1:title');
+  expect(await titleBlock.evaluate((element) => getComputedStyle(element).textAlign)).toBe(
+    'center',
+  );
+  expect(await titleBlock.evaluate((element) => getComputedStyle(element).fontSize)).toBe('27px');
+  expect(await titleSource.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
+    '0.25rem',
+  );
+  expect(await titleBlock.evaluate((element) => (element as HTMLElement).style.marginBottom)).toBe(
+    '20px',
+  );
+  const titleBox = await titleBlock.boundingBox();
+  const paragraphBox = await page
+    .locator('.p-novel__text .bunkodeck-translation')
+    .first()
+    .boundingBox();
+  if (titleBox === null || paragraphBox === null) {
+    throw new Error('missing bounding box');
+  }
+  expect(Math.abs(titleBox.x - paragraphBox.x)).toBeLessThan(1);
+});
+
 // FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-13, TR-92: a Kakuyomu ruby episode title
 // translates with its reading, the work title carries its reading but is never sent,
 // and the translated title block follows the original title.

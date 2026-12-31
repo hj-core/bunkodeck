@@ -16,6 +16,7 @@ function setup(
   title: HTMLElement;
   first: HTMLElement;
   second: HTMLElement;
+  body: HTMLElement;
 } {
   const body = document.createElement('div');
   document.body.replaceChildren();
@@ -38,10 +39,12 @@ function setup(
   const inPage = createInPageTranslation({
     host: (id) => hosts.get(id) ?? null,
     blankSources: new Set(blankIds),
+    titleId: '202:title',
+    readingColumn: () => body,
     initialView,
   });
   document.body.append(inPage.element);
-  return { inPage, title, first, second };
+  return { inPage, title, first, second, body };
 }
 
 const translated: TranslatedItem = { id: '202:0', text: '訳文' };
@@ -671,6 +674,141 @@ test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisible
   inPage.showRefused('202:title');
   expect(title.style.display).toBe('');
   expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
+});
+
+// TR-48, UI-37: the title block carries the title styling marker; a paragraph block does not.
+test('TestCreateInPageTranslation_ShowTitle_Injected_HasTitleMarker', () => {
+  const { inPage, title, first } = setup();
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  inPage.showTranslation(translated);
+  const titleBlock = title.nextElementSibling as HTMLElement | null;
+  const paragraphBlock = first.nextElementSibling as HTMLElement | null;
+  expect(titleBlock?.classList.contains('bunkodeck-title')).toBe(true);
+  expect(paragraphBlock?.classList.contains('bunkodeck-title')).toBe(false);
+});
+
+// TR-48, UI-16, UI-37: the title block follows the source title's computed typography and alignment.
+test('TestCreateInPageTranslation_ShowTitle_SourceStyle_AppliedToBlock', () => {
+  const original = window.getComputedStyle.bind(window);
+  const { inPage, title } = setup();
+  const sourceStyle = {
+    fontFamily: 'Georgia, serif',
+    fontSize: '28px',
+    fontWeight: '700',
+    lineHeight: '36px',
+    textAlign: 'center',
+  } as unknown as CSSStyleDeclaration;
+  const spy = vi
+    .spyOn(window, 'getComputedStyle')
+    .mockImplementation((element) => (element === title ? sourceStyle : original(element)));
+  try {
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement | null;
+    expect(block?.style.fontFamily).toBe('Georgia, serif');
+    expect(block?.style.fontSize).toBe('28px');
+    expect(block?.style.fontWeight).toBe('700');
+    expect(block?.style.lineHeight).toBe('36px');
+    expect(block?.style.textAlign).toBe('center');
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+// TR-48, UI-16, UI-37: the title block spans the body reading column and starts at its inline edge.
+test('TestCreateInPageTranslation_ShowTitle_ReadingColumn_Aligned', () => {
+  const { inPage, title, body } = setup();
+  const rect = (left: number, width: number): DOMRect =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      width,
+      height: 100,
+      right: left + width,
+      bottom: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const parentRect = vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(rect(0, 600));
+  const columnRect = vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(rect(65, 400));
+  try {
+    inPage.showTranslation({ id: '202:title', text: '譯題' });
+    const block = title.nextElementSibling as HTMLElement | null;
+    expect(block?.style.inlineSize).toBe('400px');
+    expect(block?.style.marginInlineStart).toBe('65px');
+  } finally {
+    parentRect.mockRestore();
+    columnRect.mockRestore();
+  }
+});
+
+// TR-48, UI-37: the title source's bottom margin moves below the title block and is restored in original-only.
+test('TestCreateInPageTranslation_TitleMargin_ViewSwitched_RelocatedAndRestored', () => {
+  const { inPage, title } = setup();
+  title.style.marginBottom = '60px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement;
+  expect(title.style.marginBottom).toBe('0.25rem');
+  expect(block.style.marginBottom).toBe('60px');
+  inPage.setView('original');
+  expect(title.style.marginBottom).toBe('60px');
+  inPage.setView('bilingual');
+  expect(title.style.marginBottom).toBe('0.25rem');
+  expect(block.style.marginBottom).toBe('60px');
+});
+
+// TR-48, UI-37: inserting the title block in original-only keeps the source margin until the block is shown.
+test('TestCreateInPageTranslation_TitleOriginalView_Shown_MarginRelocated', () => {
+  const { inPage, title } = setup('original');
+  title.style.marginBottom = '60px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  const block = title.nextElementSibling as HTMLElement;
+  expect(block.style.display).toBe('none');
+  expect(title.style.marginBottom).toBe('60px');
+  inPage.setView('bilingual');
+  expect(title.style.marginBottom).toBe('0.25rem');
+  expect(block.style.marginBottom).toBe('60px');
+});
+
+// TR-48, UI-37: clearing the title block restores the source title's saved margin.
+test('TestCreateInPageTranslation_TitleTranslation_Clear_RestoresMargin', () => {
+  const { inPage, title } = setup();
+  title.style.marginBottom = '60px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  expect(title.style.marginBottom).toBe('0.25rem');
+  inPage.clear();
+  expect(title.style.marginBottom).toBe('60px');
+  expect(document.querySelectorAll('.bunkodeck-title')).toHaveLength(0);
+});
+
+// TR-48, UI-37: an empty title translation restores the source title's margin.
+test('TestCreateInPageTranslation_TitleEmpty_Shown_RestoresMargin', () => {
+  const { inPage, title } = setup();
+  title.style.marginBottom = '60px';
+  inPage.showTranslation({ id: '202:title', text: '譯題' });
+  inPage.showTranslation({ id: '202:title', text: '' });
+  expect(title.style.marginBottom).toBe('60px');
+  expect(title.nextElementSibling?.classList.contains('bunkodeck-title')).not.toBe(true);
+});
+
+// TR-48, UI-16, UI-37: a refused title uses the title presentation and margin handling with the refusal class.
+test('TestCreateInPageTranslation_RefusedTitle_Injected_HasTitlePresentation', () => {
+  const { inPage, title } = setup();
+  title.style.marginBottom = '20px';
+  inPage.showRefused('202:title');
+  const block = title.nextElementSibling as HTMLElement | null;
+  expect(block?.classList.contains('bunkodeck-title')).toBe(true);
+  expect(block?.classList.contains('bunkodeck-refused')).toBe(true);
+  expect(title.style.marginBottom).toBe('0.25rem');
+  expect(block?.style.marginBottom).toBe('20px');
+});
+
+// UI-16, UI-37: the title rule reserves the matching end padding so its centered axis stays aligned.
+test('TestInPageCSS_Title_Read_CenteredAxisPadding', () => {
+  const css = readFileSync('src/content/in-page.css', 'utf8');
+  expect(css).toMatch(
+    /p\.bunkodeck-title\[lang\]\s*\{[^}]*box-sizing:\s*border-box[^}]*padding-inline-end:\s*calc\(0\.5rem \+ 2px\)/,
+  );
 });
 
 // UI-16, UI-17: overflow clip applies only while a block is entering or leaving.

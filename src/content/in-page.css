@@ -20,6 +20,11 @@ p.bunkodeck-refused[lang] {
     opacity 180ms ease-out;
 }
 
+p.bunkodeck-title[lang] {
+  box-sizing: border-box;
+  padding-inline-end: calc(0.5rem + 2px);
+}
+
 p.bunkodeck-translation.bunkodeck-entering[lang],
 p.bunkodeck-refused.bunkodeck-entering[lang],
 p.bunkodeck-translation.bunkodeck-leaving[lang],

@@ -153,6 +153,9 @@ test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async (
   await expect(page.locator('.widget-episodeHeader .bunkodeck-refused')).toHaveText(
     '此段無法翻譯。',
   );
+  await expect(page.locator('.widget-episodeHeader .bunkodeck-refused')).toHaveClass(
+    /bunkodeck-title/,
+  );
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(0);
   await settled(extensionContext, tabId);
   const popup = await openPopup(extensionContext, { target: page });

@@ -105,6 +105,7 @@ async function expectView(
   const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
   await expect(titleSource).toContainText('第一話');
   await expect(titleBlock).toHaveCount(1);
+  await expect(titleBlock).toHaveClass(/bunkodeck-title/);
   await expect(titleBlock).toHaveText('譯文：2:title');
   await expectShown(titleBlock, blockShown);
   await expectShown(titleSource, sourceShown);
