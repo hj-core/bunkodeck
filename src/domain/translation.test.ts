@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { type EpisodeRecordKeyInput, episodeRecordKey, episodeRecordPrefix } from './translation';
+import {
+  type EpisodeRecordKeyInput,
+  type EpisodeTitle,
+  episodeParagraphs,
+  episodeRecordKey,
+  episodeRecordPrefix,
+  type Paragraph,
+  type SourceText,
+} from './translation';
 
 const base: EpisodeRecordKeyInput = {
   kind: 'translation',
@@ -35,4 +43,32 @@ test('TestEpisodeRecordKey_EachKind_Computed_Prefixed', () => {
 test('TestEpisodeRecordPrefix_EachKind_Returned_Prefixed', () => {
   expect(episodeRecordPrefix('translation')).toBe('translation:');
   expect(episodeRecordPrefix('checkpoint')).toBe('checkpoint:');
+});
+
+// TR-09: shaped source items share id, section and text, with the title and paragraph sections distinct.
+test('TestSourceText_SharedShape_Checked_MatchesSectionItems', () => {
+  const shared: SourceText = {
+    id: '202:body:0',
+    section: 'body',
+    text: '本文',
+  };
+  const title: EpisodeTitle = { id: '202:title', section: 'title', text: '第一話' };
+  const paragraph: Paragraph = { ...shared, section: 'afterword' };
+  expect(shared).toEqual({ id: '202:body:0', section: 'body', text: '本文' });
+  expect(title.section).toBe('title');
+  expect(paragraph.section).toBe('afterword');
+});
+
+// TR-09: episode paragraphs are ordered preface, body, afterword.
+test('TestEpisodeParagraphs_Sections_Returned_InEpisodeOrder', () => {
+  const preface: Paragraph = { id: '202:preface:0', section: 'preface', text: '前書き' };
+  const body: Paragraph = { id: '202:body:0', section: 'body', text: '本文' };
+  const afterword: Paragraph = { id: '202:afterword:0', section: 'afterword', text: '後書き' };
+  expect(
+    episodeParagraphs({
+      preface: [preface],
+      body: [body],
+      afterword: [afterword],
+    }).map((paragraph) => paragraph.id),
+  ).toEqual(['202:preface:0', '202:body:0', '202:afterword:0']);
 });

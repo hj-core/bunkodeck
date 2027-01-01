@@ -10,25 +10,27 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: { id: '202:title', text: '第一話' },
-  paragraphs: [
-    { id: '202:0', text: '太郎は扉を開けた。' },
-    { id: '202:1', text: '強敵（とも）' },
-    { id: '202:2', text: 'そして、<終わり>&"' },
+  episodeTitle: { id: '202:title', section: 'title', text: '第一話' },
+  preface: [],
+  body: [
+    { id: '202:body:0', section: 'body', text: '太郎は扉を開けた。' },
+    { id: '202:body:1', section: 'body', text: '強敵（とも）' },
+    { id: '202:body:2', section: 'body', text: 'そして、<終わり>&"' },
   ],
+  afterword: [],
   sourceFingerprint: '0123456789abcdef',
 };
 
 const translation: StoredTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
   episodeTitle: '第一話の訳',
   paragraphs: [
-    { id: '202:1', text: '勁敵（好友）' },
-    { id: '202:0', text: '太郎打開了門。' },
+    { id: '202:body:1', text: '勁敵（好友）' },
+    { id: '202:body:0', text: '太郎打開了門。' },
   ],
   sourceFingerprint: null,
   updatedAtMs: 1,
@@ -105,7 +107,7 @@ test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
   };
   const markedTranslation: StoredTranslation = {
     ...translation,
-    paragraphs: [{ id: '202:0', text: '<譯文>&"' }],
+    paragraphs: [{ id: '202:body:0', text: '<譯文>&"' }],
   };
   const html = exportEpisode(marked, markedTranslation, 'html', url);
   expect(html).toContain('&lt;作品&gt;');
@@ -130,7 +132,7 @@ test('TestExportEpisode_HTML_Exported_TranslationDistinguished', () => {
 test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   const multiline: StoredTranslation = {
     ...translation,
-    paragraphs: [{ id: '202:0', text: '一行目\n二行目' }],
+    paragraphs: [{ id: '202:body:0', text: '一行目\n二行目' }],
   };
   const markdown = exportEpisode(episode, multiline, 'markdown', url);
   expect(markdown).toContain('\n> 一行目\n> 二行目\n');
@@ -141,7 +143,7 @@ test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
 test('TestExportEpisode_MultilineCRTranslation_Exported_BlockquoteLines', () => {
   const multiline: StoredTranslation = {
     ...translation,
-    paragraphs: [{ id: '202:0', text: '一行目\r二行目' }],
+    paragraphs: [{ id: '202:body:0', text: '一行目\r二行目' }],
   };
   const markdown = exportEpisode(episode, multiline, 'markdown', url);
   expect(markdown).toContain('\n> 一行目\n> 二行目\n');
@@ -151,11 +153,11 @@ test('TestExportEpisode_MultilineCRTranslation_Exported_BlockquoteLines', () => 
 test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   const withBlank: Episode = {
     ...episode,
-    paragraphs: [...episode.paragraphs, { id: '202:3', text: '   ' }],
+    body: [...episode.body, { id: '202:body:3', section: 'body', text: '   ' }],
   };
   const blankTranslation: StoredTranslation = {
     ...translation,
-    paragraphs: [...translation.paragraphs, { id: '202:3', text: '空白的譯文' }],
+    paragraphs: [...translation.paragraphs, { id: '202:body:3', text: '空白的譯文' }],
   };
   const html = exportEpisode(withBlank, blankTranslation, 'html', url);
   expect(html).toContain('   ');

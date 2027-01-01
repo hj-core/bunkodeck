@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { RawEpisode, SourcePart } from '@/domain/site';
+import type { RawEpisode, RawParagraph, SourcePart } from '@/domain/site';
 import { shapeEpisode } from './episode';
 import { sourceFingerprint } from './source-fingerprint';
 
@@ -10,16 +10,24 @@ const rubyPart = (base: string, reading: string): SourcePart => ({
   reading,
 });
 
+const bodyParagraph = (index: number, parts: SourcePart[]): RawParagraph => ({
+  id: `202:body:${index}`,
+  section: 'body',
+  parts,
+});
+
 const episode: RawEpisode = {
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   workTitle: [textPart('作品名')],
-  episodeTitle: { id: '202:title', parts: [textPart('第一話')] },
-  paragraphs: [
-    { id: '202:0', parts: [textPart('太郎は扉を開けた。')] },
-    { id: '202:1', parts: [rubyPart('強敵', 'とも')] },
+  episodeTitle: { id: '202:title', section: 'title', parts: [textPart('第一話')] },
+  preface: [],
+  body: [
+    bodyParagraph(0, [textPart('太郎は扉を開けた。')]),
+    bodyParagraph(1, [rubyPart('強敵', 'とも')]),
   ],
+  afterword: [],
 };
 
 const variants: Array<[string, RawEpisode, boolean]> = [
@@ -54,9 +62,9 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'RubyPadding',
     {
       ...episode,
-      paragraphs: [
-        episode.paragraphs[0] ?? { id: '202:0', parts: [] },
-        { id: '202:1', parts: [rubyPart(' 強敵 ', ' とも ')] },
+      body: [
+        episode.body[0] ?? bodyParagraph(0, []),
+        bodyParagraph(1, [rubyPart(' 強敵 ', ' とも ')]),
       ],
     },
     true,
@@ -65,9 +73,9 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'TextWhitespace',
     {
       ...episode,
-      paragraphs: [
-        { id: '202:0', parts: [textPart('太郎は扉を開けた。 ')] },
-        episode.paragraphs[1] ?? { id: '202:1', parts: [] },
+      body: [
+        bodyParagraph(0, [textPart('太郎は扉を開けた。 ')]),
+        episode.body[1] ?? bodyParagraph(1, []),
       ],
     },
     false,
@@ -76,9 +84,9 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'LineBreak',
     {
       ...episode,
-      paragraphs: [
-        { id: '202:0', parts: [textPart('太郎は扉を開けた。'), textPart('\n')] },
-        episode.paragraphs[1] ?? { id: '202:1', parts: [] },
+      body: [
+        bodyParagraph(0, [textPart('太郎は扉を開けた。'), textPart('\n')]),
+        episode.body[1] ?? bodyParagraph(1, []),
       ],
     },
     false,
@@ -87,9 +95,9 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'SplitAdjacentTextParts',
     {
       ...episode,
-      paragraphs: [
-        { id: '202:0', parts: [textPart('太郎は'), textPart('扉を開けた。')] },
-        episode.paragraphs[1] ?? { id: '202:1', parts: [] },
+      body: [
+        bodyParagraph(0, [textPart('太郎は'), textPart('扉を開けた。')]),
+        episode.body[1] ?? bodyParagraph(1, []),
       ],
     },
     false,
@@ -98,9 +106,9 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'ChangedRubyReading',
     {
       ...episode,
-      paragraphs: [
-        episode.paragraphs[0] ?? { id: '202:0', parts: [] },
-        { id: '202:1', parts: [rubyPart('強敵', 'きょうてき')] },
+      body: [
+        episode.body[0] ?? bodyParagraph(0, []),
+        bodyParagraph(1, [rubyPart('強敵', 'きょうてき')]),
       ],
     },
     false,
@@ -109,10 +117,7 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'ChangedRubyBase',
     {
       ...episode,
-      paragraphs: [
-        episode.paragraphs[0] ?? { id: '202:0', parts: [] },
-        { id: '202:1', parts: [rubyPart('強豪', 'とも')] },
-      ],
+      body: [episode.body[0] ?? bodyParagraph(0, []), bodyParagraph(1, [rubyPart('強豪', 'とも')])],
     },
     false,
   ],
@@ -120,27 +125,54 @@ const variants: Array<[string, RawEpisode, boolean]> = [
     'InsertedParagraph',
     {
       ...episode,
-      paragraphs: [...episode.paragraphs, { id: '202:2', parts: [textPart('追記。')] }],
+      body: [...episode.body, bodyParagraph(2, [textPart('追記。')])],
     },
     false,
   ],
-  ['RemovedParagraph', { ...episode, paragraphs: episode.paragraphs.slice(0, 1) }, false],
-  ['ReorderedParagraphs', { ...episode, paragraphs: [...episode.paragraphs].reverse() }, false],
+  ['RemovedParagraph', { ...episode, body: episode.body.slice(0, 1) }, false],
+  ['ReorderedParagraphs', { ...episode, body: [...episode.body].reverse() }, false],
   [
-    'ChangedParagraphID',
+    'ChangedBodyID',
     {
       ...episode,
-      paragraphs: [
-        { id: '202:9', parts: episode.paragraphs[0]?.parts ?? [] },
-        episode.paragraphs[1] ?? { id: '202:1', parts: [] },
+      body: [
+        { id: '202:body:9', section: 'body', parts: episode.body[0]?.parts ?? [] },
+        episode.body[1] ?? bodyParagraph(1, []),
       ],
+    },
+    false,
+  ],
+  [
+    'ChangedSectionIdentity',
+    {
+      ...episode,
+      body: [
+        { ...(episode.body[0] ?? bodyParagraph(0, [])), section: 'preface' },
+        episode.body[1] ?? bodyParagraph(1, []),
+      ],
+    },
+    false,
+  ],
+  [
+    'InsertedPrefaceParagraph',
+    {
+      ...episode,
+      preface: [{ id: '202:preface:0', section: 'preface', parts: [textPart('前書き')] }],
+    },
+    false,
+  ],
+  [
+    'InsertedAfterwordParagraph',
+    {
+      ...episode,
+      afterword: [{ id: '202:afterword:0', section: 'afterword', parts: [textPart('後書き')] }],
     },
     false,
   ],
 ];
 
 // FR-CACHE-02, TR-28, TR-74, TR-75: the fingerprint is stable for one raw source
-// and changes with its raw parts.
+// and changes with its raw parts, section identity, section membership and IDs.
 test.each(variants)('TestSourceFingerprint_%s_Computed_MatchesExpected', (_case, variant, same) => {
   expect(sourceFingerprint(variant) === sourceFingerprint(episode)).toBe(same);
 });
@@ -168,5 +200,5 @@ test('TestSourceFingerprint_TitleRubyPadding_Computed_SameAsUnpadded', () => {
 
 // TR-75: a fixed raw source keeps its digest, so a silent algorithm change fails.
 test('TestSourceFingerprint_FixedEpisode_Computed_GoldenDigest', () => {
-  expect(sourceFingerprint(episode)).toBe('2e2b71b649cbecdd');
+  expect(sourceFingerprint(episode)).toBe('48bf91ebe620ff25');
 });

@@ -98,6 +98,14 @@ const reading = createEpisodeReading({
   body: '.body',
   bodyParagraph: '.body p',
 });
+const sectionReading = createEpisodeReading({
+  workTitle: ['.work-title'],
+  episodeTitle: ['.episode-title'],
+  body: '.body',
+  prefaceParagraph: '.preface p',
+  bodyParagraph: '.body p',
+  afterwordParagraph: '.afterword p',
+});
 const pageAt = createPageBuilder('https://example.com/');
 
 // TR-10, TR-11, TR-12: the work title is the raw parts of the first non-empty selector match.
@@ -124,12 +132,21 @@ test('TestEpisodeReadingWorkTitle_ShortStory_Read_ShortStoryTitleParts', () => {
 test('TestEpisodeReadingEpisodeTitle_PresentOrBlank_Read_RawPartsOrEmpty', () => {
   expect(
     reading.readEpisodeTitle(pageAt('<h1 class="episode-title"> 第一話 </h1>'), '202'),
-  ).toEqual({ id: '202:title', parts: [{ kind: 'text', text: ' 第一話 ' }] });
+  ).toEqual({
+    id: '202:title',
+    section: 'title',
+    parts: [{ kind: 'text', text: ' 第一話 ' }],
+  });
   expect(reading.readEpisodeTitle(pageAt('<h1 class="episode-title">  </h1>'), '202')).toEqual({
     id: '202:title',
+    section: 'title',
     parts: [],
   });
-  expect(reading.readEpisodeTitle(pageAt(''), '202')).toEqual({ id: '202:title', parts: [] });
+  expect(reading.readEpisodeTitle(pageAt(''), '202')).toEqual({
+    id: '202:title',
+    section: 'title',
+    parts: [],
+  });
 });
 
 // TR-10, TR-12: ruby in a title is kept as its base and reading parts.
@@ -137,6 +154,7 @@ test('TestEpisodeReadingEpisodeTitle_Ruby_Read_RubyPart', () => {
   const page = pageAt('<h1 class="episode-title"><ruby>強敵<rt>とも</rt></ruby></h1>');
   expect(reading.readEpisodeTitle(page, '202')).toEqual({
     id: '202:title',
+    section: 'title',
     parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }],
   });
 });
@@ -148,8 +166,8 @@ test('TestEpisodeReadingSourceElements_Present_Read_MapsTitleAndParagraphs', () 
   );
   const sources = reading.page.readSourceElements(page, '202');
   expect(sources.get('202:title')?.textContent).toBe(' 第一話 ');
-  expect(sources.get('202:0')?.textContent).toBe('一');
-  expect(sources.get('202:1')?.textContent).toBe('二');
+  expect(sources.get('202:body:0')?.textContent).toBe('一');
+  expect(sources.get('202:body:1')?.textContent).toBe('二');
   expect(
     reading.page.readSourceElements(pageAt('<h1 class="episode-title">  </h1>'), '202').size,
   ).toBe(0);
@@ -158,7 +176,11 @@ test('TestEpisodeReadingSourceElements_Present_Read_MapsTitleAndParagraphs', () 
 // TR-10, TR-11: non-empty selection uses raw parts and skips script/style content.
 test('TestEpisodeReadingEpisodeTitle_ScriptOnly_Read_EmptyParts', () => {
   const page = pageAt('<h1 class="episode-title"><script>消す</script></h1>');
-  expect(reading.readEpisodeTitle(page, '202')).toEqual({ id: '202:title', parts: [] });
+  expect(reading.readEpisodeTitle(page, '202')).toEqual({
+    id: '202:title',
+    section: 'title',
+    parts: [],
+  });
 });
 
 // TR-10: raw-part non-empty selection falls through to the next selector after a skipped-only match.
@@ -174,6 +196,66 @@ test('TestEpisodeReadingEpisodeTitle_SkippedOnlyMatch_Read_FallsThrough', () => 
   );
   expect(fallback.readEpisodeTitle(page, '202')).toEqual({
     id: '202:title',
+    section: 'title',
     parts: [{ kind: 'text', text: '本当の題' }],
   });
+});
+
+// TR-09, TR-10, TR-11: each section reads its paragraphs with its own ID constructor and matching section.
+test('TestEpisodeReadingParagraphs_Sections_Read_SectionIDsAndParts', () => {
+  const page = pageAt(
+    '<div class="preface"><p>前</p></div>' +
+      '<div class="body"><p>本</p><p>二</p></div>' +
+      '<div class="afterword"><p>後</p></div>',
+  );
+  expect(sectionReading.readParagraphs(page, '202')).toEqual({
+    preface: [{ id: '202:preface:0', section: 'preface', parts: [{ kind: 'text', text: '前' }] }],
+    body: [
+      { id: '202:body:0', section: 'body', parts: [{ kind: 'text', text: '本' }] },
+      { id: '202:body:1', section: 'body', parts: [{ kind: 'text', text: '二' }] },
+    ],
+    afterword: [
+      { id: '202:afterword:0', section: 'afterword', parts: [{ kind: 'text', text: '後' }] },
+    ],
+  });
+});
+
+// TR-10: an absent preface or afterword container reads as an empty section.
+test('TestEpisodeReadingParagraphs_AbsentSections_Read_EmptyArrays', () => {
+  const page = pageAt('<div class="body"><p>本</p></div>');
+  expect(sectionReading.readParagraphs(page, '202')).toEqual({
+    preface: [],
+    body: [{ id: '202:body:0', section: 'body', parts: [{ kind: 'text', text: '本' }] }],
+    afterword: [],
+  });
+});
+
+// TR-10: an adapter without preface and afterword selectors reads empty sections.
+test('TestEpisodeReadingParagraphs_NoSectionSelectors_Read_EmptySections', () => {
+  const page = pageAt('<div class="body"><p>本</p></div>');
+  expect(reading.readParagraphs(page, '202')).toEqual({
+    preface: [],
+    body: [{ id: '202:body:0', section: 'body', parts: [{ kind: 'text', text: '本' }] }],
+    afterword: [],
+  });
+});
+
+// TR-10: the source-element map covers the title and every section paragraph ID.
+test('TestEpisodeReadingSourceElements_Sections_Read_MapsAllSectionIDs', () => {
+  const page = pageAt(
+    '<h1 class="episode-title">第一話</h1>' +
+      '<div class="preface"><p>前</p></div>' +
+      '<div class="body"><p>本</p></div>' +
+      '<div class="afterword"><p>後</p></div>',
+  );
+  const sources = sectionReading.page.readSourceElements(page, '202');
+  expect([...sources.keys()]).toEqual([
+    '202:title',
+    '202:preface:0',
+    '202:body:0',
+    '202:afterword:0',
+  ]);
+  expect(sources.get('202:preface:0')?.textContent).toBe('前');
+  expect(sources.get('202:body:0')?.textContent).toBe('本');
+  expect(sources.get('202:afterword:0')?.textContent).toBe('後');
 });

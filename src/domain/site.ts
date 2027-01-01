@@ -9,6 +9,18 @@ export function isSiteId(value: string): value is SiteId {
   return (SITE_IDS as readonly string[]).includes(value);
 }
 
+/** The episode's paragraph sections, in episode order. */
+export const PARAGRAPH_SECTIONS = ['preface', 'body', 'afterword'] as const;
+
+/** One episode paragraph section. */
+export type ParagraphSection = (typeof PARAGRAPH_SECTIONS)[number];
+
+/** The episode's ordered sections, including the title. */
+export const EPISODE_SECTIONS = ['title', ...PARAGRAPH_SECTIONS] as const;
+
+/** One episode section. */
+export type EpisodeSection = (typeof EPISODE_SECTIONS)[number];
+
 /** A run of plain text in a paragraph. */
 export interface TextPart {
   readonly kind: 'text';
@@ -28,28 +40,38 @@ export type SourcePart = TextPart | RubyPart;
 /** The raw parts of a work title before shaping. */
 export type RawWorkTitle = SourcePart[];
 
-/** One raw episode title as extracted from the page, before shaping. */
-export interface RawEpisodeTitle {
-  /** The episode ID and the reserved title suffix (TR-92). */
+/** One raw source item: its ID, its section and its raw parts. */
+export interface RawSourceText {
   readonly id: string;
-  /** The episode title as raw parts, keeping each ruby pair as base and reading. */
+  readonly section: EpisodeSection;
   readonly parts: SourcePart[];
 }
 
-/** One raw body paragraph as extracted from the page, before shaping. */
-export interface RawParagraph {
-  /**
-   * The episode ID, a separator and the 0-based document index. A divider is an
-   * ordinary paragraph and keeps its ID.
-   */
-  readonly id: string;
-  /** The Japanese source as raw parts, keeping each ruby pair as base and reading. */
-  readonly parts: SourcePart[];
+/** One raw episode title as extracted from the page, before shaping. */
+export interface RawEpisodeTitle extends RawSourceText {
+  /** The episode title's reserved section (TR-09). */
+  readonly section: 'title';
+}
+
+/** One raw episode paragraph as extracted from the page, before shaping. */
+export interface RawParagraph extends RawSourceText {
+  /** The paragraph's episode section (TR-09). */
+  readonly section: ParagraphSection;
+}
+
+/** The translation-item ID of one 0-based preface paragraph (TR-11). */
+export function prefaceParagraphId(episodeId: string, index: number): string {
+  return `${episodeId}:preface:${index}`;
 }
 
 /** The translation-item ID of one 0-based body paragraph (TR-11). */
-export function paragraphId(episodeId: string, index: number): string {
-  return `${episodeId}:${index}`;
+export function bodyParagraphId(episodeId: string, index: number): string {
+  return `${episodeId}:body:${index}`;
+}
+
+/** The translation-item ID of one 0-based afterword paragraph (TR-11). */
+export function afterwordParagraphId(episodeId: string, index: number): string {
+  return `${episodeId}:afterword:${index}`;
 }
 
 /** The reserved translation-item ID of an episode's title (TR-92). */
@@ -71,7 +93,12 @@ export interface RawEpisode extends EpisodeUrl {
   readonly workTitle: RawWorkTitle;
   /** The episode-title item with its reserved ID and raw parts (TR-09, TR-11). */
   readonly episodeTitle: RawEpisodeTitle;
-  readonly paragraphs: RawParagraph[];
+  /** The raw preface paragraphs in document order (TR-09, TR-10). */
+  readonly preface: RawParagraph[];
+  /** The raw body paragraphs in document order (TR-09, TR-10). */
+  readonly body: RawParagraph[];
+  /** The raw afterword paragraphs in document order (TR-09, TR-10). */
+  readonly afterword: RawParagraph[];
 }
 
 /** Reads one supported novel site into the domain model. */

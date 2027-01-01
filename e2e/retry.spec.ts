@@ -92,17 +92,17 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
   extensionContext,
 }) => {
   const { page } = await startEpisode(extensionContext, {
-    replies: [{ kind: 'translateExcept', missingIds: ['2:1'] }, { kind: 'translate' }],
+    replies: [{ kind: 'translateExcept', missingIds: ['2:body:1'] }, { kind: 'translate' }],
   });
 
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
-  await expect(page.getByText('譯文：2:1')).toBeVisible();
+  await expect(page.getByText('譯文：2:body:1')).toBeVisible();
   const calls = await translationCalls(extensionContext);
   expect(calls).toHaveLength(2);
   const followUp = lastUserMessage(calls[1]);
-  expect(followUp).toMatch(/\b2:1\b/);
-  expect(followUp).not.toMatch(/\b2:0\b/);
-  expect(followUp).not.toMatch(/\b2:2\b/);
+  expect(followUp).toMatch(/\b2:body:1\b/);
+  expect(followUp).not.toMatch(/\b2:body:0\b/);
+  expect(followUp).not.toMatch(/\b2:body:2\b/);
   const firstMessages = JSON.parse(calls[0]?.body ?? '{}').messages as Array<{
     role: string;
     content: string;
@@ -131,9 +131,9 @@ test('TestFollowUpMissing_BatchMissingTitleID_Replied_OnlyTitleIDRequested', asy
   expect(calls).toHaveLength(2);
   const followUp = lastUserMessage(calls[1]);
   expect(followUp).toContain('2:title');
-  expect(followUp).not.toContain('2:0');
-  expect(followUp).not.toContain('2:1');
-  expect(followUp).not.toContain('2:2');
+  expect(followUp).not.toContain('2:body:0');
+  expect(followUp).not.toContain('2:body:1');
+  expect(followUp).not.toContain('2:body:2');
 });
 
 // FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked

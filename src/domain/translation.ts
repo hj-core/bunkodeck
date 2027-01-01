@@ -1,36 +1,53 @@
 import type { ModelChoice, TranslatedItem } from './provider';
-import type { EpisodeUrl } from './site';
+import type { EpisodeSection, EpisodeUrl, ParagraphSection } from './site';
 
-/** One body paragraph of a shaped episode: its ID and rendered Japanese source text. */
-export interface Paragraph {
-  /** The episode ID, a separator and the 0-based document index. */
+/** One shaped source item: its ID, its section and its rendered source text. */
+export interface SourceText {
   readonly id: string;
-  /** The shaped source text, as the prompt and export render it. */
+  readonly section: EpisodeSection;
   readonly text: string;
 }
 
 /** The shaped episode title: its reserved item ID and rendered source text. */
-export interface EpisodeTitle {
-  /** The episode ID and the reserved title suffix (TR-92). */
-  readonly id: string;
+export interface EpisodeTitle extends SourceText {
+  /** The reserved title section (TR-09). */
+  readonly section: 'title';
   /** The rendered Japanese source text, with ruby readings preserved. */
   readonly text: string;
 }
 
-/** One translation item: a body paragraph or the episode title (TR-92). */
+/** One shaped episode paragraph: its ID, section and rendered source text (TR-09). */
+export interface Paragraph extends SourceText {
+  /** The paragraph's episode section (TR-09). */
+  readonly section: ParagraphSection;
+}
+
+/** One translation item: an episode paragraph or the episode title (TR-92). */
 export type TranslationItem = Paragraph | EpisodeTitle;
 
 /** An episode read from a supported page and shaped into rendered source text. */
 export interface Episode extends EpisodeUrl {
   readonly workTitle: string;
   readonly episodeTitle: EpisodeTitle;
-  readonly paragraphs: Paragraph[];
+  /** The shaped preface paragraphs in document order (TR-09). */
+  readonly preface: Paragraph[];
+  /** The shaped body paragraphs in document order (TR-09). */
+  readonly body: Paragraph[];
+  /** The shaped afterword paragraphs in document order (TR-09). */
+  readonly afterword: Paragraph[];
   /** The fingerprint of the raw source parts this episode was shaped from (TR-28). */
   readonly sourceFingerprint: string;
 }
 
+/** Returns the episode's paragraphs in episode order: preface, body, afterword (TR-09). */
+export function episodeParagraphs(
+  episode: Pick<Episode, 'preface' | 'body' | 'afterword'>,
+): Paragraph[] {
+  return [...episode.preface, ...episode.body, ...episode.afterword];
+}
+
 /** The schema version of the episode records: the translation and the checkpoint. */
-export const EPISODE_RECORD_VERSION = 4 as const;
+export const EPISODE_RECORD_VERSION = 5 as const;
 
 /** The type of the episode records' schema version. */
 export type EpisodeRecordVersion = typeof EPISODE_RECORD_VERSION;

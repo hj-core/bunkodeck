@@ -102,7 +102,7 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
     const block = blocks.nth(index);
     const source = sources.nth(index);
     await expect(block).toHaveAttribute('lang', 'zh-Hant');
-    await expect(block).toHaveText(`譯文：2:${index}`);
+    await expect(block).toHaveText(`譯文：2:body:${index}`);
     // The Japanese paragraph stays in the page, and the block follows it.
     await expect(source).toContainText(`段落${index}：`);
     expect(
@@ -123,7 +123,7 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
     paragraphs: Array<{ id: string }>;
     translatedBy: { provider: string; model: string };
   };
-  expect(record.version).toBe(4);
+  expect(record.version).toBe(5);
   expect(record.episodeTitle).toBe('譯文：2:title');
   expect(record.paragraphs).toHaveLength(5);
   expect(record.translatedBy).toEqual({ provider: 'opencode-go', model: 'mock-model' });
@@ -150,7 +150,7 @@ test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionCon
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
   const stored = await readStorage(extensionContext);
   const record = stored[translationKey] as { version: number; paragraphs: unknown[] };
-  expect(record.version).toBe(4);
+  expect(record.version).toBe(5);
   expect(record.paragraphs).toHaveLength(5);
 
   const popup = await openPopup(extensionContext, { target: page });
@@ -377,7 +377,7 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   expect(calls[0]?.body).toContain('[2:title]');
   const stored = await readStorage(extensionContext);
   expect(stored[translationKey]).toMatchObject({
-    version: 4,
+    version: 5,
     episodeTitle: '譯文：2:title',
     paragraphs: [],
   });

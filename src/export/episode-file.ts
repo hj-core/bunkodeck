@@ -1,5 +1,10 @@
 import { isBlankText } from '@/domain/text';
-import type { Episode, ExportFormat, StoredTranslation } from '@/domain/translation';
+import {
+  type Episode,
+  type ExportFormat,
+  episodeParagraphs,
+  type StoredTranslation,
+} from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
 /** The inline-start rule for an exported translation paragraph (TR-29, UI-34). */
@@ -44,7 +49,7 @@ function escapeHtml(text: string): string {
 /** Pairs each episode paragraph, in order, with its stored translation by ID; a blank source has none (FR-EXPORT-04, TR-29, TR-76). */
 function pairParagraphs(episode: Episode, translation: StoredTranslation): ExportParagraph[] {
   const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
-  return episode.paragraphs.map((paragraph) => {
+  return episodeParagraphs(episode).map((paragraph) => {
     const source = paragraph.text;
     return {
       source,

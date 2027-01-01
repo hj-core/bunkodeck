@@ -1,6 +1,10 @@
 import {
+  afterwordParagraphId,
+  bodyParagraphId,
   episodeTitleId,
-  paragraphId,
+  type ParagraphSection,
+  prefaceParagraphId,
+  type RawEpisode,
   type RawEpisodeTitle,
   type RawParagraph,
   type RawWorkTitle,
@@ -89,9 +93,16 @@ export interface EpisodeSelectors {
   readonly episodeTitle: readonly string[];
   /** The episode body. */
   readonly body: string;
+  /** The preface paragraphs; absent when the site has no preface section. */
+  readonly prefaceParagraph?: string;
   /** The body paragraphs. */
   readonly bodyParagraph: string;
+  /** The afterword paragraphs; absent when the site has no afterword section. */
+  readonly afterwordParagraph?: string;
 }
+
+/** The episode sections a page reader extracts (TR-09, TR-10). */
+export type RawEpisodeParagraphs = Pick<RawEpisode, 'preface' | 'body' | 'afterword'>;
 
 /** The page readers the content script needs from one adapter. */
 export interface PageReaders {
@@ -99,8 +110,8 @@ export interface PageReaders {
   readonly readBodyElement: (document: Document) => HTMLElement | null;
   /**
    * Maps each translation-item ID to its source element for one episode: the
-   * title ID to its non-empty title element, when present, and every body
-   * paragraph ID to its paragraph element (TR-10).
+   * title ID to its non-empty title element, when present, and every paragraph
+   * ID across preface, body and afterword to its paragraph element (TR-10).
    */
   readonly readSourceElements: (
     document: Document,
@@ -116,8 +127,15 @@ export interface EpisodeReading {
   readWorkTitle(document: Document, shortStory?: boolean): RawWorkTitle;
   /** Reads the episode-title item with its reserved ID and raw parts. */
   readEpisodeTitle(document: Document, episodeId: string): RawEpisodeTitle;
-  /** Reads the body paragraphs, keeping the document index. */
-  readParagraphs(document: Document, episodeId: string): RawParagraph[];
+  /** Reads the preface, body and afterword paragraphs, keeping each section's document index. */
+  readParagraphs(document: Document, episodeId: string): RawEpisodeParagraphs;
+}
+
+/** One section's selector and ID constructor (TR-09, TR-11). */
+interface SectionSelector {
+  readonly section: ParagraphSection;
+  readonly selector: string | undefined;
+  readonly id: (episodeId: string, index: number) => string;
 }
 
 /** Whether extracted raw parts contain any non-blank text or ruby reading. */
@@ -159,9 +177,15 @@ function readFirstParts(document: Document, selectors: readonly string[]): Sourc
 
 /** Creates the readers of one adapter's episode page over its own selectors. */
 export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReading {
-  const readParagraphElements = (document: Document): HTMLElement[] => [
-    ...document.querySelectorAll<HTMLElement>(selectors.bodyParagraph),
+  const sectionSelectors: readonly SectionSelector[] = [
+    { section: 'preface', selector: selectors.prefaceParagraph, id: prefaceParagraphId },
+    { section: 'body', selector: selectors.bodyParagraph, id: bodyParagraphId },
+    { section: 'afterword', selector: selectors.afterwordParagraph, id: afterwordParagraphId },
   ];
+  const readSectionElements = (document: Document, config: SectionSelector): HTMLElement[] =>
+    config.selector === undefined
+      ? []
+      : [...document.querySelectorAll<HTMLElement>(config.selector)];
   const readWorkTitle = (document: Document, shortStory = false): RawWorkTitle =>
     readFirstParts(
       document,
@@ -169,8 +193,19 @@ export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReadin
     );
   const readEpisodeTitle = (document: Document, episodeId: string): RawEpisodeTitle => ({
     id: episodeTitleId(episodeId),
+    section: 'title',
     parts: readFirstParts(document, selectors.episodeTitle),
   });
+  const readParagraphsFor = (
+    document: Document,
+    episodeId: string,
+    config: SectionSelector,
+  ): RawParagraph[] =>
+    readSectionElements(document, config).map((node, index) => ({
+      id: config.id(episodeId, index),
+      section: config.section,
+      parts: readSourceParts(node),
+    }));
   return {
     page: {
       readBodyElement: (document) => document.querySelector<HTMLElement>(selectors.body),
@@ -180,8 +215,10 @@ export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReadin
         if (title !== null) {
           elements.set(episodeTitleId(episodeId), title);
         }
-        for (const [index, element] of readParagraphElements(document).entries()) {
-          elements.set(paragraphId(episodeId, index), element);
+        for (const config of sectionSelectors) {
+          for (const [index, element] of readSectionElements(document, config).entries()) {
+            elements.set(config.id(episodeId, index), element);
+          }
         }
         return elements;
       },
@@ -189,10 +226,19 @@ export function createEpisodeReading(selectors: EpisodeSelectors): EpisodeReadin
     readWorkTitle,
     readEpisodeTitle,
     readParagraphs(document, episodeId) {
-      return readParagraphElements(document).map((node, index) => ({
-        id: paragraphId(episodeId, index),
-        parts: readSourceParts(node),
-      }));
+      const sections: Record<ParagraphSection, RawParagraph[]> = {
+        preface: [],
+        body: [],
+        afterword: [],
+      };
+      for (const config of sectionSelectors) {
+        sections[config.section] = readParagraphsFor(document, episodeId, config);
+      }
+      return {
+        preface: sections.preface,
+        body: sections.body,
+        afterword: sections.afterword,
+      };
     },
   };
 }

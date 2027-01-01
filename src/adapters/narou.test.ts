@@ -92,35 +92,44 @@ test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow();
 });
 
-// FR-TRANS-03, TR-09, TR-10, TR-11, TR-12: the titles and the raw body of the fixture, without the preface or afterword.
-test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
+// FR-TRANS-02, FR-TRANS-03, TR-09, TR-10, TR-11, TR-12: the titles and the raw sections of the fixture.
+test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndSections', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
   expect(episode.workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);
   expect(episode.episodeTitle).toEqual({
     id: '1:title',
+    section: 'title',
     parts: [{ kind: 'text', text: '第一話 テスト' }],
   });
-  expect(episode.paragraphs).toEqual([
-    { id: '1:0', parts: [{ kind: 'text', text: '最初の段落です。' }] },
-    { id: '1:1', parts: [{ kind: 'text', text: '＊＊＊' }] },
+  expect(episode.preface).toEqual([
+    { id: '1:preface:0', section: 'preface', parts: [{ kind: 'text', text: '前書きです。' }] },
+  ]);
+  expect(episode.body).toEqual([
+    { id: '1:body:0', section: 'body', parts: [{ kind: 'text', text: '最初の段落です。' }] },
+    { id: '1:body:1', section: 'body', parts: [{ kind: 'text', text: '＊＊＊' }] },
     {
-      id: '1:2',
+      id: '1:body:2',
+      section: 'body',
       parts: [
         { kind: 'text', text: '強敵' },
         { kind: 'ruby', base: '強敵', reading: 'とも' },
         { kind: 'text', text: 'が現れた。' },
       ],
     },
-    { id: '1:3', parts: [] },
+    { id: '1:body:3', section: 'body', parts: [] },
     {
-      id: '1:4',
+      id: '1:body:4',
+      section: 'body',
       parts: [
         { kind: 'text', text: '一' },
         { kind: 'text', text: '\n' },
         { kind: 'text', text: '二' },
       ],
     },
-    { id: '1:5', parts: [{ kind: 'text', text: '最後の段落です。' }] },
+    { id: '1:body:5', section: 'body', parts: [{ kind: 'text', text: '最後の段落です。' }] },
+  ]);
+  expect(episode.afterword).toEqual([
+    { id: '1:afterword:0', section: 'afterword', parts: [{ kind: 'text', text: '後書きです。' }] },
   ]);
 });
 
@@ -131,9 +140,23 @@ test('TestNarouAdapterParse_ShortStoryFixture_Loaded_ReturnsWorkAsEpisode', () =
   expect(episode.workTitle).toEqual([{ kind: 'text', text: '短編の題' }]);
   expect(episode.episodeTitle).toEqual({
     id: 'n1234ab:title',
+    section: 'title',
     parts: [{ kind: 'text', text: '短編の題' }],
   });
-  expect(episode.paragraphs).toHaveLength(2);
+  expect(episode.preface).toEqual([]);
+  expect(episode.body).toEqual([
+    {
+      id: 'n1234ab:body:0',
+      section: 'body',
+      parts: [{ kind: 'text', text: '短編の最初の段落です。' }],
+    },
+    {
+      id: 'n1234ab:body:1',
+      section: 'body',
+      parts: [{ kind: 'text', text: '短編の二番目の段落です。' }],
+    },
+  ]);
+  expect(episode.afterword).toEqual([]);
 });
 
 // TR-10, TR-12: ruby in the shared short-story title is read for both titles.
@@ -145,6 +168,7 @@ test('TestNarouAdapterParse_ShortStoryRubyTitle_Loaded_ReadsRubyParts', () => {
   expect(episode.workTitle).toEqual([{ kind: 'ruby', base: '短編', reading: 'たんぺん' }]);
   expect(episode.episodeTitle).toEqual({
     id: 'n1234ab:title',
+    section: 'title',
     parts: [{ kind: 'ruby', base: '短編', reading: 'たんぺん' }],
   });
 });
@@ -161,7 +185,7 @@ test('TestNarouPageSourceElements_Title_Read_MapsTitleElement', () => {
 // TR-10: a raw text part keeps its padding.
 test('TestNarouAdapterParse_PaddedText_Loaded_Untrimmed', () => {
   const html = '<div class="p-novel__body"><div class="p-novel__text"><p> 文章 </p></div></div>';
-  expect(narouAdapter.parse(pageAt(html)).paragraphs[0]?.parts).toEqual([
+  expect(narouAdapter.parse(pageAt(html)).body[0]?.parts).toEqual([
     { kind: 'text', text: ' 文章 ' },
   ]);
 });
@@ -207,6 +231,7 @@ test('TestNarouAdapterParse_RubyEpisodeTitle_Loaded_ReadsRubyParts', () => {
   const episode = narouAdapter.parse(pageAt(html));
   expect(episode.episodeTitle).toEqual({
     id: '1:title',
+    section: 'title',
     parts: [{ kind: 'ruby', base: '強敵', reading: 'とも' }],
   });
 });
@@ -223,12 +248,79 @@ test('TestEpisodeBody_WorkPage_Read_Null', () => {
   expect(narouPage.readBodyElement(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'))).toBeNull();
 });
 
-// TR-10: body paragraph elements are mapped in document order.
+// TR-10: all section paragraph elements are mapped with their sectioned IDs.
 test('TestNarouPageSourceElements_Paragraphs_Read_MapsElements', () => {
   const sources = narouPage.readSourceElements(pageAt(fixture), '1');
-  const paragraphs = [...sources.entries()].filter(([id]) => id !== '1:title');
-  expect(paragraphs).toHaveLength(6);
-  expect(paragraphs[0]?.[1].tagName).toBe('P');
+  expect(sources.get('1:preface:0')?.textContent).toBe('前書きです。');
+  expect(sources.get('1:body:0')?.textContent).toBe('最初の段落です。');
+  expect(sources.get('1:afterword:0')?.textContent).toBe('後書きです。');
+  expect([...sources.keys()]).toHaveLength(9);
+});
+
+// TR-10: site headings and metadata are not extracted as sections.
+test('TestNarouAdapterParse_HeadingsAndMetadata_Loaded_NotInSections', () => {
+  const html =
+    '<div class="c-announce"><a href="/n1234ab/">作品</a></div>' +
+    '<h1 class="p-novel__title">第一話</h1>' +
+    '<div class="p-novel__body"><div class="p-novel__text"><p>本文</p></div></div>' +
+    '<p>本文外</p>';
+  const episode = narouAdapter.parse(pageAt(html));
+  expect(episode.preface).toEqual([]);
+  expect(episode.body.map((paragraph) => paragraph.parts)).toEqual([
+    [{ kind: 'text', text: '本文' }],
+  ]);
+  expect(episode.afterword).toEqual([]);
+});
+
+// TR-10, TR-11: Narou reads multiple preface and afterword paragraphs with per-section indices.
+test('TestNarouAdapterParse_MultipleSectionParagraphs_Loaded_IndexedPerSection', () => {
+  const html =
+    '<div class="p-novel__body">' +
+    '<div class="p-novel__text p-novel__text--preface"><p>前第一</p><p>前第二</p></div>' +
+    '<div class="p-novel__text"><p>本第一</p><p>本第二</p></div>' +
+    '<div class="p-novel__text p-novel__text--afterword"><p>後第一</p><p>後第二</p></div>' +
+    '</div>';
+  const episode = narouAdapter.parse(pageAt(html));
+  expect(episode.preface.map((paragraph) => [paragraph.id, paragraph.section])).toEqual([
+    ['1:preface:0', 'preface'],
+    ['1:preface:1', 'preface'],
+  ]);
+  expect(episode.body.map((paragraph) => [paragraph.id, paragraph.section])).toEqual([
+    ['1:body:0', 'body'],
+    ['1:body:1', 'body'],
+  ]);
+  expect(episode.afterword.map((paragraph) => [paragraph.id, paragraph.section])).toEqual([
+    ['1:afterword:0', 'afterword'],
+    ['1:afterword:1', 'afterword'],
+  ]);
+});
+
+// TR-10: a short story uses the same section selectors when the classes appear.
+test('TestNarouAdapterParse_ShortStorySectionClasses_Loaded_ReadsSections', () => {
+  const html =
+    '<div class="p-novel__body">' +
+    '<div class="p-novel__text p-novel__text--preface"><p>前</p></div>' +
+    '<div class="p-novel__text"><p>本</p></div>' +
+    '<div class="p-novel__text p-novel__text--afterword"><p>後</p></div>' +
+    '</div>';
+  const episode = narouAdapter.parse(pageAt(html, 'https://ncode.syosetu.com/n1234ab/'));
+  expect(episode.preface).toEqual([
+    {
+      id: 'n1234ab:preface:0',
+      section: 'preface',
+      parts: [{ kind: 'text', text: '前' }],
+    },
+  ]);
+  expect(episode.body).toEqual([
+    { id: 'n1234ab:body:0', section: 'body', parts: [{ kind: 'text', text: '本' }] },
+  ]);
+  expect(episode.afterword).toEqual([
+    {
+      id: 'n1234ab:afterword:0',
+      section: 'afterword',
+      parts: [{ kind: 'text', text: '後' }],
+    },
+  ]);
 });
 
 // TR-10: an empty document maps no source elements.

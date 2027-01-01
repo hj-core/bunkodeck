@@ -24,7 +24,7 @@ const changedHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目', 
 /** One stored translation record of the episode with the given paragraph IDs. */
 function storedRecord(ids: string[], textPrefix = '譯文：', episodeTitle = '譯題') {
   return {
-    version: 4,
+    version: 5,
     site: 'kakuyomu',
     workId: '1',
     episodeId: '2',
@@ -103,7 +103,7 @@ test('TestInjectStored_StoredTranslation_Reopened_InjectedWithoutRequest', async
     '譯文：2:title',
   );
   await expect(page.locator('.widget-episodeBody .bunkodeck-translation').first()).toHaveText(
-    '譯文：2:0',
+    '譯文：2:body:0',
   );
   expect((await translationCalls(extensionContext)).length).toBe(calls);
 
@@ -130,7 +130,7 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
 test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, {
-    [translationKey]: storedRecord(['2:0', '2:1', '2:2', '2:9']),
+    [translationKey]: storedRecord(['2:body:0', '2:body:1', '2:body:2', '2:body:9']),
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
@@ -141,7 +141,7 @@ test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extens
 // FR-TRANS-04, TR-28, UI-08; C-17: a grown episode counts only the stored IDs it has.
 test('TestInjectStored_GrownStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
-  await seedStorage(extensionContext, { [translationKey]: storedRecord(['2:0']) });
+  await seedStorage(extensionContext, { [translationKey]: storedRecord(['2:body:0']) });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
   const popup = await openPopup(extensionContext, { target: page });
@@ -154,7 +154,7 @@ test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
 }) => {
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, {
-    [translationKey]: storedRecord(['2:0', '2:9']),
+    [translationKey]: storedRecord(['2:body:0', '2:body:9']),
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });
   await expect(page.locator('.bunkodeck-translation')).toHaveCount(2);
@@ -185,8 +185,11 @@ test('TestClearStored_DuringFinishing_Finished_ClearsBlocksAndProgress', async (
   const huge = '長'.repeat(1_000_000);
   await seedStorage(extensionContext, {
     [translationKey]: {
-      ...storedRecord(['2:0', '2:1', '2:2']),
-      paragraphs: ['2:0', '2:1', '2:2'].map((id) => ({ id, text: `${huge}${id}` })),
+      ...storedRecord(['2:body:0', '2:body:1', '2:body:2']),
+      paragraphs: ['2:body:0', '2:body:1', '2:body:2'].map((id) => ({
+        id,
+        text: `${huge}${id}`,
+      })),
     },
   });
   const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: episodeHtml });

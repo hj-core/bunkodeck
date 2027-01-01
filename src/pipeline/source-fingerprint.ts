@@ -29,15 +29,21 @@ function canonicalPart(part: SourcePart): [string, string] | [string, string, st
 
 /**
  * Returns a stable fingerprint of an episode's raw source: the episode title's
- * raw parts first, then each paragraph's ID and raw parts in document order.
- * Text parts are untrimmed; ruby base and reading are trimmed; the work title is
- * excluded. It is a change detector, not a security hash; a collision misses a
- * change (TR-28, TR-75).
+ * raw parts first, then every section's paragraph IDs, section identity and raw
+ * parts in the fixed order preface, body and afterword. Text parts are untrimmed;
+ * ruby base and reading are trimmed; the work title is excluded. It is a change
+ * detector, not a security hash; a collision misses a change (TR-28, TR-75).
  */
 export function sourceFingerprint(raw: RawEpisode): string {
   const canonical = JSON.stringify([
     raw.episodeTitle.parts.map(canonicalPart),
-    ...raw.paragraphs.map((paragraph) => [paragraph.id, paragraph.parts.map(canonicalPart)]),
+    ...[raw.preface, raw.body, raw.afterword].flatMap((paragraphs) =>
+      paragraphs.map((paragraph) => [
+        paragraph.id,
+        paragraph.section,
+        paragraph.parts.map(canonicalPart),
+      ]),
+    ),
   ]);
   return fnv1a64(canonical);
 }

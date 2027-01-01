@@ -21,28 +21,30 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: { id: '202:title', text: '第一話' },
-  paragraphs: [{ id: '202:0', text: '一段落目。' }],
+  episodeTitle: { id: '202:title', section: 'title', text: '第一話' },
+  preface: [],
+  body: [{ id: '202:body:0', section: 'body', text: '一段落目。' }],
+  afterword: [],
   sourceFingerprint: '0123456789abcdef',
 };
 
 /** Two paragraphs longer than the batch budget, so each is its own batch. */
 const twoBatchEpisode: Episode = {
   ...episode,
-  paragraphs: [
-    { id: '202:0', text: 'あ'.repeat(1201) },
-    { id: '202:1', text: 'あ'.repeat(1201) },
+  body: [
+    { id: '202:body:0', section: 'body', text: 'あ'.repeat(1201) },
+    { id: '202:body:1', section: 'body', text: 'あ'.repeat(1201) },
   ],
 };
 
 const staleTranslation: StoredTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: model,
   episodeTitle: '旧題',
-  paragraphs: [{ id: '202:0', text: '旧訳' }],
+  paragraphs: [{ id: '202:body:0', text: '旧訳' }],
   sourceFingerprint: 'ffffffffffffffff',
   updatedAtMs: 1,
 };
@@ -230,15 +232,15 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
   expect(harness.sent.badges).toEqual(['running', 'idle']);
 });
 
@@ -255,10 +257,10 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
   });
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
@@ -272,18 +274,18 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   harness.sent.replies.push(
     {
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳' },
+        { id: '202:body:0', text: '訳' },
       ],
     },
     {
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳' },
+        { id: '202:body:0', text: '訳' },
       ],
     },
   );
@@ -379,7 +381,7 @@ test('TestSessionHandle_StartRunTwice_Second_Ignored', async () => {
   expect(harness.sent.requests.filter((request) => request.type === 'translateBatch')).toHaveLength(
     1,
   );
-  complete({ type: 'batch', requestId: '202:0', translations: [] });
+  complete({ type: 'batch', requestId: '202:body:0', translations: [] });
   await flush();
 });
 
@@ -412,10 +414,10 @@ test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
@@ -434,8 +436,10 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
     workId: 'n1234ab',
     episodeId: '1',
     workTitle: '作品名',
-    episodeTitle: { id: '1:title', text: '第一話' },
-    paragraphs: [{ id: '1:0', text: '一段落目。' }],
+    episodeTitle: { id: '1:title', section: 'title', text: '第一話' },
+    preface: [],
+    body: [{ id: '1:body:0', section: 'body', text: '一段落目。' }],
+    afterword: [],
     sourceFingerprint: '0123456789abcdef',
   };
   const harness = createHarness({}, true, narou);
@@ -461,7 +465,7 @@ test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   const harness = createHarness();
   await harness.stores.episodes.writeTranslation(staleTranslation);
   await harness.session.load();
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
   expect(harness.sent.badges).toEqual(['stale']);
 });
 
@@ -478,7 +482,7 @@ test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
   await flush();
   await harness.session.handle({ type: 'stopRun' });
   expect(harness.sent.requests.map((request) => request.type)).toContain('cancel');
-  complete({ type: 'batch', requestId: '202:0', translations: [] });
+  complete({ type: 'batch', requestId: '202:body:0', translations: [] });
   await flush();
 });
 
@@ -488,16 +492,16 @@ test('TestSessionHandle_RefreshRun_StoredHit_Sends', async () => {
   await harness.stores.episodes.writeTranslation(staleTranslation);
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '新題' },
-      { id: '202:0', text: '新訳' },
+      { id: '202:body:0', text: '新訳' },
     ],
   });
   await harness.session.handle({ type: 'refreshRun' });
   await flush();
   expect(harness.sent.requests.map((request) => request.type)).toContain('translateBatch');
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
 // TR-45: a refresh of a stale record returns the badge to idle.
@@ -507,10 +511,10 @@ test('TestSessionHandle_RefreshAfterStale_BadgeReturned_Idle', async () => {
   await harness.session.load();
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '新題' },
-      { id: '202:0', text: '新訳' },
+      { id: '202:body:0', text: '新訳' },
     ],
   });
   await harness.session.handle({ type: 'refreshRun' });
@@ -604,10 +608,10 @@ test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', as
   await harness.session.load();
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
@@ -619,9 +623,9 @@ test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', as
     state: { contextFailure: null, hasStoredTranslation: true },
   });
   const stored = harness.area.values.get(translationKey) as StoredTranslation;
-  expect(stored.version).toBe(4);
+  expect(stored.version).toBe(5);
   expect(stored.episodeTitle).toBe('訳題');
-  expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
+  expect(stored.paragraphs).toEqual([{ id: '202:body:0', text: '訳' }]);
 });
 
 // FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation does not abort a started run and is replaced on completion.
@@ -630,20 +634,20 @@ test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
   const harness = createHarness({ ...keyed(), [translationKey]: { version: 2 } });
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   await flush();
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
   const stored = harness.area.values.get(translationKey) as StoredTranslation;
-  expect(stored.version).toBe(4);
+  expect(stored.version).toBe(5);
   expect(stored.episodeTitle).toBe('訳題');
-  expect(stored.paragraphs).toEqual([{ id: '202:0', text: '訳' }]);
+  expect(stored.paragraphs).toEqual([{ id: '202:body:0', text: '訳' }]);
 });
 
 // FR-STOR-01, FR-CAT-01, TR-44, TR-54, TR-88: a corrupt catalog during a run is reported as a catalog failure with its subject.
@@ -679,10 +683,10 @@ test('TestSessionHandle_TranslationWriteFailed_Reported_EpisodeRecord', async ()
   };
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
@@ -730,17 +734,17 @@ test('TestSessionHandle_VercelKeyAndSelection_StartRun_SendsBatch', async () => 
   });
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
   await flush();
   const batch = harness.sent.requests.find((request) => request.type === 'translateBatch');
   expect(batch?.type === 'translateBatch' ? batch.model : null).toEqual(vercelModel);
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
 // TR-67: a key saved while the tab is open is reported by the next read.
@@ -857,19 +861,27 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => 
     workId: '1'.repeat(80),
     episodeId: '2'.repeat(80),
     workTitle: '作品名',
-    episodeTitle: { id: `${'2'.repeat(80)}:title`, text: '第一話' },
-    paragraphs: [{ id: `${'2'.repeat(80)}:0`, text: '一段落目。' }],
+    episodeTitle: { id: `${'2'.repeat(80)}:title`, section: 'title', text: '第一話' },
+    preface: [],
+    body: [
+      {
+        id: `${'2'.repeat(80)}:body:0`,
+        section: 'body',
+        text: '一段落目。',
+      },
+    ],
+    afterword: [],
     sourceFingerprint: '0123456789abcdef',
   };
   const harness = createHarness({}, true, longEpisode);
   await harness.stores.episodes.writeTranslation({
-    version: 4,
+    version: 5,
     site: longEpisode.site,
     workId: longEpisode.workId,
     episodeId: longEpisode.episodeId,
     translatedBy: model,
     episodeTitle: '旧題',
-    paragraphs: [{ id: longEpisode.paragraphs[0]?.id ?? '', text: '訳' }],
+    paragraphs: [{ id: longEpisode.body[0]?.id ?? '', text: '訳' }],
     sourceFingerprint: null,
     updatedAtMs: 1,
   });
@@ -901,10 +913,10 @@ test('TestReadSessionState_RunStored_Reported_StoredTrue', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await harness.session.handle({ type: 'startRun' });
@@ -1100,10 +1112,10 @@ test('TestSessionHandle_RunErrorThenNewRun_Reported_Resets', async () => {
     },
     {
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳' },
+        { id: '202:body:0', text: '訳' },
       ],
     },
   );
@@ -1335,10 +1347,10 @@ test.each(['startRun', 'refreshRun'] as const)(
     });
     complete({
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳' },
+        { id: '202:body:0', text: '訳' },
       ],
     });
     await flush();
@@ -1355,7 +1367,7 @@ test('TestSessionHandle_StartRunWithStoredHit_Started_ClearsBeforeInjecting', as
   await harness.session.handle({ type: 'startRun' });
   await flush();
   expect(harness.inPage.clears).toBe(clears + 1);
-  expect(harness.inPage.shown.at(-1)).toBe('202:0');
+  expect(harness.inPage.shown.at(-1)).toBe('202:body:0');
 });
 
 // FR-CACHE-06, TR-47, TR-48, UI-08: an idle clear removes in-page blocks and resets progress.
@@ -1407,10 +1419,10 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
   harness.sent.replies.push(
     Promise.resolve({
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳0' },
+        { id: '202:body:0', text: '訳0' },
       ],
     }),
     new Promise<WorkerReply>((resolve) => {
@@ -1423,7 +1435,7 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
   await harness.session.handle({ type: 'stopRun' });
   completeSecond({
     type: 'failure',
-    requestId: '202:1',
+    requestId: '202:body:1',
     failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
   });
   await flush();
@@ -1453,7 +1465,7 @@ test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => 
   const before = await harness.session.handle({ type: 'readSessionState' });
   expect(before).toMatchObject({
     type: 'sessionState',
-    state: { refusedItemIds: ['202:title', '202:0'] },
+    state: { refusedItemIds: ['202:title', '202:body:0'] },
   });
   const clears = harness.inPage.clears;
   harness.fireWatch(['translation:kakuyomu:101:202']);
@@ -1474,7 +1486,7 @@ test('TestSessionHandle_IdleStoredWrite_Ignored_KeepsInPage', async () => {
   await flush();
   await harness.stores.episodes.writeTranslation({
     ...staleTranslation,
-    paragraphs: [{ id: '202:0', text: '新訳' }],
+    paragraphs: [{ id: '202:body:0', text: '新訳' }],
   });
   const clears = harness.inPage.clears;
   const shown = harness.inPage.shown.length;
@@ -1509,10 +1521,10 @@ test('TestSessionHandle_ClearDuringRun_Ignored_RunContinuesAndStores', async () 
   expect(during).toMatchObject({ type: 'sessionState', state: { phase: 'running' } });
   complete({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await flush();
@@ -1531,10 +1543,10 @@ test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', asyn
   harness.sent.replies.push(
     Promise.resolve({
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳0' },
+        { id: '202:body:0', text: '訳0' },
       ],
     }),
     new Promise<WorkerReply>((resolve) => {
@@ -1547,7 +1559,7 @@ test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', asyn
   await harness.session.handle({ type: 'stopRun' });
   completeSecond({
     type: 'failure',
-    requestId: '202:1',
+    requestId: '202:body:1',
     failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
   });
   await flush();
@@ -1611,7 +1623,7 @@ test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', 
           requestId: request.requestId,
           translations: [
             { id: '202:title', text: '訳題' },
-            { id: '202:0', text: '訳' },
+            { id: '202:body:0', text: '訳' },
           ],
         });
       }
@@ -1686,10 +1698,10 @@ test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTrans
   harness.fireWatch(['translation:kakuyomu:101:202']);
   complete({
     type: 'batch',
-    requestId: '202:0',
+    requestId: '202:body:0',
     translations: [
       { id: '202:title', text: '訳題' },
-      { id: '202:0', text: '訳' },
+      { id: '202:body:0', text: '訳' },
     ],
   });
   await flush();
@@ -1702,7 +1714,7 @@ test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTrans
     state: { phase: 'idle', done: 2, total: 2, hasStoredTranslation: true },
   });
   expect(harness.inPage.clears).toBe(clears);
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
 // FR-CACHE-06, TR-47, TR-83: a clear queued during a stopped or failed run does not clear its shown progress.
@@ -1729,10 +1741,10 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
   harness.sent.replies.push(
     Promise.resolve({
       type: 'batch',
-      requestId: '202:0',
+      requestId: '202:body:0',
       translations: [
         { id: '202:title', text: '訳題' },
-        { id: '202:0', text: '訳0' },
+        { id: '202:body:0', text: '訳0' },
       ],
     }),
     new Promise<WorkerReply>((resolve) => {
@@ -1749,7 +1761,7 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
   await harness.session.handle({ type: 'stopRun' });
   completeSecond({
     type: 'failure',
-    requestId: '202:1',
+    requestId: '202:body:1',
     failure: { concept: 'translation', cause: { source: 'provider', code: 'provider' } },
   });
   await flush();
@@ -1762,7 +1774,7 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
     state: { phase: 'idle', done: 2, total: 3, hasStoredTranslation: false },
   });
   expect(harness.inPage.clears).toBe(clears);
-  expect(harness.inPage.shown).toEqual(['202:title', '202:0']);
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
 // FR-CACHE-06, TR-47, TR-83: a deferred clear during finishing does not clear when the post-finishing check finds a stored translation.
@@ -1815,7 +1827,7 @@ test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_Keeps
           requestId: request.requestId,
           translations: [
             { id: '202:title', text: '訳題' },
-            { id: '202:0', text: '訳' },
+            { id: '202:body:0', text: '訳' },
           ],
         });
       }

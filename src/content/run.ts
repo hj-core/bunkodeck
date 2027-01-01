@@ -2,7 +2,12 @@ import { type Catalog, type CatalogStore, effectiveStyle, newCatalog } from '@/d
 import { type Failure, StorageError } from '@/domain/failure';
 import type { ModelChoice, TranslatedItem } from '@/domain/provider';
 import type { SiteId } from '@/domain/site';
-import { type Episode, type EpisodeStore, episodeRecordKey } from '@/domain/translation';
+import {
+  type Episode,
+  type EpisodeStore,
+  episodeParagraphs,
+  episodeRecordKey,
+} from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
 import type { StoredTranslationDecision } from '@/pipeline/lookup';
@@ -142,6 +147,7 @@ type FinishedBatch =
  */
 export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boolean> {
   const sourceFingerprint = episode.sourceFingerprint;
+  const paragraphs = episodeParagraphs(episode);
   const translationKey = episodeRecordKey({
     kind: 'translation',
     site: episode.site,
@@ -221,8 +227,8 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
 
   deps.view.showProgress((titleTranslation === null ? 0 : 1) + translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
-  // The translated list is a prefix, so the remaining body paragraphs are the episode's suffix.
-  const remaining = episode.paragraphs.slice(translated.length);
+  // The translated list is a prefix, so the remaining paragraphs are the episode's suffix.
+  const remaining = paragraphs.slice(translated.length);
   const batches = splitBatches(remaining);
   const firstBatch = batches[0];
   if (titleTranslation === null) {
@@ -232,13 +238,13 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
       batches[0] = {
         ...firstBatch,
         items: [episode.episodeTitle, ...firstBatch.items],
-        context: contextBefore(episode.paragraphs, translated.length),
+        context: contextBefore(paragraphs, translated.length),
       };
     }
   } else if (firstBatch !== undefined) {
     batches[0] = {
       ...firstBatch,
-      context: contextBefore(episode.paragraphs, translated.length),
+      context: contextBefore(paragraphs, translated.length),
     };
   }
 
@@ -339,7 +345,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
           advanced &&
           deps.mode !== 'refresh' &&
           titleTranslation !== null &&
-          translated.length < episode.paragraphs.length
+          translated.length < paragraphs.length
         ) {
           const checkpointTitle = titleTranslation.text;
           try {
@@ -381,7 +387,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     stopped ||
     isAborted(deps.signal) ||
     titleTranslation === null ||
-    translated.length < episode.paragraphs.length
+    translated.length < paragraphs.length
   ) {
     return false;
   }

@@ -117,7 +117,7 @@ async function expectView(
     const block = blocks.nth(index);
     const source = sources.nth(index);
     await expect(block).toBeAttached();
-    await expect(block).toHaveText(`譯文：2:${index}`);
+    await expect(block).toHaveText(`譯文：2:body:${index}`);
     await expect(source).toBeAttached();
     await expectShown(block, blockShown);
     await expectShown(source, sourceShown);
@@ -271,7 +271,7 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
     selection?.addRange(range);
     return selection?.toString() ?? '';
   });
-  expect(selected).toBe('譯文：4:0');
+  expect(selected).toBe('譯文：4:body:0');
 
   // A host toggle after injection is followed, because the mode is inherited.
   await page.evaluate(() => {

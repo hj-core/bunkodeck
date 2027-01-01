@@ -11,15 +11,15 @@ const apiKey = 'sk-secret-e2e-9876';
 
 /** The stored translation the test exports. */
 const storedTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
   episodeTitle: '第一話の訳',
   paragraphs: [
-    { id: '2:0', text: 'これは測試訳です。' },
-    { id: '2:1', text: '二番目の訳です。' },
+    { id: '2:body:0', text: 'これは測試訳です。' },
+    { id: '2:body:1', text: '二番目の訳です。' },
   ],
   sourceFingerprint: null,
   updatedAtMs: 1,
@@ -143,7 +143,7 @@ test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensio
   await seedStorage(extensionContext, {
     [translationKey]: {
       ...storedTranslation,
-      paragraphs: [...storedTranslation.paragraphs, { id: '2:3', text: '空白的段落譯文。' }],
+      paragraphs: [...storedTranslation.paragraphs, { id: '2:body:3', text: '空白的段落譯文。' }],
     },
     'key:opencode': apiKey,
   });

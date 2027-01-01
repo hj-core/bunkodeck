@@ -35,13 +35,13 @@ const settings = {
 
 /** The stored translation the export case uses. */
 const storedTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: '1',
   episodeId: '2',
   translatedBy: { provider: 'opencode-go', model: 'm1' },
   episodeTitle: '譯題',
-  paragraphs: [{ id: '2:0', text: 'これは測試訳です。' }],
+  paragraphs: [{ id: '2:body:0', text: 'これは測試訳です。' }],
   sourceFingerprint: null,
   updatedAtMs: 1,
 };

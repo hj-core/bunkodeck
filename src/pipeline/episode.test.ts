@@ -3,15 +3,21 @@ import type { RawEpisode, SourcePart } from '@/domain/site';
 import { shapeEpisode } from './episode';
 import { sourceFingerprint } from './source-fingerprint';
 
-/** Builds a raw episode with one paragraph of the given raw parts. */
+/** Builds a raw episode with one body paragraph of the given raw parts. */
 function rawEpisode(parts: SourcePart[]): RawEpisode {
   return {
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
     workTitle: [{ kind: 'text', text: '作品名' }],
-    episodeTitle: { id: '202:title', parts: [{ kind: 'text', text: '第一話' }] },
-    paragraphs: [{ id: '202:0', parts }],
+    episodeTitle: {
+      id: '202:title',
+      section: 'title',
+      parts: [{ kind: 'text', text: '第一話' }],
+    },
+    preface: [],
+    body: [{ id: '202:body:0', section: 'body', parts }],
+    afterword: [],
   };
 }
 
@@ -105,7 +111,7 @@ const shapingCases: Array<[string, SourcePart[], string]> = [
 test.each(shapingCases)(
   'TestShapeEpisode_%s_Shaped_MatchesExpectedText',
   (_case, parts, expected) => {
-    expect(shapeEpisode(rawEpisode(parts)).paragraphs[0]?.text).toBe(expected);
+    expect(shapeEpisode(rawEpisode(parts)).body[0]?.text).toBe(expected);
   },
 );
 
@@ -116,17 +122,36 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
     workId: 'n1234ab',
     episodeId: '1',
     workTitle: [{ kind: 'text', text: '作品名' }],
-    episodeTitle: { id: '1:title', parts: [{ kind: 'text', text: '第一話' }] },
-    paragraphs: [
+    episodeTitle: {
+      id: '1:title',
+      section: 'title',
+      parts: [{ kind: 'text', text: '第一話' }],
+    },
+    preface: [
       {
-        id: '1:0',
+        id: '1:preface:0',
+        section: 'preface',
+        parts: [{ kind: 'text', text: '前書き' }],
+      },
+    ],
+    body: [
+      {
+        id: '1:body:0',
+        section: 'body',
         parts: [
           { kind: 'text', text: ' 前' },
           { kind: 'ruby', base: ' 漢字 ', reading: ' かんじ ' },
           { kind: 'text', text: '後 ' },
         ],
       },
-      { id: '1:1', parts: [] },
+      { id: '1:body:1', section: 'body', parts: [] },
+    ],
+    afterword: [
+      {
+        id: '1:afterword:0',
+        section: 'afterword',
+        parts: [{ kind: 'text', text: '後書き' }],
+      },
     ],
   };
   expect(shapeEpisode(raw)).toEqual({
@@ -134,11 +159,13 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
     workId: 'n1234ab',
     episodeId: '1',
     workTitle: '作品名',
-    episodeTitle: { id: '1:title', text: '第一話' },
-    paragraphs: [
-      { id: '1:0', text: '前漢字（かんじ）後' },
-      { id: '1:1', text: '' },
+    episodeTitle: { id: '1:title', section: 'title', text: '第一話' },
+    preface: [{ id: '1:preface:0', section: 'preface', text: '前書き' }],
+    body: [
+      { id: '1:body:0', section: 'body', text: '前漢字（かんじ）後' },
+      { id: '1:body:1', section: 'body', text: '' },
     ],
+    afterword: [{ id: '1:afterword:0', section: 'afterword', text: '後書き' }],
     sourceFingerprint: sourceFingerprint(raw),
   });
 });
@@ -150,6 +177,7 @@ test('TestShapeEpisode_RubyTitles_Shaped_KeepsBaseAndReading', () => {
     workTitle: [{ kind: 'ruby', base: ' 作品 ', reading: ' さくひん ' }],
     episodeTitle: {
       id: '202:title',
+      section: 'title',
       parts: [{ kind: 'ruby', base: ' 強敵 ', reading: ' とも ' }],
     },
   };
@@ -163,7 +191,7 @@ test('TestShapeEpisode_BlankTitles_Shaped_Empty', () => {
   const raw: RawEpisode = {
     ...rawEpisode([{ kind: 'text', text: '本文' }]),
     workTitle: [{ kind: 'text', text: '   ' }],
-    episodeTitle: { id: '202:title', parts: [] },
+    episodeTitle: { id: '202:title', section: 'title', parts: [] },
   };
   const shaped = shapeEpisode(raw);
   expect(shaped.workTitle).toBe('');

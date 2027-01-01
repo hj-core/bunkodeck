@@ -54,7 +54,7 @@ export const kakuyomuAdapter: SiteAdapter = {
       ...ids,
       workTitle: reading.readWorkTitle(document),
       episodeTitle: reading.readEpisodeTitle(document, ids.episodeId),
-      paragraphs: reading.readParagraphs(document, ids.episodeId),
+      ...reading.readParagraphs(document, ids.episodeId),
     };
     return episode;
   },

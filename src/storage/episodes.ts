@@ -10,6 +10,7 @@ import {
 import {
   StoredTranslationSchema,
   StoredTranslationSchemaV3,
+  StoredTranslationSchemaV4,
   TimestampSchema,
 } from '@/schemas/records';
 import { z } from '@/schemas/zod';
@@ -34,41 +35,98 @@ async function writeRecord(
   await area.set({ [key]: record });
 }
 
-/** Whether a stored value is a version 3 episode record candidate. */
-function isVersion3(value: unknown): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    (value as Record<string, unknown>).version === 3
-  );
+/** Reads the version field of a plain object, or undefined. */
+function versionOf(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  return (value as Record<string, unknown>).version;
+}
+
+/** Rewrites one legacy body ID to the sectioned body ID, keeping other IDs unchanged (TR-26). */
+function migrateParagraphId(id: string, episodeId: string): string {
+  const prefix = `${episodeId}:`;
+  if (!id.startsWith(prefix)) {
+    return id;
+  }
+  const suffix = id.slice(prefix.length);
+  return /^\d+$/.test(suffix) ? `${episodeId}:body:${suffix}` : id;
+}
+
+/** The version 4 record shape after its schema validated. */
+type StoredTranslationV4 = z.infer<typeof StoredTranslationSchemaV4>;
+
+/** The version 3 record shape after its schema validated. */
+type StoredTranslationV3 = z.infer<typeof StoredTranslationSchemaV3>;
+
+/** Migrates a valid version 3 record to version 4 by adding an empty title (TR-26). */
+function migrateV3ToV4(record: StoredTranslationV3): StoredTranslationV4 {
+  return {
+    version: 4,
+    site: record.site,
+    workId: record.workId,
+    episodeId: record.episodeId,
+    translatedBy: record.translatedBy,
+    episodeTitle: '',
+    paragraphs: record.paragraphs,
+    sourceFingerprint: record.sourceFingerprint,
+    updatedAtMs: record.updatedAtMs,
+  };
+}
+
+/** Migrates a valid version 4 record to version 5 by rewriting legacy body IDs (TR-26). */
+function migrateV4ToV5(record: StoredTranslationV4): StoredTranslation {
+  return {
+    version: EPISODE_RECORD_VERSION,
+    site: record.site,
+    workId: record.workId,
+    episodeId: record.episodeId,
+    translatedBy: record.translatedBy,
+    episodeTitle: record.episodeTitle,
+    paragraphs: record.paragraphs.map((paragraph) => ({
+      id: migrateParagraphId(paragraph.id, record.episodeId),
+      text: paragraph.text,
+    })),
+    sourceFingerprint: record.sourceFingerprint,
+    updatedAtMs: record.updatedAtMs,
+  };
+}
+
+/** Parses a version 3 record or throws the corrupt failure for its schema (TR-26). */
+function parseVersion3(value: unknown, key: string): StoredTranslationV3 {
+  const parsed = StoredTranslationSchemaV3.safeParse(value);
+  if (!parsed.success) {
+    throw new StorageError('corrupt', key, 'corrupt stored value', {
+      detail: issueDetail(parsed.error),
+    });
+  }
+  return parsed.data;
+}
+
+/** Parses a version 4 record or throws the corrupt failure for its schema (TR-26). */
+function parseVersion4(value: unknown, key: string): StoredTranslationV4 {
+  const parsed = StoredTranslationSchemaV4.safeParse(value);
+  if (!parsed.success) {
+    throw new StorageError('corrupt', key, 'corrupt stored value', {
+      detail: issueDetail(parsed.error),
+    });
+  }
+  return parsed.data;
 }
 
 /**
- * Parses one stored episode record, migrating a valid version 3 record to
- * version 4 with an empty translated title (TR-26). A malformed version 3
- * record and versions 1 and 2 read as corrupt; the stored value is not
- * rewritten.
+ * Parses one stored episode record, migrating a valid version 3 or version 4
+ * record in memory to version 5 (TR-26). A malformed legacy record, an
+ * unknown, future or malformed version, and versions 1 and 2 read as corrupt;
+ * the stored value is not rewritten.
  */
 function parseEpisodeRecord(value: unknown, key: string): StoredTranslation {
-  if (isVersion3(value)) {
-    const legacy = StoredTranslationSchemaV3.safeParse(value);
-    if (legacy.success) {
-      return {
-        version: EPISODE_RECORD_VERSION,
-        site: legacy.data.site,
-        workId: legacy.data.workId,
-        episodeId: legacy.data.episodeId,
-        translatedBy: legacy.data.translatedBy,
-        episodeTitle: '',
-        paragraphs: legacy.data.paragraphs,
-        sourceFingerprint: legacy.data.sourceFingerprint,
-        updatedAtMs: legacy.data.updatedAtMs,
-      };
-    }
-    throw new StorageError('corrupt', key, 'corrupt stored value', {
-      detail: issueDetail(legacy.error),
-    });
+  const version = versionOf(value);
+  if (version === 3) {
+    return migrateV4ToV5(migrateV3ToV4(parseVersion3(value, key)));
+  }
+  if (version === 4) {
+    return migrateV4ToV5(parseVersion4(value, key));
   }
   const current = StoredTranslationSchema.safeParse(value);
   if (!current.success) {
@@ -80,9 +138,9 @@ function parseEpisodeRecord(value: unknown, key: string): StoredTranslation {
 }
 
 /**
- * Reads one episode record, migrates a version 3 record, and checks that it
- * names its key (TR-26). A record under another key is corrupt, and is not
- * deleted.
+ * Reads one episode record, migrates a version 3 or version 4 record in
+ * memory, and checks that it names its key (TR-26). A record under another
+ * key is corrupt, and is not deleted.
  */
 async function readEpisodeRecord<T extends StoredTranslation>(
   area: StorageArea,
@@ -111,8 +169,8 @@ async function readEpisodeRecord<T extends StoredTranslation>(
 
 /**
  * Creates the EpisodeStore over a StorageArea. A record that fails its schema
- * is a corrupt StorageError; a valid version 3 record migrates on read to
- * version 4 (TR-23, TR-26).
+ * is a corrupt StorageError; a valid version 3 or version 4 record migrates on
+ * read to version 5 (TR-23, TR-26).
  */
 export function createEpisodeStore(area: StorageArea): EpisodeStore {
   return {

@@ -222,8 +222,24 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
 });
 
 /**
- * The version 3 episode record before migration: it has the same fields without
- * the translated title (TR-26).
+ * The frozen version 4 episode record before the body IDs and section
+ * fingerprint changed (TR-26).
+ */
+export const StoredTranslationSchemaV4 = z.object({
+  version: z.literal(4),
+  site: SiteSchema,
+  workId: IdentifierSchema,
+  episodeId: IdentifierSchema,
+  translatedBy: ModelChoiceSchema,
+  episodeTitle: z.string(),
+  paragraphs: z.array(TranslatedItemSchema),
+  sourceFingerprint: z.string().min(1).nullable(),
+  updatedAtMs: TimestampSchema,
+});
+
+/**
+ * The frozen version 3 episode record before the translated title existed
+ * (TR-26).
  */
 export const StoredTranslationSchemaV3 = z.object({
   version: z.literal(3),

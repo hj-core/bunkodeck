@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { findSiteAdapterEntry } from '@/adapters/registry';
 import { isBlankText } from '@/domain/text';
+import { episodeParagraphs } from '@/domain/translation';
 import '@/content/in-page.css';
 import { createInPageTranslation } from '@/content/in-page';
 import { createSession } from '@/content/session';
@@ -80,22 +81,22 @@ export default defineContentScript({
     });
     const sourceElements = entry.readSourceElements(document, episode.episodeId);
     const blankSources = new Set(
-      episode.paragraphs
+      episodeParagraphs(episode)
         .filter((paragraph) => isBlankText(paragraph.text))
         .map((paragraph) => paragraph.id),
     );
     if (isBlankText(episode.episodeTitle.text)) {
       blankSources.add(episode.episodeTitle.id);
     }
-    const firstParagraph = episode.paragraphs[0];
+    const firstBodyParagraph = episode.body[0];
     const inPage = createInPageTranslation({
       host: (id) => sourceElements.get(id) ?? null,
       blankSources,
       titleId: episode.episodeTitle.id,
       readingColumn: () =>
-        firstParagraph === undefined
+        firstBodyParagraph === undefined
           ? body
-          : (sourceElements.get(firstParagraph.id)?.parentElement ?? body),
+          : (sourceElements.get(firstBodyParagraph.id)?.parentElement ?? body),
       initialView: session.initialView,
     });
     session.attach(inPage);

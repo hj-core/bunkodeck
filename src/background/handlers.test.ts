@@ -32,13 +32,13 @@ const catalog: Catalog = {
 };
 
 const translation: StoredTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: '101',
   episodeId: '202',
   translatedBy: { provider: 'opencode-zen', model: 'm1' },
   episodeTitle: '訳題',
-  paragraphs: [{ id: '202:0', text: '訳文' }],
+  paragraphs: [{ id: '202:body:0', text: '訳文' }],
   sourceFingerprint: 'a1b2c3d4e5f60718',
   updatedAtMs: 1,
 };
@@ -64,7 +64,7 @@ function createMessageDeps(area = memoryArea()): MessageDeps & {
       modelClears.push(provider);
     },
     translate() {
-      return Promise.resolve({ translations: [{ id: '202:0', text: '訳文' }] });
+      return Promise.resolve({ translations: [{ id: '202:body:0', text: '訳文' }] });
     },
     cancel(requestId) {
       cancels.push(requestId);
@@ -102,7 +102,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
   ).resolves.toEqual({
     type: 'batch',
     requestId: 'r1',
-    translations: [{ id: '202:0', text: '訳文' }],
+    translations: [{ id: '202:body:0', text: '訳文' }],
   });
 });
 

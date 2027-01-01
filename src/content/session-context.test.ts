@@ -18,8 +18,10 @@ const episode: Episode = {
   workId: '101',
   episodeId: '202',
   workTitle: '作品名',
-  episodeTitle: { id: '202:title', text: '第一話' },
-  paragraphs: [{ id: '202:0', text: '一段落目。' }],
+  episodeTitle: { id: '202:title', section: 'title', text: '第一話' },
+  preface: [],
+  body: [{ id: '202:body:0', section: 'body', text: '一段落目。' }],
+  afterword: [],
   sourceFingerprint: '0123456789abcdef',
 };
 
@@ -33,13 +35,13 @@ const settings: Settings = {
 /** One stored translation record of the episode with the given source fingerprint. */
 function storedTranslation(sourceFingerprint: string): StoredTranslation {
   return {
-    version: 4,
+    version: 5,
     site: 'kakuyomu',
     workId: '101',
     episodeId: '202',
     translatedBy: model,
     episodeTitle: '訳題',
-    paragraphs: [{ id: '202:0', text: '訳' }],
+    paragraphs: [{ id: '202:body:0', text: '訳' }],
     sourceFingerprint,
     updatedAtMs: 1,
   };

@@ -10,6 +10,7 @@ const messages: ProviderMessage[] = [{ role: 'user', content: 'translate' }];
 
 const item = (id: string, source = '原文'): TranslationItem => ({
   id,
+  section: 'body',
   text: source,
 });
 
@@ -39,40 +40,40 @@ function harness(replies: WorkerReply[]): { deps: BatchDeps; requests: WorkerReq
 test('TestTranslateBatchWithFollowUp_UnknownID_Replied_Dropped', async () => {
   const { deps } = harness([
     batchReply('r:0', [
-      ['1:0', '訳'],
+      ['1:body:0', '訳'],
       ['9:9', '余分'],
     ]),
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
-  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:body:0', text: '訳' }] });
 });
 
 // FR-TRANS-05, TR-17: a follow-up fills an ID whose first reply was empty.
 test('TestTranslateBatchWithFollowUp_EmptyFirstRound_FollowedUp_Accepted', async () => {
   const { deps, requests } = harness([
-    batchReply('r:0', [['1:0', '']]),
-    batchReply('r:0:f1', [['1:0', '訳']]),
+    batchReply('r:0', [['1:body:0', '']]),
+    batchReply('r:0:f1', [['1:body:0', '訳']]),
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
-  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:body:0', text: '訳' }] });
   expect(requests[1]).toMatchObject({ type: 'translateBatch', requestId: 'r:0:f1' });
 });
 
 // TR-16: the result keeps batch order when a later round fills an earlier ID.
 test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch', async () => {
   const { deps } = harness([
-    batchReply('r:0', [['1:1', '二']]),
-    batchReply('r:0:f1', [['1:0', '一']]),
+    batchReply('r:0', [['1:body:1', '二']]),
+    batchReply('r:0:f1', [['1:body:0', '一']]),
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0'), item('1:1')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0'), item('1:body:1')], messages),
   ).resolves.toEqual({
     kind: 'complete',
     translations: [
-      { id: '1:0', text: '一' },
-      { id: '1:1', text: '二' },
+      { id: '1:body:0', text: '一' },
+      { id: '1:body:1', text: '二' },
     ],
   });
 });
@@ -80,19 +81,19 @@ test('TestTranslateBatchWithFollowUp_EarlierIDFilledLater_Replied_OrderedByBatch
 // TR-16: a later round never replaces an accepted entry.
 test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted', async () => {
   const { deps } = harness([
-    batchReply('r:0', [['1:0', '第一']]),
+    batchReply('r:0', [['1:body:0', '第一']]),
     batchReply('r:0:f1', [
-      ['1:0', ''],
-      ['1:1', '第二'],
+      ['1:body:0', ''],
+      ['1:body:1', '第二'],
     ]),
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0'), item('1:1')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0'), item('1:body:1')], messages),
   ).resolves.toEqual({
     kind: 'complete',
     translations: [
-      { id: '1:0', text: '第一' },
-      { id: '1:1', text: '第二' },
+      { id: '1:body:0', text: '第一' },
+      { id: '1:body:1', text: '第二' },
     ],
   });
 });
@@ -100,30 +101,30 @@ test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted',
 // FR-TRANS-05, TR-16, TR-17: a whitespace-only translation of a non-blank source is a miss.
 test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', async () => {
   const { deps, requests } = harness([
-    batchReply('r:0', [['1:0', '   ']]),
-    batchReply('r:0:f1', [['1:0', '訳']]),
+    batchReply('r:0', [['1:body:0', '   ']]),
+    batchReply('r:0:f1', [['1:body:0', '訳']]),
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
-  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '訳' }] });
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:body:0', text: '訳' }] });
   expect(requests).toHaveLength(2);
 });
 
 // TR-16: a blank shaped source accepts a blank translation.
 test('TestTranslateBatchWithFollowUp_BlankSourceEmptyText_Replied_Accepted', async () => {
-  const { deps, requests } = harness([batchReply('r:0', [['1:0', '']])]);
+  const { deps, requests } = harness([batchReply('r:0', [['1:body:0', '']])]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0', '')], messages),
-  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0', '')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:body:0', text: '' }] });
   expect(requests).toHaveLength(1);
 });
 
 // TR-16: a blank source's invented translation is accepted as empty text.
 test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmpty', async () => {
-  const { deps, requests } = harness([batchReply('r:0', [['1:0', '捏造']])]);
+  const { deps, requests } = harness([batchReply('r:0', [['1:body:0', '捏造']])]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0', '')], messages),
-  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:0', text: '' }] });
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0', '')], messages),
+  ).resolves.toEqual({ kind: 'complete', translations: [{ id: '1:body:0', text: '' }] });
   expect(requests).toHaveLength(1);
 });
 
@@ -131,20 +132,20 @@ test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmp
 test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async () => {
   const { deps } = harness([batchReply('r:0', []), batchReply('r:0:f1', [])]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
   ).resolves.toEqual({ kind: 'incomplete' });
 });
 
 // FR-TRANS-05, TR-16, TR-17: a rendered ruby source is not blank, so an empty translation is a miss.
 test('TestTranslateBatchWithFollowUp_RenderedRubySource_EmptyReplied_FollowedUp', async () => {
-  const ruby: TranslationItem = { id: '1:0', text: '強敵（とも）' };
+  const ruby: TranslationItem = { id: '1:body:0', section: 'body', text: '強敵（とも）' };
   const { deps, requests } = harness([
-    batchReply('r:0', [['1:0', '']]),
-    batchReply('r:0:f1', [['1:0', '勁敵（好友）']]),
+    batchReply('r:0', [['1:body:0', '']]),
+    batchReply('r:0:f1', [['1:body:0', '勁敵（好友）']]),
   ]);
   await expect(translateBatchWithFollowUp(deps, 'r:0', model, [ruby], messages)).resolves.toEqual({
     kind: 'complete',
-    translations: [{ id: '1:0', text: '勁敵（好友）' }],
+    translations: [{ id: '1:body:0', text: '勁敵（好友）' }],
   });
   expect(requests).toHaveLength(2);
 });
@@ -169,11 +170,11 @@ test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUp
         return Promise.resolve(batchReply('r:0', []));
       }
       controller.abort();
-      return Promise.resolve(batchReply('r:0:f1', [['1:0', '訳']]));
+      return Promise.resolve(batchReply('r:0:f1', [['1:body:0', '訳']]));
     },
   };
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
   ).resolves.toEqual({ kind: 'cancelled' });
   expect(requests).toContainEqual({ type: 'cancel', requestId: 'r:0:f1' });
 });
@@ -181,12 +182,18 @@ test('TestTranslateBatchWithFollowUp_CancelDuringFollowUp_Cancelled_UsesFollowUp
 // FR-TRANS-08, TR-07, TR-83: a cancelled reply yields the cancelled outcome with no failure view.
 test('TestTranslateBatchWithFollowUp_CancelledReply_Received_CancelledNoFailureView', async () => {
   const { deps } = harness([{ type: 'cancelled', requestId: 'r:0' }]);
-  const outcome = await translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages);
+  const outcome = await translateBatchWithFollowUp(
+    deps,
+    'r:0',
+    model,
+    [item('1:body:0')],
+    messages,
+  );
   expect(outcome).toEqual({ kind: 'cancelled' });
   const showRefused = vi.fn();
   const showFailure = vi.fn();
   if (outcome.kind === 'cancelled') {
-    reportFailure(outcome, [item('1:0')], { showRefused, showFailure });
+    reportFailure(outcome, [item('1:body:0')], { showRefused, showFailure });
   }
   expect(showRefused).not.toHaveBeenCalled();
   expect(showFailure).not.toHaveBeenCalled();
@@ -195,12 +202,12 @@ test('TestTranslateBatchWithFollowUp_CancelledReply_Received_CancelledNoFailureV
 // FR-ERR-02, TR-60: a refused outcome marks every item and returns nothing.
 test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
   const refused: string[] = [];
-  const result = reportFailure({ kind: 'refused' }, [item('1:0'), item('1:1')], {
+  const result = reportFailure({ kind: 'refused' }, [item('1:body:0'), item('1:body:1')], {
     showRefused: (id) => refused.push(id),
     showFailure: () => undefined,
   });
   expect(result).toBeUndefined();
-  expect(refused).toEqual(['1:0', '1:1']);
+  expect(refused).toEqual(['1:body:0', '1:body:1']);
 });
 
 // TR-53, TR-54: a refused failure reply is the refusal state, not a displayed failure.
@@ -213,7 +220,7 @@ test('TestTranslateBatchWithFollowUp_RefusedFailureReply_Replied_Refused', async
     },
   ]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
   ).resolves.toEqual({ kind: 'refused' });
 });
 
@@ -230,6 +237,6 @@ test('TestTranslateBatchWithFollowUp_StorageFailureReply_Replied_FailureKept', a
   };
   const { deps } = harness([{ type: 'failure', requestId: 'r:0', failure }]);
   await expect(
-    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:0')], messages),
+    translateBatchWithFollowUp(deps, 'r:0', model, [item('1:body:0')], messages),
   ).resolves.toEqual({ kind: 'failure', failure });
 });

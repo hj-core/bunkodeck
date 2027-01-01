@@ -4,6 +4,7 @@ import {
   EPISODE_RECORD_VERSION,
   type Episode,
   type EpisodeStore,
+  episodeParagraphs,
   type StoredTranslation,
 } from '@/domain/translation';
 import {
@@ -18,9 +19,9 @@ export interface StoredView {
   showStale(): void;
 }
 
-/** The total translation units of an episode: its title and its body paragraphs (TR-92). */
+/** The total translation units of an episode: its title and all section paragraphs (TR-92). */
 export function translationUnitCount(episode: Episode): number {
-  return episode.paragraphs.length + 1;
+  return episodeParagraphs(episode).length + 1;
 }
 
 /** The accepted title translation, or null when the stored title is missing (TR-28, TR-92). */
@@ -89,7 +90,7 @@ export function storedParagraphsForEpisode(
   episode: Episode,
   paragraphs: TranslatedItem[],
 ): TranslatedItem[] {
-  const currentIds = new Set(episode.paragraphs.map((paragraph) => paragraph.id));
+  const currentIds = new Set(episodeParagraphs(episode).map((paragraph) => paragraph.id));
   return paragraphs.filter((paragraph) => currentIds.has(paragraph.id));
 }
 
@@ -158,7 +159,7 @@ export async function resumeFromCheckpoint(
     resumedCheckpoint.paragraphs.map((translation) => [translation.id, translation]),
   );
   const translated: TranslatedItem[] = [];
-  for (const paragraph of episode.paragraphs) {
+  for (const paragraph of episodeParagraphs(episode)) {
     const translation = byId.get(paragraph.id);
     if (translation === undefined) {
       break;

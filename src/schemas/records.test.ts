@@ -8,12 +8,13 @@ import {
   SettingsSchema,
   StoredTranslationSchema,
   StoredTranslationSchemaV3,
+  StoredTranslationSchemaV4,
   salvageCatalogRecord,
   TermPairSchema,
   TranslatedItemSchema,
 } from './records';
 
-const paragraph = { id: 'e1:0', text: 'こんにちは' };
+const paragraph = { id: 'e1:body:0', text: 'こんにちは' };
 
 const settings = {
   version: 2,
@@ -35,7 +36,7 @@ const catalog = {
 } as const;
 
 const storedTranslation = {
-  version: 4,
+  version: 5,
   site: 'kakuyomu',
   workId: 'w1',
   episodeId: 'e1',
@@ -72,7 +73,7 @@ test('TestTermPairSchema_ExtraElement_Parsed_Rejected', () => {
 
 // TR-03: a translated item parses with its ID.
 test('TestTranslatedItemSchema_ValidRecord_Parsed_KeepsID', () => {
-  expect(TranslatedItemSchema.parse(paragraph).id).toBe('e1:0');
+  expect(TranslatedItemSchema.parse(paragraph).id).toBe('e1:body:0');
 });
 
 // TR-03: a translated item without an ID is rejected.
@@ -193,6 +194,7 @@ const invalidTranslations: Array<[string, unknown]> = [
   ['Version1', { ...storedTranslation, version: 1 }],
   ['Version2', { ...storedTranslation, version: 2 }],
   ['Version3', { ...storedTranslation, version: 3 }],
+  ['Version4', { ...storedTranslation, version: 4 }],
 ];
 
 // TR-22, TR-23, TR-26: each invalid stored-translation case is rejected.
@@ -218,11 +220,31 @@ const unreleasedVersions: Array<[string, number]> = [
   ['Version1', 1],
   ['Version2', 2],
   ['Version3', 3],
+  ['Version4', 4],
 ];
 
-// TR-23, TR-26: a checkpoint under a version other than the current 4 is rejected by the v4 schema.
+// TR-23, TR-26: a checkpoint under a version other than the current 5 is rejected by the v5 schema.
 test.each(unreleasedVersions)('TestCheckpointSchema_%s_Parsed_Rejected', (_case, version) => {
   expect(CheckpointSchema.safeParse({ ...storedTranslation, version }).success).toBe(false);
+});
+
+// TR-26: the frozen version 4 record schema parses a legacy record with its title.
+test('TestStoredTranslationSchemaV4_LegacyRecord_Parsed_KeptFields', () => {
+  const parsed = StoredTranslationSchemaV4.parse({ ...storedTranslation, version: 4 });
+  expect(parsed.version).toBe(4);
+  expect(parsed.episodeTitle).toBe('訳題');
+  expect(parsed.paragraphs).toEqual([paragraph]);
+});
+
+// TR-26: the frozen version 4 record schema rejects a record without a title.
+test('TestStoredTranslationSchemaV4_MissingTitle_Parsed_Rejected', () => {
+  expect(
+    StoredTranslationSchemaV4.safeParse({
+      ...storedTranslation,
+      version: 4,
+      episodeTitle: undefined,
+    }).success,
+  ).toBe(false);
 });
 
 // TR-26: the version 3 record schema parses a legacy record without a title.

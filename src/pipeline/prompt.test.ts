@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Catalog, TermPair } from '@/domain/catalog';
 import type { ProviderMessage, ProviderReply } from '@/domain/provider';
-import type { TranslationItem } from '@/domain/translation';
+import type { Paragraph } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
@@ -19,9 +19,9 @@ function catalog(overrides: Partial<Catalog> = {}): Catalog {
   };
 }
 
-/** Builds a translation item of plain text. */
-function textItem(id: string, text: string): TranslationItem {
-  return { id, text };
+/** Builds a body paragraph item of plain text. */
+function textItem(id: string, text: string): Paragraph {
+  return { id, section: 'body', text };
 }
 
 const catalogFixture = catalog({
@@ -112,12 +112,12 @@ test('TestBuildPrompt_DifferentBatches_Prompted_ShareExactPrefixWithDifferentSuf
   const first = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    items: [textItem('900:0', '一つ目。')],
+    items: [textItem('900:body:0', '一つ目。')],
   });
   const second = buildPrompt({
     catalog: catalogFixture,
-    context: [textItem('900:0', '一つ目。')],
-    items: [textItem('900:1', '二つ目。')],
+    context: [textItem('900:body:0', '一つ目。')],
+    items: [textItem('900:body:1', '二つ目。')],
   });
   expect(first.startsWith(prefix)).toBe(true);
   expect(second.startsWith(prefix)).toBe(true);
@@ -134,9 +134,9 @@ test.each(renderCases)('TestBuildPrompt_%sText_Prompted_Rendered', (_case, expec
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    items: [{ id: '900:0', text: expected }],
+    items: [{ id: '900:body:0', section: 'body', text: expected }],
   });
-  expect(prompt).toContain(`[900:0] ${expected}`);
+  expect(prompt).toContain(`[900:body:0] ${expected}`);
 });
 
 // TR-16: an empty source item renders as its ID with no text after it.
@@ -144,37 +144,40 @@ test('TestBuildPrompt_EmptyItem_Prompted_RendersIDWithoutText', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
     context: [],
-    items: [{ id: '900:0', text: '' }],
+    items: [{ id: '900:body:0', section: 'body', text: '' }],
   });
-  expect(prompt).toContain('[900:0]');
-  expect(prompt).not.toContain('[900:0] ');
+  expect(prompt).toContain('[900:body:0]');
+  expect(prompt).not.toContain('[900:body:0] ');
 });
 
 // TR-14, TR-92: the prompt names translation items and keeps the item ID format.
 test('TestBuildPrompt_ItemHeading_Prompted_NamesItems', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
-    context: [textItem('900:0', '前の段落。')],
-    items: [textItem('202:title', '第一話'), textItem('900:1', '次の段落。')],
+    context: [textItem('900:body:0', '前の段落。')],
+    items: [
+      { id: '202:title', section: 'title', text: '第一話' },
+      textItem('900:body:1', '次の段落。'),
+    ],
   });
   expect(prompt).toContain('## Items to translate');
   expect(prompt).toContain('## Item rules');
   expect(prompt).toContain('<item ID>');
   expect(prompt).toContain('[202:title] 第一話');
-  expect(prompt).toContain('[900:1] 次の段落。');
+  expect(prompt).toContain('[900:body:1] 次の段落。');
 });
 
 // TR-57: the context is rendered before the batch and its IDs are not returned.
 test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
-    context: [textItem('900:0', '前の段落。')],
-    items: [textItem('900:1', '次の段落。')],
+    context: [textItem('900:body:0', '前の段落。')],
+    items: [textItem('900:body:1', '次の段落。')],
   });
   expect(prompt).toContain('前の段落。');
   expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('次の段落。'));
-  expect(prompt).not.toContain('900:0');
-  expect(prompt).toContain('[900:1] 次の段落。');
+  expect(prompt).not.toContain('900:body:0');
+  expect(prompt).toContain('[900:body:1] 次の段落。');
 });
 
 // FR-TRANS-05, TR-17: a follow-up keeps the earlier messages and adds only the reply and the missing IDs.

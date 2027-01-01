@@ -16,8 +16,10 @@ const SELECTORS: EpisodeSelectors = {
   shortStoryWorkTitle: ['h1.p-novel__title'],
   episodeTitle: ['.p-novel__title'],
   body: '.p-novel__body',
+  prefaceParagraph: '.p-novel__body .p-novel__text--preface p',
   bodyParagraph:
     '.p-novel__body .p-novel__text:not(.p-novel__text--preface):not(.p-novel__text--afterword) p',
+  afterwordParagraph: '.p-novel__body .p-novel__text--afterword p',
 };
 
 const reading = createEpisodeReading(SELECTORS);
@@ -92,7 +94,7 @@ export const narouAdapter: SiteAdapter = {
       ...ids,
       workTitle: readNarouWorkTitle(document),
       episodeTitle: reading.readEpisodeTitle(document, ids.episodeId),
-      paragraphs: reading.readParagraphs(document, ids.episodeId),
+      ...reading.readParagraphs(document, ids.episodeId),
     };
     return episode;
   },
