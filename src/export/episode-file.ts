@@ -138,6 +138,7 @@ function htmlDocument(
       ? []
       : [`<p class="translation">${escapeHtml(translatedTitle)}</p>`]),
     ...body,
+    '<hr>',
     `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
     '</body>',
     '</html>',

@@ -97,7 +97,8 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(markdownText).toContain(
     '# 作品名\n\nhttps://kakuyomu.jp/works/1/episodes/2\n\n## 第一話\n\n> 第一話の訳',
   );
-  expect(htmlText).not.toContain('<hr>');
+  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(1);
+  expect(htmlText).toContain('<hr>\n<p class="notice">');
   expect(markdownText.split('\n').filter((line) => line === '---')).toHaveLength(1);
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
@@ -312,7 +313,8 @@ test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionConte
   expect(htmlText).toContain(
     '<h1>n1234ab</h1>\n<p class="source-url">https://ncode.syosetu.com/n1234ab/1/</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
   );
-  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(3);
+  expect(htmlText).toContain('<hr>\n<p class="notice">');
   expect(htmlText.indexOf('これは前書きです。')).toBeLessThan(
     htmlText.indexOf('これはテストの段落です。'),
   );
@@ -359,7 +361,8 @@ test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   const markdown = await exportTab(extensionContext, 'markdown', narouUrl);
   const htmlText = html?.text ?? '';
   const markdownText = markdown?.text ?? '';
-  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(3);
+  expect(htmlText).toContain('<hr>\n<p class="notice">');
   expect(htmlText).toContain('<p class="source">これは前書きです。</p>');
   expect(htmlText).toContain('<p class="source">これは後書きです。</p>');
   expect(htmlText).not.toContain('前書きの訳。');

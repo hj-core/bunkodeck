@@ -377,7 +377,8 @@ test.each(sectionDividerCases)(
     const fileTranslation = sectionedTranslation(preface, afterword);
     const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
     const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
-    expect(html.match(/<hr>/g) ?? []).toHaveLength(htmlDividers);
+    expect(html.match(/<hr>/g) ?? []).toHaveLength(htmlDividers + 1);
+    expect(html).toContain('<hr>\n<p class="notice">');
     expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(markdownDividers);
     if (preface) {
       expect(html.indexOf('前書き。')).toBeLessThan(html.indexOf('太郎は扉を開けた。'));
@@ -415,7 +416,7 @@ test('TestExportEpisode_OldRecordMissingSections_Exported_SourceOnlyWithDividers
   const fileEpisode = sectionedEpisode(true, true);
   const html = exportEpisode(fileEpisode, translation, 'html', url);
   const markdown = exportEpisode(fileEpisode, translation, 'markdown', url);
-  expect(html.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(html.match(/<hr>/g) ?? []).toHaveLength(3);
   expect(html).toContain('<p class="source">前書き。</p>');
   expect(html).toContain('<p class="source">後書き。</p>');
   expect(html).not.toContain('前書きの訳。');
@@ -437,11 +438,19 @@ test('TestExportEpisode_BlankSectionSources_Exported_SourcesOnlyWithDividers', (
   const fileTranslation = sectionedTranslation(true, true);
   const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
   const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
-  expect(html.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(html.match(/<hr>/g) ?? []).toHaveLength(3);
   expect(html).toContain('<p class="source">   </p>');
   expect(html).not.toContain('前書きの訳。');
   expect(html).not.toContain('後書きの訳。');
   expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(3);
   expect(markdown).not.toContain('> 前書きの訳。');
   expect(markdown).not.toContain('> 後書きの訳。');
+});
+
+// FR-EXPORT-03, TR-29, UI-34; C-16: HTML uses <hr> and Markdown uses --- before the personal-use notice.
+test('TestExportEpisode_Notice_Exported_SeparatorBeforeNotice', () => {
+  const html = exportEpisode(episode, translation, 'html', url);
+  expect(html).toContain(`<hr>\n<p class="notice">${copy.personalUse}</p>`);
+  const markdown = exportEpisode(episode, translation, 'markdown', url);
+  expect(markdown).toContain(`\n---\n\n${copy.personalUse}`);
 });
