@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Title | Chrome Web Store submission notes for BunkoDeck 0.4.0 |
+| Title | Chrome Web Store submission notes for BunkoDeck 0.5.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2026-12-31 |
+| Last Updated | 2027-01-01 |
 
 Working notes for the Chrome Web Store listing. They carry no rule; the privacy policy is
 `PRIVACY.md`.
