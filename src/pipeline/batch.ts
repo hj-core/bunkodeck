@@ -15,21 +15,26 @@ export interface TranslationBatch {
 }
 
 /**
- * Returns the paragraphs before `endIndex` whose total length stays within
- * `budget`, nearest first, in document order. It stops at the first paragraph
- * that does not fit, so an older paragraph is never taken instead (TR-57).
+ * Returns the paragraphs before `endIndex` in the section of the item at
+ * `endIndex` whose total length stays within `budget`, nearest first, in
+ * document order. It stops at the first paragraph that does not fit or belongs
+ * to another section, so context never crosses a section boundary (TR-57).
  */
 export function contextBefore(
-  paragraphs: Paragraph[],
+  items: readonly TranslationItem[],
   endIndex: number,
   budget = CONTEXT_BUDGET,
 ): Paragraph[] {
-  const stop = Math.max(0, Math.min(endIndex, paragraphs.length));
+  const stop = Math.max(0, Math.min(endIndex, items.length));
+  const first = items[stop] ?? items[stop - 1];
+  if (first === undefined || first.section === 'title') {
+    return [];
+  }
   let from = stop;
   let total = 0;
   while (from > 0) {
-    const previous = paragraphs[from - 1];
-    if (previous === undefined) {
+    const previous = items[from - 1];
+    if (previous === undefined || previous.section !== first.section) {
       break;
     }
     const length = previous.text.length;
@@ -39,19 +44,21 @@ export function contextBefore(
     total += length;
     from -= 1;
   }
-  return paragraphs.slice(from, stop);
+  // The section check guarantees every item in the slice is a paragraph (TR-57).
+  return items.slice(from, stop) as Paragraph[];
 }
 
 /**
- * Splits the episode into batches of whole paragraphs, in order. A batch takes
- * paragraphs while its total length is below the batch budget, and the
- * paragraph that reaches or crosses it is included, so a batch is at most one
- * paragraph over (TR-13). Each batch carries the context before it (TR-57),
- * selected by `contextBefore`; the first batch has none, since nothing precedes it.
+ * Splits the ordered translation stream into batches of whole items. The
+ * stream may start with the episode title, then carries preface, body and
+ * afterword paragraphs in document order. Every item's length counts toward
+ * the batch budget, and the item that reaches or crosses it is included, so a
+ * batch is at most one item over (TR-13). Each batch carries the section-scoped
+ * context before it (TR-57); a batch starting with the title has no context.
  * @throws {RangeError} when a budget is not a positive integer.
  */
 export function splitBatches(
-  paragraphs: Paragraph[],
+  items: TranslationItem[],
   batchBudget = BATCH_BUDGET,
   contextBudget = CONTEXT_BUDGET,
 ): TranslationBatch[] {
@@ -64,21 +71,21 @@ export function splitBatches(
   const batches: TranslationBatch[] = [];
   let start = 0;
   let total = 0;
-  for (const [index, paragraph] of paragraphs.entries()) {
+  for (const [index, item] of items.entries()) {
     if (index > start && total >= batchBudget) {
       batches.push({
-        items: paragraphs.slice(start, index),
-        context: contextBefore(paragraphs, start, contextBudget),
+        items: items.slice(start, index),
+        context: contextBefore(items, start, contextBudget),
       });
       start = index;
       total = 0;
     }
-    total += paragraph.text.length;
+    total += item.text.length;
   }
-  if (start < paragraphs.length) {
+  if (start < items.length) {
     batches.push({
-      items: paragraphs.slice(start),
-      context: contextBefore(paragraphs, start, contextBudget),
+      items: items.slice(start),
+      context: contextBefore(items, start, contextBudget),
     });
   }
   return batches;

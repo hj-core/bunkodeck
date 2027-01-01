@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
@@ -13,6 +15,11 @@ import {
 } from './harness';
 
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+const narouFixture = readFileSync(
+  fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url)),
+  'utf8',
+);
 const verticalUrl = 'https://kakuyomu.jp/works/3/episodes/4';
 const apiKey = 'sk-test-0123456789';
 const viewLabels = ['雙語', '僅譯文', '僅原文'] as const;
@@ -140,6 +147,54 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '僅譯文', false, true, 3);
   await expectView(page, popup, '僅原文', true, false, 3);
   await expectView(page, popup, '雙語', true, true, 3);
+});
+
+// FR-VIEW-01, TR-40, TR-48: Narou preface and afterword translations sit after their sources and follow the views.
+test('TestSetView_NarouSections_Switched_ShowsAndHidesSectionBlocks', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: narouUrl, html: narouFixture });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  await expect
+    .poll(async () => {
+      const response = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return response.state.phase;
+    })
+    .toBe('idle');
+
+  const prefaceSource = page.locator('.p-novel__text--preface p:not(.bunkodeck-translation)');
+  const prefaceBlock = page.locator('.p-novel__text--preface p + .bunkodeck-translation');
+  const afterwordSource = page.locator('.p-novel__text--afterword p:not(.bunkodeck-translation)');
+  const afterwordBlock = page.locator('.p-novel__text--afterword p + .bunkodeck-translation');
+  await expect(prefaceBlock).toHaveText('譯文：1:preface:0');
+  await expect(afterwordBlock).toHaveText('譯文：1:afterword:0');
+  await expect(prefaceSource).toBeVisible();
+  await expect(afterwordSource).toBeVisible();
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await popup.getByRole('button', { name: '僅譯文' }).click();
+  await expect(prefaceSource).toBeHidden();
+  await expect(prefaceBlock).toBeVisible();
+  await expect(afterwordSource).toBeHidden();
+  await expect(afterwordBlock).toBeVisible();
+
+  await popup.getByRole('button', { name: '僅原文' }).click();
+  await expect(prefaceSource).toBeVisible();
+  await expect(prefaceBlock).toBeHidden();
+  await expect(afterwordSource).toBeVisible();
+  await expect(afterwordBlock).toBeHidden();
+
+  await popup.getByRole('button', { name: '雙語' }).click();
+  await expect(prefaceSource).toBeVisible();
+  await expect(prefaceBlock).toBeVisible();
+  await expect(afterwordSource).toBeVisible();
+  await expect(afterwordBlock).toBeVisible();
 });
 
 // FR-VIEW-01, TR-16, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.

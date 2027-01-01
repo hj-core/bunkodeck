@@ -49,6 +49,14 @@ const staleTranslation: StoredTranslation = {
   updatedAtMs: 1,
 };
 
+/** An episode with a preface, a body paragraph and an afterword. */
+const sectionEpisode: Episode = {
+  ...episode,
+  preface: [{ id: '202:preface:0', section: 'preface', text: '前書き。' }],
+  body: [{ id: '202:body:0', section: 'body', text: '本文。' }],
+  afterword: [{ id: '202:afterword:0', section: 'afterword', text: '後書き。' }],
+};
+
 /** The stores over one memory area. */
 function stores(area = memoryArea()): SessionStores {
   return {
@@ -1390,6 +1398,42 @@ test('TestSessionHandle_IdleClear_WithStoredTranslation_ClearsInPageAndProgress'
       hasStoredTranslation: false,
       refusedItemIds: [],
     },
+  });
+});
+
+// FR-CACHE-06, FR-TRANS-04, TR-47, TR-92: a sectioned stored translation counts N = title plus all paragraphs, and clear resets to 0/N.
+test('TestSessionHandle_SectionStored_Cleared_ResetsProgressToZeroOfN', async () => {
+  const harness = createHarness(keyed(), true, sectionEpisode);
+  await harness.stores.episodes.writeTranslation({
+    version: 5,
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+    translatedBy: model,
+    episodeTitle: '訳題',
+    paragraphs: [
+      { id: '202:preface:0', text: '前訳' },
+      { id: '202:body:0', text: '本訳' },
+      { id: '202:afterword:0', text: '後訳' },
+    ],
+    sourceFingerprint: sectionEpisode.sourceFingerprint,
+    updatedAtMs: 1,
+  });
+  await harness.session.load();
+  await flush();
+  const loaded = await harness.session.handle({ type: 'readSessionState' });
+  expect(loaded).toMatchObject({
+    type: 'sessionState',
+    state: { done: 4, total: 4, hasStoredTranslation: true },
+  });
+
+  harness.area.values.delete('translation:kakuyomu:101:202');
+  harness.fireWatch(['translation:kakuyomu:101:202']);
+  await flush();
+  const cleared = await harness.session.handle({ type: 'readSessionState' });
+  expect(cleared).toMatchObject({
+    type: 'sessionState',
+    state: { done: 0, total: 4, hasStoredTranslation: false },
   });
 });
 

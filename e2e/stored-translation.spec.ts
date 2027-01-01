@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
@@ -17,6 +19,12 @@ import {
 
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
 const translationKey = 'translation:kakuyomu:1:2';
+const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+const narouTranslationKey = 'translation:narou:n1234ab:1';
+const narouFixture = readFileSync(
+  fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url)),
+  'utf8',
+);
 const apiKey = 'sk-test-0123456789';
 const episodeHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']);
 const changedHtml = kakuyomuEpisodeHtml(['一番目', '二番目', '三番目', '四番目']);
@@ -360,6 +368,105 @@ const staleTitleCases: Array<[string, string]> = [
   ],
   ['Absent', kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '')],
 ];
+
+// FR-CACHE-01, FR-CACHE-04, TR-26, TR-28, TR-92: Narou preface and afterword sections reopen from storage and refresh.
+test('TestInjectStored_NarouSections_Reopened_InjectedAndRefreshed', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: narouUrl, html: narouFixture });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  await settled(extensionContext, tabId);
+  const calls = (await translationCalls(extensionContext)).length;
+
+  await page.reload();
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  await expect(page.locator('.p-novel__text--preface p + .bunkodeck-translation')).toHaveText(
+    '譯文：1:preface:0',
+  );
+  await expect(page.locator('.p-novel__text--afterword p + .bunkodeck-translation')).toHaveText(
+    '譯文：1:afterword:0',
+  );
+  expect((await translationCalls(extensionContext)).length).toBe(calls);
+
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 6/6')).toBeVisible();
+  await popup.getByRole('button', { name: '重新翻譯' }).click();
+  await expect.poll(async () => (await translationCalls(extensionContext)).length).toBe(calls + 1);
+  await settled(extensionContext, tabId);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  const stored = await readStorage(extensionContext);
+  const record = stored[narouTranslationKey] as {
+    version: number;
+    paragraphs: Array<{ id: string }>;
+  };
+  expect(record.version).toBe(5);
+  expect(record.paragraphs.map((paragraph) => paragraph.id)).toEqual([
+    '1:preface:0',
+    '1:body:0',
+    '1:body:1',
+    '1:body:2',
+    '1:afterword:0',
+  ]);
+});
+
+// FR-CACHE-02, FR-CACHE-04, TR-26, TR-28, TR-74, TR-75, TR-92: a migrated version 4 record shows body only and stale, then refreshes all sections.
+test('TestInjectStored_MigratedV4Sections_Opened_BodyOnlyStaleThenRefreshed', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, {
+    [narouTranslationKey]: {
+      version: 4,
+      site: 'narou',
+      workId: 'n1234ab',
+      episodeId: '1',
+      translatedBy: { provider: 'opencode-go', model: 'mock-model' },
+      episodeTitle: '旧題',
+      paragraphs: [
+        { id: '1:0', text: '旧訳：1:0' },
+        { id: '1:1', text: '旧訳：1:1' },
+        { id: '1:2', text: '旧訳：1:2' },
+      ],
+      sourceFingerprint: '5b11f61b9f64ff1c',
+      updatedAtMs: 1,
+    },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: narouUrl, html: narouFixture });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect(page.locator('.p-novel__text--preface p + .bunkodeck-translation')).toHaveCount(0);
+  await expect(page.locator('.p-novel__text--afterword p + .bunkodeck-translation')).toHaveCount(0);
+  await expect.poll(() => badgeText(extensionContext, tabId)).toBe('!');
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 4/6')).toBeVisible();
+  await expect(popup.getByText('原文已更新')).toBeVisible();
+
+  await popup.getByRole('button', { name: '重新翻譯' }).click();
+  await expect
+    .poll(async () => (await translationCalls(extensionContext)).length)
+    .toBeGreaterThan(0);
+  await settled(extensionContext, tabId);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  const stored = await readStorage(extensionContext);
+  const record = stored[narouTranslationKey] as {
+    version: number;
+    paragraphs: Array<{ id: string }>;
+  };
+  expect(record.version).toBe(5);
+  expect(record.paragraphs.map((paragraph) => paragraph.id)).toEqual([
+    '1:preface:0',
+    '1:body:0',
+    '1:body:1',
+    '1:body:2',
+    '1:afterword:0',
+  ]);
+});
 
 for (const [caseName, html] of staleTitleCases) {
   // FR-CACHE-02, TR-28, TR-48, TR-92, UI-08, UI-10, UI-35, UI-37; C-17, C-36:

@@ -226,10 +226,18 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   const tabId = await tabIdOf(extensionContext, shortUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
   const titleBlock = page.locator('h1.p-novel__title + .bunkodeck-translation');
   await expect(titleBlock).toHaveCount(1);
   await expect(titleBlock).toHaveText('譯文：n1234ab:title');
+  await expect(page.locator('.p-novel__text--preface p + .bunkodeck-translation')).toHaveText(
+    '譯文：n1234ab:preface:0',
+  );
+  await expect(page.locator('.p-novel__text--afterword p + .bunkodeck-translation')).toHaveText(
+    '譯文：n1234ab:afterword:0',
+  );
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 6/6')).toBeVisible();
 });
 
 // FR-TRANS-01, FR-CACHE-01, FR-SITE-01, TR-10, TR-22, TR-26: a serialized Narou episode
@@ -251,12 +259,68 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   const tabId = await tabIdOf(extensionContext, episodeUrl);
 
   await sendToTab(extensionContext, tabId, { type: 'startRun' });
-  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
   await expect
     .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
     .toBe('idle');
   const stored = await readStorage(extensionContext);
-  expect(stored['translation:narou:n1234ab:1']).toBeDefined();
+  const record = stored['translation:narou:n1234ab:1'] as {
+    version: number;
+    episodeTitle: string;
+    paragraphs: Array<{ id: string }>;
+  };
+  expect(record.version).toBe(5);
+  expect(record.episodeTitle).toBe('譯文：1:title');
+  expect(record.paragraphs.map((paragraph) => paragraph.id)).toEqual([
+    '1:preface:0',
+    '1:body:0',
+    '1:body:1',
+    '1:body:2',
+    '1:afterword:0',
+  ]);
+});
+
+// FR-TRANS-02, TR-09, TR-10, TR-92: a Narou episode without preface or afterword containers translates only title and body.
+test('TestRunEpisode_NarouWithoutSections_Started_TranslatesBodyOnly', async ({
+  extensionContext,
+}) => {
+  const episodeUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+  const html = `<!doctype html>
+<html lang="ja">
+  <head><meta charset="utf-8" /><title>テスト作品</title></head>
+  <body>
+    <main>
+      <h1 class="p-novel__title">第一話</h1>
+      <div class="p-novel__body">
+        <div class="js-novel-text p-novel__text">
+          <p>本文一。</p>
+          <p>本文二。</p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>`;
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: episodeUrl, html });
+  const tabId = await tabIdOf(extensionContext, episodeUrl);
+
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(3);
+  await expect
+    .poll(async () => (await sessionState(extensionContext, tabId)).state.phase)
+    .toBe('idle');
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('翻譯進度 3/3')).toBeVisible();
+  const stored = await readStorage(extensionContext);
+  const record = stored['translation:narou:n1234ab:1'] as {
+    paragraphs: Array<{ id: string }>;
+  };
+  expect(record.paragraphs.map((paragraph) => paragraph.id)).toEqual(['1:body:0', '1:body:1']);
 });
 
 // FR-TRANS-04, FR-TRANS-08, TR-07, TR-08, TR-26, TR-43, TR-45, TR-83, UI-35:

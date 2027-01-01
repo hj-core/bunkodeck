@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Catalog, TermPair } from '@/domain/catalog';
 import type { ProviderMessage, ProviderReply } from '@/domain/provider';
-import type { Paragraph } from '@/domain/translation';
+import type { ParagraphSection } from '@/domain/site';
+import type { EpisodeTitle, Paragraph } from '@/domain/translation';
 import { buildPrefix, buildPrompt, followUpMissing, serializeCatalog } from './prompt';
 
 /** Builds a catalog with the defaults of an empty one. */
@@ -22,6 +23,16 @@ function catalog(overrides: Partial<Catalog> = {}): Catalog {
 /** Builds a body paragraph item of plain text. */
 function textItem(id: string, text: string): Paragraph {
   return { id, section: 'body', text };
+}
+
+/** Builds a section paragraph item of plain text. */
+function sectionItem(id: string, section: ParagraphSection, text: string): Paragraph {
+  return { id, section, text };
+}
+
+/** Builds the title item. */
+function titleItem(text: string): EpisodeTitle {
+  return { id: '202:title', section: 'title', text };
 }
 
 const catalogFixture = catalog({
@@ -97,7 +108,10 @@ test('TestBuildPrefix_Catalog_Returned_ContainsSerializedCatalog', () => {
 
 const instructionCases: Array<[string, string]> = [
   ['Divider', 'repeat it unchanged'],
-  ['RubyDoubleMeaning', 'Keep both senses'],
+  ['RubyDoubleMeaning', 'keep both senses'],
+  ['RubyDoubleMeaningExample', '強敵（とも） → 勁敵（好友）'],
+  ['RubyPhoneticGloss', 'translate the base once and omit the parenthesized'],
+  ['RubyPhoneticGlossExample', '東京（とうきょう） → 東京'],
 ];
 
 // TR-11, TR-12, FR-TRANS-02, FR-TRANS-03: the prefix carries the divider rule
@@ -186,8 +200,8 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
     { role: 'user', content: '最初の依頼。' },
     { role: 'assistant', content: '{"translations":[]}' },
   ];
-  const reply: ProviderReply = { translations: [{ id: '900:0', text: '訳文' }] };
-  const next = followUpMissing(messages, reply, ['900:1', '900:2']);
+  const reply: ProviderReply = { translations: [{ id: '900:body:0', text: '訳文' }] };
+  const next = followUpMissing(messages, reply, ['900:body:1', '900:body:2']);
   expect(next.slice(0, messages.length)).toEqual(messages);
   expect(messages).toHaveLength(2);
   expect(next).toHaveLength(messages.length + 2);
@@ -195,7 +209,76 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
   expect(JSON.parse(next.at(-2)?.content ?? '')).toEqual(reply);
   expect(next.at(-1)).toMatchObject({ role: 'user' });
   expect(next.at(-1)?.content).toContain('These item IDs are missing');
-  expect(next.at(-1)?.content).toContain('900:1');
-  expect(next.at(-1)?.content).toContain('900:2');
-  expect(next.at(-1)?.content).not.toContain('900:0');
+  expect(next.at(-1)?.content).toContain('900:body:1');
+  expect(next.at(-1)?.content).toContain('900:body:2');
+  expect(next.at(-1)?.content).not.toContain('900:body:0');
+});
+
+// TR-14: the item rules describe sectioned ID prefixes and rule relevance, and the examples use sectioned IDs.
+test('TestBuildPrefix_SectionRelevance_Returned_DescribesIDPrefixesAndRules', () => {
+  const prefix = buildPrefix(catalogFixture);
+  expect(prefix).toContain('Item IDs follow the episode structure');
+  expect(prefix).toContain('<episodeId>:title');
+  expect(prefix).toContain('<episodeId>:preface:<index>');
+  expect(prefix).toContain('<episodeId>:body:<index>');
+  expect(prefix).toContain('<episodeId>:afterword:<index>');
+  expect(prefix).toContain('The items to translate are a sequential extraction of the episode in');
+  expect(prefix).toContain('they may cover part or all of the episode');
+  expect(prefix).toContain('Always apply the translation rules to the title and body');
+  expect(prefix).toContain('preface and afterword when relevant');
+  expect(prefix).toContain('[12:body:0] 太郎は静かに扉を開けた。');
+  expect(prefix).not.toMatch(/\[12:\d+\]/);
+});
+
+// TR-14: the suffix keeps context as plain paragraphs and items as one flat ordered list with the title first.
+test('TestBuildPrompt_SectionItems_Prompted_KeepsFlatItemsWithTitleFirst', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [sectionItem('900:body:0', 'body', '前の段落。')],
+    items: [
+      titleItem('第一話'),
+      sectionItem('900:preface:0', 'preface', '前書き。'),
+      sectionItem('900:body:1', 'body', '本文。'),
+      sectionItem('900:afterword:0', 'afterword', '後書き。'),
+    ],
+  });
+  const contextStart = prompt.indexOf('## Context');
+  const itemsStart = prompt.indexOf('## Items to translate');
+  expect(contextStart).toBeGreaterThan(-1);
+  expect(itemsStart).toBeGreaterThan(contextStart);
+  const context = prompt.slice(contextStart, itemsStart);
+  expect(context).toContain('前の段落。');
+  expect(context).not.toContain('900:body:0');
+  expect(context).not.toContain('### Body');
+  const items = prompt.slice(itemsStart);
+  expect(items).not.toContain('### Preface');
+  expect(items).not.toContain('### Body');
+  expect(items).not.toContain('### Afterword');
+  expect(items.indexOf('[202:title] 第一話')).toBeLessThan(
+    items.indexOf('[900:preface:0] 前書き。'),
+  );
+  expect(items.indexOf('[900:preface:0] 前書き。')).toBeLessThan(
+    items.indexOf('[900:body:1] 本文。'),
+  );
+  expect(items.indexOf('[900:body:1] 本文。')).toBeLessThan(
+    items.indexOf('[900:afterword:0] 後書き。'),
+  );
+});
+
+// TR-14: the prefix stays byte-identical across batches with different sections and catalogs only change it.
+test('TestBuildPrompt_SectionBatches_Prompted_ShareExactPrefix', () => {
+  const prefix = buildPrefix(catalogFixture);
+  const first = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    items: [titleItem('第一話'), sectionItem('900:preface:0', 'preface', '前書き。')],
+  });
+  const second = buildPrompt({
+    catalog: catalogFixture,
+    context: [],
+    items: [sectionItem('900:afterword:0', 'afterword', '後書き。')],
+  });
+  expect(first.startsWith(prefix)).toBe(true);
+  expect(second.startsWith(prefix)).toBe(true);
+  expect(first.slice(prefix.length)).not.toBe(second.slice(prefix.length));
 });

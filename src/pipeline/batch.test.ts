@@ -1,10 +1,21 @@
 import { expect, test } from 'vitest';
-import type { Paragraph } from '@/domain/translation';
+import type { ParagraphSection } from '@/domain/site';
+import type { EpisodeTitle, Paragraph } from '@/domain/translation';
 import { contextBefore, splitBatches } from './batch';
 
 /** Builds one text paragraph. */
 function text(id: string, content: string): Paragraph {
   return { id, section: 'body', text: content };
+}
+
+/** Builds one section paragraph. */
+function sectionText(id: string, section: ParagraphSection, content: string): Paragraph {
+  return { id, section, text: content };
+}
+
+/** Builds the episode title item. */
+function title(content: string): EpisodeTitle {
+  return { id: '202:title', section: 'title', text: content };
 }
 
 /** Builds `count` paragraphs of `length` characters each, with stable IDs. */
@@ -136,5 +147,81 @@ test('TestContextBefore_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
   expect(contextBefore(source, source.length).map((paragraph) => paragraph.id)).toEqual([
     '202:body:2',
     '202:body:3',
+  ]);
+});
+
+// TR-13: the title length counts toward the batch budget under the crossing rule.
+test('TestSplitBatches_TitleWithinBudget_Batched_CountsTitleLength', () => {
+  const items = [
+    title('題'.repeat(10)),
+    sectionText('202:body:0', 'body', 'あ'.repeat(10)),
+    sectionText('202:body:1', 'body', 'い'.repeat(10)),
+  ];
+  const batches = splitBatches(items, 15);
+  expect(batches.map((batch) => batch.items.map((item) => item.id))).toEqual([
+    ['202:title', '202:body:0'],
+    ['202:body:1'],
+  ]);
+});
+
+// TR-13, TR-92: an episode with no paragraphs requests one title-only batch with no context.
+test('TestSplitBatches_TitleOnly_Requested_SingleTitleBatch', () => {
+  const batches = splitBatches([title('第一話')]);
+  expect(batches).toEqual([{ items: [title('第一話')], context: [] }]);
+});
+
+// TR-13, TR-57: the title stays out of later batches and context, which starts with the section paragraphs.
+test('TestSplitBatches_TitleWithParagraphs_Requested_NoTitleInLaterBatchOrContext', () => {
+  const items = [
+    title('題'.repeat(10)),
+    sectionText('202:body:0', 'body', 'あ'.repeat(10)),
+    sectionText('202:body:1', 'body', 'い'.repeat(10)),
+  ];
+  const batches = splitBatches(items, 15);
+  expect(batches[0]?.items.map((item) => item.id)).toEqual(['202:title', '202:body:0']);
+  expect(batches[0]?.context).toEqual([]);
+  expect(batches[1]?.items.map((item) => item.id)).toEqual(['202:body:1']);
+  expect(batches[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:body:0']);
+});
+
+// TR-13: a batch may cross preface, body and afterword section boundaries in episode order.
+test('TestSplitBatches_CrossingSections_Batched_KeepsSectionOrder', () => {
+  const items = [
+    sectionText('202:preface:0', 'preface', '前'),
+    sectionText('202:body:0', 'body', '本'),
+    sectionText('202:afterword:0', 'afterword', '後'),
+  ];
+  const batches = splitBatches(items, 100);
+  expect(batches).toHaveLength(1);
+  expect(batches[0]?.items.map((item) => item.section)).toEqual(['preface', 'body', 'afterword']);
+});
+
+// TR-57: context stops at a section boundary and stays within the batch's first section.
+test('TestSplitBatches_SectionBoundary_Context_StopsAtBoundary', () => {
+  const items = [
+    sectionText('202:preface:0', 'preface', '前'),
+    sectionText('202:body:0', 'body', '本'),
+    sectionText('202:afterword:0', 'afterword', '後'),
+  ];
+  const batches = splitBatches(items, 1);
+  expect(batches.map((batch) => batch.items.map((item) => item.id))).toEqual([
+    ['202:preface:0'],
+    ['202:body:0'],
+    ['202:afterword:0'],
+  ]);
+  expect(batches.every((batch) => batch.context.length === 0)).toBe(true);
+});
+
+// TR-57: context before a body batch takes only preceding paragraphs in that body section.
+test('TestContextBefore_MixedSections_Selected_StaysInFirstSection', () => {
+  const source = [
+    sectionText('202:preface:0', 'preface', '前'.repeat(10)),
+    sectionText('202:body:0', 'body', '本'.repeat(10)),
+    sectionText('202:body:1', 'body', '二'.repeat(10)),
+  ];
+  expect(contextBefore(source, 2, 400).map((paragraph) => paragraph.id)).toEqual(['202:body:0']);
+  expect(contextBefore(source, 3, 400).map((paragraph) => paragraph.id)).toEqual([
+    '202:body:0',
+    '202:body:1',
   ]);
 });

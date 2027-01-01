@@ -17,6 +17,8 @@ import {
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const narouFixture = fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url));
+const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
 const sourceParagraph = 'これはテストの段落です。';
 const apiKey = 'sk-secret-privacy-9876';
 const outputPath = fileURLToPath(new URL('../.output/chrome-mv3', import.meta.url));
@@ -117,6 +119,45 @@ test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extens
     expect(url.startsWith('https://kakuyomu.jp/')).toBe(true);
   }
   expect((await providerCalls(extensionContext)).length).toBe(calls.length);
+});
+
+// FR-TRANS-02, TR-09, TR-10, TR-35, NFR-PRIV-01, NFR-PRIV-02: a Narou run sends preface and afterword text only to the configured provider.
+test('TestPrivacy_NarouSections_Started_OnlyProviderContacted', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await extensionContext.newPage();
+  const network = captureNetwork(extensionContext);
+  await page.route(narouUrl, (route) =>
+    route.fulfill({ path: narouFixture, contentType: 'text/html' }),
+  );
+  await page.goto(narouUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  await expect
+    .poll(async () => {
+      const state = (await sendToTab(extensionContext, tabId, { type: 'readSessionState' })) as {
+        state: { phase: string };
+      };
+      return state.state.phase;
+    })
+    .toBe('idle');
+
+  const calls = await translationCalls(extensionContext);
+  expect(calls.length).toBeGreaterThan(0);
+  const body = calls.map((call) => call.body ?? '').join('\n');
+  expect(body).toContain('これは前書きです。');
+  expect(body).toContain('これは後書きです。');
+  for (const call of calls) {
+    expect(call.url).toMatch(/^https:\/\/opencode\.ai\//);
+    expect(call.body ?? '').not.toContain(apiKey);
+  }
+  for (const url of network.urls) {
+    expect(
+      url.startsWith('https://ncode.syosetu.com/') || url.startsWith('https://opencode.ai/'),
+    ).toBe(true);
+  }
 });
 
 // FR-KEY-02, TR-24, TR-35, UI-36, NFR-PRIV-02: the key reaches only the provider

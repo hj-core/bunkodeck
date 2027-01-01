@@ -19,6 +19,8 @@ import {
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
+const narouFixture = fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url));
+const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
 const apiKey = 'sk-test-0123456789';
 
 /** 5 long paragraphs: 3 in the first batch, 2 in the second. */
@@ -134,6 +136,58 @@ test('TestFollowUpMissing_BatchMissingTitleID_Replied_OnlyTitleIDRequested', asy
   expect(followUp).not.toContain('2:body:0');
   expect(followUp).not.toContain('2:body:1');
   expect(followUp).not.toContain('2:body:2');
+});
+
+// FR-TRANS-05, TR-16, TR-17: a Narou reply missing the preface section ID gets one follow-up naming only it.
+test('TestFollowUpMissing_BatchMissingPrefaceID_Replied_OnlyMissingIDRequested', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, {
+    replies: [{ kind: 'translateExcept', missingIds: ['1:preface:0'] }, { kind: 'translate' }],
+  });
+  const page = await openEpisode(extensionContext, {
+    url: narouUrl,
+    html: readFileSync(narouFixture, 'utf8'),
+  });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(6);
+  await expect(page.locator('.p-novel__text--preface p + .bunkodeck-translation')).toHaveText(
+    '譯文：1:preface:0',
+  );
+  const calls = await translationCalls(extensionContext);
+  expect(calls).toHaveLength(2);
+  const followUp = lastUserMessage(calls[1]);
+  expect(followUp).toContain('1:preface:0');
+  expect(followUp).not.toContain('1:body:0');
+  expect(followUp).not.toContain('1:afterword:0');
+});
+
+// FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06; C-28: a refused Narou section batch marks title, preface, body and afterword.
+test('TestTranslateBatch_NarouSectionsRefused_Stopped_MarkedSectionItems', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'refuse' }] });
+  const page = await openEpisode(extensionContext, {
+    url: narouUrl,
+    html: readFileSync(narouFixture, 'utf8'),
+  });
+  const tabId = await tabIdOf(extensionContext, narouUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+
+  await expect(page.locator('.bunkodeck-refused')).toHaveCount(6);
+  await expect(page.locator('.p-novel__text--preface p + .bunkodeck-refused')).toHaveText(
+    '此段無法翻譯。',
+  );
+  await expect(page.locator('.p-novel__text--afterword p + .bunkodeck-refused')).toHaveText(
+    '此段無法翻譯。',
+  );
+  await settled(extensionContext, tabId);
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
 });
 
 // FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked

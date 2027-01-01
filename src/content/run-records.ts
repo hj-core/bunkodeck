@@ -133,7 +133,9 @@ export interface ResumedTranslation {
 /**
  * The translated title and prefix a matching checkpoint already holds,
  * injected again after a reload. A checkpoint that is not a prefix of the
- * episode is truncated to one (TR-26, TR-71, TR-92).
+ * episode is truncated to one (TR-26, TR-71, TR-92). A checkpoint without an
+ * accepted title resumes no paragraph prefix, so the leading prefix always
+ * starts with the title (TR-72).
  */
 export async function resumeFromCheckpoint(
   deps: ResumeDeps,
@@ -152,9 +154,10 @@ export async function resumeFromCheckpoint(
     return { title: null, paragraphs: [] };
   }
   const title = storedTitleTranslation(episode, resumedCheckpoint.episodeTitle).translation;
-  if (title !== null) {
-    deps.view.showTranslation(title);
+  if (title === null) {
+    return { title: null, paragraphs: [] };
   }
+  deps.view.showTranslation(title);
   const byId = new Map(
     resumedCheckpoint.paragraphs.map((translation) => [translation.id, translation]),
   );

@@ -7,6 +7,7 @@ import {
   type EpisodeStore,
   episodeParagraphs,
   episodeRecordKey,
+  type TranslationItem,
 } from '@/domain/translation';
 import type { WorkerReply, WorkerRequest } from '@/messaging/protocol';
 import { contextBefore, splitBatches, type TranslationBatch } from '@/pipeline/batch';
@@ -227,21 +228,15 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
 
   deps.view.showProgress((titleTranslation === null ? 0 : 1) + translated.length, total);
   const runToken = deps.newRunToken?.() ?? crypto.randomUUID();
-  // The translated list is a prefix, so the remaining paragraphs are the episode's suffix.
-  const remaining = paragraphs.slice(translated.length);
+  // The translated list is a prefix, so the remaining stream is the episode's suffix.
+  // Without an accepted title no paragraph prefix is resumed (TR-72).
+  const remaining: TranslationItem[] =
+    titleTranslation === null
+      ? [episode.episodeTitle, ...paragraphs]
+      : paragraphs.slice(translated.length);
   const batches = splitBatches(remaining);
   const firstBatch = batches[0];
-  if (titleTranslation === null) {
-    if (firstBatch === undefined) {
-      batches.push({ items: [episode.episodeTitle], context: [] });
-    } else {
-      batches[0] = {
-        ...firstBatch,
-        items: [episode.episodeTitle, ...firstBatch.items],
-        context: contextBefore(paragraphs, translated.length),
-      };
-    }
-  } else if (firstBatch !== undefined) {
+  if (translated.length > 0 && firstBatch !== undefined) {
     batches[0] = {
       ...firstBatch,
       context: contextBefore(paragraphs, translated.length),
