@@ -7,6 +7,9 @@ import { openPopup, seedStorage } from './harness';
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
 const translationKey = 'translation:kakuyomu:1:2';
+const narouFixture = fileURLToPath(new URL('./fixtures/narou-episode.html', import.meta.url));
+const narouUrl = 'https://ncode.syosetu.com/n1234ab/1/';
+const narouTranslationKey = 'translation:narou:n1234ab:1';
 const apiKey = 'sk-secret-e2e-9876';
 
 /** The stored translation the test exports. */
@@ -29,6 +32,7 @@ const storedTranslation = {
 async function exportTab(
   context: BrowserContext,
   format: 'html' | 'markdown',
+  url = kakuyomuUrl,
 ): Promise<{ name: string; text: string } | null> {
   return workerOf(context).evaluate(
     async (request) => {
@@ -50,7 +54,7 @@ async function exportTab(
       })) as { file: { name: string; text: string } | null };
       return reply.file;
     },
-    { url: kakuyomuUrl, format },
+    { url, format },
   );
 }
 
@@ -87,13 +91,14 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
     expect(file?.text).not.toContain(apiKey);
   }
   expect(htmlText).toContain('<title>第一話</title>');
-  expect(htmlText).toContain('<h1>作品名</h1>');
   expect(htmlText).toContain(
-    '<h2>第一話</h2>\n<p class="translation">第一話の訳</p>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>',
+    '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
   );
   expect(markdownText).toContain(
-    '# 作品名\n\n## 第一話\n\n> 第一話の訳\n\nhttps://kakuyomu.jp/works/1/episodes/2',
+    '# 作品名\n\nhttps://kakuyomu.jp/works/1/episodes/2\n\n## 第一話\n\n> 第一話の訳',
   );
+  expect(htmlText).not.toContain('<hr>');
+  expect(markdownText.split('\n').filter((line) => line === '---')).toHaveLength(1);
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
   expect(htmlText).not.toMatch(/src=|href=/);
@@ -246,11 +251,13 @@ test('TestExport_TitleTranslationEmptyOrBlank_Exported_NoTitleBlock', async ({
     const html = await exportTab(extensionContext, 'html');
     const markdown = await exportTab(extensionContext, 'markdown');
     expect(html?.text).toContain(
-      '<h2>第一話</h2>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>',
+      '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>',
     );
     expect(html?.text).not.toContain('第一話の訳');
     expect(html?.text).not.toContain('<p class="translation">');
-    expect(markdown?.text).toContain('## 第一話\n\nhttps://kakuyomu.jp/works/1/episodes/2');
+    expect(markdown?.text).toContain(
+      '# 作品名\n\nhttps://kakuyomu.jp/works/1/episodes/2\n\n## 第一話',
+    );
     expect(markdown?.text).not.toContain('> 第一話の訳');
     await page.close();
   }
@@ -265,9 +272,104 @@ test('TestExport_TitleTranslationMetacharacters_Exported_Escaped', async ({ exte
   await openEpisodePage(extensionContext);
   const html = await exportTab(extensionContext, 'html');
   expect(html?.text).toContain(
-    '<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>\n<p class="source-url">',
+    '<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>',
   );
   expect(html?.text).not.toContain('<標題>');
+});
+
+// FR-EXPORT-01, TR-29, TR-76, UI-34: a Narou export orders preface, body and afterword with dividers and the URL before the title.
+test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    [narouTranslationKey]: {
+      version: 5,
+      site: 'narou',
+      workId: 'n1234ab',
+      episodeId: '1',
+      translatedBy: { provider: 'opencode-go', model: 'm1' },
+      episodeTitle: '第一話の訳',
+      paragraphs: [
+        { id: '1:preface:0', text: '前書きの訳。' },
+        { id: '1:body:0', text: '本文一の訳。' },
+        { id: '1:body:1', text: '二番目の訳です。' },
+        { id: '1:body:2', text: '＊＊＊' },
+        { id: '1:afterword:0', text: '後書きの訳。' },
+      ],
+      sourceFingerprint: null,
+      updatedAtMs: 1,
+    },
+  });
+  const page = await extensionContext.newPage();
+  await page.route(narouUrl, (route) =>
+    route.fulfill({ path: narouFixture, contentType: 'text/html' }),
+  );
+  await page.goto(narouUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const html = await exportTab(extensionContext, 'html', narouUrl);
+  const markdown = await exportTab(extensionContext, 'markdown', narouUrl);
+  const htmlText = html?.text ?? '';
+  const markdownText = markdown?.text ?? '';
+  expect(htmlText).toContain(
+    '<h1>n1234ab</h1>\n<p class="source-url">https://ncode.syosetu.com/n1234ab/1/</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
+  );
+  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(htmlText.indexOf('これは前書きです。')).toBeLessThan(
+    htmlText.indexOf('これはテストの段落です。'),
+  );
+  expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
+    htmlText.indexOf('これは後書きです。'),
+  );
+  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(3);
+  expect(markdownText).toContain(
+    'これは前書きです。\n\n> 前書きの訳。\n\n---\n\nこれはテストの段落です。',
+  );
+  expect(markdownText).toContain('\n\n---\n\nこれは後書きです。\n\n> 後書きの訳。');
+  expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');
+});
+
+// FR-EXPORT-01, TR-29, TR-76, UI-34: an old Narou record missing section translations exports those sources only with dividers.
+test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    [narouTranslationKey]: {
+      version: 5,
+      site: 'narou',
+      workId: 'n1234ab',
+      episodeId: '1',
+      translatedBy: { provider: 'opencode-go', model: 'm1' },
+      episodeTitle: '',
+      paragraphs: [
+        { id: '1:body:0', text: '本文一の訳。' },
+        { id: '1:body:1', text: '二番目の訳です。' },
+        { id: '1:body:2', text: '＊＊＊' },
+      ],
+      sourceFingerprint: null,
+      updatedAtMs: 1,
+    },
+  });
+  const page = await extensionContext.newPage();
+  await page.route(narouUrl, (route) =>
+    route.fulfill({ path: narouFixture, contentType: 'text/html' }),
+  );
+  await page.goto(narouUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const html = await exportTab(extensionContext, 'html', narouUrl);
+  const markdown = await exportTab(extensionContext, 'markdown', narouUrl);
+  const htmlText = html?.text ?? '';
+  const markdownText = markdown?.text ?? '';
+  expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(htmlText).toContain('<p class="source">これは前書きです。</p>');
+  expect(htmlText).toContain('<p class="source">これは後書きです。</p>');
+  expect(htmlText).not.toContain('前書きの訳。');
+  expect(htmlText).not.toContain('後書きの訳。');
+  expect(htmlText).toContain('本文一の訳。');
+  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(3);
+  expect(markdownText).toContain('これは前書きです。\n\n---\n\nこれはテストの段落です。');
+  expect(markdownText).toContain('\n\n---\n\nこれは後書きです。');
+  expect(markdownText).not.toContain('> 前書きの訳。');
+  expect(markdownText).not.toContain('> 後書きの訳。');
 });
 
 // FR-TRANS-03, FR-EXPORT-01, TR-29, UI-34: a ruby-shaped work title appears unchanged

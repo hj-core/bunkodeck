@@ -1,10 +1,5 @@
 import { isBlankText } from '@/domain/text';
-import {
-  type Episode,
-  type ExportFormat,
-  episodeParagraphs,
-  type StoredTranslation,
-} from '@/domain/translation';
+import type { Episode, ExportFormat, Paragraph, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
 /** The inline-start rule for an exported translation paragraph (TR-29, UI-34). */
@@ -18,6 +13,13 @@ const translationStyle = `p.translation {
 interface ExportParagraph {
   source: string;
   translation: string | null;
+}
+
+/** The paired paragraphs of one episode by section (TR-29). */
+interface ExportSections {
+  readonly preface: ExportParagraph[];
+  readonly body: ExportParagraph[];
+  readonly afterword: ExportParagraph[];
 }
 
 /** The page URL as its origin and pathname, without query or hash (TR-29). */
@@ -46,16 +48,28 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** Pairs each episode paragraph, in order, with its stored translation by ID; a blank source has none (FR-EXPORT-04, TR-29, TR-76). */
-function pairParagraphs(episode: Episode, translation: StoredTranslation): ExportParagraph[] {
-  const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
-  return episodeParagraphs(episode).map((paragraph) => {
+/** Pairs one section's paragraphs with stored translations by ID; a blank source has none (FR-EXPORT-04, TR-29, TR-76). */
+function pairSection(
+  paragraphs: readonly Paragraph[],
+  byId: ReadonlyMap<string, string>,
+): ExportParagraph[] {
+  return paragraphs.map((paragraph) => {
     const source = paragraph.text;
     return {
       source,
       translation: isBlankText(source) ? null : (byId.get(paragraph.id) ?? null),
     };
   });
+}
+
+/** Pairs each episode section's paragraphs in order with stored translations by ID (TR-29). */
+function pairSections(episode: Episode, translation: StoredTranslation): ExportSections {
+  const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
+  return {
+    preface: pairSection(episode.preface, byId),
+    body: pairSection(episode.body, byId),
+    afterword: pairSection(episode.afterword, byId),
+  };
 }
 
 /** The translated episode title to export, or null when the source title or the translation is blank (TR-29, TR-76). */
@@ -74,18 +88,38 @@ function markdownBlockquote(text: string): string {
     .join('\n');
 }
 
-/** One standalone HTML document: the titles, the URL, the paragraphs and the notice (TR-29, TR-30). */
+/** One section's HTML paragraphs (TR-29, TR-30). */
+function htmlParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
+  return paragraphs.flatMap(({ source, translation }) => [
+    `<p class="source">${escapeHtml(source)}</p>`,
+    ...(translation === null ? [] : [`<p class="translation">${escapeHtml(translation)}</p>`]),
+  ]);
+}
+
+/** One section's Markdown paragraphs (TR-29, UI-34). */
+function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
+  return paragraphs.flatMap(({ source, translation }) => [
+    source,
+    ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
+    '',
+  ]);
+}
+
+/** One standalone HTML document: the titles, the URL, the sections and the notice (TR-29, TR-30). */
 function htmlDocument(
   episode: Episode,
-  paragraphs: ExportParagraph[],
+  sections: ExportSections,
   translatedTitle: string | null,
   url: string,
 ): string {
   const workTitle = exportWorkTitle(episode);
-  const body = paragraphs.flatMap(({ source, translation }) => [
-    `<p class="source">${escapeHtml(source)}</p>`,
-    ...(translation === null ? [] : [`<p class="translation">${escapeHtml(translation)}</p>`]),
-  ]);
+  const body = [
+    ...htmlParagraphs(sections.preface),
+    ...(sections.preface.length > 0 ? ['<hr>'] : []),
+    ...htmlParagraphs(sections.body),
+    ...(sections.afterword.length > 0 ? ['<hr>'] : []),
+    ...htmlParagraphs(sections.afterword),
+  ];
   return [
     '<!doctype html>',
     '<html lang="ja">',
@@ -98,11 +132,11 @@ function htmlDocument(
     '</head>',
     '<body>',
     `<h1>${escapeHtml(workTitle)}</h1>`,
+    `<p class="source-url">${escapeHtml(url)}</p>`,
     `<h2>${escapeHtml(episode.episodeTitle.text)}</h2>`,
     ...(translatedTitle === null
       ? []
       : [`<p class="translation">${escapeHtml(translatedTitle)}</p>`]),
-    `<p class="source-url">${escapeHtml(url)}</p>`,
     ...body,
     `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
     '</body>',
@@ -111,27 +145,29 @@ function htmlDocument(
   ].join('\n');
 }
 
-/** One Markdown document: the titles, the URL, the paragraphs and the notice (TR-29). */
+/** One Markdown document: the titles, the URL, the sections and the notice (TR-29). */
 function markdownDocument(
   episode: Episode,
-  paragraphs: ExportParagraph[],
+  sections: ExportSections,
   translatedTitle: string | null,
   url: string,
 ): string {
-  const body = paragraphs.flatMap(({ source, translation }) => [
-    source,
-    ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
-    '',
-  ]);
+  const body = [
+    ...markdownParagraphs(sections.preface),
+    ...(sections.preface.length > 0 ? ['---', ''] : []),
+    ...markdownParagraphs(sections.body),
+    ...(sections.afterword.length > 0 ? ['---', ''] : []),
+    ...markdownParagraphs(sections.afterword),
+  ];
   const workTitle = exportWorkTitle(episode).replace(/\s+/g, ' ').trim();
   const episodeTitle = episode.episodeTitle.text.replace(/\s+/g, ' ').trim();
   return [
     `# ${workTitle}`,
     '',
+    url,
+    '',
     `## ${episodeTitle}`,
     ...(translatedTitle === null ? [] : ['', markdownBlockquote(translatedTitle)]),
-    '',
-    url,
     '',
     ...body,
     '---',
@@ -143,10 +179,10 @@ function markdownDocument(
 
 /**
  * Serializes the open episode and its stored translation as one standalone
- * file (TR-29): the title, the translated episode title when non-empty, the
- * source URL, each Japanese paragraph and its translation, the personal-use
- * notice, and no extension control, cookie or token. The URL is text, never a
- * link.
+ * file (TR-29): the work title, the source URL, the original episode title,
+ * the translated episode title when non-empty, each Japanese section paragraph
+ * and its translation with section dividers, the personal-use notice, and no
+ * extension control, cookie or token. The URL is text, never a link.
  */
 export function exportEpisode(
   episode: Episode,
@@ -154,10 +190,10 @@ export function exportEpisode(
   format: ExportFormat,
   url: string,
 ): string {
-  const paragraphs = pairParagraphs(episode, translation);
+  const sections = pairSections(episode, translation);
   const sourceUrl = canonicalUrl(url);
   const translatedTitle = translatedEpisodeTitle(episode, translation);
   return format === 'html'
-    ? htmlDocument(episode, paragraphs, translatedTitle, sourceUrl)
-    : markdownDocument(episode, paragraphs, translatedTitle, sourceUrl);
+    ? htmlDocument(episode, sections, translatedTitle, sourceUrl)
+    : markdownDocument(episode, sections, translatedTitle, sourceUrl);
 }

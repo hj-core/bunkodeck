@@ -48,7 +48,6 @@ test.each(formatCases)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', 
   expect(file).toContain('第一話');
   expect(file.match(/kakuyomu\.jp/g)).toHaveLength(1);
   expect(file.indexOf('作品名')).toBeLessThan(file.indexOf('kakuyomu.jp'));
-  expect(file.indexOf('第一話')).toBeLessThan(file.indexOf('kakuyomu.jp'));
   expect(file.indexOf('kakuyomu.jp')).toBeLessThan(file.indexOf('太郎は扉を開けた。'));
   expect(file).toContain('太郎打開了門。');
   expect(file).toContain('強敵（とも）');
@@ -224,7 +223,7 @@ test('TestExportEpisode_TitleWithNewline_Exported_OneHeading', () => {
   };
   const markdown = exportEpisode(wrapped, translation, 'markdown', url);
   expect(markdown.split('\n')[0]).toBe('# 作品 名');
-  expect(markdown.split('\n')[2]).toBe('## 第一話 第二話');
+  expect(markdown.split('\n')[4]).toBe('## 第一話 第二話');
 });
 
 // TR-29: the paragraphs follow the episode order, each translation after its own source.
@@ -247,13 +246,12 @@ test.each([
   expect(file).toContain('作品名');
   if (format === 'html') {
     expect(file).toContain('<title>第一話</title>');
-    expect(file).toContain('<h1>作品名</h1>');
     expect(file).toContain(
-      '<h2>第一話</h2>\n<p class="translation">第一話の訳</p>\n<p class="source-url">',
+      '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
     );
   } else {
     expect(file).toContain(
-      '# 作品名\n\n## 第一話\n\n> 第一話の訳\n\nhttps://kakuyomu.jp/works/101/episodes/202',
+      '# 作品名\n\nhttps://kakuyomu.jp/works/101/episodes/202\n\n## 第一話\n\n> 第一話の訳',
     );
   }
 });
@@ -273,9 +271,11 @@ test.each(omittedTitleCases)(
     expect(file).toContain('第一話');
     expect(file).not.toContain('第一話の訳');
     if (format === 'html') {
-      expect(file).toContain('<h2>第一話</h2>\n<p class="source-url">');
+      expect(file).toContain(
+        '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>',
+      );
     } else {
-      expect(file).toContain('## 第一話\n\nhttps://kakuyomu.jp/works/101/episodes/202');
+      expect(file).toContain('# 作品名\n\nhttps://kakuyomu.jp/works/101/episodes/202\n\n## 第一話');
     }
   },
 );
@@ -288,10 +288,12 @@ test('TestExportEpisode_TitleBlankSource_Exported_NoTitleBlock', () => {
   };
   const html = exportEpisode(blankSource, translation, 'html', url);
   expect(html).not.toContain('第一話の訳');
-  expect(html).toContain('<h2>   </h2>\n<p class="source-url">');
+  expect(html).toContain(
+    '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>   </h2>',
+  );
   const markdown = exportEpisode(blankSource, translation, 'markdown', url);
   expect(markdown).not.toContain('第一話の訳');
-  expect(markdown).toContain('## \n\nhttps://kakuyomu.jp/works/101/episodes/202');
+  expect(markdown).toContain('# 作品名\n\nhttps://kakuyomu.jp/works/101/episodes/202\n\n## ');
 });
 
 // FR-EXPORT-01, TR-29, TR-30: the HTML escapes the translated title text.
@@ -299,7 +301,7 @@ test('TestExportEpisode_TitleHTMLMetacharacters_Exported_Escaped', () => {
   const marked: StoredTranslation = { ...translation, episodeTitle: '<標題>&"' };
   const html = exportEpisode(episode, marked, 'html', url);
   expect(html).toContain(
-    '<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>\n<p class="source-url">',
+    '<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>',
   );
   expect(html).not.toContain('<標題>');
 });
@@ -337,4 +339,109 @@ test('TestExportEpisode_TitleMultilineTranslation_Exported_BlockquoteLines', () 
   const markdown = exportEpisode(episode, multilineTitle, 'markdown', url);
   expect(markdown).toContain('## 第一話\n\n> 一行目\n> 二行目\n');
   expect(markdown).not.toContain('\n一行目\n二行目\n');
+});
+
+/** Builds the base episode with optional preface and afterword sections. */
+function sectionedEpisode(preface: boolean, afterword: boolean): Episode {
+  return {
+    ...episode,
+    preface: preface ? [{ id: '202:preface:0', section: 'preface', text: '前書き。' }] : [],
+    afterword: afterword ? [{ id: '202:afterword:0', section: 'afterword', text: '後書き。' }] : [],
+  };
+}
+
+/** Builds the base translation with optional preface and afterword translations. */
+function sectionedTranslation(preface: boolean, afterword: boolean): StoredTranslation {
+  return {
+    ...translation,
+    paragraphs: [
+      ...(preface ? [{ id: '202:preface:0', text: '前書きの訳。' }] : []),
+      ...translation.paragraphs,
+      ...(afterword ? [{ id: '202:afterword:0', text: '後書きの訳。' }] : []),
+    ],
+  };
+}
+
+const sectionDividerCases: Array<[string, boolean, boolean, number, number]> = [
+  ['Neither', false, false, 0, 1],
+  ['PrefaceOnly', true, false, 1, 2],
+  ['AfterwordOnly', false, true, 1, 2],
+  ['Both', true, true, 2, 3],
+];
+
+// FR-EXPORT-01, TR-29, UI-34: each present section emits its divider, absent sections emit none.
+test.each(sectionDividerCases)(
+  'TestExportEpisode_%sSections_Exported_DividersForPresentOnly',
+  (_case, preface, afterword, htmlDividers, markdownDividers) => {
+    const fileEpisode = sectionedEpisode(preface, afterword);
+    const fileTranslation = sectionedTranslation(preface, afterword);
+    const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
+    const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
+    expect(html.match(/<hr>/g) ?? []).toHaveLength(htmlDividers);
+    expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(markdownDividers);
+    if (preface) {
+      expect(html.indexOf('前書き。')).toBeLessThan(html.indexOf('太郎は扉を開けた。'));
+      expect(markdown.indexOf('前書き。')).toBeLessThan(markdown.indexOf('太郎は扉を開けた。'));
+      expect(html).toContain('前書きの訳。');
+      expect(markdown).toContain('> 前書きの訳。');
+    }
+    if (afterword) {
+      expect(html.indexOf('太郎は扉を開けた。')).toBeLessThan(html.indexOf('後書き。'));
+      expect(markdown.indexOf('太郎は扉を開けた。')).toBeLessThan(markdown.indexOf('後書き。'));
+      expect(html).toContain('後書きの訳。');
+      expect(markdown).toContain('> 後書きの訳。');
+    }
+  },
+);
+
+// FR-EXPORT-01, TR-29, UI-34: dividers sit between preface and body and between body and afterword in both formats.
+test('TestExportEpisode_BothSections_Exported_DividersBetweenSections', () => {
+  const fileEpisode = sectionedEpisode(true, true);
+  const fileTranslation = sectionedTranslation(true, true);
+  const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
+  expect(html).toContain(
+    '<p class="translation">前書きの訳。</p>\n<hr>\n<p class="source">太郎は扉を開けた。',
+  );
+  expect(html).toContain(
+    '<p class="source">そして、&lt;終わり&gt;&amp;&quot;</p>\n<hr>\n<p class="source">後書き。</p>',
+  );
+  const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
+  expect(markdown).toContain('前書き。\n\n> 前書きの訳。\n\n---\n\n太郎は扉を開けた。');
+  expect(markdown).toContain('\n\n---\n\n後書き。\n\n> 後書きの訳。');
+});
+
+// FR-EXPORT-01, TR-29, TR-76, UI-34: an old record without section translations exports their sources only with dividers.
+test('TestExportEpisode_OldRecordMissingSections_Exported_SourceOnlyWithDividers', () => {
+  const fileEpisode = sectionedEpisode(true, true);
+  const html = exportEpisode(fileEpisode, translation, 'html', url);
+  const markdown = exportEpisode(fileEpisode, translation, 'markdown', url);
+  expect(html.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(html).toContain('<p class="source">前書き。</p>');
+  expect(html).toContain('<p class="source">後書き。</p>');
+  expect(html).not.toContain('前書きの訳。');
+  expect(html).not.toContain('後書きの訳。');
+  expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(3);
+  expect(markdown).toContain('前書き。\n\n---\n\n太郎は扉を開けた。');
+  expect(markdown).toContain('\n\n---\n\n後書き。');
+  expect(markdown).not.toContain('> 前書きの訳。');
+  expect(markdown).not.toContain('> 後書きの訳。');
+});
+
+// FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76, UI-34: blank section sources keep their sources and dividers but carry no translation.
+test('TestExportEpisode_BlankSectionSources_Exported_SourcesOnlyWithDividers', () => {
+  const fileEpisode: Episode = {
+    ...sectionedEpisode(true, true),
+    preface: [{ id: '202:preface:0', section: 'preface', text: '   ' }],
+    afterword: [{ id: '202:afterword:0', section: 'afterword', text: '   ' }],
+  };
+  const fileTranslation = sectionedTranslation(true, true);
+  const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
+  const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
+  expect(html.match(/<hr>/g) ?? []).toHaveLength(2);
+  expect(html).toContain('<p class="source">   </p>');
+  expect(html).not.toContain('前書きの訳。');
+  expect(html).not.toContain('後書きの訳。');
+  expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(3);
+  expect(markdown).not.toContain('> 前書きの訳。');
+  expect(markdown).not.toContain('> 後書きの訳。');
 });
