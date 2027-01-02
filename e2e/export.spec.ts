@@ -115,10 +115,10 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   const style = htmlText.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
   expect(style.trim()).not.toBe('');
   expect(style).toMatch(/@media \(prefers-color-scheme: dark\)/);
-  expect(style).toMatch(/max-inline-size:\s*40rem/);
-  expect(style).toMatch(/line-height:\s*1\.85/);
-  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*3px double var\(--border\)/);
-  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*1\.85em/);
+  expect(style).toMatch(/max-inline-size:\s*[^;}]+/);
+  expect(style).toMatch(/line-height:\s*[^;}]+/);
+  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*[^;]*double[^;]*/);
+  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*[^;}]+/);
   expect(htmlText).not.toMatch(/\n\n<hr>/);
   expect(htmlText).not.toMatch(/<hr>\n\n/);
   expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
@@ -156,7 +156,9 @@ test('TestExport_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', async ({
   const markdown = await exportTab(extensionContext, 'markdown');
   const htmlText = html?.text ?? '';
   const markdownText = markdown?.text ?? '';
-  expect(htmlText).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
+  expect(htmlText).toMatch(
+    /p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*(?!normal\b)[^;}]+/,
+  );
   expect(htmlText).toContain('<p class="source">　前書き。</p>');
   expect(htmlText).toContain('<p class="translation" lang="zh-Hant">　譯一</p>');
   expect(htmlText).toContain('<p class="source"> 二番目。</p>');

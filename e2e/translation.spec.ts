@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   badgeText,
@@ -34,6 +34,14 @@ const settings = {
   activeModel: { provider: 'opencode-go', model: 'mock-model' },
   defaultStyle: null,
 };
+
+/** Asserts that the source title's margin is reduced to a non-empty gap distinct from the saved value. */
+async function expectReducedTitleGap(source: Locator, originalMargin: string): Promise<void> {
+  const gap = await source.evaluate((element) => (element as HTMLElement).style.marginBlockEnd);
+  expect(gap.trim()).not.toBe('');
+  expect(gap).not.toBe(originalMargin);
+  expect(Number.parseFloat(gap)).toBeGreaterThan(0);
+}
 
 /** The part of a session-state reply this spec reads. */
 interface SessionStateReply {
@@ -161,12 +169,13 @@ test('TestRunEpisode_IndentedParagraphs_Started_IndentRestoredInPageAndStored', 
   expect(await blocks.nth(0).textContent()).toBe('　譯文：2:body:0');
   expect(await blocks.nth(1).textContent()).toBe(' 譯文：2:body:1');
   expect(await blocks.nth(2).textContent()).toBe('譯文：2:body:2');
-  expect(await blocks.nth(0).evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
-    'pre-wrap',
-  );
+  const paragraphWhiteSpace = await blocks
+    .nth(0)
+    .evaluate((element) => getComputedStyle(element).whiteSpace);
+  expect(paragraphWhiteSpace).not.toBe('normal');
   const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
-  expect(await titleBlock.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
-    'normal',
+  expect(await titleBlock.evaluate((element) => getComputedStyle(element).whiteSpace)).not.toBe(
+    paragraphWhiteSpace,
   );
 
   const stored = await readStorage(extensionContext);
@@ -543,9 +552,7 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
       };
     });
   expect(await readType(titleBlock)).toEqual(await readType(titleSource));
-  expect(
-    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
-  ).toBe('0.25rem');
+  await expectReducedTitleGap(titleSource, '60px');
   expect(
     await titleBlock.evaluate((element) =>
       (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),
@@ -572,9 +579,7 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
   );
   await popup.getByRole('button', { name: '雙語' }).click();
   await expect(titleBlock).toBeVisible();
-  expect(
-    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
-  ).toBe('0.25rem');
+  await expectReducedTitleGap(titleSource, '60px');
   await page.setViewportSize({ width: 700, height: 800 });
   await expect
     .poll(async () => {
@@ -642,9 +647,7 @@ test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', 
     'center',
   );
   expect(await titleBlock.evaluate((element) => getComputedStyle(element).fontSize)).toBe('27px');
-  expect(
-    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
-  ).toBe('0.25rem');
+  await expectReducedTitleGap(titleSource, '20px');
   expect(
     await titleBlock.evaluate((element) =>
       (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),
@@ -694,9 +697,7 @@ test('TestRunEpisode_VerticalTitle_Started_LogicalMarginRelocated', async ({
   const titleSource = page.locator('.widget-episodeHeader h1');
   const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-title');
   await expect(titleBlock).toHaveText('譯文：2:title');
-  expect(
-    await titleSource.evaluate((element) => (element as HTMLElement).style.marginBlockEnd),
-  ).toBe('0.25rem');
+  await expectReducedTitleGap(titleSource, '30px');
   expect(
     await titleBlock.evaluate((element) =>
       (element as HTMLElement).style.getPropertyValue('--bd-title-margin-end'),

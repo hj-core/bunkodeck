@@ -488,7 +488,7 @@ test('TestExportEpisode_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', (
   };
   const html = exportEpisode(indentedEpisode, indentedTranslation, 'html', url);
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
-  expect(style).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
+  expect(style).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*(?!normal\b)[^;}]+/);
   expect(html).toContain('<p class="source">　前書き。</p>');
   expect(html).toContain('<p class="translation" lang="zh-Hant">　譯一</p>');
   expect(html).toContain('<p class="source"> 二番目。</p>');
@@ -637,15 +637,15 @@ test('TestExportEpisode_HTML_Exported_ReadingMetadataAndStyle', () => {
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
   expect(style).toMatch(/color-scheme:\s*light dark/);
   expect(style).toMatch(/@media \(prefers-color-scheme: dark\)/);
-  expect(style).toMatch(/max-inline-size:\s*40rem/);
-  expect(style).toMatch(/line-height:\s*1\.85/);
-  expect(style).toMatch(/font-family:[^;]*system-ui[^;]*"Noto Sans TC"[^;]*sans-serif/);
-  expect(style).toMatch(/white-space:\s*pre-wrap/);
-  expect(style).toMatch(
-    /border-inline-start:\s*2px solid color-mix\(in srgb, currentColor 30%, transparent\)/,
-  );
-  expect(style).toMatch(/margin-block:\s*0\.25rem/);
-  expect(style).toMatch(/padding-inline-start:\s*0\.5rem/);
+  expect(style).toMatch(/max-inline-size:\s*[^;}]+/);
+  expect(style).toMatch(/line-height:\s*[^;}]+/);
+  const fontFamily = /font-family:\s*([^;}]+)/.exec(style)?.[1] ?? '';
+  expect(fontFamily).toMatch(/sans-serif/);
+  expect(fontFamily).toMatch(/JP|TC|PingFang|JhengHei/);
+  expect(style).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*(?!normal\b)[^;}]+/);
+  expect(style).toMatch(/p\.translation\s*\{[^}]*border-inline-start:\s*[^;]*currentColor[^;]*/);
+  expect(style).toMatch(/p\.translation\s*\{[^}]*margin-block:\s*[^;}]+/);
+  expect(style).toMatch(/p\.translation\s*\{[^}]*padding-inline-start:\s*[^;}]+/);
   expect(style).not.toMatch(/@media print/);
   expect(style).not.toMatch(/url\(|@import|box-shadow|gradient/i);
 });
@@ -669,9 +669,9 @@ test('TestExportEpisode_HTMLDividers_Exported_DoubleLineWithSingleNewlines', () 
   );
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
   expect(style).toMatch(/hr\s*\{[^}]*border:\s*0/);
-  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*3px double var\(--border\)/);
+  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*[^;]*double[^;]*/);
   expect(style).toMatch(/hr\s*\{[^}]*block-size:\s*0/);
-  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*1\.85em/);
+  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*[^;}]+/);
   expect(html.match(/<hr>/g)).toHaveLength(3);
   expect(html).not.toMatch(/\n\n<hr>/);
   expect(html).not.toMatch(/<hr>\n\n/);

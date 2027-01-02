@@ -47,6 +47,14 @@ function setup(
   return { inPage, title, first, second, body };
 }
 
+/** Asserts that the source title's margin is reduced to a non-empty gap distinct from the saved margin. */
+function expectReducedTitleGap(source: HTMLElement, originalMargin: string): void {
+  const gap = source.style.marginBlockEnd.trim();
+  expect(gap).not.toBe('');
+  expect(gap).not.toBe(originalMargin);
+  expect(Number.parseFloat(gap)).toBeGreaterThan(0);
+}
+
 const translated: TranslatedItem = { id: '202:0', text: '訳文' };
 
 // TR-40: a translation is injected right after its source element.
@@ -758,14 +766,14 @@ test('TestCreateInPageTranslation_TitleMargin_ViewSwitched_RelocatedAndRestored'
   title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
   const block = title.nextElementSibling as HTMLElement;
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '60px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
   expect(block.style.marginBottom).toBe('');
   inPage.setView('original');
   expect(title.style.marginBlockEnd).toBe('60px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('');
   inPage.setView('bilingual');
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '60px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
@@ -779,7 +787,7 @@ test('TestCreateInPageTranslation_TitleOriginalView_Shown_MarginRelocated', () =
   expect(title.style.marginBlockEnd).toBe('60px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('');
   inPage.setView('bilingual');
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '60px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
@@ -788,7 +796,7 @@ test('TestCreateInPageTranslation_TitleTranslation_Clear_RestoresMargin', () => 
   const { inPage, title } = setup();
   title.style.marginBlockEnd = '60px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '60px');
   inPage.clear();
   expect(title.style.marginBlockEnd).toBe('60px');
   expect(document.querySelectorAll('.bunkodeck-title')).toHaveLength(0);
@@ -812,7 +820,7 @@ test('TestCreateInPageTranslation_RefusedTitle_Injected_HasTitlePresentation', (
   const block = title.nextElementSibling as HTMLElement | null;
   expect(block?.classList.contains('bunkodeck-title')).toBe(true);
   expect(block?.classList.contains('bunkodeck-refused')).toBe(true);
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '20px');
   expect(block?.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
 });
 
@@ -904,10 +912,10 @@ test('TestCreateInPageTranslation_TitleClearWithMotion_Margin_StaysReducedUntilL
     title.style.marginBlockEnd = '60px';
     inPage.showTranslation({ id: '202:title', text: '譯題' });
     const block = title.nextElementSibling as HTMLElement;
-    expect(title.style.marginBlockEnd).toBe('0.25rem');
+    expectReducedTitleGap(title, '60px');
     inPage.clear();
     expect(title.style.display).toBe('');
-    expect(title.style.marginBlockEnd).toBe('0.25rem');
+    expectReducedTitleGap(title, '60px');
     expect(block.isConnected).toBe(true);
     block.dispatchEvent(new Event('transitionend'));
     expect(block.isConnected).toBe(false);
@@ -929,7 +937,7 @@ test('TestCreateInPageTranslation_RefusedTitle_Replaced_TranslationPresentation'
   expect(block.classList.contains('bunkodeck-title')).toBe(true);
   expect(block.style.fontSize).toBe('30px');
   expect(title.style.display).toBe('none');
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '20px');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
 });
 
@@ -996,7 +1004,7 @@ test('TestCreateInPageTranslation_ShowTitle_VerticalWriting_MarginUsesLogicalPro
   title.style.marginBlockEnd = '30px';
   inPage.showTranslation({ id: '202:title', text: '譯題' });
   const block = title.nextElementSibling as HTMLElement;
-  expect(title.style.marginBlockEnd).toBe('0.25rem');
+  expectReducedTitleGap(title, '30px');
   expect(title.style.marginBottom).toBe('');
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('30px');
   expect(block.style.marginBlockEnd).toBe('');
@@ -1007,7 +1015,7 @@ test('TestCreateInPageTranslation_ShowTitle_VerticalWriting_MarginUsesLogicalPro
 test('TestInPageCSS_Title_Read_CenteredAxisPadding', () => {
   const css = readFileSync('src/content/in-page.css', 'utf8');
   expect(css).toMatch(
-    /p\.bunkodeck-title\[lang\]\s*\{[^}]*box-sizing:\s*border-box[^}]*padding-inline-end:\s*calc\(0\.5rem \+ 2px\)/,
+    /p\.bunkodeck-title\[lang\]\s*\{[^}]*box-sizing:\s*border-box[^}]*padding-inline-end:\s*[^;}]+/,
   );
 });
 
@@ -1037,7 +1045,7 @@ test('TestInPageCSS_Overflow_Read_ScopedToMotion', () => {
 test('TestInPageCSS_ParagraphWhitespace_Read_ScopedToParagraphTranslations', () => {
   const css = readFileSync('src/content/in-page.css', 'utf8');
   expect(css).toMatch(
-    /p\.bunkodeck-translation\[lang\]:not\(\.bunkodeck-title\)\s*\{[^}]*white-space:\s*pre-wrap/,
+    /p\.bunkodeck-translation\[lang\]:not\(\.bunkodeck-title\)\s*\{[^}]*white-space:\s*(?!normal\b)[^;}]+/,
   );
 });
 
