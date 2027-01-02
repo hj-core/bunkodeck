@@ -34,7 +34,7 @@ export default defineContentScript({
     }
     const body = entry.readBodyElement(document);
     if (body === null) {
-      // A Narou work page without an episode body is a table of contents (TR-10).
+      // A Narou work page without an episode body is a table of contents (TR-103).
       if (entry.readPageKind(document) === 'work') {
         browser.runtime.onMessage.addListener(
           respondTo({

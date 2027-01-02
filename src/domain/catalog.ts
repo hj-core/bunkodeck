@@ -130,7 +130,7 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 /**
  * The style a translation uses: the catalog's own style, else the default,
- * else none. A blank value counts as absent (FR-CAT-09, FR-CAT-15, TR-50).
+ * else none. A blank value counts as absent (FR-CAT-09, FR-CAT-15, TR-133).
  */
 export function effectiveStyle(style: string | null, defaultStyle: string | null): string | null {
   if (!isBlankText(style)) {

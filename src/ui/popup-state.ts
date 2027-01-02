@@ -141,7 +141,7 @@ export type ExportOutcome =
   | { readonly kind: 'reread' }
   | { readonly kind: 'error'; readonly message: string };
 
-/** Maps an export reply to the popup's action: download, refresh, or show the failure (FR-EXPORT-01, FR-EXPORT-05, TR-32, TR-78). */
+/** Maps an export reply to the popup's action: download, refresh, or show the failure (FR-EXPORT-01, FR-EXPORT-05, TR-128, TR-78). */
 export function exportOutcome(reply: SessionReply | undefined): ExportOutcome {
   if (reply?.type === 'export' && reply.file !== null) {
     return { kind: 'download', name: reply.file.name, text: reply.file.text };

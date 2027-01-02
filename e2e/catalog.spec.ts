@@ -120,7 +120,7 @@ test('TestSerializeCatalog_OpenWorkCatalog_Sent_WithStyleTermsAndNotes', async (
   expect(notes).toBeGreaterThan(secondTerm);
 });
 
-// FR-CAT-04, FR-CAT-09, FR-CAT-15, TR-50: a catalog of another work or of another site never applies.
+// FR-CAT-04, FR-CAT-09, FR-CAT-15, TR-133: a catalog of another work or of another site never applies.
 test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ extensionContext }) => {
   await seed(extensionContext, {
     catalogs: [
@@ -153,7 +153,7 @@ test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ exte
   expect(prompt).not.toContain('別網站');
 });
 
-// FR-CAT-06, FR-CAT-09, TR-50: a work with no catalog inherits the saved default style.
+// FR-CAT-06, FR-CAT-09, TR-133: a work with no catalog inherits the saved default style.
 test('TestEffectiveStyle_NoCatalog_Inherited_DefaultUsed', async ({ extensionContext }) => {
   await seed(extensionContext, { settingsRecord: settings('預設風格') });
   const tabId = await openTab(extensionContext);
@@ -163,7 +163,7 @@ test('TestEffectiveStyle_NoCatalog_Inherited_DefaultUsed', async ({ extensionCon
   expect(prompt).toContain('預設風格');
 });
 
-// FR-CAT-06, FR-CAT-09, TR-50: a catalog without style inherits the default style.
+// FR-CAT-06, FR-CAT-09, TR-133: a catalog without style inherits the default style.
 test('TestEffectiveStyle_CatalogWithoutStyle_Inherited_DefaultUsed', async ({
   extensionContext,
 }) => {
@@ -178,7 +178,7 @@ test('TestEffectiveStyle_CatalogWithoutStyle_Inherited_DefaultUsed', async ({
   expect(prompt).toContain('預設風格');
 });
 
-// FR-CAT-09, TR-50: a catalog's own style replaces the default.
+// FR-CAT-09, TR-133: a catalog's own style replaces the default.
 test('TestEffectiveStyle_CatalogWithStyle_Resolved_OwnStyleWins', async ({ extensionContext }) => {
   await seed(extensionContext, {
     catalogs: [openCatalog],
@@ -192,7 +192,7 @@ test('TestEffectiveStyle_CatalogWithStyle_Resolved_OwnStyleWins', async ({ exten
   expect(prompt).not.toContain('預設風格');
 });
 
-// FR-CAT-06, TR-50: without a settings record the shipped style is the default.
+// FR-CAT-06, TR-133: without a settings record the shipped style is the default.
 test('TestEffectiveStyle_NoSettingsRecord_Resolved_ShippedStyle', async ({ extensionContext }) => {
   await seed(extensionContext);
   const tabId = await openTab(extensionContext);

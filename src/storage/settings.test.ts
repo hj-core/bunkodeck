@@ -11,7 +11,7 @@ const settings: Settings = {
   defaultStyle: '預設風格',
 };
 
-// TR-23, TR-84: an absent settings record reads as null.
+// TR-23, TR-135: an absent settings record reads as null.
 test('TestSettingsStoreRead_Absent_Read_Null', async () => {
   await expect(createSettingsStore(memoryArea()).read()).resolves.toBeNull();
 });
@@ -29,7 +29,7 @@ test('TestSettingsReader_KeyRecordsPresent_Read_ReadsSettingsKeyOnly', async () 
   expect(area.reads).toEqual([[SETTINGS_KEY]]);
 });
 
-// FR-STOR-01, TR-23, TR-50, TR-84: a version 1 settings record has no migration and reads as corrupt.
+// FR-STOR-01, TR-23, TR-50, TR-135: a version 1 settings record has no migration and reads as corrupt.
 test('TestSettingsStoreRead_VersionOne_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({
     settings: { version: 1, view: 'bilingual', activeModel: null, defaultStyle: 'x' },
@@ -83,7 +83,7 @@ test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
   });
 });
 
-// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a corrupt value is a corrupt error.
+// FR-STOR-01, TR-23, TR-35, TR-44, TR-135: a corrupt value is a corrupt error.
 test('TestSettingsStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({ settings: { version: 2, view: 'bilingual', defaultStyle: 'x' } });
   const failure: unknown = await createSettingsStore(area)
@@ -271,7 +271,7 @@ test('TestReadAPIKey_Absent_Read_Null', async () => {
   await expect(readApiKey(memoryArea(), 'opencode')).resolves.toBeNull();
 });
 
-// FR-STOR-01, TR-44, TR-84: a non-string stored key is corrupt.
+// FR-STOR-01, TR-44, TR-135: a non-string stored key is corrupt.
 test('TestReadAPIKey_CorruptValue_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({ 'key:opencode': 42 });
   const failure: unknown = await readApiKey(area, 'opencode').catch((reason: unknown) => reason);

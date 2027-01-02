@@ -76,7 +76,7 @@ const effectiveCases: Array<[string, string | null, string | null, string | null
   ['BothBlank', '  ', '  ', null],
 ];
 
-// FR-CAT-09, FR-CAT-15, TR-50: the effective style is the catalog's, else the default, else none.
+// FR-CAT-09, FR-CAT-15, TR-133: the effective style is the catalog's, else the default, else none.
 test.each(effectiveCases)(
   'TestEffectiveStyle_%s_Read_OwnOrDefaultOrNull',
   (_case, style, defaultStyle, expected) => {

@@ -53,7 +53,7 @@ export function withoutDefaultModel(settings: Settings): Settings {
 }
 
 /**
- * The settings without the default model of a deleted key's providers (FR-KEY-09, TR-37).
+ * The settings without the default model of a deleted key's providers (FR-KEY-09, TR-131).
  * It returns a copy even when the key was not active.
  */
 export function withoutModelOfDeletedKey(settings: Settings, deletedKey: KeyId): Settings {

@@ -16,12 +16,12 @@ const typeCases: Array<[string, string, string]> = [
   ['EmptyExtension', 'episode.', 'application/json;charset=utf-8'],
 ];
 
-// FR-EXPORT-01, FR-CAT-07, TR-32, TR-52: the download type follows the file extension.
+// FR-EXPORT-01, FR-CAT-07, TR-52, TR-128: the download type follows the file extension.
 test.each(typeCases)('TestDownloadType_%s_Read_Type', (_case, name, expected) => {
   expect(downloadType(name)).toBe(expected);
 });
 
-// FR-EXPORT-01, TR-32: a download makes a Blob URL, clicks the named link, removes it, and revokes it after a tick.
+// FR-EXPORT-01, TR-128: a download makes a Blob URL, clicks the named link, removes it, and revokes it after a tick.
 test('TestDownload_File_Downloaded_NamedBlobClicked', async () => {
   vi.useFakeTimers();
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
@@ -45,7 +45,7 @@ test('TestDownload_File_Downloaded_NamedBlobClicked', async () => {
   expect(revoke).toHaveBeenCalledWith('blob:test');
 });
 
-// FR-EXPORT-01, TR-32: the object URL is revoked after a tick even when the click throws.
+// FR-EXPORT-01, TR-128: the object URL is revoked after a tick even when the click throws.
 test('TestDownload_ClickThrows_Downloaded_Revoked', () => {
   vi.useFakeTimers();
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');

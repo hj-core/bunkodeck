@@ -380,7 +380,7 @@ test('TestPopup_ProviderEmptyList_Chosen_SelectedBlankWithoutError', async ({
   expect(state.state.activeModel).toBeNull();
 });
 
-// FR-KEY-02, FR-KEY-13, TR-44, TR-54, TR-64, TR-91, UI-14, UI-15; C-29, C-30, C-43:
+// FR-KEY-02, FR-KEY-13, TR-44, TR-54, TR-64, TR-135, UI-14, UI-15; C-29, C-30, C-43:
 // a new provider selection whose list read hits a corrupt key keeps the attempted provider
 // with no model, disables its model select and shows C-43 on the model section.
 test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extensionContext }) => {
@@ -455,7 +455,7 @@ test('TestPopup_ModelListChanged_Opened_ClearsUnavailableActiveModel', async ({
   });
 });
 
-// FR-KEY-01, FR-KEY-05, FR-KEY-17, TR-21, TR-37, TR-67, UI-20; C-01, C-29, C-30, C-62:
+// FR-KEY-01, FR-KEY-05, FR-KEY-17, TR-21, TR-67, TR-132, UI-20; C-01, C-29, C-30, C-62:
 // key hint changes update live presence, deletion clears an affected open tab selection,
 // and a later key save does not re-seed it.
 test('TestPopup_KeyDeleted_Live_ClearsSelectionAndPresence', async ({ extensionContext }) => {
@@ -621,7 +621,7 @@ test('TestPopup_FinishingState_Opened_PrimaryDisabled', async ({ extensionContex
   await expect(popup.getByRole('button', { name: '重新翻譯' })).toHaveCount(0);
 });
 
-// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-10, TR-31, TR-32, UI-08, UI-09, UI-19;
+// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-10, TR-31, TR-128, TR-129, UI-08, UI-09, UI-19;
 // C-06, C-07, C-16, C-31, C-39, C-40: with a stored translation the primary control is
 // Refresh, the export controls and C-16 sit in the translation section, and a catalog
 // shows its name with an edit button.
@@ -723,7 +723,7 @@ test('TestPopup_RefusedRun_Opened_ShowsRefusalStatus', async ({ extensionContext
   await expect(translationSection.getByText('此段無法翻譯。')).toHaveAttribute('role', 'status');
 });
 
-// FR-STOR-01, TR-31, TR-44, TR-55, TR-84, UI-05, UI-08, UI-14; C-43: an unreadable stored record is reported in an alert.
+// FR-STOR-01, TR-31, TR-44, TR-55, TR-136, UI-05, UI-08, UI-14; C-43: an unreadable stored record is reported in an alert.
 test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { [translationKey]: { version: 99 } });
   const page = await openEpisode(extensionContext, {
@@ -740,7 +740,7 @@ test('TestPopup_CorruptTranslation_Opened_ShowsStorageAlert', async ({ extension
   );
 });
 
-// FR-STOR-01, TR-31, TR-44, TR-55, TR-84, UI-08, UI-14; C-43: a corrupt settings record does not stop the episode tab.
+// FR-STOR-01, TR-31, TR-44, TR-55, TR-135, UI-08, UI-14; C-43: a corrupt settings record does not stop the episode tab.
 test('TestPopup_CorruptSettings_Opened_ShowsStorageAlertAndEpisode', async ({
   extensionContext,
 }) => {
@@ -757,7 +757,7 @@ test('TestPopup_CorruptSettings_Opened_ShowsStorageAlertAndEpisode', async ({
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
 });
 
-// FR-EXPORT-01, FR-UI-01, TR-31, TR-32, TR-90, UI-08, UI-14; C-06, C-12: a failed export reports C-12 in an alert.
+// FR-EXPORT-01, FR-UI-01, TR-31, TR-90, TR-128, UI-08, UI-14; C-06, C-12: a failed export reports C-12 in an alert.
 test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, { [translationKey]: storedTranslation });
@@ -777,7 +777,7 @@ test('TestPopup_ClosedTab_ExportClicked_ShowsExportError', async ({ extensionCon
   await expect(translationSection.getByRole('alert')).toHaveText('翻譯失敗，請稍後再試。');
 });
 
-// FR-TRANS-04, FR-TRANS-07, FR-TRANS-08, TR-31, TR-32, TR-77, UI-08, UI-19;
+// FR-TRANS-04, FR-TRANS-07, FR-TRANS-08, TR-31, TR-77, TR-128, UI-08, UI-19;
 // C-01, C-02, C-17: the popup's Translate starts the run, the popup polls its progress,
 // and Stop ends it with the shown paragraphs kept.
 test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensionContext }) => {
@@ -808,7 +808,7 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
 });
 
 // FR-STOR-03, FR-CACHE-03, FR-CACHE-05, FR-EXPORT-05, FR-EXPORT-10, TR-31,
-// TR-47, TR-82, UI-08, UI-09, UI-19, UI-32, UI-33;
+// TR-47, TR-82, TR-123, UI-08, UI-09, UI-19, UI-32, UI-33;
 // C-06, C-07, C-11, C-16, C-19, C-31, C-46–C-49, C-64, C-66–C-68, C-74: the popup storage
 // section shows usage and ranges, confirms clear, and refreshes usage and session state.
 test('TestPopupStorageSection_StoredTranslation_Cleared_RefreshesUsageAndState', async ({
@@ -912,7 +912,7 @@ test('TestPopupModel_ProviderChosen_Run_UsesItAndKeepsDefault', async ({ extensi
   await expect(freshPopup.getByLabel('模型')).toHaveValue('mock-model');
 });
 
-// FR-KEY-01, FR-KEY-05, FR-TRANS-01, TR-19, TR-21, UI-20, UI-21; C-01, C-29, C-30:
+// FR-KEY-01, FR-KEY-05, FR-TRANS-01, TR-19, TR-21, TR-114, UI-20, UI-21; C-01, C-29, C-30:
 // Vercel is selectable when keyed, auto-selects its first model, and translates through the Gateway.
 test('TestPopupModel_VercelProviderChosen_Run_UsesVercel', async ({ extensionContext }) => {
   const vercelKey = 'sk-vercel-9876543210';
@@ -965,7 +965,7 @@ test('TestPopupModel_VercelProviderChosen_Run_UsesVercel', async ({ extensionCon
   expect(stored.activeModel).toEqual({ provider: 'opencode-go', model: 'vercel-model' });
 });
 
-// FR-TRANS-04, FR-TRANS-07, TR-31, TR-32, TR-63, UI-21; C-01, C-17:
+// FR-TRANS-04, FR-TRANS-07, TR-31, TR-63, TR-128, UI-21; C-01, C-17:
 // the popup is ready and polls local progress while model list replies are pending,
 // resolves tabs.query once, and repeats no provider or model request per poll tick.
 test('TestPopup_SlowModelReply_Opened_ReadyPollingAndSingleTabResolve', async ({
@@ -1043,7 +1043,7 @@ test('TestPopup_ModelReplies_AChangedThenBack_StaleRepliesIgnored', async ({
   await expect(model.locator('option[value="current-a"]')).toHaveCount(1);
 });
 
-// FR-KEY-01, FR-KEY-05, FR-KEY-12, TR-37, TR-63, TR-67, UI-20, UI-21; C-29, C-30:
+// FR-KEY-01, FR-KEY-05, FR-KEY-12, TR-63, TR-67, TR-118, UI-20, UI-21; C-29, C-30:
 // changing the selected provider's key last4 refetches its models.
 test('TestPopup_KeyReplacedLast4_Observed_ModelsRefetched', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
@@ -1160,7 +1160,7 @@ test('TestPopup_SelectionHeldThenOldModelReply_Resolved_IgnoresOldReply', async 
   await expect(model).toHaveValue('gemini-model');
 });
 
-// FR-KEY-01, FR-KEY-07, TR-31, TR-32, TR-63, UI-14; C-50, C-77:
+// FR-KEY-01, FR-KEY-07, TR-31, TR-63, TR-128, UI-14; C-50, C-77:
 // a provider-list failure leaves discovery unloaded, reports in the model section,
 // and a later sync trigger retries discovery and loads the providers.
 test('TestPopup_ProviderListFailed_LaterTrigger_RetriedAndLoaded', async ({ extensionContext }) => {
@@ -1210,7 +1210,7 @@ test('TestPopup_ProviderListFailed_LaterTrigger_RetriedAndLoaded', async ({ exte
   ]);
 });
 
-// TR-31, TR-32: teardown smoke check — closing the popup while a model reply is pending
+// TR-31, TR-128: teardown smoke check — closing the popup while a model reply is pending
 // produces no page error; post-close state is unobservable in this E2E context.
 test('TestPopup_ClosedWithPendingModelReply_Teardown_NoPageErrorSmoke', async ({
   extensionContext,

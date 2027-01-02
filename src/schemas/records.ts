@@ -98,7 +98,7 @@ export const CatalogSchema: z.ZodType<Catalog> = CatalogRecordSchema;
 
 /**
  * The catalog record without its time, which a salvage handles separately: the
- * time is metadata and never marks a field (TR-46, TR-51, TR-70).
+ * time is metadata and never marks a field (TR-121, TR-51, TR-70).
  */
 const CatalogSalvageSchema = CatalogRecordSchema.omit({ updatedAtMs: true });
 
@@ -110,7 +110,7 @@ export interface CatalogSalvageOptions {
   readonly root?: string;
 }
 
-/** A catalog read from an untrusted value with its issues, or the issues that make it unreadable (TR-46, TR-51, TR-70). */
+/** A catalog read from an untrusted value with its issues, or the issues that make it unreadable (TR-121, TR-51, TR-70). */
 export type CatalogSalvage =
   | { readonly kind: 'salvaged'; readonly catalog: Catalog; readonly issues: string[] }
   | { readonly kind: 'unreadable'; readonly issues: string[] };
@@ -151,7 +151,7 @@ function salvageTime(value: unknown, fallback: number): number {
 }
 
 /**
- * Salvages a catalog from an untrusted value (TR-46, TR-51, TR-70): null when it is no
+ * Salvages a catalog from an untrusted value (TR-121, TR-51, TR-70): null when it is no
  * record, its catalog and issues when it can be held as one, or the issues that
  * make it unreadable. A given identity must match the record, and the fallback
  * time replaces a missing or invalid one.
@@ -223,7 +223,7 @@ export const StoredTranslationSchema: z.ZodType<StoredTranslation> = z.object({
 
 /**
  * The frozen version 4 episode record before the body IDs and section
- * fingerprint changed (TR-26).
+ * fingerprint changed (TR-26, TR-122).
  */
 export const StoredTranslationSchemaV4 = z.object({
   version: z.literal(4),
@@ -239,7 +239,7 @@ export const StoredTranslationSchemaV4 = z.object({
 
 /**
  * The frozen version 3 episode record before the translated title existed
- * (TR-26).
+ * (TR-26, TR-122).
  */
 export const StoredTranslationSchemaV3 = z.object({
   version: z.literal(3),

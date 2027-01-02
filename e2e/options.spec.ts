@@ -190,7 +190,7 @@ test('TestConfirmDialog_Confirmed_ActionRuns_RestoresTriggerFocus', async ({
     .toBeUndefined();
 });
 
-// FR-STOR-04, FR-STOR-07, TR-46, TR-49, UI-31, UI-32; C-20, C-45, C-59, C-72:
+// FR-STOR-04, FR-STOR-07, TR-121, TR-49, UI-31, UI-32; C-20, C-45, C-59, C-72:
 // mounted dialogs keep unique label and message IDs and each label resolves to its own text.
 test('TestConfirmDialog_CoexistingDialogs_Opened_LabelIDsUnique', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -264,7 +264,7 @@ test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async 
   await expect(storage.locator('select option:checked')).toHaveText('全部');
 });
 
-// FR-CAT-06, TR-50, UI-12; C-18, C-51, C-52: the default style is saved, and the reset restores the shipped style.
+// FR-CAT-06, TR-134, UI-12; C-18, C-51, C-52: the default style is saved, and the reset restores the shipped style.
 test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
   extensionContext,
 }) => {
@@ -478,7 +478,7 @@ test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ exte
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 });
 
-// FR-STOR-04, TR-46, TR-81, TR-84, UI-31; C-18, C-20, C-45, C-59: a structurally readable catalog
+// FR-STOR-04, TR-121, TR-81, TR-84, UI-31; C-18, C-20, C-45, C-59: a structurally readable catalog
 // opens for repair with C-45, its invalid field marked and its save disabled until it validates.
 test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async ({
   extensionContext,
@@ -502,7 +502,7 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, FR-CAT-12, FR-CAT-14, TR-46, UI-30, UI-31; C-18, C-24, C-32, C-53: leaving empty optional fields clears their marks without typing.
+// FR-STOR-04, FR-CAT-12, FR-CAT-14, TR-121, UI-30, UI-31; C-18, C-24, C-32, C-53: leaving empty optional fields clears their marks without typing.
 test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   extensionContext,
 }) => {
@@ -536,7 +536,7 @@ test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   expect(stored['catalog:kakuyomu:101']).toMatchObject({ style: null, notes: null });
 });
 
-// FR-STOR-04, FR-CAT-14, TR-46, UI-12, UI-30; C-18, C-24, C-32, C-53: a blank note does not show C-53 while the style is set.
+// FR-STOR-04, FR-CAT-14, TR-121, UI-12, UI-30; C-18, C-24, C-32, C-53: a blank note does not show C-53 while the style is set.
 test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async ({
   extensionContext,
 }) => {
@@ -561,7 +561,7 @@ test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async (
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, TR-46, TR-81, TR-84, UI-31; C-45, C-59: a catalog whose only corrupt field is unmarked
+// FR-STOR-04, TR-121, TR-81, TR-84, UI-31; C-45, C-59: a catalog whose only corrupt field is unmarked
 // metadata still shows C-45 with a detail, not empty parentheses.
 test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', async ({
   extensionContext,
@@ -579,7 +579,7 @@ test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', asyn
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'false');
 });
 
-// FR-STOR-05, FR-STOR-06, FR-STOR-07, TR-46, TR-52, TR-81, UI-28, UI-31;
+// FR-STOR-05, FR-STOR-06, FR-STOR-07, TR-121, TR-52, TR-81, UI-28, UI-31;
 // C-19, C-20, C-43, C-54, C-72: an untrustworthy catalog is discard-only, the
 // rescue export writes it unchanged, and the delete needs its confirmation.
 test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ extensionContext }) => {
@@ -652,7 +652,7 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await expect(save).toBeEnabled();
 });
 
-// FR-CAT-16, FR-STOR-04, TR-46, TR-51, TR-81, TR-86, UI-31; C-20, C-57: a removed term
+// FR-CAT-16, FR-STOR-04, TR-121, TR-51, TR-81, TR-86, UI-31; C-20, C-57: a removed term
 // shifts its marks, and the other marks and the message stay.
 test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   extensionContext,
@@ -737,7 +737,7 @@ test('TestStorageSection_StoredTranslation_Confirmed_ClearedOrCancelled', async 
   expect((await readStorage(extensionContext))[checkpointKey]).toBeUndefined();
 });
 
-// FR-CACHE-03, TR-47, TR-84: an explicit clear removes corrupt episode records.
+// FR-CACHE-03, TR-47, TR-136: an explicit clear removes corrupt episode records.
 test('TestStorageSection_CorruptRecords_Confirmed_Cleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     [translationKey]: { version: 2 },
@@ -866,7 +866,7 @@ test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionCo
   await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
 });
 
-// FR-STOR-01, TR-24, TR-49, TR-55, TR-84, UI-05, UI-11, UI-14;
+// FR-STOR-01, TR-24, TR-49, TR-55, TR-135, UI-05, UI-11, UI-14;
 // C-09, C-18, C-40, C-43, C-76: an unreadable key record shows its C-43 alert in the key row,
 // and a successful save clears the message.
 test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
@@ -1236,7 +1236,7 @@ test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ exten
   await expect(edit).toBeFocused();
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-63, TR-64, TR-79, UI-11, UI-14, UI-25;
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-64, TR-119, UI-11, UI-14, UI-25;
 // C-13, C-77, C-78, C-79: the shared opencode row shows the priority alert and retains each provider's error.
 test('TestOptionsPage_SharedKeyListErrors_Opened_ShowsPriorityAndRetains', async ({
   extensionContext,
@@ -1353,7 +1353,7 @@ test('TestOptionsPage_DefaultModel_Selected_ProviderDisplayed', async ({ extensi
     .toBeNull();
 });
 
-// FR-KEY-10, TR-61, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
+// FR-KEY-10, TR-116, UI-11, UI-24; C-01, C-29, C-30, C-62: choosing C-62 clears the stored default model
 // so a new tab starts with no provider or model selected.
 test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1396,7 +1396,7 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
   expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, UI-11, UI-14, UI-24; C-42,
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-14, UI-24; C-42,
 // C-77, C-78, C-79: the C-79 refresh refetches all keyed providers independently, shows one
 // provider's failure on its key row, keeps other model groups, and keeps the stored default
 // on a list failure.
@@ -1463,7 +1463,7 @@ test('TestOptionsPage_RefreshModels_Clicked_RefetchesIndependentlyAndKeepsDefaul
   ).toHaveLength(2);
 });
 
-// FR-KEY-01, FR-KEY-12, FR-KEY-18, TR-65, TR-79, UI-24; C-42, C-62: a successful changed list that omits
+// FR-KEY-01, FR-KEY-12, FR-KEY-18, TR-120, UI-24; C-42, C-62: a successful changed list that omits
 // an unavailable default clears it to C-62 while other valid model groups remain.
 test('TestOptionsPage_ModelsChanged_Opened_ClearsUnavailableDefaultAndKeepsGroups', async ({
   extensionContext,
@@ -1499,7 +1499,7 @@ test('TestOptionsPage_ModelsChanged_Opened_ClearsUnavailableDefaultAndKeepsGroup
   expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
 });
 
-// FR-KEY-01, FR-KEY-12, FR-KEY-18, TR-65, TR-79, UI-24; C-42, C-62: a successful empty list clears an
+// FR-KEY-01, FR-KEY-12, FR-KEY-18, TR-120, UI-24; C-42, C-62: a successful empty list clears an
 // unavailable default to C-62 without an error message.
 test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
   extensionContext,
@@ -1524,7 +1524,7 @@ test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
   expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
 });
 
-// FR-KEY-09, FR-KEY-13, TR-37, TR-64, TR-79, UI-11, UI-14; C-77, C-78: one provider's
+// FR-KEY-09, FR-KEY-13, TR-64, TR-119, TR-131, UI-11, UI-14; C-77, C-78: one provider's
 // list failure survives another's success, and deleting its key clears the default and message.
 test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1674,7 +1674,7 @@ test('TestOptionsPage_VercelKey_SavedReplacedDeleted_StoredAndHinted', async ({
   await expect(vercelRow.getByRole('button', { name: '刪除 vercel' })).toBeDisabled();
 });
 
-// FR-KEY-01, FR-KEY-03, TR-19, TR-22, TR-24, TR-63, UI-11, UI-25; C-09, C-18, C-40:
+// FR-KEY-01, FR-KEY-03, TR-19, TR-22, TR-24, TR-63, TR-114, TR-118, UI-11, UI-25; C-09, C-18, C-40:
 // a replaced Vercel key is used by the next model-list and translation request.
 test('TestOptionsPage_VercelKeyReplaced_Run_UsesNewKey', async ({ extensionContext }) => {
   const url = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -1728,7 +1728,7 @@ test('TestOptionsPage_VercelKeyReplaced_Run_UsesNewKey', async ({ extensionConte
   expect(call?.headers.authorization).toBe(`Bearer ${replacedKey}`);
 });
 
-// FR-KEY-01, FR-KEY-07, FR-KEY-13, TR-19, TR-63, TR-64, TR-79, UI-11, UI-14, UI-25;
+// FR-KEY-01, FR-KEY-07, FR-KEY-13, TR-19, TR-63, TR-64, TR-79, TR-115, TR-117, TR-119, UI-11, UI-14, UI-25;
 // C-09, C-42, C-77, C-78, C-79: a Vercel model-list failure shows on the Vercel key row, keeps
 // the stored default, and a successful refresh clears the row alert and lists the model.
 test('TestOptionsPage_VercelModelListFailed_Refreshed_ClearedAndListed', async ({
@@ -1824,7 +1824,7 @@ test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ exten
   await expect(reopenedDialog.getByLabel('備註')).toHaveValue('語調冷靜');
 });
 
-// FR-CAT-01, TR-32, UI-30; C-39, C-59: a new catalog opened from the popup uses the work title as its default name.
+// FR-CAT-01, TR-129, UI-30; C-39, C-59: a new catalog opened from the popup uses the work title as its default name.
 test('TestCatalogEditor_NewCatalogFromPopup_Opened_PrefillsWorkTitle', async ({
   extensionContext,
 }) => {
@@ -1841,7 +1841,7 @@ test('TestCatalogEditor_NewCatalogFromPopup_Opened_PrefillsWorkTitle', async ({
   await expect(dialog.getByLabel('名稱')).toHaveValue('作品名');
 });
 
-// FR-CAT-01, TR-32, UI-30; C-39, C-59: without a work title, a new catalog from the popup uses the work ID.
+// FR-CAT-01, TR-129, UI-30; C-39, C-59: without a work title, a new catalog from the popup uses the work ID.
 test('TestCatalogEditor_NewCatalogFromPopup_NoWorkTitle_FallsBackToWorkID', async ({
   extensionContext,
 }) => {
@@ -1862,7 +1862,7 @@ test('TestCatalogEditor_NewCatalogFromPopup_NoWorkTitle_FallsBackToWorkID', asyn
   await expect(dialog.getByLabel('名稱')).toHaveValue('101');
 });
 
-// FR-CAT-01, FR-UI-04, TR-32, UI-30; C-59: an existing catalog keeps its stored name even when the anchor carries a work title.
+// FR-CAT-01, FR-UI-04, TR-129, UI-30; C-59: an existing catalog keeps its stored name even when the anchor carries a work title.
 test('TestCatalogEditor_ExistingCatalog_Opened_KeepsStoredName', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'catalog:kakuyomu:101': catalogRecord({ name: '既有作品' }),
@@ -2164,7 +2164,7 @@ test('TestStorageSection_RangeChosen_Confirmed_ClearsOldOnly', async ({ extensio
   expect((await readStorage(extensionContext))['translation:kakuyomu:101:2']).toBeDefined();
 });
 
-// FR-KEY-01, FR-KEY-07, FR-KEY-12, TR-49, TR-63, TR-79, UI-03, UI-11, UI-24; C-42, C-62, C-79:
+// FR-KEY-01, FR-KEY-07, FR-KEY-12, TR-49, TR-63, TR-79, TR-117, UI-03, UI-11, UI-24; C-42, C-62, C-79:
 // options is ready while keyed model reads are pending, starts them concurrently, and
 // disables C-79 while busy so repeated activations start no extra reads.
 test('TestOptionsPage_SlowModelLists_Opened_ReadyConcurrentAndBusyRefresh', async ({
@@ -2238,7 +2238,7 @@ test('TestOptionsPage_ReconciledDefault_Opened_ReadyBeforeModelReplies', async (
   await resolveOptionsModelRequest(page, 0, ['gemini-model']);
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, UI-11, UI-14; C-77, C-78:
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-14; C-77, C-78:
 // partial model-list failures keep a failed provider's previous models while other
 // providers update on refresh.
 test('TestOptionsPage_PartialModelListFailure_Retried_KeepsPreviousLists', async ({
@@ -2291,7 +2291,7 @@ test('TestOptionsPage_PartialModelListFailure_Retried_KeepsPreviousLists', async
   await expect(model.locator('option[value="gemini/gem-old"]')).toHaveCount(0);
 });
 
-// FR-KEY-12, FR-KEY-13, FR-KEY-18, TR-63, TR-65, TR-79, UI-24; C-42, C-62, C-77, C-78:
+// FR-KEY-12, FR-KEY-13, FR-KEY-18, TR-119, TR-120, UI-24; C-42, C-62, C-77, C-78:
 // a failed refresh leaves the stored default unchanged while a fresh successful list
 // omitting the default clears it.
 test('TestOptionsPage_DefaultModel_FailedRefreshKeeps_SuccessfulOmissionClears', async ({

@@ -222,7 +222,7 @@ const settingsCases: Array<[string, WorkerReply, ReturnType<typeof settingsOutco
   ],
 ];
 
-// TR-44, TR-84, TR-90; C-08, C-77: a settings reply reads as stored, corrupt or failed.
+// TR-44, TR-135, TR-90; C-08, C-77: a settings reply reads as stored, corrupt or failed.
 test.each(settingsCases)('TestSettingsOutcome_%s_Read_Outcome', (_case, reply, expected) => {
   expect(settingsOutcome(reply)).toEqual(expected);
 });
@@ -389,7 +389,7 @@ const rowErrorCases: Array<
   ],
 ];
 
-// TR-64, TR-79, UI-14, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
+// TR-64, TR-119, UI-14, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
 test.each(rowErrorCases)(
   'TestModelListRowError_%s_Read_PriorityCopy',
   (_case, keyId, keyError, listErrors, expected) => {
@@ -455,7 +455,7 @@ const nextErrorCases: Array<
   ],
 ];
 
-// TR-64, TR-79: a provider result clears or replaces only that provider and drops unkeyed providers.
+// TR-119: a provider result clears or replaces only that provider and drops unkeyed providers.
 test.each(nextErrorCases)(
   'TestNextModelListErrors_%s_Read_RetainsAndClears',
   (_case, previous, keyed, results, expected) => {

@@ -335,7 +335,7 @@ const exportCases: Array<[string, SessionReply | undefined, ReturnType<typeof ex
   ['NoReply', undefined, { kind: 'reread' }],
 ];
 
-// FR-EXPORT-01, FR-EXPORT-05, TR-32, TR-78; C-43: an export reply maps to its popup action.
+// FR-EXPORT-01, FR-EXPORT-05, TR-128, TR-78; C-43: an export reply maps to its popup action.
 test.each(exportCases)('TestExportOutcome_%s_Read_Outcome', (_case, reply, expected) => {
   expect(exportOutcome(reply)).toEqual(expected);
 });

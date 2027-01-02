@@ -140,7 +140,7 @@ test.each(defaultNameCases)(
   },
 );
 
-// TR-44, TR-46: a marked repair joins its issue paths.
+// TR-44, TR-121: a marked repair joins its issue paths.
 test('TestRepairDetail_Issues_Read_Joined', () => {
   expect(
     repairDetail(['name: too_small', 'style: invalid_type'], {
@@ -152,7 +152,7 @@ test('TestRepairDetail_Issues_Read_Joined', () => {
   ).toBe('name: too_small; style: invalid_type');
 });
 
-// TR-44, TR-46: an unmarked repair reads the original failure detail.
+// TR-44, TR-121: an unmarked repair reads the original failure detail.
 test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
   expect(
     repairDetail([], {
@@ -164,7 +164,7 @@ test('TestRepairDetail_NoIssues_Read_FailureDetail', () => {
   ).toBe('updatedAtMs: too_small');
 });
 
-// TR-44, TR-46: an unmarked repair without a detail reads the code, never an empty detail.
+// TR-44, TR-121: an unmarked repair without a detail reads the code, never an empty detail.
 test('TestRepairDetail_NoIssuesAndNoDetail_Read_Code', () => {
   expect(
     repairDetail([], {

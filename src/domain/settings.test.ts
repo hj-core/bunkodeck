@@ -77,7 +77,7 @@ const defaultStyleCases: Array<[string, string | null, string | null]> = [
   ['Text', '冷靜', '冷靜'],
 ];
 
-// FR-KEY-10, TR-61: clearing the default model writes null.
+// FR-KEY-10, TR-116: clearing the default model writes null.
 test('TestWithoutDefaultModel_ActiveModel_Read_Null', () => {
   const current: Settings = {
     ...settings,
@@ -104,7 +104,7 @@ test('TestWithInitialView_View_Read_Initial', () => {
   expect(mergeSettings(written, {}).view).toBe('translation');
 });
 
-// FR-KEY-09, TR-37: deleting the shared OpenCode key clears a Go or Zen default, not Gemini.
+// FR-KEY-09, TR-131: deleting the shared OpenCode key clears a Go or Zen default, not Gemini.
 test('TestWithoutModelOfDeletedKey_ActiveDeleted_Read_Cleared', () => {
   const go: Settings = {
     ...settings,
@@ -165,12 +165,12 @@ test('TestWithoutModelWithoutKey_KeylessActive_Read_Cleared', () => {
   expect(withoutModelWithoutKey(withoutActive, {})).toEqual(withoutActive);
 });
 
-// TR-50: the default record reads the shipped text.
+// TR-133: the default record reads the shipped text.
 test('TestDefaultSettings_NoRecord_Read_ShippedText', () => {
   expect(DEFAULT_SETTINGS.defaultStyle).toBe(DEFAULT_TRANSLATION_STYLE);
 });
 
-// FR-CAT-06, TR-50: the shipped default style is the confirmed Traditional Chinese (Taiwan) style.
+// FR-CAT-06, TR-133: the shipped default style is the confirmed Traditional Chinese (Taiwan) style.
 test('TestDefaultTranslationStyle_NoInput_Shipped_IsTaiwanTraditionalChinese', () => {
   expect(DEFAULT_TRANSLATION_STYLE).toContain(
     '請將日本網路小說的散文翻譯成**自然、道地的臺灣繁體中文**',

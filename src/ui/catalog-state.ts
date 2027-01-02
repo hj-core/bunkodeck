@@ -15,7 +15,7 @@ export function saveControlCopy(replacesStoredCatalog: boolean): 'save' | 'repla
 /**
  * The detail of a repair message: its issue paths, or the original failure's
  * detail, or its code when that is absent, so C-45 never shows empty
- * parentheses (TR-44, TR-46).
+ * parentheses (TR-44, TR-121).
  */
 export function repairDetail(issues: string[], failure: StorageFailure): string {
   return issues.length > 0 ? issues.join('; ') : (failure.detail ?? failure.code);

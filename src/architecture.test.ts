@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 const sourceRoot = fileURLToPath(new URL('.', import.meta.url));
 
 /**
- * The layers and the imports each may make (TR-05). An entry is a layer, or a
+ * The layers and the imports each may make (TR-101). An entry is a layer, or a
  * path under one for an edge the rule allows only there.
  */
 const allowedImports: Record<string, string[]> = {
@@ -24,7 +24,7 @@ const allowedImports: Record<string, string[]> = {
   background: ['domain', 'messaging', 'providers'],
 };
 
-/** The packages each layer may import (TR-05). */
+/** The packages each layer may import (TR-101). */
 const allowedPackages: Record<string, string[]> = {
   domain: [],
   pipeline: [],
@@ -39,7 +39,7 @@ const allowedPackages: Record<string, string[]> = {
   background: [],
 };
 
-/** A per-file limit tighter than its layer's: the badge imports messaging only (TR-05). */
+/** A per-file limit tighter than its layer's: the badge imports messaging only (TR-101). */
 const fileLayers: Record<string, string[]> = {
   'background/badge.ts': ['messaging'],
 };
@@ -97,7 +97,7 @@ function isAllowed(allowed: string[], target: string): boolean {
   return allowed.some((entry) => target === entry || target.startsWith(`${entry}/`));
 }
 
-// TR-05: each layer imports only what the dependency rule allows.
+// TR-101: each layer imports only what the dependency rule allows.
 test('TestSourceImports_Layers_Read_FollowDependencyRule', () => {
   const violations: string[] = [];
   for (const file of sourceFiles(sourceRoot)) {
@@ -132,7 +132,7 @@ test('TestSourceImports_Layers_Read_FollowDependencyRule', () => {
   expect(violations).toEqual([]);
 });
 
-/** The surface that owns a state or entry module, or null for a neutral module (TR-05). */
+/** The surface that owns a state or entry module, or null for a neutral module (TR-101). */
 function surfaceOwner(path: string): string | null {
   const normalized = path.replace(/\.(ts|svelte)$/, '');
   if (normalized === 'ui/popup-state' || normalized === 'entrypoints/popup/App') {
@@ -147,7 +147,7 @@ function surfaceOwner(path: string): string | null {
   return null;
 }
 
-/** The surface of a source file that must not import another surface's module, or null (TR-05). */
+/** The surface of a source file that must not import another surface's module, or null (TR-101). */
 function surfaceOf(path: string): string | null {
   if (path.startsWith('entrypoints/options/') || path === 'ui/options-state.ts') {
     return 'options';
@@ -164,7 +164,7 @@ function surfaceOf(path: string): string | null {
   return null;
 }
 
-/** The cross-surface imports of the given source entries (TR-05). */
+/** The cross-surface imports of the given source entries (TR-101). */
 function crossSurfaceViolations(entries: Array<{ path: string; text: string }>): string[] {
   const violations: string[] = [];
   for (const { path, text } of entries) {
@@ -186,7 +186,7 @@ function crossSurfaceViolations(entries: Array<{ path: string; text: string }>):
   return violations;
 }
 
-// TR-05: the content and background entrypoints import no Svelte.
+// TR-101: the content and background entrypoints import no Svelte.
 test('TestEntrypoints_ContentAndBackground_Read_NoSvelte', () => {
   const files = ['entrypoints/content.ts', 'entrypoints/background.ts'];
   const offenders = files.filter((path) => {
@@ -196,7 +196,7 @@ test('TestEntrypoints_ContentAndBackground_Read_NoSvelte', () => {
   expect(offenders).toEqual([]);
 });
 
-// TR-05: options, popup, content and neutral ui modules import no other surface's state or entry module.
+// TR-101: options, popup, content and neutral ui modules import no other surface's state or entry module.
 test('TestSourceImports_CrossSurfaceModules_Read_NoCrossSurfaceImport', () => {
   const entries = [...sourceFiles(sourceRoot)].map((file) => ({
     path: projectPath(file),
@@ -215,7 +215,7 @@ const crossSurfaceCases: Array<[string, string, string]> = [
   ['UIImportsPopupState', 'ui/StorageSection.svelte', '@/ui/popup-state'],
 ];
 
-// TR-05: the cross-surface guard reports an import of another surface's module.
+// TR-101: the cross-surface guard reports an import of another surface's module.
 test.each(crossSurfaceCases)(
   'TestCrossSurfaceViolations_%s_Read_Violation',
   (_case, path, specifier) => {
@@ -231,7 +231,7 @@ const importSyntaxCases: Array<[string, string]> = [
   ['DynamicSingleQuoted', "const value = await import('@/ui/popup-state');"],
 ];
 
-// TR-05: the cross-surface guard reports double-quoted, type and dynamic imports.
+// TR-101: the cross-surface guard reports double-quoted, type and dynamic imports.
 test.each(importSyntaxCases)('TestCrossSurfaceViolations_%s_Read_Violation', (_case, text) => {
   expect(crossSurfaceViolations([{ path: 'entrypoints/options/App.svelte', text }])).toEqual([
     'entrypoints/options/App.svelte imports @/ui/popup-state',
@@ -247,7 +247,7 @@ const domainConceptModules = [
   'storage',
 ].map((name) => `domain/${name}.ts`);
 
-// TR-05, TR-53: domain concept modules never import the failure module.
+// TR-101, TR-53: domain concept modules never import the failure module.
 test('TestDomainConceptImports_FailureModule_Read_NoViolation', () => {
   const violations: string[] = [];
   for (const path of domainConceptModules) {
@@ -261,7 +261,7 @@ test('TestDomainConceptImports_FailureModule_Read_NoViolation', () => {
   expect(violations).toEqual([]);
 });
 
-// TR-05, TR-53: domain concept modules define no error classes or error-code vocabularies.
+// TR-101, TR-53: domain concept modules define no error classes or error-code vocabularies.
 test('TestDomainConceptDefinitions_ErrorTypes_Read_NoDefinitions', () => {
   const violations: string[] = [];
   for (const path of domainConceptModules) {

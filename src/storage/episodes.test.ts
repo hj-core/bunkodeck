@@ -80,7 +80,7 @@ test('TestEpisodeStoreRead_AbsentKey_Read_Null', async () => {
   await expect(store.readCheckpoint('checkpoint:kakuyomu:101:202')).resolves.toBeNull();
 });
 
-// FR-STOR-01, FR-STOR-07, TR-26, TR-84: a record under another key is corrupt, and it stays stored.
+// FR-STOR-01, FR-STOR-07, TR-26, TR-136: a record under another key is corrupt, and it stays stored.
 test('TestEpisodeStoreRead_MismatchedIdentity_Read_ThrowsCorrupt', async () => {
   const key = 'translation:kakuyomu:101:202';
   const area = memoryArea({ [key]: { ...storedTranslation, episodeId: '999' } });
@@ -93,7 +93,7 @@ test('TestEpisodeStoreRead_MismatchedIdentity_Read_ThrowsCorrupt', async () => {
   expect(area.values.has(key)).toBe(true);
 });
 
-// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a record that fails its schema is corrupt, and the error hides its text.
+// FR-STOR-01, TR-23, TR-35, TR-44, TR-136: a record that fails its schema is corrupt, and the error hides its text.
 test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const novelText = 'これは壊れた記録です。';
   const key = 'translation:kakuyomu:101:202';
@@ -108,7 +108,7 @@ test('TestEpisodeStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   expect(error.detail).not.toContain(novelText);
 });
 
-// FR-STOR-01, FR-STOR-07, TR-23, TR-35, TR-44, TR-84: a corrupt checkpoint also raises, with its record.
+// FR-STOR-01, FR-STOR-07, TR-23, TR-35, TR-44, TR-136: a corrupt checkpoint also raises, with its record.
 test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () => {
   const key = 'checkpoint:kakuyomu:101:202';
   const store = createEpisodeStore(memoryArea({ [key]: { version: 3 } }));
@@ -118,7 +118,7 @@ test('TestEpisodeStoreReadCheckpoint_CorruptValue_Read_ThrowsCorrupt', async () 
   expect((failure as StorageError).recordKey).toBe(key);
 });
 
-// FR-STOR-01, TR-23, TR-84: versions 1 and 2 were never released and a future version has no migration.
+// FR-STOR-01, TR-23, TR-122: versions 1 and 2 were never released and a future version has no migration.
 test.each([
   ['Version1', 1],
   ['Version2', 2],
@@ -166,7 +166,7 @@ const version4Record = {
   updatedAtMs: 1,
 };
 
-// TR-26: a valid version 3 translation migrates on read to version 5 with an empty title and body IDs.
+// TR-122: a valid version 3 translation migrates on read to version 5 with an empty title and body IDs.
 test('TestEpisodeStoreRead_Version3Translation_Read_MigratedWithEmptyTitle', async () => {
   const key = 'translation:kakuyomu:101:202';
   const area = memoryArea({ [key]: version3Record });
@@ -180,7 +180,7 @@ test('TestEpisodeStoreRead_Version3Translation_Read_MigratedWithEmptyTitle', asy
   expect(area.values.get(key)).toEqual(version3Record);
 });
 
-// TR-26, TR-72: a valid version 3 checkpoint migrates on read to version 5 with an empty title and body IDs.
+// TR-122, TR-72: a valid version 3 checkpoint migrates on read to version 5 with an empty title and body IDs.
 test('TestEpisodeStoreRead_Version3Checkpoint_Read_MigratedWithEmptyTitle', async () => {
   const key = 'checkpoint:kakuyomu:101:202';
   const area = memoryArea({ [key]: version3Record });
@@ -194,7 +194,7 @@ test('TestEpisodeStoreRead_Version3Checkpoint_Read_MigratedWithEmptyTitle', asyn
   expect(area.values.get(key)).toEqual(version3Record);
 });
 
-// TR-26: a version 4 translation migrates to version 5 rewriting only recognized body IDs and preserving fields.
+// TR-122: a version 4 translation migrates to version 5 rewriting only recognized body IDs and preserving fields.
 test('TestEpisodeStoreRead_Version4Translation_Read_MigratedBodyIDsOnly', async () => {
   const key = 'translation:kakuyomu:101:202';
   const area = memoryArea({ [key]: version4Record });
@@ -219,7 +219,7 @@ test('TestEpisodeStoreRead_Version4Translation_Read_MigratedBodyIDsOnly', async 
   expect(area.values.get(key)).toEqual(version4Record);
 });
 
-// TR-26: a version 4 checkpoint migrates in memory to version 5 and stays unre-written.
+// TR-122: a version 4 checkpoint migrates in memory to version 5 and stays unre-written.
 test('TestEpisodeStoreRead_Version4Checkpoint_Read_MigratedBodyIDsOnly', async () => {
   const key = 'checkpoint:kakuyomu:101:202';
   const area = memoryArea({ [key]: version4Record });
@@ -230,7 +230,7 @@ test('TestEpisodeStoreRead_Version4Checkpoint_Read_MigratedBodyIDsOnly', async (
   expect(area.values.get(key)).toEqual(version4Record);
 });
 
-// FR-STOR-01, FR-STOR-07, TR-23, TR-26: a malformed version 3 record is corrupt and stays stored.
+// FR-STOR-01, FR-STOR-07, TR-23, TR-122: a malformed version 3 record is corrupt and stays stored.
 test('TestEpisodeStoreRead_MalformedVersion3_Read_ThrowsCorrupt', async () => {
   const key = 'translation:kakuyomu:101:202';
   const malformed = { ...version3Record, paragraphs: 'broken' };
@@ -244,7 +244,7 @@ test('TestEpisodeStoreRead_MalformedVersion3_Read_ThrowsCorrupt', async () => {
   expect(area.values.get(key)).toEqual(malformed);
 });
 
-// FR-STOR-01, TR-23, TR-26: a version 4 record without a title is corrupt.
+// FR-STOR-01, TR-23, TR-122: a version 4 record without a title is corrupt.
 test('TestEpisodeStoreRead_Version4WithoutTitle_Read_ThrowsCorrupt', async () => {
   const key = 'translation:kakuyomu:101:202';
   const missingTitle: Record<string, unknown> = { ...version4Record };
@@ -291,7 +291,7 @@ test('TestEpisodeStoreClear_EpisodeKeys_Removed_KeepsOthers', async () => {
   expect([...area.values.keys()]).toEqual(['catalog:kakuyomu:101', 'settings']);
 });
 
-// FR-CACHE-03, TR-47, TR-84: an explicit clear removes corrupt episode records and keeps the rest.
+// FR-CACHE-03, TR-47, TR-136: an explicit clear removes corrupt episode records and keeps the rest.
 test('TestEpisodeStoreClear_CorruptEpisodeKeys_Removed_KeepsOthers', async () => {
   const area = memoryArea({
     'translation:kakuyomu:101:202': { version: 2 },

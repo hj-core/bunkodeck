@@ -242,7 +242,7 @@
     }
   }
 
-  /** Clears a blank optional style on blur and drops its mark (FR-STOR-04, TR-46). */
+  /** Clears a blank optional style on blur and drops its mark (FR-STOR-04, TR-121). */
   function clearBlankStyle(): void {
     if (draft !== null && draft.style !== null && draft.style.trim() === '') {
       editStyle('');
@@ -288,7 +288,7 @@
     if (pair === undefined) {
       return;
     }
-    // An edit unmarks only its own path; the issue paths stay numeric (TR-46, TR-51).
+    // An edit unmarks only its own path; the issue paths stay numeric (TR-121, TR-51).
     const at = side === 'source' ? 0 : 1;
     unmarkIssue(`terms.${index}.${at}`);
     const next: TermPair = [pair[0], pair[1]];
@@ -296,7 +296,7 @@
     draft = withTermReplaced(draft, index, next, Date.now());
   }
 
-  /** Remaps the term marks; a null index drops the mark, the other marks stay (TR-46, TR-51). */
+  /** Remaps the term marks; a null index drops the mark, the other marks stay (TR-121, TR-51). */
   function remapTermIssues(shift: (index: number) => number | null): void {
     issues = issues.flatMap((issue) => {
       const match = /^terms\.(\d+)(\..*)$/.exec(issue);
@@ -310,7 +310,7 @@
 
   function removeTerm(index: number): void {
     if (draft !== null) {
-      // The term marks follow the shift; the other marks and the message stay (TR-46, TR-51).
+      // The term marks follow the shift; the other marks and the message stay (TR-121, TR-51).
       remapTermIssues((at) => (at === index ? null : at > index ? at - 1 : at));
       draft = withTermRemoved(draft, index, Date.now());
     }
@@ -335,7 +335,7 @@
     }
   }
 
-  /** Clears blank optional notes on blur and drops their mark (FR-STOR-04, TR-46). */
+  /** Clears blank optional notes on blur and drops their mark (FR-STOR-04, TR-121). */
   function clearBlankNotes(): void {
     if (draft !== null && draft.notes !== null && draft.notes.trim() === '') {
       editNote('');

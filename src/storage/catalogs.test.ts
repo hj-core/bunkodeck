@@ -106,7 +106,7 @@ test('TestCatalogStoreDelete_Key_Removed_OnlyThatKey', async () => {
   expect([...area.values.keys()]).toEqual(['catalog:narou:101', 'settings']);
 });
 
-// FR-STOR-04, TR-46, TR-70, TR-81: a valid catalog returns unchanged, with no issues.
+// FR-STOR-04, TR-121, TR-70, TR-81: a valid catalog returns unchanged, with no issues.
 test('TestCatalogStoreReadForRepair_ValidCatalog_Read_Returned', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': catalog });
   await expect(createCatalogStore(area).readForRepair('kakuyomu', '101')).resolves.toEqual({
@@ -115,14 +115,14 @@ test('TestCatalogStoreReadForRepair_ValidCatalog_Read_Returned', async () => {
   });
 });
 
-// TR-46, TR-81: an absent record reads as null.
+// TR-121, TR-81: an absent record reads as null.
 test('TestCatalogStoreReadForRepair_AbsentKey_Read_Null', async () => {
   await expect(
     createCatalogStore(memoryArea()).readForRepair('kakuyomu', '101'),
   ).resolves.toBeNull();
 });
 
-// TR-46, TR-70: a metadata-only repair saves the clock fallback, not epoch 0.
+// TR-121, TR-70: a metadata-only repair saves the clock fallback, not epoch 0.
 test('TestCatalogStoreReadForRepair_InvalidTime_Saved_KeepsClock', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, updatedAtMs: -1 } });
   const store = createCatalogStore(area, () => 1234);
@@ -144,7 +144,7 @@ test('TestCatalogStoreReadRaw_CorruptRecord_Read_RawValue', async () => {
   await expect(store.readRaw('kakuyomu', '102')).resolves.toBeUndefined();
 });
 
-// FR-STOR-04, TR-46, TR-70: a wrong-typed scalar is kept as text and marked.
+// FR-STOR-04, TR-121, TR-70: a wrong-typed scalar is kept as text and marked.
 test('TestCatalogStoreReadForRepair_NumberNote_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: 42 } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
@@ -152,7 +152,7 @@ test('TestCatalogStoreReadForRepair_NumberNote_Read_Marked', async () => {
   expect(repair?.issues).toEqual(['notes: invalid_type']);
 });
 
-// FR-STOR-04, TR-46, TR-70: a term pair with the right shape but wrong types is kept and marked.
+// FR-STOR-04, TR-121, TR-70: a term pair with the right shape but wrong types is kept and marked.
 test('TestCatalogStoreReadForRepair_WrongTypedTerm_Read_Marked', async () => {
   const area = memoryArea({
     'catalog:kakuyomu:101': { ...catalog, terms: [[42, null]] },
@@ -162,7 +162,7 @@ test('TestCatalogStoreReadForRepair_WrongTypedTerm_Read_Marked', async () => {
   expect(repair?.issues).toEqual(['terms.0.0: invalid_type', 'terms.0.1: invalid_type']);
 });
 
-// FR-STOR-04, TR-46, TR-70: every pair stays in order, and only the invalid one is marked.
+// FR-STOR-04, TR-121, TR-70: every pair stays in order, and only the invalid one is marked.
 test('TestCatalogStoreReadForRepair_MixedTerms_Read_OrderKeptOnlyInvalidMarked', async () => {
   const area = memoryArea({
     'catalog:kakuyomu:101': {
@@ -183,7 +183,7 @@ test('TestCatalogStoreReadForRepair_MixedTerms_Read_OrderKeptOnlyInvalidMarked',
   expect(repair?.issues).toEqual(['terms.1.1: invalid_type']);
 });
 
-// TR-46, TR-70: an unknown key is stripped, not a failure.
+// TR-121, TR-70: an unknown key is stripped, not a failure.
 test('TestCatalogStoreReadForRepair_ExtraKey_Read_Stripped', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, extra: true } });
   await expect(createCatalogStore(area).readForRepair('kakuyomu', '101')).resolves.toEqual({
@@ -192,7 +192,7 @@ test('TestCatalogStoreReadForRepair_ExtraKey_Read_Stripped', async () => {
   });
 });
 
-// FR-STOR-04, TR-46, TR-70: an empty name is kept and marked, not refused.
+// FR-STOR-04, TR-121, TR-70: an empty name is kept and marked, not refused.
 test('TestCatalogStoreReadForRepair_EmptyName_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, name: '' } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
@@ -200,7 +200,7 @@ test('TestCatalogStoreReadForRepair_EmptyName_Read_Marked', async () => {
   expect(repair?.issues).toEqual(['name: blank']);
 });
 
-// FR-STOR-04, TR-46, TR-70: an empty note is kept and marked, not refused.
+// FR-STOR-04, TR-121, TR-70: an empty note is kept and marked, not refused.
 test('TestCatalogStoreReadForRepair_EmptyNote_Read_Marked', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, notes: '' } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
@@ -216,7 +216,7 @@ const whitespaceRepairs: Array<[string, Partial<Catalog>, string[]]> = [
   ['TermTarget', { terms: [['a', '   ']] }, ['terms.0.1: blank']],
 ];
 
-// FR-STOR-04, TR-46, TR-70: every whitespace-only text slot is corrupt to read and kept with a mark by repair.
+// FR-STOR-04, TR-121, TR-70: every whitespace-only text slot is corrupt to read and kept with a mark by repair.
 test.each(whitespaceRepairs)(
   'TestCatalogStoreReadForRepair_%sWhitespace_Read_Marked',
   async (_case, fields, issues) => {
@@ -232,7 +232,7 @@ test.each(whitespaceRepairs)(
   },
 );
 
-// TR-46, TR-70: a null note stays null while another field is repaired.
+// TR-121, TR-70: a null note stays null while another field is repaired.
 test('TestCatalogStoreReadForRepair_NullNote_Read_Kept', async () => {
   const area = memoryArea({ 'catalog:kakuyomu:101': { ...catalog, terms: [['a', 1]] } });
   const repair = await createCatalogStore(area).readForRepair('kakuyomu', '101');
@@ -256,7 +256,7 @@ const unreadable: Array<[string, string, unknown]> = [
   ['StyleIsAList', '101', { ...catalog, style: ['x'] }],
 ];
 
-// FR-STOR-06, TR-46, TR-70: a record that cannot be shown in the editor is not trustworthy.
+// FR-STOR-06, TR-121, TR-70: a record that cannot be shown in the editor is not trustworthy.
 test.each(unreadable)(
   'TestCatalogStoreReadForRepair_%s_Read_Null',
   async (_case, workId, value) => {

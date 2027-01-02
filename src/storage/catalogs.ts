@@ -11,7 +11,7 @@ import type { StorageArea } from './area';
 import { readRecord } from './record';
 
 /**
- * Opens a stored catalog that failed its schema for repair (TR-25, TR-46, TR-70): the
+ * Opens a stored catalog that failed its schema for repair (TR-25, TR-121, TR-70): the
  * draft holds every scalar leaf as text and the issue paths name what failed.
  * A record that is not a trustworthy catalog returns null.
  */

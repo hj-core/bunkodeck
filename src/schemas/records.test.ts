@@ -228,7 +228,7 @@ test.each(unreleasedVersions)('TestCheckpointSchema_%s_Parsed_Rejected', (_case,
   expect(CheckpointSchema.safeParse({ ...storedTranslation, version }).success).toBe(false);
 });
 
-// TR-26: the frozen version 4 record schema parses a legacy record with its title.
+// TR-122: the frozen version 4 record schema parses a legacy record with its title.
 test('TestStoredTranslationSchemaV4_LegacyRecord_Parsed_KeptFields', () => {
   const parsed = StoredTranslationSchemaV4.parse({ ...storedTranslation, version: 4 });
   expect(parsed.version).toBe(4);
@@ -236,7 +236,7 @@ test('TestStoredTranslationSchemaV4_LegacyRecord_Parsed_KeptFields', () => {
   expect(parsed.paragraphs).toEqual([paragraph]);
 });
 
-// TR-26: the frozen version 4 record schema rejects a record without a title.
+// TR-122: the frozen version 4 record schema rejects a record without a title.
 test('TestStoredTranslationSchemaV4_MissingTitle_Parsed_Rejected', () => {
   expect(
     StoredTranslationSchemaV4.safeParse({
@@ -247,7 +247,7 @@ test('TestStoredTranslationSchemaV4_MissingTitle_Parsed_Rejected', () => {
   ).toBe(false);
 });
 
-// TR-26: the version 3 record schema parses a legacy record without a title.
+// TR-122: the version 3 record schema parses a legacy record without a title.
 test('TestStoredTranslationSchemaV3_LegacyRecord_Parsed_KeptParagraphs', () => {
   const parsed = StoredTranslationSchemaV3.parse({
     version: 3,
@@ -335,7 +335,7 @@ const salvageCases: Array<[string, unknown, CatalogSalvageOptions, string]> = [
   ['NoObject', 42, { identity: null, fallbackTime: 7 }, 'null'],
 ];
 
-// FR-STOR-04, FR-STOR-06, TR-46, TR-51, TR-70: the shared salvage keeps the time as
+// FR-STOR-04, FR-STOR-06, TR-121, TR-51, TR-70: the shared salvage keeps the time as
 // metadata, repairs a scalar leaf, and splits an unreadable record from a repairable one.
 test.each(salvageCases)(
   'TestSalvageCatalogRecord_%s_Read_Expected',

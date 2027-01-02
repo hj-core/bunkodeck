@@ -24,7 +24,7 @@ export type SettingsOutcome =
   | { readonly kind: 'failed'; readonly message: string };
 
 /**
- * Reads a settings reply into its outcome (TR-44, TR-84): a corrupt record falls back
+ * Reads a settings reply into its outcome (TR-44, TR-135): a corrupt record falls back
  * to the defaults, another storage failure is reported, and a missing record
  * reads as the defaults.
  */
@@ -69,7 +69,7 @@ export function keyDeleteOutcome(reply: WorkerReply): string | null {
 
 // Model-list errors
 
-/** Per-provider retained model-list failures (TR-64, TR-79). */
+/** Per-provider retained model-list failures (TR-119). */
 export type ModelListFailureMap = Partial<Record<ProviderId, Failure>>;
 
 /** One provider's model-list read result for the retained-error update. */
@@ -78,7 +78,7 @@ export interface ModelListReadResult {
   readonly failure: Failure | null;
 }
 
-/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-79). */
+/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-119, UI-14). */
 function modelListFailureRank(failure: Failure): number {
   switch (`${failure.cause.source}:${failure.cause.code}`) {
     case 'provider:invalid-key':
@@ -94,7 +94,7 @@ function modelListFailureRank(failure: Failure): number {
   }
 }
 
-/** The next retained per-provider list failures after one read (TR-64, TR-79). */
+/** The next retained per-provider list failures after one read (TR-119). */
 export function nextModelListErrors(
   previous: ModelListFailureMap,
   keyedProviders: readonly ProviderId[],
@@ -115,7 +115,7 @@ export function nextModelListErrors(
   return next;
 }
 
-/** The single key-row alert for one key identity, or null (TR-64, TR-79, UI-14, UI-25). */
+/** The single key-row alert for one key identity, or null (TR-119, UI-14, UI-25). */
 export function modelListRowError(
   keyId: KeyId,
   keyError: string | undefined,
