@@ -2,6 +2,67 @@ import { isBlankText } from '@/domain/text';
 import type { Episode, ExportFormat, Paragraph, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
+/** One paragraph of the export: its Japanese text and its translation, or null. */
+interface ExportParagraph {
+  source: string;
+  translation: string | null;
+}
+
+/** The paired paragraphs of one episode by section (TR-29). */
+interface ExportSections {
+  readonly preface: ExportParagraph[];
+  readonly body: ExportParagraph[];
+  readonly afterword: ExportParagraph[];
+}
+
+/** The page URL as its origin and pathname, without query or hash (TR-29). */
+function canonicalUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return url.split(/[?#]/)[0] ?? '';
+  }
+}
+
+/** The exported work title: the trimmed work title, else the work ID (TR-29). */
+function exportWorkTitle(episode: Episode): string {
+  const title = episode.workTitle.trim();
+  return title === '' ? episode.workId : title;
+}
+
+/** Pairs one section's paragraphs with stored translations by ID; a blank source has none (FR-EXPORT-04, TR-29, TR-76). */
+function pairSection(
+  paragraphs: readonly Paragraph[],
+  byId: ReadonlyMap<string, string>,
+): ExportParagraph[] {
+  return paragraphs.map((paragraph) => {
+    const source = paragraph.text;
+    return {
+      source,
+      translation: isBlankText(source) ? null : (byId.get(paragraph.id) ?? null),
+    };
+  });
+}
+
+/** Pairs each episode section's paragraphs in order with stored translations by ID (TR-29). */
+function pairSections(episode: Episode, translation: StoredTranslation): ExportSections {
+  const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
+  return {
+    preface: pairSection(episode.preface, byId),
+    body: pairSection(episode.body, byId),
+    afterword: pairSection(episode.afterword, byId),
+  };
+}
+
+/** The translated episode title to export, or null when the source title or the translation is blank (TR-29, TR-76). */
+function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation): string | null {
+  if (isBlankText(episode.episodeTitle.text) || isBlankText(translation.episodeTitle)) {
+    return null;
+  }
+  return translation.episodeTitle;
+}
+
 /** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (TR-99, UI-38). */
 const exportStyle = `:root {
   color-scheme: light dark;
@@ -80,35 +141,6 @@ p.notice {
   font-size: 0.8125rem;
 }`;
 
-/** One paragraph of the export: its Japanese text and its translation, or null. */
-interface ExportParagraph {
-  source: string;
-  translation: string | null;
-}
-
-/** The paired paragraphs of one episode by section (TR-29). */
-interface ExportSections {
-  readonly preface: ExportParagraph[];
-  readonly body: ExportParagraph[];
-  readonly afterword: ExportParagraph[];
-}
-
-/** The page URL as its origin and pathname, without query or hash (TR-29). */
-function canonicalUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.origin}${parsed.pathname}`;
-  } catch {
-    return url.split(/[?#]/)[0] ?? '';
-  }
-}
-
-/** The exported work title: the trimmed work title, else the work ID (TR-29). */
-function exportWorkTitle(episode: Episode): string {
-  const title = episode.workTitle.trim();
-  return title === '' ? episode.workId : title;
-}
-
 /** Escapes a text node for HTML (TR-30). */
 function escapeHtml(text: string): string {
   return text
@@ -119,46 +151,6 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** Pairs one section's paragraphs with stored translations by ID; a blank source has none (FR-EXPORT-04, TR-29, TR-76). */
-function pairSection(
-  paragraphs: readonly Paragraph[],
-  byId: ReadonlyMap<string, string>,
-): ExportParagraph[] {
-  return paragraphs.map((paragraph) => {
-    const source = paragraph.text;
-    return {
-      source,
-      translation: isBlankText(source) ? null : (byId.get(paragraph.id) ?? null),
-    };
-  });
-}
-
-/** Pairs each episode section's paragraphs in order with stored translations by ID (TR-29). */
-function pairSections(episode: Episode, translation: StoredTranslation): ExportSections {
-  const byId = new Map(translation.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
-  return {
-    preface: pairSection(episode.preface, byId),
-    body: pairSection(episode.body, byId),
-    afterword: pairSection(episode.afterword, byId),
-  };
-}
-
-/** The translated episode title to export, or null when the source title or the translation is blank (TR-29, TR-76). */
-function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation): string | null {
-  if (isBlankText(episode.episodeTitle.text) || isBlankText(translation.episodeTitle)) {
-    return null;
-  }
-  return translation.episodeTitle;
-}
-
-/** One Markdown blockquote whose every line carries the prefix (TR-29, UI-34). */
-function markdownBlockquote(text: string): string {
-  return text
-    .split(/\r\n|\r|\n/)
-    .map((line) => `> ${line}`)
-    .join('\n');
-}
-
 /** One section's HTML paragraphs (TR-29, TR-30). */
 function htmlParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   return paragraphs.flatMap(({ source, translation }) => [
@@ -166,15 +158,6 @@ function htmlParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
     ...(translation === null
       ? []
       : [`<p class="translation" lang="zh-Hant">${escapeHtml(translation)}</p>`]),
-  ]);
-}
-
-/** One section's Markdown paragraphs (TR-29, TR-97, UI-34). */
-function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
-  return paragraphs.flatMap(({ source, translation }) => [
-    source.trim(),
-    ...(translation === null ? [] : ['', markdownBlockquote(translation.trim())]),
-    '',
   ]);
 }
 
@@ -221,7 +204,112 @@ function htmlDocument(
   ].join('\n');
 }
 
-/** One Markdown document: the titles, the URL, the sections and the notice (TR-29). */
+/** Every ASCII punctuation character in CommonMark's backslash-escape set (TR-100). */
+const markdownPunctuation = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
+
+/** Backslash-escapes CommonMark ASCII punctuation so prose stays literal (TR-100). */
+function escapeMarkdown(text: string): string {
+  let result = '';
+  for (const character of text) {
+    result += markdownPunctuation.has(character) ? `\\${character}` : character;
+  }
+  return result;
+}
+
+/** The leading ASCII space/tab indentation columns, with tab stops at 4 columns (TR-100). */
+function leadingIndentColumns(line: string): number {
+  let columns = 0;
+  for (const character of line) {
+    if (character === ' ') {
+      columns += 1;
+    } else if (character === '\t') {
+      columns += 4 - (columns % 4);
+    } else {
+      break;
+    }
+  }
+  return columns;
+}
+
+/** Whether each line is inside a CommonMark indented code block for the emitted paragraph or blockquote content (TR-100). */
+function markdownCodeLines(lines: readonly string[]): boolean[] {
+  const result: boolean[] = [];
+  let inParagraph = false;
+  let inCodeBlock = false;
+  for (const line of lines) {
+    if (/^[ \t]*$/.test(line)) {
+      result.push(inCodeBlock);
+      inParagraph = false;
+      continue;
+    }
+    const indent = leadingIndentColumns(line);
+    if (inCodeBlock) {
+      if (indent >= 4) {
+        result.push(true);
+      } else {
+        inCodeBlock = false;
+        inParagraph = true;
+        result.push(false);
+      }
+      continue;
+    }
+    if (inParagraph) {
+      result.push(false);
+      continue;
+    }
+    if (indent >= 4) {
+      inCodeBlock = true;
+      result.push(true);
+    } else {
+      inParagraph = true;
+      result.push(false);
+    }
+  }
+  return result;
+}
+
+/** Escapes prose lines but leaves CommonMark indented-code-block lines literal (TR-100). */
+function escapeMarkdownLines(text: string): string {
+  const parts = text.split(/(\r\n|\r|\n)/);
+  const lines = parts.filter((_, index) => index % 2 === 0);
+  const endings = parts.filter((_, index) => index % 2 === 1);
+  const codeLines = markdownCodeLines(lines);
+  return lines
+    .map((line, index) => {
+      const escaped = codeLines[index] === true ? line : escapeMarkdown(line);
+      return `${escaped}${endings[index] ?? ''}`;
+    })
+    .join('');
+}
+
+/** One Markdown blockquote whose every line carries the prefix (TR-29, UI-34). */
+function markdownBlockquote(text: string): string {
+  return text
+    .split(/\r\n|\r|\n/)
+    .map((line) => `> ${line}`)
+    .join('\n');
+}
+
+/** One section's Markdown paragraphs: leading indentation stays, trailing whitespace is trimmed, prose outside code blocks is escaped (TR-29, TR-100, UI-34). */
+function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
+  return paragraphs.flatMap(({ source, translation }) => [
+    escapeMarkdownLines(source.trimEnd()),
+    ...(translation === null
+      ? []
+      : ['', markdownBlockquote(escapeMarkdownLines(translation.trimEnd()))]),
+    '',
+  ]);
+}
+
+/** One present Markdown section with its heading; absent or empty sections emit nothing (TR-29, UI-34). */
+function markdownSection(heading: string, paragraphs: readonly ExportParagraph[]): string[] {
+  if (paragraphs.length === 0) {
+    return [];
+  }
+  return [`### ${heading}`, '', ...markdownParagraphs(paragraphs)];
+}
+
+/** One Markdown document: the titles, the URL, the present sections and the notice (TR-29, TR-100). */
 function markdownDocument(
   episode: Episode,
   sections: ExportSections,
@@ -229,21 +317,21 @@ function markdownDocument(
   url: string,
 ): string {
   const body = [
-    ...markdownParagraphs(sections.preface),
-    ...(sections.preface.length > 0 ? ['---', ''] : []),
-    ...markdownParagraphs(sections.body),
-    ...(sections.afterword.length > 0 ? ['---', ''] : []),
-    ...markdownParagraphs(sections.afterword),
+    ...markdownSection(copy.prefaceHeading, sections.preface),
+    ...markdownSection(copy.bodyHeading, sections.body),
+    ...markdownSection(copy.afterwordHeading, sections.afterword),
   ];
-  const workTitle = exportWorkTitle(episode).replace(/\s+/g, ' ').trim();
-  const episodeTitle = episode.episodeTitle.text.replace(/\s+/g, ' ').trim();
+  const workTitle = escapeMarkdown(exportWorkTitle(episode).replace(/\s+/g, ' ').trim());
+  const episodeTitle = escapeMarkdown(episode.episodeTitle.text.replace(/\s+/g, ' ').trim());
   return [
     `# ${workTitle}`,
     '',
     url,
     '',
     `## ${episodeTitle}`,
-    ...(translatedTitle === null ? [] : ['', markdownBlockquote(translatedTitle)]),
+    ...(translatedTitle === null
+      ? []
+      : ['', markdownBlockquote(escapeMarkdownLines(translatedTitle.trimEnd()))]),
     '',
     ...body,
     '---',
@@ -256,8 +344,8 @@ function markdownDocument(
 /**
  * Serializes the open episode and its stored translation as one standalone
  * file (TR-29): the work title, the source URL, the original episode title,
- * the translated episode title when non-empty, each Japanese section paragraph
- * and its translation with section dividers, the personal-use notice, and no
+ * the translated episode title when non-empty, each present Japanese section
+ * under its heading with its translation, the personal-use notice, and no
  * extension control, cookie or token. The URL is text, never a link.
  */
 export function exportEpisode(

@@ -124,12 +124,13 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
     htmlText.indexOf('これは測試訳です。'),
   );
+  expect(markdownText).toContain('### 本文');
   expect(markdownText).toContain('> これは測試訳です。');
   expect(markdownText).toContain('> 二番目の訳です。');
 });
 
-// FR-TRANS-11, FR-EXPORT-01, TR-29, TR-97, UI-34: HTML preserves paragraph indentation while Markdown trims outer paragraph whitespace.
-test('TestExport_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed', async ({
+// FR-TRANS-11, FR-EXPORT-01, TR-29, TR-97, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
+test('TestExport_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', async ({
   extensionContext,
 }) => {
   const indentedHtml = kakuyomuEpisodeHtml(['　前書き。', ' 二番目。']);
@@ -160,10 +161,9 @@ test('TestExport_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed', asyn
   expect(htmlText).toContain('<p class="translation" lang="zh-Hant">　譯一</p>');
   expect(htmlText).toContain('<p class="source"> 二番目。</p>');
   expect(htmlText).toContain('<p class="translation" lang="zh-Hant"> 譯二</p>');
-  expect(markdownText).toContain('\n前書き。\n\n> 譯一\n');
-  expect(markdownText).toContain('\n二番目。\n\n> 譯二\n');
-  expect(markdownText).not.toContain('　前書き。');
-  expect(markdownText).not.toContain('　譯一');
+  expect(markdownText).toContain('### 本文');
+  expect(markdownText).toContain('\n　前書き。\n\n> 　譯一\n');
+  expect(markdownText).toContain('\n 二番目。\n\n>  譯二\n');
 });
 
 // FR-EXPORT-01, TR-29, UI-34: without a work title, both formats fall back to the work ID.
@@ -371,11 +371,11 @@ test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionConte
   expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
     htmlText.indexOf('これは後書きです。'),
   );
-  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(3);
+  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(1);
   expect(markdownText).toContain(
-    'これは前書きです。\n\n> 前書きの訳。\n\n---\n\nこれはテストの段落です。',
+    '### 前書き\n\nこれは前書きです。\n\n> 前書きの訳。\n\n### 本文\n\nこれはテストの段落です。',
   );
-  expect(markdownText).toContain('\n\n---\n\nこれは後書きです。\n\n> 後書きの訳。');
+  expect(markdownText).toContain('\n\n### 後書き\n\nこれは後書きです。\n\n> 後書きの訳。');
   expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');
 });
 
@@ -418,11 +418,42 @@ test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   expect(htmlText).not.toContain('前書きの訳。');
   expect(htmlText).not.toContain('後書きの訳。');
   expect(htmlText).toContain('本文一の訳。');
-  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(3);
-  expect(markdownText).toContain('これは前書きです。\n\n---\n\nこれはテストの段落です。');
-  expect(markdownText).toContain('\n\n---\n\nこれは後書きです。');
+  expect(markdownText.match(/^---$/gm) ?? []).toHaveLength(1);
+  expect(markdownText).toContain(
+    '### 前書き\n\nこれは前書きです。\n\n### 本文\n\nこれはテストの段落です。',
+  );
+  expect(markdownText).toContain('\n\n### 後書き\n\nこれは後書きです。');
   expect(markdownText).not.toContain('> 前書きの訳。');
   expect(markdownText).not.toContain('> 後書きの訳。');
+});
+
+// FR-EXPORT-01, TR-100, UI-34: Markdown escapes prose punctuation from source and translation while keeping fixed syntax literal.
+test('TestExport_MarkdownSyntaxProse_Exported_Escaped', async ({ extensionContext }) => {
+  const html = kakuyomuEpisodeHtml(['# 見出し', '> 引用', '    # コード']);
+  await seedStorage(extensionContext, {
+    [translationKey]: {
+      ...storedTranslation,
+      paragraphs: [
+        { id: '2:body:0', text: '*譯文*' },
+        { id: '2:body:1', text: '[譯文](先)' },
+        { id: '2:body:2', text: '    譯文' },
+      ],
+    },
+    'key:opencode': apiKey,
+  });
+  const page = await extensionContext.newPage();
+  await page.route(kakuyomuUrl, (route) => route.fulfill({ body: html, contentType: 'text/html' }));
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const markdown = await exportTab(extensionContext, 'markdown');
+  const markdownText = markdown?.text ?? '';
+  expect(markdownText).toContain('\n\\# 見出し\n\n> \\*譯文\\*\n');
+  expect(markdownText).toContain('\n\\> 引用\n\n> \\[譯文\\]\\(先\\)\n');
+  expect(markdownText).toContain('\n    # コード\n\n>     譯文\n');
+  expect(markdownText).not.toContain('\\# コード');
+  expect(markdownText).toContain('### 本文');
+  expect(markdownText).toContain('\n---\n\n匯出內容僅供個人閱讀使用。');
 });
 
 // FR-TRANS-03, FR-EXPORT-01, TR-29, UI-34: a ruby-shaped work title appears unchanged

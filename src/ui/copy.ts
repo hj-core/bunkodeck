@@ -75,6 +75,9 @@ export const copy = {
   cannotAccess: '無法存取{resource}，請稍後再試。', // C-77
   modelList: '模型清單', // C-78
   refreshModels: '重新整理模型清單', // C-79
+  prefaceHeading: '前書き', // C-80
+  bodyHeading: '本文', // C-81
+  afterwordHeading: '後書き', // C-82
 } as const;
 
 /** Whether a character is a Han/CJK character. */

@@ -129,9 +129,12 @@ const cases: CopyCase[] = [
   { name: 'CannotAccess', actual: copy.cannotAccess, expected: '無法存取{resource}，請稍後再試。' },
   { name: 'ModelList', actual: copy.modelList, expected: '模型清單' },
   { name: 'RefreshModels', actual: copy.refreshModels, expected: '重新整理模型清單' },
+  { name: 'PrefaceHeading', actual: copy.prefaceHeading, expected: '前書き' },
+  { name: 'BodyHeading', actual: copy.bodyHeading, expected: '本文' },
+  { name: 'AfterwordHeading', actual: copy.afterwordHeading, expected: '後書き' },
 ];
 
-// FR-UI-01; C-01–C-09, C-11–C-20, C-22, C-24, C-27–C-32, C-34, C-36–C-79:
+// FR-UI-01; C-01–C-09, C-11–C-20, C-22, C-24, C-27–C-32, C-34, C-36–C-82:
 // every shipped string is the PRD's exact text (PRD-001 §6).
 test.each(cases.map((item) => [item.name, item] as const))(
   'TestCopy_%s_Read_IsPRDText',
