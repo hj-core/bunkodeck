@@ -4,107 +4,80 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.38 |
+| Version | 1.39 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
 | Last Updated | 2027-01-02 |
 
-This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
+This document gives the high-level shape of the extension: its runtime contexts, component boundaries, dependency direction, ports and end-to-end data flow. It is guidance derived from TDD-001 and creates no rule. PRD-001 owns product behaviour, TDD-001 owns mechanism and UI-001 owns presentation; where this document and an owning document disagree, the owning document wins. An identifier in parentheses names the owning requirement; a `TDD-001 §N` citation locates a mechanism fact that no identifier owns.
 
 ## 1. Runtime
 
-The extension runs in 3 contexts: a Manifest V3 service worker (`entrypoints/background.ts`), a content script on Kakuyomu and 小説家になろう pages (`entrypoints/content.ts`), and Svelte extension pages (`entrypoints/popup/`, `entrypoints/options/`).
+The extension is a Manifest V3 extension (TR-01) that runs in 3 runtime contexts (TR-02):
 
-The binding stack record is in TDD-001 §1. The toolchain is in CONV-001 §7.
+- a service worker that dispatches messages, serves provider requests and reads the full API key;
+- a content script on Kakuyomu and 小説家になろう episode pages (FR-SITE-01) that owns episode state and the in-page translation;
+- extension pages for the popup and the options page, built with Svelte.
+
+The stack and build baseline are recorded in TDD-001 §1.
 
 ## 2. Component map
 
-The source lives under `src/`, set as the WXT source directory.
-
-```
-src/
-  entrypoints/
-  content/
-  background/
-  domain/
-  schemas/
-  pipeline/
-  adapters/
-  providers/
-  storage/
-  messaging/
-  export/
-  ui/
-```
+The source layers and runtime contexts have the following responsibilities; TDD-001 TR-05 owns the exact layout.
 
 | Component | Responsibility |
 | --- | --- |
-| `entrypoints/background.ts` | The service worker. It serves provider requests, reads the API key, and routes typed messages. It holds no translation state. |
-| `entrypoints/content.ts` | Runs on a Kakuyomu or 小説家になろう episode. It extracts the episode title and the preface, body and afterword paragraphs, injects each translation next to its title or paragraph, runs the pipeline from the popup's controls, and saves episode checkpoints. |
-| `entrypoints/popup/` | The toolbar popup. It holds the translation controls and shows the run state - progress, view, errors, refusal, key prompt, stale hint, catalog row, keyed provider list, nullable provider and model selection, key presence - by reading the tab through messages. |
-| `entrypoints/options/` | The options page. It writes API keys, reads the key hint, refreshes model lists, and manages the default model, catalogs, the style and the shared storage section; a catalog with a readable structure opens there as a repair draft, while an unreadable one shows C-43 and offers the discard. |
-| `content/` | The content-script orchestration and the in-page translation, composed by `entrypoints/content.ts`. |
-| `background/` | The service worker's message dispatcher, the toolbar badge mapping and the request keep-alive (`keepalive.ts`), composed by `entrypoints/background.ts`. |
-| `domain/` | One file per concept: `catalog`, `translation`, `settings`, `provider`, `site` and `storage`, each holding its value types and its ports, and a top-level `failure` module holding all error definitions and issue-detail formatting: the `Failure` types, the provider and storage failure causes and code vocabularies, the low-level `ProviderError` and `StorageError` classes, and the issue-detail formatting helpers (`ISSUE_CODE_PARAM`, `IssueDetail`, `issueCode`, `issueText`). The failure model belongs to the domain; the UI consumes it. The `failure` module imports domain concept value and identifier types only; domain concept modules do not own errors and do not import it. The provider concept holds `ProviderId`, `KeyId` and their mapping; key records and key hints are keyed by `KeyId`. A shared `text` module holds the text-value helpers. It also holds the storage record keys. It imports nothing from the rest of the project. |
-| `schemas/` | The Zod record schemas shared by `storage/`, `messaging/`, `providers/` and `export/`, plus the failure schemas. It imports `domain/` and Zod only. |
-| `pipeline/` | Pure functions: rendered-source shaping of episode sections, batching, prompt assembly, reply validation and source fingerprinting. |
-| `adapters/` | Implementations of `SiteAdapter`. Kakuyomu and 小説家になろう (with its 18+ hosts) in the first version. They extract raw episode-title and preface, body and afterword paragraph parts from the document and do no shaping; `parse` returns a raw episode. |
-| `providers/` | Implementations of `Provider` behind one interface, and the request retry policy. OpenCode Go and OpenCode Zen share one adapter and resolve the shared `opencode` key; Gemini has its own and resolves `gemini`; Vercel has its own over the AI SDK Gateway provider and resolves `vercel`. Successful model lists are cached for 5 minutes and can be refreshed; failed lists are not cached. |
-| `storage/` | Typed reads and writes of `chrome.storage.local`, with a Zod schema per stored shape and a migration only where a released version needs one. Episode records migrate in memory on read through the version 5 chain without rewriting storage. Key and key-hint records are keyed by `KeyId`. |
-| `messaging/` | The typed message protocol between the extension pages, the content script and the service worker. |
-| `export/` | HTML and Markdown serialization of a translated episode, and the catalog file JSON. |
-| `ui/` | Shared Svelte components and UI modules for the popup, the options page and the in-page translation, including the shared confirmation dialog, storage section, options key-row state, and the failure copy helper; each surface owns where the copy renders. UI and UX presentation rules live in UI-001. |
-
-A checkpoint is a partial stored translation, written when the completed leading prefix advances. Reopening an episode resumes a checkpoint when its key, provider, model and source fingerprint match, and discards it otherwise; the checkpoint is deleted when the translation completes or when stored translations are cleared.
+| `domain/` | Concept value types and identifiers, port interfaces and the failure model (TR-05, TR-53). It imports no browser API, Svelte, provider or Zod (TR-101). |
+| `pipeline/` | Pure translation functions over domain types: source shaping, batching, prompt assembly, reply validation and fingerprinting (TR-05, TR-101). |
+| `schemas/` | Zod schemas at trust boundaries, shared by storage, messaging, providers and export, plus failure schemas (TR-03, TR-05). |
+| `adapters/` | `SiteAdapter` implementations for Kakuyomu and 小説家になろう (TR-09, TR-10, TR-103). |
+| `providers/` | `Provider` implementations behind one port, with provider request retry policy and error mapping (TR-18, TR-19, TR-20). |
+| `storage/` | Store port implementations over `chrome.storage.local`, including schema validation and in-memory record migrations (TR-22, TR-23, TR-26). |
+| `messaging/` | The typed message protocol between extension pages, the content script and the service worker (TR-06, TR-102). |
+| `export/` | HTML and Markdown serialization of a translated episode and the catalog file codec (TR-29, TR-51, TR-86). |
+| `ui/` | Shared Svelte components and UI modules for the popup, options page and in-page surface (TR-05). Presentation rules live in UI-001. |
+| `content/` | Content-script orchestration, episode state, in-page injection and reaction to clear events (TR-05, TR-08, TR-48, TR-123). |
+| `background/` | Service-worker message dispatch, toolbar badge state and provider request lifecycle (TR-05, TR-45, TR-56). |
+| `entrypoints/` | Composition of the modules into the runtime contexts (TR-02, TR-05). |
 
 ## 3. Dependency rule
 
-Dependencies point toward `domain/`, never away from it.
-
-1. `domain/` imports no browser API, no Svelte and no provider module. Within `domain/`, concept modules never import the `failure` module; the `failure` module may import domain concept types.
-2. `pipeline/` imports `domain/` only.
-3. `schemas/` imports `domain/` and Zod only.
-4. `adapters/` imports `domain/` only and may use browser APIs. `providers/`, `storage/` and `messaging/` import `domain/` and may use browser APIs; they may also import `schemas/`. The adapters extract raw parts and do not import `pipeline/`; `entrypoints/content.ts` shapes the raw episode into rendered source text through the pipeline before the session. `export/` imports `domain/` and `schemas/`, plus the copy module in `ui/`; the copy edge is documented in TDD-001 TR-05.
-5. `ui/` imports `domain/` and `messaging/` only. It never imports a provider or touches `chrome.storage` directly.
-6. `content/` imports `domain/`, `messaging/`, `pipeline/`, `export/` and `ui/`, and no Svelte component. `background/` imports `domain/`, `messaging/` and `providers/`; the badge imports `messaging/` only, and the background imports no storage, since the stores are injected through domain ports.
-7. `entrypoints/` compose the modules. `entrypoints/content.ts` and `entrypoints/background.ts` import no Svelte.
-
-A module in an inner layer never imports an outer one, except the documented `export/` → `ui/copy` edge (TDD-001 TR-05).
+Dependencies point inward toward `domain/`; an inner layer never imports an outer one. `domain/` imports no browser API, Svelte, provider module or Zod, and the domain concept modules do not import the `failure` module (TR-101). TDD-001 TR-101 owns the exact allowed import matrix for each layer, including the documented `export/` → `ui/` copy edge and the badge exception.
 
 ## 4. Ports and adapters
 
-| Port | Purpose | Adapters in the first version |
-| --- | --- | --- |
-| `SiteAdapter` | Match a page and read its episode | Kakuyomu, 小説家になろう |
-| `Provider` | Translate one batch, list models and return identified translation items | OpenCode Go, OpenCode Zen (one adapter), Gemini, Vercel |
-| `SettingsStore` | Read and write provider, model and view settings; write API keys keyed by `KeyId`; read the key hint | `chrome.storage.local` |
-| `CatalogStore` | Read and write per-novel catalogs | `chrome.storage.local` |
-| `EpisodeStore` | Read and write stored episode translations and checkpoints | `chrome.storage.local` |
-| `StorageUsageStore` | Read the storage usage and the allowed bytes | `chrome.storage.local` |
+Ports are declared in `domain/`; outer layers implement or consume them (TR-05, TR-101).
 
-The AI SDK provider owns the request shape and the authentication header; the adapter owns its profile base, its family method, its descriptor and its error mapping. The pipeline never branches on a provider name.
+| Port | Purpose | Implementations in the first version |
+| --- | --- | --- |
+| `SiteAdapter` | Match a supported episode URL and read its raw episode (TR-09). | Kakuyomu and 小説家になろう (TR-10, TR-103). |
+| `Provider` | Translate a batch and list models for a provider (TR-19). | OpenCode Go and OpenCode Zen over one shared adapter, Gemini and Vercel (TR-111–TR-115). |
+| `SettingsStore` | Read and write settings and key records, and read key hints (TR-24, TR-50). | `chrome.storage.local` implementations (TR-22). |
+| `CatalogStore` | Read, list, repair, salvage and write per-novel catalogs (TR-46, TR-52, TR-69, TR-121). | `chrome.storage.local` implementations (TR-22). |
+| `EpisodeStore` | Read and write stored translations and checkpoints, and clear them (TR-26, TR-47, TR-71). | `chrome.storage.local` implementations (TR-22). |
+| `StorageUsageStore` | Read storage usage and the allowed bytes (TR-82). | `chrome.storage.local` implementations (TR-22). |
+
+The AI SDK provider owns the request shape and authentication; the adapter owns its profile base, model list and error mapping (TR-19).
 
 ## 5. Data flow
 
-A translation of an open episode:
+A translation of an open episode follows this path:
 
-1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the work title, the episode title and the preface, body and afterword paragraph raw parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; paragraph-shaped text retains leading horizontal indentation while prompt preparation trims outer whitespace, the episode title and each section paragraph keep a stable ID, their section and their rendered ruby text, and the shaped episode carries the source fingerprint computed from the episode-title and section paragraph raw parts.
-2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
-3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
-4. On a miss, the content script's run batches the ordered translation items, with the episode title in the first batch and all section item lengths counted in the 1200-character budget, and assembles each prompt from the catalog, the note, the style and the rolling context scoped to the section of the batch's first item.
-5. It sends one typed message per batch to `background.ts`, keeping at most 2 batches in flight.
-6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the parsed translation items.
-7. `content.ts` detects missing item IDs and sends an append-only follow-up for them.
-8. It restores the preserved source paragraph indentation on each accepted translation, injects each returned translation item next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
-9. The popup reaches the content script for the run controls and the run state, and reads key presence and model lists from the service worker; saving or deleting a key clears affected model caches and updates presence live; the options page reaches the stores through `messaging/` and has the refresh control for keyed providers.
+1. The content script matches the page URL through the `SiteAdapter` and parses the raw episode; it shapes the raw episode into rendered source text through `pipeline/`, including the source fingerprint (TR-05, TR-09, TR-75, TR-93, TR-105).
+2. The session resolves the catalog for the site and work ID and reads the stored translation or checkpoint from `EpisodeStore` (FR-CAT-04, TR-28, TR-72). A stored translation is injected on load without a provider request; a resumed checkpoint restores its leading completed prefix (TR-28, TR-71, TR-72).
+3. On a miss, the ordered title, preface, body and afterword stream is batched and each batch prompt is assembled from the effective catalog and the section-scoped context (TR-13, TR-14, TR-57, TR-107, TR-108, TR-133).
+4. The content script sends one typed message per batch to the service worker; the worker resolves the selected provider, reads the full API key and calls the `Provider` port (TR-07, TR-19, TR-24, TR-43).
+5. The reply is validated in the run path; missing item IDs receive one append-only follow-up, and accepted translations are restored with their paragraph indentation, injected next to their source and reflected in progress (TR-16, TR-17, TR-48, TR-95, TR-139).
+6. The leading complete prefix advances the checkpoint through `EpisodeStore`; completion writes the stored translation and deletes the checkpoint (TR-26, TR-71, TR-73).
+7. The popup reads session state and sends run controls through messaging, and the options page manages settings, keys, catalogs and storage usage through the same protocol (TR-31, TR-49, TR-77, TR-128).
 
 ## 6. Manifest V3 constraints
 
-- The service worker can be suspended between messages. It holds no translation state; the content script owns the episode state and persists it.
-- The popup closes whenever it loses focus, so the run state lives in the content script and the popup reads it by message.
-- A translation is chunked into batches, and one message carries one batch; at most 2 batches are in flight, so a suspension loses at most the in-flight batches.
-- While at least one translation provider request is pending, the service worker calls a trivial extension API every 20 s under a shared active counter and clears it when the last request settles; model-list requests are excluded. The worker still holds no translation state, and a suspension falls back to the checkpoint.
-- The full API key is read in the service worker only. The content script and the UI receive only a presence flag and the last 4 characters.
-- The extension ships all of its script. No remote code is loaded.
-- The content script is the only code that touches the novel page's DOM.
+- The service worker can be suspended between messages. It holds no translation state; the content script owns episode state and persists it through the store ports (TR-08).
+- The popup closes when it loses focus, so run state lives in the content script and the popup reads it by message (TR-08, TR-128).
+- A translation is chunked into batch messages with a bounded number of batches in flight; a worker suspension loses at most the in-flight batches, and checkpointing limits the fallback to the leading completed prefix (TR-07, TR-43, TR-71, TR-72).
+- While at least one provider translation request is pending, the worker keeps its lifetime active through the extension API under a shared active counter; model-list requests do not start the keep-alive (TR-56).
+- All scripts ship bundled in the extension; no remote code is loaded or evaluated (TR-34).
+- The full API key is read in the service worker only; every other context receives key presence and the masked key hint (TR-24, TR-67).
+- The content script is the only runtime context that touches the novel page DOM (TR-02, TR-48).
