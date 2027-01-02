@@ -53,7 +53,7 @@ Vercel literals `oidc.vercel.com` and `api.vercel.com` remain unreachable at run
 always passes the stored `vercel` credential as `apiKey`, so no code path resolves
 `AI_GATEWAY_API_KEY` or OIDC. The remaining provider literals and the unreachable `@ai-sdk/google`
 Live API `WebSocket` code are also unreachable at runtime. The extension contacts only the
-selected provider (NFR-PRIV-04, TR-36). That code and those literals are recorded here for the
+selected provider (NFR-PRIV-04, TR-130). That code and those literals are recorded here for the
 automated static scanners, with no code change.
 
 The built bundles also retain Zod's unreachable JIT fallback (the empty-string `Function` probe
