@@ -4,17 +4,17 @@
 | --- | --- |
 | Document ID | CONV-001 |
 | Title | Code conventions |
-| Version | 1.15 |
+| Version | 1.16 |
 | Status | Final |
 | Authority | None — guidance |
-| Related | PRD-001, TDD-001, UI-001, ARCH-001 |
-| Last Updated | 2026-12-29 |
+| Related | PRD-001, TDD-001, UI-001 |
+| Last Updated | 2027-01-02 |
 
-This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; PRD-001 and TDD-001 win on behaviour and mechanism.
+This document records the tooling, style, naming and test conventions of the extension. It is guidance, not a product document; `PRD-001`, `TDD-001` and `UI-001` win on behaviour, mechanism and presentation, and `AGENTS.md` wins on process. Where this document and an owning document disagree, the owning document wins.
 
 ## 1. Stack
 
-The binding stack record is in TDD-001 §1. The toolchain is in §7.
+The binding stack record is in `TDD-001 §1`. The toolchain is in §7.
 
 ## 2. Style baseline
 
@@ -26,12 +26,11 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 - Use `unknown` instead of `any`. An `any` carries a comment that states why the type is unknown.
 - Give every exported function an explicit return type.
 - Write JSDoc for exported symbols. Tests and `.svelte` markup need none.
-- Use single quotes.
 - Prefer interfaces for object shapes and `type` for unions and aliases.
 - Do not use `namespace`, `require`, the `Array()` constructor or the `Object()` constructor.
 - Do not use `#private` fields. Use the `private` modifier.
 - Do not use `@ts-ignore`. Use `@ts-expect-error` with a comment that states the expected error.
-- Do not use `eval`, the `Function` constructor or `with`. Manifest V3 also forbids remote code.
+- Do not use `eval`, the `Function` constructor or `with`; no remote code is loaded or evaluated (`TDD-001 TR-34`).
 - Mark a property that is never reassigned after construction as `readonly`.
 - Do not export a mutable binding with `export let`.
 - In a cohesive module, a function follows the type it consumes.
@@ -66,8 +65,8 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 - `pnpm test` runs the Vitest unit suite. `pnpm test:e2e` runs the Playwright extension suite.
 - A unit test is next to its source as `<module>.test.ts`. An end-to-end test lives in `e2e/`.
 - The Playwright suite builds the extension, loads it into a persistent Chromium profile (the Playwright browser; the extension targets Chrome) and routes Kakuyomu and 小説家になろう to local fixtures. A mock provider is added when a provider call exists. No test calls a real provider.
-- Test data is synthetic. A real novel episode is never committed (AGENTS.md §4.3).
-- In Vitest and Playwright, the string passed to `test` or `it` carries the `Test<Subject>_<Given>_<When>_<Then>` form of AGENTS.md §4.1.
+- Test data follows `AGENTS.md §4.3`.
+- In Vitest and Playwright, test names follow `AGENTS.md §4.1`.
 
 ## 7. Toolchain
 
@@ -93,8 +92,6 @@ The project follows the [Google TypeScript Style Guide](https://google.github.io
 | Prettier plugin | `prettier-plugin-svelte` | Svelte parser for Prettier |
 | Node types | `@types/node` | Configuration files |
 
-Biome covers TypeScript, JavaScript modules, JSON, CSS and HTML; Prettier covers `.svelte` only.
-
 When a dependency is added, removed or upgraded, `pnpm notices` (`scripts/notices.mjs`) regenerates `public/THIRD-PARTY-NOTICES.md` from the installed dependency tree, including the runtime packages from the development tree (`wxt` and its transitive `@wxt-dev/browser`). It ships with the extension, as does `public/LICENSE.md`.
 
-No ESLint is added. WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.
+WXT supplies the browser API types; `@types/chrome` is added only if a `chrome`-only API is used.
