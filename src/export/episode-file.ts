@@ -2,16 +2,82 @@ import { isBlankText } from '@/domain/text';
 import type { Episode, ExportFormat, Paragraph, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
-/** The embedded export style: whitespace-preserving paragraphs and the translation rule (TR-97, UI-34). */
-const exportStyle = `p.source,
+/** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (TR-99, UI-38). */
+const exportStyle = `:root {
+  color-scheme: light dark;
+  --background: #fbfaf7;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --border: #c9cfd6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17191d;
+    --text: #e8e4dc;
+    --muted: #a6adb5;
+    --border: #4a515a;
+  }
+}
+
+body {
+  max-inline-size: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans JP", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.85;
+}
+
+h1 {
+  margin-block: 0 0.5rem;
+  color: var(--muted);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.source-url {
+  margin-block: 0 1.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  margin-block: 0 0.5rem;
+  font-size: 1.65rem;
+  line-height: 1.45;
+}
+
+p.source,
 p.translation {
   white-space: pre-wrap;
+}
+
+p.source {
+  margin-block: 1.1rem 0.35rem;
 }
 
 p.translation {
   border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);
   margin-block: 0.25rem;
   padding-inline-start: 0.5rem;
+}
+
+hr {
+  border: 0;
+  border-block-start: 3px double var(--border);
+  block-size: 0;
+  margin-block: 1.85em;
+}
+
+p.notice {
+  margin-block: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }`;
 
 /** One paragraph of the export: its Japanese text and its translation, or null. */
@@ -97,7 +163,9 @@ function markdownBlockquote(text: string): string {
 function htmlParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   return paragraphs.flatMap(({ source, translation }) => [
     `<p class="source">${escapeHtml(source)}</p>`,
-    ...(translation === null ? [] : [`<p class="translation">${escapeHtml(translation)}</p>`]),
+    ...(translation === null
+      ? []
+      : [`<p class="translation" lang="zh-Hant">${escapeHtml(translation)}</p>`]),
   ]);
 }
 
@@ -130,6 +198,8 @@ function htmlDocument(
     '<html lang="ja">',
     '<head>',
     '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="color-scheme" content="light dark">',
     `<title>${escapeHtml(episode.episodeTitle.text)}</title>`,
     '<style>',
     exportStyle,
@@ -141,10 +211,10 @@ function htmlDocument(
     `<h2>${escapeHtml(episode.episodeTitle.text)}</h2>`,
     ...(translatedTitle === null
       ? []
-      : [`<p class="translation">${escapeHtml(translatedTitle)}</p>`]),
+      : [`<p class="translation" lang="zh-Hant">${escapeHtml(translatedTitle)}</p>`]),
     ...body,
     '<hr>',
-    `<p class="notice">${escapeHtml(copy.personalUse)}</p>`,
+    `<p class="notice" lang="zh-Hant">${escapeHtml(copy.personalUse)}</p>`,
     '</body>',
     '</html>',
     '',

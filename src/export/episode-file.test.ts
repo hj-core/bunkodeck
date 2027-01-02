@@ -247,7 +247,7 @@ test.each([
   if (format === 'html') {
     expect(file).toContain('<title>第一話</title>');
     expect(file).toContain(
-      '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
+      '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation" lang="zh-Hant">第一話の訳</p>',
     );
   } else {
     expect(file).toContain(
@@ -301,7 +301,7 @@ test('TestExportEpisode_TitleHTMLMetacharacters_Exported_Escaped', () => {
   const marked: StoredTranslation = { ...translation, episodeTitle: '<標題>&"' };
   const html = exportEpisode(episode, marked, 'html', url);
   expect(html).toContain(
-    '<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>',
+    '<p class="source-url">https://kakuyomu.jp/works/101/episodes/202</p>\n<h2>第一話</h2>\n<p class="translation" lang="zh-Hant">&lt;標題&gt;&amp;&quot;</p>',
   );
   expect(html).not.toContain('<標題>');
 });
@@ -378,7 +378,7 @@ test.each(sectionDividerCases)(
     const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
     const markdown = exportEpisode(fileEpisode, fileTranslation, 'markdown', url);
     expect(html.match(/<hr>/g) ?? []).toHaveLength(htmlDividers + 1);
-    expect(html).toContain('<hr>\n<p class="notice">');
+    expect(html).toContain(`<hr>\n<p class="notice" lang="zh-Hant">`);
     expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(markdownDividers);
     if (preface) {
       expect(html.indexOf('前書き。')).toBeLessThan(html.indexOf('太郎は扉を開けた。'));
@@ -401,7 +401,7 @@ test('TestExportEpisode_BothSections_Exported_DividersBetweenSections', () => {
   const fileTranslation = sectionedTranslation(true, true);
   const html = exportEpisode(fileEpisode, fileTranslation, 'html', url);
   expect(html).toContain(
-    '<p class="translation">前書きの訳。</p>\n<hr>\n<p class="source">太郎は扉を開けた。',
+    '<p class="translation" lang="zh-Hant">前書きの訳。</p>\n<hr>\n<p class="source">太郎は扉を開けた。',
   );
   expect(html).toContain(
     '<p class="source">そして、&lt;終わり&gt;&amp;&quot;</p>\n<hr>\n<p class="source">後書き。</p>',
@@ -467,9 +467,9 @@ test('TestExportEpisode_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
   expect(style).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
   expect(html).toContain('<p class="source">　前書き。</p>');
-  expect(html).toContain('<p class="translation">　譯一</p>');
+  expect(html).toContain('<p class="translation" lang="zh-Hant">　譯一</p>');
   expect(html).toContain('<p class="source"> 二番目。</p>');
-  expect(html).toContain('<p class="translation"> 譯二</p>');
+  expect(html).toContain('<p class="translation" lang="zh-Hant"> 譯二</p>');
   const markdown = exportEpisode(indentedEpisode, indentedTranslation, 'markdown', url);
   expect(markdown).toContain('\n前書き。\n\n> 譯一\n');
   expect(markdown).toContain('\n二番目。\n\n> 譯二\n');
@@ -477,10 +477,58 @@ test('TestExportEpisode_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed
   expect(markdown).not.toContain('　譯一');
 });
 
+// UI-38, TR-99: HTML carries viewport/color-scheme metadata, language attributes and a reading stylesheet.
+test('TestExportEpisode_HTML_Exported_ReadingMetadataAndStyle', () => {
+  const html = exportEpisode(episode, translation, 'html', url);
+  expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+  expect(html).toContain('<meta name="color-scheme" content="light dark">');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  expect(style).toMatch(/color-scheme:\s*light dark/);
+  expect(style).toMatch(/@media \(prefers-color-scheme: dark\)/);
+  expect(style).toMatch(/max-inline-size:\s*40rem/);
+  expect(style).toMatch(/line-height:\s*1\.85/);
+  expect(style).toMatch(/font-family:[^;]*system-ui[^;]*"Noto Sans TC"[^;]*sans-serif/);
+  expect(style).toMatch(/white-space:\s*pre-wrap/);
+  expect(style).toMatch(
+    /border-inline-start:\s*2px solid color-mix\(in srgb, currentColor 30%, transparent\)/,
+  );
+  expect(style).toMatch(/margin-block:\s*0\.25rem/);
+  expect(style).toMatch(/padding-inline-start:\s*0\.5rem/);
+  expect(style).not.toMatch(/@media print/);
+  expect(style).not.toMatch(/url\(|@import|box-shadow|gradient/i);
+});
+
+// UI-38, TR-99: translation paragraphs and the personal-use notice carry zh-Hant.
+test('TestExportEpisode_HTML_Exported_TranslationAndNoticeLanguage', () => {
+  const html = exportEpisode(episode, translation, 'html', url);
+  expect(html).toContain('<html lang="ja">');
+  expect(html.match(/<p class="translation" lang="zh-Hant">/g)).toHaveLength(3);
+  expect(html).not.toMatch(/<p class="translation">/);
+  expect(html).toContain(`<p class="notice" lang="zh-Hant">${copy.personalUse}</p>`);
+});
+
+// UI-38, TR-99: every HTML divider uses the double line with one-line block margins and single newlines.
+test('TestExportEpisode_HTMLDividers_Exported_DoubleLineWithSingleNewlines', () => {
+  const html = exportEpisode(
+    sectionedEpisode(true, true),
+    sectionedTranslation(true, true),
+    'html',
+    url,
+  );
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  expect(style).toMatch(/hr\s*\{[^}]*border:\s*0/);
+  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*3px double var\(--border\)/);
+  expect(style).toMatch(/hr\s*\{[^}]*block-size:\s*0/);
+  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*1\.85em/);
+  expect(html.match(/<hr>/g)).toHaveLength(3);
+  expect(html).not.toMatch(/\n\n<hr>/);
+  expect(html).not.toMatch(/<hr>\n\n/);
+});
+
 // FR-EXPORT-03, TR-29, UI-34; C-16: HTML uses <hr> and Markdown uses --- before the personal-use notice.
 test('TestExportEpisode_Notice_Exported_SeparatorBeforeNotice', () => {
   const html = exportEpisode(episode, translation, 'html', url);
-  expect(html).toContain(`<hr>\n<p class="notice">${copy.personalUse}</p>`);
+  expect(html).toContain(`<hr>\n<p class="notice" lang="zh-Hant">${copy.personalUse}</p>`);
   const markdown = exportEpisode(episode, translation, 'markdown', url);
   expect(markdown).toContain(`\n---\n\n${copy.personalUse}`);
 });

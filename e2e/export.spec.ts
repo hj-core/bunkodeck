@@ -90,15 +90,20 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
     expect(file?.text).toContain('匯出內容僅供個人閱讀使用。');
     expect(file?.text).not.toContain(apiKey);
   }
+  expect(htmlText).toContain('<html lang="ja">');
+  expect(htmlText).toContain(
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+  );
+  expect(htmlText).toContain('<meta name="color-scheme" content="light dark">');
   expect(htmlText).toContain('<title>第一話</title>');
   expect(htmlText).toContain(
-    '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
+    '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation" lang="zh-Hant">第一話の訳</p>',
   );
   expect(markdownText).toContain(
     '# 作品名\n\nhttps://kakuyomu.jp/works/1/episodes/2\n\n## 第一話\n\n> 第一話の訳',
   );
   expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(1);
-  expect(htmlText).toContain('<hr>\n<p class="notice">');
+  expect(htmlText).toContain('<p class="notice" lang="zh-Hant">');
   expect(markdownText.split('\n').filter((line) => line === '---')).toHaveLength(1);
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
@@ -109,6 +114,13 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(htmlText.indexOf('<style>')).toBeLessThan(htmlText.indexOf('</head>'));
   const style = htmlText.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
   expect(style.trim()).not.toBe('');
+  expect(style).toMatch(/@media \(prefers-color-scheme: dark\)/);
+  expect(style).toMatch(/max-inline-size:\s*40rem/);
+  expect(style).toMatch(/line-height:\s*1\.85/);
+  expect(style).toMatch(/hr\s*\{[^}]*border-block-start:\s*3px double var\(--border\)/);
+  expect(style).toMatch(/hr\s*\{[^}]*margin-block:\s*1\.85em/);
+  expect(htmlText).not.toMatch(/\n\n<hr>/);
+  expect(htmlText).not.toMatch(/<hr>\n\n/);
   expect(htmlText.indexOf('これはテストの段落です。')).toBeLessThan(
     htmlText.indexOf('これは測試訳です。'),
   );
@@ -145,9 +157,9 @@ test('TestExport_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed', asyn
   const markdownText = markdown?.text ?? '';
   expect(htmlText).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
   expect(htmlText).toContain('<p class="source">　前書き。</p>');
-  expect(htmlText).toContain('<p class="translation">　譯一</p>');
+  expect(htmlText).toContain('<p class="translation" lang="zh-Hant">　譯一</p>');
   expect(htmlText).toContain('<p class="source"> 二番目。</p>');
-  expect(htmlText).toContain('<p class="translation"> 譯二</p>');
+  expect(htmlText).toContain('<p class="translation" lang="zh-Hant"> 譯二</p>');
   expect(markdownText).toContain('\n前書き。\n\n> 譯一\n');
   expect(markdownText).toContain('\n二番目。\n\n> 譯二\n');
   expect(markdownText).not.toContain('　前書き。');
@@ -293,7 +305,7 @@ test('TestExport_TitleTranslationEmptyOrBlank_Exported_NoTitleBlock', async ({
       '<h1>作品名</h1>\n<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>',
     );
     expect(html?.text).not.toContain('第一話の訳');
-    expect(html?.text).not.toContain('<p class="translation">');
+    expect(html?.text).not.toMatch(/<p class="translation">/);
     expect(markdown?.text).toContain(
       '# 作品名\n\nhttps://kakuyomu.jp/works/1/episodes/2\n\n## 第一話',
     );
@@ -311,7 +323,7 @@ test('TestExport_TitleTranslationMetacharacters_Exported_Escaped', async ({ exte
   await openEpisodePage(extensionContext);
   const html = await exportTab(extensionContext, 'html');
   expect(html?.text).toContain(
-    '<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation">&lt;標題&gt;&amp;&quot;</p>',
+    '<p class="source-url">https://kakuyomu.jp/works/1/episodes/2</p>\n<h2>第一話</h2>\n<p class="translation" lang="zh-Hant">&lt;標題&gt;&amp;&quot;</p>',
   );
   expect(html?.text).not.toContain('<標題>');
 });
@@ -349,10 +361,10 @@ test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionConte
   const htmlText = html?.text ?? '';
   const markdownText = markdown?.text ?? '';
   expect(htmlText).toContain(
-    '<h1>n1234ab</h1>\n<p class="source-url">https://ncode.syosetu.com/n1234ab/1/</p>\n<h2>第一話</h2>\n<p class="translation">第一話の訳</p>',
+    '<h1>n1234ab</h1>\n<p class="source-url">https://ncode.syosetu.com/n1234ab/1/</p>\n<h2>第一話</h2>\n<p class="translation" lang="zh-Hant">第一話の訳</p>',
   );
   expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(3);
-  expect(htmlText).toContain('<hr>\n<p class="notice">');
+  expect(htmlText).toContain('<p class="notice" lang="zh-Hant">');
   expect(htmlText.indexOf('これは前書きです。')).toBeLessThan(
     htmlText.indexOf('これはテストの段落です。'),
   );
@@ -400,7 +412,7 @@ test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   const htmlText = html?.text ?? '';
   const markdownText = markdown?.text ?? '';
   expect(htmlText.match(/<hr>/g) ?? []).toHaveLength(3);
-  expect(htmlText).toContain('<hr>\n<p class="notice">');
+  expect(htmlText).toContain('<p class="notice" lang="zh-Hant">');
   expect(htmlText).toContain('<p class="source">これは前書きです。</p>');
   expect(htmlText).toContain('<p class="source">これは後書きです。</p>');
   expect(htmlText).not.toContain('前書きの訳。');
