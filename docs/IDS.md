@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | IDS |
 | Title | Identifier register |
-| Version | 1.27 |
+| Version | 1.28 |
 | Status | Living register |
 | Authority | None — register |
 | Related | PRD-001, TDD-001, UI-001 |
@@ -31,6 +31,6 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 | NFR | ETH | PRD-001 | 01 | |
 | NFR | PERF | PRD-001 | 01 | |
 | NFR | UI | PRD-001 | 01 | 01 |
-| UI | — | UI-001 | 37 | |
-| TR | — | TDD-001 | 98 | 27, 42 |
-| C | — | PRD-001 | 79 | 10, 21, 23, 25, 26, 33, 35 |
+| UI | — | UI-001 | 38 | |
+| TR | — | TDD-001 | 100 | 27, 42 |
+| C | — | PRD-001 | 82 | 10, 21, 23, 25, 26, 33, 35 |
