@@ -57,6 +57,16 @@ test('TestCreateInPageTranslation_ShowTranslation_Injected_AfterSource', () => {
   expect(block?.textContent).toBe('訳文');
 });
 
+// FR-TRANS-11, TR-98, UI-16: paragraph translation blocks keep leading indentation and internal line breaks.
+test('TestCreateInPageTranslation_IndentedTranslation_Injected_KeepsWhitespace', () => {
+  const { inPage, first } = setup();
+  const text = '　訳\n  文';
+  inPage.showTranslation({ id: '202:0', text });
+  const block = first.nextElementSibling as HTMLElement | null;
+  expect(block?.textContent).toBe(text);
+  expect(block?.classList.contains('bunkodeck-title')).toBe(false);
+});
+
 // TR-40: a repeated ID updates its block instead of adding another.
 test('TestCreateInPageTranslation_ShowTranslationTwice_Updated_OneBlock', () => {
   const { inPage } = setup();
@@ -1021,4 +1031,12 @@ test('TestInPageCSS_Overflow_Read_ScopedToMotion', () => {
   expect(baseRule).not.toContain('overflow: clip');
   expect(css).toMatch(/\.bunkodeck-entering\[lang\][\s\S]*?\{[^}]*overflow:\s*clip/);
   expect(css).toMatch(/\.bunkodeck-leaving\[lang\][\s\S]*?\{[^}]*overflow:\s*clip/);
+});
+
+// FR-TRANS-11, TR-98, UI-16: paragraph translation blocks preserve whitespace while the title block keeps its presentation.
+test('TestInPageCSS_ParagraphWhitespace_Read_ScopedToParagraphTranslations', () => {
+  const css = readFileSync('src/content/in-page.css', 'utf8');
+  expect(css).toMatch(
+    /p\.bunkodeck-translation\[lang\]:not\(\.bunkodeck-title\)\s*\{[^}]*white-space:\s*pre-wrap/,
+  );
 });

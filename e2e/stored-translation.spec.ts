@@ -119,6 +119,24 @@ test('TestInjectStored_StoredTranslation_Reopened_InjectedWithoutRequest', async
   await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
 });
 
+// FR-TRANS-11, TR-96: an old stored translation without indentation is shown and kept as stored.
+test('TestInjectStored_OldStoredWithoutIndentation_Opened_KeptAsStored', async ({
+  extensionContext,
+}) => {
+  await seedKeyAndModel(extensionContext);
+  const record = storedRecord(['2:body:0', '2:body:1']);
+  await seedStorage(extensionContext, { [translationKey]: record });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const indentedHtml = kakuyomuEpisodeHtml(['　一番目', ' 二番目']);
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: indentedHtml });
+  await expect(page.locator('.widget-episodeBody .bunkodeck-translation')).toHaveCount(2);
+  const block = page.locator('.widget-episodeBody .bunkodeck-translation').first();
+  expect(await block.textContent()).toBe('譯文：2:body:0');
+  const stored = await readStorage(extensionContext);
+  expect(stored[translationKey]).toEqual(record);
+  expect((await translationCalls(extensionContext)).length).toBe(0);
+});
+
 // FR-CACHE-02, TR-28, TR-45, TR-74, UI-08, UI-10, UI-35; C-36: a changed source keeps the stored translation and marks it stale.
 test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ extensionContext }) => {
   const { page, tabId } = await runAndStore(extensionContext);

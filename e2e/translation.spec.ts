@@ -138,6 +138,50 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   expect(calls[1]?.body).not.toContain('[2:title]');
 });
 
+// FR-TRANS-11, TR-95, TR-96, TR-98, UI-16: leading indentation is restored in the stored translation
+// and displayed with whitespace-preserving rendering in the page.
+test('TestRunEpisode_IndentedParagraphs_Started_IndentRestoredInPageAndStored', async ({
+  extensionContext,
+}) => {
+  const indentedHtml = kakuyomuEpisodeHtml(['　一番目', ' 二番目', '三番目']);
+  await seedStorage(extensionContext, {
+    settings,
+    'key:opencode': apiKey,
+    'keyHint:opencode': { version: 1, present: true, last4: '6789' },
+  });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, { url: kakuyomuUrl, html: indentedHtml });
+  const tabId = await tabIdOf(extensionContext, kakuyomuUrl);
+  await sendToTab(extensionContext, tabId, { type: 'startRun' });
+  await expect(page.locator('.bunkodeck-translation')).toHaveCount(4);
+  await expect.poll(() => progress(extensionContext, tabId)).toBe('4/4/idle');
+
+  const blocks = page.locator('.widget-episodeBody .bunkodeck-translation');
+  await expect(blocks).toHaveCount(3);
+  expect(await blocks.nth(0).textContent()).toBe('　譯文：2:body:0');
+  expect(await blocks.nth(1).textContent()).toBe(' 譯文：2:body:1');
+  expect(await blocks.nth(2).textContent()).toBe('譯文：2:body:2');
+  expect(await blocks.nth(0).evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
+    'pre-wrap',
+  );
+  const titleBlock = page.locator('.widget-episodeHeader .bunkodeck-translation');
+  expect(await titleBlock.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
+    'normal',
+  );
+
+  const stored = await readStorage(extensionContext);
+  const record = stored[translationKey] as {
+    episodeTitle: string;
+    paragraphs: Array<{ id: string; text: string }>;
+  };
+  expect(record.episodeTitle).toBe('譯文：2:title');
+  expect(record.paragraphs).toEqual([
+    { id: '2:body:0', text: '　譯文：2:body:0' },
+    { id: '2:body:1', text: ' 譯文：2:body:1' },
+    { id: '2:body:2', text: '譯文：2:body:2' },
+  ]);
+});
+
 // FR-STOR-01, FR-CACHE-01, TR-44, TR-84; C-43: a corrupt stored translation is treated as absent, replaced on completion, and reported once.
 test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { [translationKey]: { version: 2 } });

@@ -26,6 +26,10 @@ p.bunkodeck-title[lang] {
   padding-inline-end: calc(0.5rem + 2px);
 }
 
+p.bunkodeck-translation[lang]:not(.bunkodeck-title) {
+  white-space: pre-wrap;
+}
+
 p.bunkodeck-translation.bunkodeck-entering[lang],
 p.bunkodeck-refused.bunkodeck-entering[lang],
 p.bunkodeck-translation.bunkodeck-leaving[lang],
