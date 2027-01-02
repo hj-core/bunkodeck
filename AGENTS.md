@@ -2,13 +2,7 @@
 
 ## 1. Project overview
 
-A Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page, using a BYOK model: the user supplies an API key for a provider: OpenCode Go, OpenCode Zen, Gemini or Vercel. Keys and text stay on the device. The extension has no backend and stores no text off-device; a request goes only to the provider the user configured.
-
-Its differentiator is per-novel catalogs: toggleable Japanese-to-Traditional-Chinese term pairs, optional character voice notes, and at most one style, activated by the site and work ID from the URL. Episodes are stored locally and can be exported for offline reading.
-
-The project is a personal reading utility. It uses site-specific adapters for official Japanese web-novel platforms rather than generic crawling; Kakuyomu and 小説家になろう are the first supported sites. It does not scrape episodes in bulk, link to pirated copies, or share stored translations between users. An export is for personal use.
-
-The extension is BunkoDeck. The stack is recorded in TDD-001; code conventions are in CONV-001.
+BunkoDeck is a Manifest V3 Chrome extension that translates Japanese web-novel and light-novel text into Traditional Chinese in the page with a BYOK model. Product behaviour, scope, privacy, ethics and copy are in `PRD-001`; mechanism and stack are in `TDD-001`; presentation is in `UI-001`; code conventions are in `CONV-001`.
 
 Build only what the product documents and the plan specify. A feature outside them is out of scope; raise it for a decision. Do not widen scope to fill time.
 
@@ -39,7 +33,7 @@ The set starts with the 3 product documents, the architecture overview, the conv
 - The UI design document depends on the PRD and the TDD only and references no other document.
 - The TDD derives mechanism from the PRD and does not create product rules.
 - A plan carries schedule, order and the implementation decisions the documents leave open; it repeats no rule.
-- A new document declares `Authority` and `Related`, and may depend only on documents above it.
+- A new document declares `Authority` and `Related`, and may depend only on documents above it. A guidance document carries no authority, cites only documents above it in the authority order or this working agreement for process, and never cites another guidance document as a source.
 - Keep copy and mechanism apart: labels and wording in the PRD, schemas and algorithms in the TDD.
 - Put a stable product requirement in the PRD when a reader or the user can observe what the product provides. Put technical mechanism in the TDD. Put observable UI and UX presentation, surface arrangement, visual treatment and interaction flow in the UI design document.
 
@@ -98,7 +92,6 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - Revise: PLAN revises the plan and answers every point in writing.
 - Artifact: a plan revision N is filed under `.tmp/review/` as `<PLAN-ID>__plan.r<N>.delta.diff`, numbered from `r1` and compared against the previous revision; the files are deleted when the plan is accepted. The plan container is a git working tree in the control repository: the staged block is the revision REVIEW holds, and the delta is a path-limited `git diff` of it. PLAN stages the block after sending it, and never copies a revision elsewhere to produce a diff.
 - Repeat: review and revision continue until the user accepts the plan; PLAN does not accept its own plan.
-- Relay: PLAN relays REVIEW's verdict and every finding, with its severity and status, to the user.
 - Record: plan numbers are 3 digits and are never reused. A plan kept beyond its phase is archived with the accepted commit hashes, verdicts, and gates.
 
 **Build loop**
@@ -110,7 +103,6 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - Review: the user and REVIEW review the proposed commit and reply with feedback.
 - Revise: BUILD revises, answers every point in writing, and proposes the commit again.
 - Repeat: review and revision continue until the user accepts the proposed commit.
-- Relay: BUILD relays REVIEW's verdict and every finding, with its severity and status, to the user.
 - Commit: BUILD commits the accepted change, records the subtask as the Sessions rule requires, and continues to the next change without stopping; it stops again only at the next proposal.
 - Clean: after the accepted commit, BUILD deletes the temporary diff, message, and delta files; `git show` carries the diff and the message.
 
@@ -137,6 +129,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 - Do not claim more than the owning document claims. If a limit is missing, raise it for a decision.
 - Raise decisions in the conversation and get them confirmed before they become document text.
 - Keep behaviour and mechanism in step within one change: code that alters behaviour needs the document patch in the same change. The change is the plan's, not each commit's: a plan may land the documents first (§2.4) as long as it lands the code before it closes.
+- Relay every REVIEW verdict and every finding, with its severity and status, to the user.
 - Do not edit a session you do not own, such as the REVIEW session.
 - Prefer the harness's built-in file tools over shell equivalents: use `read` (with `offset` and `limit`) instead of `cat`/`sed -n`, `grep`/`glob` instead of shell `grep`/`ls`, and `edit`/`write` instead of shell redirection or `sed`. Use the shell for commands, tests, git and operations the built-in tools do not cover.
 - Context economy: Read only the sections, line ranges or matches a task needs; read a full file only when surrounding invariants, callers or a broader check require it. Delegate broad read-only discovery to a read-only search subagent when one is available, and ask for a short summary with file:line pointers. Read the governing spec lines and surrounding code before editing.
@@ -159,7 +152,7 @@ A phase is a single plan. PLAN drafts it, BUILD executes it, and REVIEW reviews 
 
 **Does.** Reads the build handover when one exists; writes code, schema, migrations, tests and scripts; patches the documents that follow from a confirmed decision; bumps versions.
 
-**Must.** Keep the PRD and the TDD authoritative; follow §4.1 and §4.2; initialise the repository if it has none; leave the repository in a state where the gate recorded in CONV-001 passes.
+**Must.** Follow §3.2, §4.1 and §4.2; initialise the repository if it has none; leave the repository in a state where the gate recorded in CONV-001 passes.
 
 **Escalates.** Stops the subtask and asks for a decision when the plan is wrong, incomplete, or meets an unforeseen case. It states what the plan assumes, what it found, and the options. It does not improvise around a defect or force a subtask that no longer fits. BUILD amends the plan block for the change before work resumes.
 
@@ -211,6 +204,5 @@ When the repository provides a `.githooks/commit-msg` hook, enable it once per c
 
 ### 4.4 Extension constraints
 
-- Manifest V3 forbids remote code. Every script ships in the extension package.
-- Request the narrowest permissions that a documented need justifies; a new permission is a product decision.
-- The service worker can be suspended at any time. Durable state lives in `chrome.storage`, not in worker memory.
+- Respect the extension constraints in `PRD-001 §5` and `TDD-001 §11`, including the narrow-permission rule (`NFR-PERM-01`), the bundled-code rule (`TR-34`) and the service-worker state rule (`TR-08`).
+- A new permission is a product decision.
