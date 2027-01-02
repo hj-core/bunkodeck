@@ -4,7 +4,7 @@
 | --- | --- |
 | Document ID | IDS |
 | Title | Identifier register |
-| Version | 1.28 |
+| Version | 1.29 |
 | Status | Living register |
 | Authority | None — register |
 | Related | PRD-001, TDD-001, UI-001 |
@@ -16,19 +16,19 @@ This register is the authority for identifier allocation (AGENTS.md §2.3). A co
 
 | Class | Scope | Home | Highest minted | Retired |
 | --- | --- | --- | --- | --- |
-| FR | TRANS | PRD-001 | 11 | |
-| FR | VIEW | PRD-001 | 03 | |
-| FR | CAT | PRD-001 | 11 | |
-| FR | CACHE | PRD-001 | 06 | |
-| FR | EXPORT | PRD-001 | 05 | |
-| FR | KEY | PRD-001 | 13 | |
-| FR | SITE | PRD-001 | 01 | |
-| FR | ERR | PRD-001 | 02 | |
-| FR | UI | PRD-001 | 03 | 02, 03 |
-| FR | STOR | PRD-001 | 06 | |
-| NFR | PRIV | PRD-001 | 03 | |
+| FR | TRANS | PRD-001 | 16 | |
+| FR | VIEW | PRD-001 | 05 | |
+| FR | CAT | PRD-001 | 16 | |
+| FR | CACHE | PRD-001 | 09 | |
+| FR | EXPORT | PRD-001 | 10 | |
+| FR | KEY | PRD-001 | 18 | |
+| FR | SITE | PRD-001 | 02 | |
+| FR | ERR | PRD-001 | 03 | |
+| FR | UI | PRD-001 | 04 | 02, 03 |
+| FR | STOR | PRD-001 | 07 | |
+| NFR | PRIV | PRD-001 | 05 | |
 | NFR | PERM | PRD-001 | 01 | |
-| NFR | ETH | PRD-001 | 01 | |
+| NFR | ETH | PRD-001 | 03 | |
 | NFR | PERF | PRD-001 | 01 | |
 | NFR | UI | PRD-001 | 01 | 01 |
 | UI | — | UI-001 | 38 | |

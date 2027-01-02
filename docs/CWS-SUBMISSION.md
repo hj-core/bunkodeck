@@ -5,7 +5,7 @@
 | Title | Chrome Web Store submission notes for BunkoDeck 0.5.0 |
 | Authority | none |
 | Related | PRD-001, TDD-001 |
-| Last Updated | 2027-01-01 |
+| Last Updated | 2027-01-02 |
 
 Working notes for the Chrome Web Store listing. They carry no rule; the privacy policy is
 `PRIVACY.md`.
@@ -53,7 +53,7 @@ Vercel literals `oidc.vercel.com` and `api.vercel.com` remain unreachable at run
 always passes the stored `vercel` credential as `apiKey`, so no code path resolves
 `AI_GATEWAY_API_KEY` or OIDC. The remaining provider literals and the unreachable `@ai-sdk/google`
 Live API `WebSocket` code are also unreachable at runtime. The extension contacts only the
-selected provider (NFR-PRIV-01, TR-36). That code and those literals are recorded here for the
+selected provider (NFR-PRIV-04, TR-36). That code and those literals are recorded here for the
 automated static scanners, with no code change.
 
 The built bundles also retain Zod's unreachable JIT fallback (the empty-string `Function` probe
