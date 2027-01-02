@@ -41,6 +41,12 @@ const catalogFixture = catalog({
   notes: '主人公は一人称',
 });
 
+const contextNote = [
+  '## Context',
+  'The paragraphs below come before the batch and are already handled. Do not',
+  'translate them and do not return them.',
+].join('\n');
+
 // FR-CAT-02, FR-CAT-03, TR-14, TR-15: every term pair is included in stored order.
 test('TestSerializeCatalog_Terms_Serialized_IncludesEveryPair', () => {
   const terms: TermPair[] = [
@@ -150,7 +156,9 @@ test.each(renderCases)('TestBuildPrompt_%sText_Prompted_Rendered', (_case, expec
     context: [],
     items: [{ id: '900:body:0', section: 'body', text: expected }],
   });
-  expect(prompt).toContain(`[900:body:0] ${expected}`);
+  expect(prompt).toBe(
+    [buildPrefix(catalogFixture), `## Items to translate\n[900:body:0] ${expected}`].join('\n\n'),
+  );
 });
 
 // TR-16: an empty source item renders as its ID with no text after it.
@@ -160,8 +168,9 @@ test('TestBuildPrompt_EmptyItem_Prompted_RendersIDWithoutText', () => {
     context: [],
     items: [{ id: '900:body:0', section: 'body', text: '' }],
   });
-  expect(prompt).toContain('[900:body:0]');
-  expect(prompt).not.toContain('[900:body:0] ');
+  expect(prompt).toBe(
+    [buildPrefix(catalogFixture), '## Items to translate\n[900:body:0]'].join('\n\n'),
+  );
 });
 
 // TR-14, TR-92: the prompt names translation items and keeps the item ID format.
@@ -174,11 +183,13 @@ test('TestBuildPrompt_ItemHeading_Prompted_NamesItems', () => {
       textItem('900:body:1', '次の段落。'),
     ],
   });
-  expect(prompt).toContain('## Items to translate');
-  expect(prompt).toContain('## Item rules');
-  expect(prompt).toContain('<item ID>');
-  expect(prompt).toContain('[202:title] 第一話');
-  expect(prompt).toContain('[900:body:1] 次の段落。');
+  expect(prompt).toBe(
+    [
+      buildPrefix(catalogFixture),
+      `${contextNote}\n\n前の段落。`,
+      '## Items to translate\n[202:title] 第一話\n[900:body:1] 次の段落。',
+    ].join('\n\n'),
+  );
 });
 
 // TR-57: the context is rendered before the batch and its IDs are not returned.
@@ -188,10 +199,13 @@ test('TestBuildPrompt_WithContext_Prompted_ContextBeforeBatchWithoutItsID', () =
     context: [textItem('900:body:0', '前の段落。')],
     items: [textItem('900:body:1', '次の段落。')],
   });
-  expect(prompt).toContain('前の段落。');
-  expect(prompt.indexOf('前の段落。')).toBeLessThan(prompt.indexOf('次の段落。'));
-  expect(prompt).not.toContain('900:body:0');
-  expect(prompt).toContain('[900:body:1] 次の段落。');
+  expect(prompt).toBe(
+    [
+      buildPrefix(catalogFixture),
+      `${contextNote}\n\n前の段落。`,
+      '## Items to translate\n[900:body:1] 次の段落。',
+    ].join('\n\n'),
+  );
 });
 
 // FR-TRANS-05, TR-17: a follow-up keeps the earlier messages and adds only the reply and the missing IDs.
@@ -208,10 +222,9 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
   expect(next.at(-2)?.role).toBe('assistant');
   expect(JSON.parse(next.at(-2)?.content ?? '')).toEqual(reply);
   expect(next.at(-1)).toMatchObject({ role: 'user' });
-  expect(next.at(-1)?.content).toContain('These item IDs are missing');
-  expect(next.at(-1)?.content).toContain('900:body:1');
-  expect(next.at(-1)?.content).toContain('900:body:2');
-  expect(next.at(-1)?.content).not.toContain('900:body:0');
+  expect(next.at(-1)?.content).toBe(
+    'These item IDs are missing from your reply: 900:body:1, 900:body:2. Translate only them and return the same JSON shape.',
+  );
 });
 
 // TR-14: the item rules describe sectioned ID prefixes and rule relevance, and the examples use sectioned IDs.
@@ -242,26 +255,12 @@ test('TestBuildPrompt_SectionItems_Prompted_KeepsFlatItemsWithTitleFirst', () =>
       sectionItem('900:afterword:0', 'afterword', '後書き。'),
     ],
   });
-  const contextStart = prompt.indexOf('## Context');
-  const itemsStart = prompt.indexOf('## Items to translate');
-  expect(contextStart).toBeGreaterThan(-1);
-  expect(itemsStart).toBeGreaterThan(contextStart);
-  const context = prompt.slice(contextStart, itemsStart);
-  expect(context).toContain('前の段落。');
-  expect(context).not.toContain('900:body:0');
-  expect(context).not.toContain('### Body');
-  const items = prompt.slice(itemsStart);
-  expect(items).not.toContain('### Preface');
-  expect(items).not.toContain('### Body');
-  expect(items).not.toContain('### Afterword');
-  expect(items.indexOf('[202:title] 第一話')).toBeLessThan(
-    items.indexOf('[900:preface:0] 前書き。'),
-  );
-  expect(items.indexOf('[900:preface:0] 前書き。')).toBeLessThan(
-    items.indexOf('[900:body:1] 本文。'),
-  );
-  expect(items.indexOf('[900:body:1] 本文。')).toBeLessThan(
-    items.indexOf('[900:afterword:0] 後書き。'),
+  expect(prompt).toBe(
+    [
+      buildPrefix(catalogFixture),
+      `${contextNote}\n\n前の段落。`,
+      '## Items to translate\n[202:title] 第一話\n[900:preface:0] 前書き。\n[900:body:1] 本文。\n[900:afterword:0] 後書き。',
+    ].join('\n\n'),
   );
 });
 
@@ -281,4 +280,20 @@ test('TestBuildPrompt_SectionBatches_Prompted_ShareExactPrefix', () => {
   expect(first.startsWith(prefix)).toBe(true);
   expect(second.startsWith(prefix)).toBe(true);
   expect(first.slice(prefix.length)).not.toBe(second.slice(prefix.length));
+});
+
+// FR-TRANS-11, TR-93, TR-94: prompt items and context trim outer whitespace while keeping internal whitespace.
+test('TestBuildPrompt_IndentedText_Prompted_TrimsOuterAndKeepsInternal', () => {
+  const prompt = buildPrompt({
+    catalog: catalogFixture,
+    context: [textItem('900:body:0', '　前\n  の段落。 ')],
+    items: [textItem('900:body:1', '\n  次\n  の段落。  ')],
+  });
+  expect(prompt).toBe(
+    [
+      buildPrefix(catalogFixture),
+      `${contextNote}\n\n前\n  の段落。`,
+      '## Items to translate\n[900:body:1] 次\n  の段落。',
+    ].join('\n\n'),
+  );
 });

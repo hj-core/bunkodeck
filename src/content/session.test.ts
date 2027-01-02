@@ -477,6 +477,30 @@ test('TestSessionLoad_StoredStale_Injected_BadgeStale', async () => {
   expect(harness.sent.badges).toEqual(['stale']);
 });
 
+// FR-TRANS-11, TR-96: an old stored translation is shown without added indentation and kept unchanged.
+test('TestSessionLoad_OldStoredTranslation_Shown_KeptUnchanged', async () => {
+  const translationKey = 'translation:kakuyomu:101:202';
+  const indentedEpisode: Episode = {
+    ...episode,
+    body: [{ id: '202:body:0', section: 'body', text: '　一段落目。' }],
+  };
+  const stored: StoredTranslation = {
+    version: 5,
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+    translatedBy: model,
+    episodeTitle: '旧題',
+    paragraphs: [{ id: '202:body:0', text: '旧訳' }],
+    sourceFingerprint: episode.sourceFingerprint,
+    updatedAtMs: 1,
+  };
+  const harness = createHarness({ [translationKey]: stored }, true, indentedEpisode);
+  await harness.session.load();
+  expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
+  expect(harness.area.values.get(translationKey)).toEqual(stored);
+});
+
 // FR-TRANS-08, TR-07, TR-83: Stop aborts the in-flight request and cancels it in the worker.
 test('TestSessionHandle_StopRun_Running_Cancelled', async () => {
   const harness = createHarness(keyed());

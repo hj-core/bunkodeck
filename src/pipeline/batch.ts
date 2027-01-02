@@ -37,7 +37,7 @@ export function contextBefore(
     if (previous === undefined || previous.section !== first.section) {
       break;
     }
-    const length = previous.text.length;
+    const length = previous.text.trim().length;
     if (total + length > budget) {
       break;
     }
@@ -80,7 +80,7 @@ export function splitBatches(
       start = index;
       total = 0;
     }
-    total += item.text.length;
+    total += item.text.trim().length;
   }
   if (start < items.length) {
     batches.push({

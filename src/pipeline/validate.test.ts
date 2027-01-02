@@ -94,9 +94,45 @@ const cases: Array<[string, TranslationItem[], ProviderReply, ValidatedReply]> =
       missingIds: [],
     },
   ],
+  [
+    'RestoresFullWidthPrefix',
+    [text('1:body:0', '　原文')],
+    { translations: [translation('1:body:0', '訳文')] },
+    { translations: [translation('1:body:0', '　訳文')], missingIds: [] },
+  ],
+  [
+    'RestoresAsciiPrefixAndTrimsReply',
+    [text('1:body:0', ' 原文')],
+    { translations: [translation('1:body:0', ' 訳文 ')] },
+    { translations: [translation('1:body:0', ' 訳文')], missingIds: [] },
+  ],
+  [
+    'RestoresTabPrefix',
+    [text('1:body:0', '\t原文')],
+    { translations: [translation('1:body:0', '訳文')] },
+    { translations: [translation('1:body:0', '\t訳文')], missingIds: [] },
+  ],
+  [
+    'TrimsReplyWithoutSourcePrefix',
+    [text('1:body:0', '原文')],
+    { translations: [translation('1:body:0', ' 訳文 ')] },
+    { translations: [translation('1:body:0', '訳文')], missingIds: [] },
+  ],
+  [
+    'PreservesInternalWhitespace',
+    [text('1:body:0', '　原文')],
+    { translations: [translation('1:body:0', '　訳\n  文 ')] },
+    { translations: [translation('1:body:0', '　訳\n  文')], missingIds: [] },
+  ],
+  [
+    'TitleOuterWhitespaceTrimmed',
+    [{ id: '1:title', section: 'title', text: '第一話' }],
+    { translations: [translation('1:title', ' 訳題 ')] },
+    { translations: [translation('1:title', '訳題')], missingIds: [] },
+  ],
 ];
 
-// FR-TRANS-05, TR-16: the requested IDs are kept in order, and the missing ones are reported.
+// FR-TRANS-05, FR-TRANS-11, TR-16, TR-95: the requested IDs are kept in order, accepted translations are normalized and restored, and missing IDs are reported.
 test.each(cases)(
   'TestValidateReply_%s_Checked_MatchesExpected',
   (_case, requestedItems, reply, expected) => {

@@ -23,7 +23,15 @@ function rawEpisode(parts: SourcePart[]): RawEpisode {
 
 const shapingCases: Array<[string, SourcePart[], string]> = [
   ['PlainText', [{ kind: 'text', text: '文章' }], '文章'],
-  ['OuterWhitespace', [{ kind: 'text', text: ' 文章 ' }], '文章'],
+  ['OuterWhitespace', [{ kind: 'text', text: ' 文章 ' }], ' 文章'],
+  ['LeadingAsciiSpace', [{ kind: 'text', text: '  文章' }], '  文章'],
+  ['LeadingFullWidthSpace', [{ kind: 'text', text: '　文章' }], '　文章'],
+  ['LeadingTab', [{ kind: 'text', text: '\t文章' }], '\t文章'],
+  ['LeadingLineBreakThenSpaces', [{ kind: 'text', text: '\n　　text' }], '　　text'],
+  ['LeadingNBSPTrimmed', [{ kind: 'text', text: '\u00a0　text' }], 'text'],
+  ['LeadingFEFFTrimmed', [{ kind: 'text', text: '\ufefftext' }], 'text'],
+  ['LeadingSpaceBeforeNBSP', [{ kind: 'text', text: '　\u00a0text' }], '　text'],
+  ['TrailingWhitespaceTrimmed', [{ kind: 'text', text: '\t　text　' }], '\t　text'],
   [
     'WhitespaceBetweenInline',
     [
@@ -104,10 +112,10 @@ const shapingCases: Array<[string, SourcePart[], string]> = [
     ],
     '一\n二',
   ],
-  ['FormattingWhitespace', [{ kind: 'text', text: '\n  文章\n' }], '文章'],
+  ['FormattingWhitespace', [{ kind: 'text', text: '\n  文章\n' }], '  文章'],
 ];
 
-// FR-TRANS-03, TR-11, TR-12: raw parts render to one trimmed source string per paragraph.
+// FR-TRANS-03, FR-TRANS-11, TR-11, TR-12, TR-93: raw parts render to one source string per paragraph.
 test.each(shapingCases)(
   'TestShapeEpisode_%s_Shaped_MatchesExpectedText',
   (_case, parts, expected) => {
@@ -115,7 +123,7 @@ test.each(shapingCases)(
   },
 );
 
-// TR-05, TR-09, TR-11: shaping keeps the episode identity, titles and item IDs.
+// FR-TRANS-11, TR-05, TR-09, TR-11, TR-93: shaping keeps identity, titles and item IDs while preserving paragraph indentation.
 test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
   const raw: RawEpisode = {
     site: 'narou',
@@ -162,7 +170,7 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
     episodeTitle: { id: '1:title', section: 'title', text: '第一話' },
     preface: [{ id: '1:preface:0', section: 'preface', text: '前書き' }],
     body: [
-      { id: '1:body:0', section: 'body', text: '前漢字（かんじ）後' },
+      { id: '1:body:0', section: 'body', text: ' 前漢字（かんじ）後' },
       { id: '1:body:1', section: 'body', text: '' },
     ],
     afterword: [{ id: '1:afterword:0', section: 'afterword', text: '後書き' }],
@@ -196,4 +204,46 @@ test('TestShapeEpisode_BlankTitles_Shaped_Empty', () => {
   const shaped = shapeEpisode(raw);
   expect(shaped.workTitle).toBe('');
   expect(shaped.episodeTitle.text).toBe('');
+});
+
+// FR-TRANS-11, TR-93: titles are fully trimmed while paragraph-leading indentation is preserved.
+test('TestShapeEpisode_TitlesWithOuterWhitespace_Shaped_Trimmed', () => {
+  const raw: RawEpisode = {
+    ...rawEpisode([{ kind: 'text', text: '　本文' }]),
+    workTitle: [{ kind: 'text', text: '　作品名　' }],
+    episodeTitle: {
+      id: '202:title',
+      section: 'title',
+      parts: [{ kind: 'text', text: '\n 第一話 ' }],
+    },
+  };
+  const shaped = shapeEpisode(raw);
+  expect(shaped.workTitle).toBe('作品名');
+  expect(shaped.episodeTitle.text).toBe('第一話');
+  expect(shaped.body[0]?.text).toBe('　本文');
+});
+
+// FR-TRANS-11, TR-93: preface, body and afterword paragraphs preserve leading indentation.
+test('TestShapeEpisode_SectionParagraphs_Shaped_PreserveLeadingIndentation', () => {
+  const raw: RawEpisode = {
+    ...rawEpisode([{ kind: 'text', text: ' 本文' }]),
+    preface: [
+      {
+        id: '202:preface:0',
+        section: 'preface',
+        parts: [{ kind: 'text', text: '　前書き' }],
+      },
+    ],
+    afterword: [
+      {
+        id: '202:afterword:0',
+        section: 'afterword',
+        parts: [{ kind: 'text', text: '\t後書き' }],
+      },
+    ],
+  };
+  const shaped = shapeEpisode(raw);
+  expect(shaped.preface[0]?.text).toBe('　前書き');
+  expect(shaped.body[0]?.text).toBe(' 本文');
+  expect(shaped.afterword[0]?.text).toBe('\t後書き');
 });

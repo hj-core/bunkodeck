@@ -305,6 +305,102 @@ test('TestRunEpisode_StoredHitWithOlderSource_Injected_StaleHint', async () => {
   expect(harness.requests).toEqual([]);
 });
 
+// FR-TRANS-11, TR-93, TR-94, TR-95, TR-96: prompt text is trimmed and stored text restores the source prefix.
+test('TestRunEpisode_IndentedParagraphs_Stored_IndentationRestoredAndPromptTrimmed', async () => {
+  const indentedEpisode: Episode = {
+    ...episode,
+    body: [
+      { id: '202:body:0', section: 'body', text: '　一段落目。' },
+      { id: '202:body:1', section: 'body', text: ' 二段落目。' },
+    ],
+  };
+  const harness = createHarness();
+  harness.replies.push({
+    type: 'batch',
+    requestId: 'run1:0',
+    translations: [
+      { id: '202:title', text: ' 訳題 ' },
+      { id: '202:body:0', text: '　訳-0 ' },
+      { id: '202:body:1', text: ' 訳-1' },
+    ],
+  });
+  await runEpisode(indentedEpisode, harness.runDeps);
+  const prompt = promptOf(harness.requests[0]);
+  const marker = '## Items to translate\n';
+  expect(prompt.slice(prompt.indexOf(marker))).toBe(
+    `${marker}[202:title] 第一話\n[202:body:0] 一段落目。\n[202:body:1] 二段落目。`,
+  );
+  const key = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  const stored = await harness.runDeps.episodes.readTranslation(key);
+  expect(stored?.episodeTitle).toBe('訳題');
+  expect(stored?.paragraphs).toEqual([
+    { id: '202:body:0', text: '　訳-0' },
+    { id: '202:body:1', text: ' 訳-1' },
+  ]);
+  expect(harness.view.shownTexts).toEqual(['訳題', '　訳-0', ' 訳-1']);
+});
+
+// FR-TRANS-11, TR-96: an old stored translation without indentation is shown and kept as stored.
+test('TestRunEpisode_OldStoredWithoutIndentation_Injected_KeptUnchanged', async () => {
+  const indentedEpisode: Episode = {
+    ...episode,
+    body: [
+      { id: '202:body:0', section: 'body', text: '　一段落目。' },
+      { id: '202:body:1', section: 'body', text: '二段落目。' },
+    ],
+  };
+  const stored = storedTranslation(['202:body:0', '202:body:1'], episode.sourceFingerprint);
+  const harness = createHarness();
+  await harness.runDeps.episodes.writeTranslation(stored);
+  await runEpisode(indentedEpisode, harness.runDeps);
+  expect(harness.view.shownTexts).toEqual(['訳-202:title', '訳-202:body:0', '訳-202:body:1']);
+  const key = episodeRecordKey({
+    kind: 'translation',
+    site: 'kakuyomu',
+    workId: '101',
+    episodeId: '202',
+  });
+  await expect(harness.runDeps.episodes.readTranslation(key)).resolves.toEqual(stored);
+});
+
+// FR-TRANS-11, TR-96: a new checkpoint carries the restored leading indentation.
+test('TestRunEpisode_IndentedCheckpoint_Written_IncludesRestoredIndentation', async () => {
+  const indentedEpisode: Episode = {
+    ...longEpisode,
+    body: longEpisode.body.map((paragraph, index) =>
+      index === 0 ? { ...paragraph, text: `　${paragraph.text}` } : paragraph,
+    ),
+  };
+  const harness = createHarness();
+  const store = createEpisodeStore(harness.area);
+  const writes: StoredTranslation[] = [];
+  harness.runDeps.episodes = {
+    ...store,
+    async writeCheckpoint(record) {
+      writes.push(record);
+      await store.writeCheckpoint(record);
+    },
+  };
+  const pending = controlledSend(harness);
+  const running = runEpisode(indentedEpisode, harness.runDeps);
+  await waitUntil(() => pending.size === 2);
+  pending.get('run1:0')?.resolve(
+    batchReply(
+      'run1:0',
+      indentedEpisode.body.slice(0, 20).map((paragraph) => paragraph.id),
+    ),
+  );
+  await waitUntil(() => writes.length === 1);
+  expect(writes[0]?.paragraphs[0]).toEqual({ id: '202:body:0', text: '　訳-202:body:0' });
+  pending.get('run1:1')?.resolve(batchReply('run1:1', ['202:body:20']));
+  await running;
+});
+
 // TR-13, TR-43: a long episode starts two batches in flight.
 test('TestRunEpisode_LongEpisode_Started_TwoBatchesInFlight', async () => {
   const harness = createHarness();

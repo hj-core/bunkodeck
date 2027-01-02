@@ -99,14 +99,15 @@ export interface BuildPromptInput {
   readonly items: TranslationItem[];
 }
 
-/** Formats one batch item as its ID followed by its text. */
+/** Formats one batch item as its ID followed by its outer-trimmed text (TR-14, TR-94). */
 function formatBatchItem(item: TranslationItem): string {
-  return `[${item.id}] ${item.text}`.trimEnd();
+  const text = item.text.trim();
+  return text === '' ? `[${item.id}]` : `[${item.id}] ${text}`;
 }
 
-/** Formats the context before a batch as plain paragraph text without IDs (TR-14, TR-57). */
+/** Formats the context before a batch as plain paragraph text without IDs (TR-14, TR-57, TR-94). */
 function formatContext(context: readonly Paragraph[]): string {
-  return [CONTEXT_NOTE, ...context.map((paragraph) => paragraph.text)].join('\n\n');
+  return [CONTEXT_NOTE, ...context.map((paragraph) => paragraph.text.trim())].join('\n\n');
 }
 
 /** Formats the batch items as one flat ordered list, with the title first in the first batch (TR-14). */
