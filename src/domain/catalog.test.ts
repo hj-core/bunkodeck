@@ -60,7 +60,7 @@ const styleCases: Array<[string, string | null, string, string | null]> = [
   ['Whitespace', '簡潔', '  ', null],
 ];
 
-// FR-CAT-03: the style is one text - a set replaces it, and a blank clears it.
+// FR-CAT-03, FR-CAT-12: the style is one text - a set replaces it, and a blank clears it.
 test.each(styleCases)('TestWithStyle_%s_Read_KeepsOneStyle', (_case, before, text, expected) => {
   const next = withStyle({ ...catalog(), style: before }, text, 9);
   expect(next.style).toBe(expected);
@@ -76,7 +76,7 @@ const effectiveCases: Array<[string, string | null, string | null, string | null
   ['BothBlank', '  ', '  ', null],
 ];
 
-// FR-CAT-09, TR-50: the effective style is the catalog's, else the default, else none.
+// FR-CAT-09, FR-CAT-15, TR-50: the effective style is the catalog's, else the default, else none.
 test.each(effectiveCases)(
   'TestEffectiveStyle_%s_Read_OwnOrDefaultOrNull',
   (_case, style, defaultStyle, expected) => {
@@ -114,7 +114,7 @@ const noteCases: Array<[string, string | null, string, string | null]> = [
   ['Whitespace', '一人称', '  ', null],
 ];
 
-// FR-CAT-03: the notes are one text - a set replaces it, and a blank clears it.
+// FR-CAT-13, FR-CAT-14: the notes are one text - a set replaces it, and a blank clears it.
 test.each(noteCases)('TestWithNotes_%s_Read_KeepsOneText', (_case, before, text, expected) => {
   const next = withNotes({ ...catalog(), notes: before }, text, 9);
   expect(next.notes).toBe(expected);

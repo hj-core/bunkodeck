@@ -171,7 +171,7 @@ export function defaultProviderLabel(active: ModelChoice | null): string {
   return active === null ? copy.unset : active.provider;
 }
 
-/** The model lists of the providers with a saved key and at least one model (FR-KEY-05, FR-KEY-06). */
+/** The model lists of the providers with a saved key and at least one model (FR-KEY-14, FR-KEY-16). */
 export function mergedModels(
   providers: ProviderId[],
   hints: Partial<Record<KeyId, KeyHint>>,

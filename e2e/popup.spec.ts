@@ -197,7 +197,7 @@ test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionCon
   await expect(popup.getByRole('button', { name: '設定' })).toBeVisible();
 });
 
-// FR-EXPORT-03, FR-EXPORT-05, FR-KEY-05, TR-63, UI-07, UI-08, UI-09, UI-18, UI-19, UI-21;
+// FR-EXPORT-01, FR-EXPORT-05, FR-EXPORT-10, FR-KEY-05, TR-63, UI-07, UI-08, UI-09, UI-18, UI-19, UI-21;
 // C-03, C-04, C-05, C-06, C-07, C-08, C-11, C-16, C-29, C-30, C-31, C-40, C-50, C-63: the
 // popup's six sections expose their controls and labels in the stored-translation state.
 test('TestPopup_StoredEpisode_Opened_ExposesControlsAndLabels', async ({ extensionContext }) => {
@@ -264,7 +264,7 @@ test('TestPopup_UnsupportedPage_Opened_ShowsC15', async ({ extensionContext }) =
   await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
 });
 
-// FR-SITE-01, TR-31, UI-08, UI-14; C-12: a supported page whose content script does not answer shows C-12 as an alert.
+// FR-SITE-02, TR-31, UI-08, UI-14; C-12: a supported page whose content script does not answer shows C-12 as an alert.
 test('TestPopup_SupportedPageWithoutAnswer_Opened_ShowsC12', async ({ extensionContext }) => {
   const page = await openPage(
     extensionContext,
@@ -318,7 +318,7 @@ test('TestPopup_NoKey_Opened_ShowsC27AndDisabledTranslate', async ({ extensionCo
   expect(await providerCalls(extensionContext)).toHaveLength(0);
 });
 
-// FR-KEY-05, TR-21, UI-19, UI-20; C-01, C-29, C-30, C-62: choosing C-62 clears the tab's provider and model selection.
+// FR-KEY-15, TR-21, UI-19, UI-20; C-01, C-29, C-30, C-62: choosing C-62 clears the tab's provider and model selection.
 test('TestPopup_ProviderUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -455,7 +455,7 @@ test('TestPopup_ModelListChanged_Opened_ClearsUnavailableActiveModel', async ({
   });
 });
 
-// FR-KEY-01, FR-KEY-05, FR-KEY-09, TR-21, TR-37, TR-67, UI-20; C-01, C-29, C-30, C-62:
+// FR-KEY-01, FR-KEY-05, FR-KEY-17, TR-21, TR-37, TR-67, UI-20; C-01, C-29, C-30, C-62:
 // key hint changes update live presence, deletion clears an affected open tab selection,
 // and a later key save does not re-seed it.
 test('TestPopup_KeyDeleted_Live_ClearsSelectionAndPresence', async ({ extensionContext }) => {
@@ -621,7 +621,7 @@ test('TestPopup_FinishingState_Opened_PrimaryDisabled', async ({ extensionContex
   await expect(popup.getByRole('button', { name: '重新翻譯' })).toHaveCount(0);
 });
 
-// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, TR-31, TR-32, UI-08, UI-09, UI-19;
+// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-10, TR-31, TR-32, UI-08, UI-09, UI-19;
 // C-06, C-07, C-16, C-31, C-39, C-40: with a stored translation the primary control is
 // Refresh, the export controls and C-16 sit in the translation section, and a catalog
 // shows its name with an edit button.
@@ -807,7 +807,7 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
   await expect(translationSection.getByRole('alert')).toHaveCount(0);
 });
 
-// FR-STOR-03, FR-CACHE-03, FR-CACHE-05, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, TR-31,
+// FR-STOR-03, FR-CACHE-03, FR-CACHE-05, FR-EXPORT-05, FR-EXPORT-10, TR-31,
 // TR-47, TR-82, UI-08, UI-09, UI-19, UI-32, UI-33;
 // C-06, C-07, C-11, C-16, C-19, C-31, C-46–C-49, C-64, C-66–C-68, C-74: the popup storage
 // section shows usage and ranges, confirms clear, and refreshes usage and session state.

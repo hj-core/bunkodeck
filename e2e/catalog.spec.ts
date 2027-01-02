@@ -90,7 +90,7 @@ async function promptOf(context: BrowserContext): Promise<string> {
   return content.messages[0]?.content ?? '';
 }
 
-// FR-CAT-02, FR-CAT-03, FR-CAT-04, TR-14, TR-15: the open work's catalog reaches the
+// FR-CAT-02, FR-CAT-12, FR-CAT-13, FR-CAT-14, FR-CAT-04, TR-14, TR-15: the open work's catalog reaches the
 // prompt with its style, every term in stored order and its notes.
 test('TestSerializeCatalog_OpenWorkCatalog_Sent_WithStyleTermsAndNotes', async ({
   extensionContext,
@@ -120,7 +120,7 @@ test('TestSerializeCatalog_OpenWorkCatalog_Sent_WithStyleTermsAndNotes', async (
   expect(notes).toBeGreaterThan(secondTerm);
 });
 
-// FR-CAT-04, FR-CAT-09, TR-50: a catalog of another work or of another site never applies.
+// FR-CAT-04, FR-CAT-09, FR-CAT-15, TR-50: a catalog of another work or of another site never applies.
 test('TestSerializeCatalog_OtherWorkOrSite_NotSent_WithNoDefault', async ({ extensionContext }) => {
   await seed(extensionContext, {
     catalogs: [

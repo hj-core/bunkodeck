@@ -72,7 +72,7 @@
     await refreshList();
   }
 
-  /** Reads the chosen file and opens it in the editor, or reports why it cannot open (FR-CAT-10, FR-CAT-11). */
+  /** Reads the chosen file and opens it in the editor, or reports why it cannot open (FR-CAT-10, FR-CAT-11, FR-CAT-16). */
   async function openSelected(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0];
     input.value = '';

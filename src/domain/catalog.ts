@@ -47,7 +47,7 @@ export function withName(catalog: Catalog, name: string, now: number): Catalog {
   return { ...catalog, name, updatedAtMs: now };
 }
 
-/** The catalog with its style set or replaced, or cleared when it is blank (FR-CAT-03). */
+/** The catalog with its style set or replaced, or cleared when it is blank (FR-CAT-12). */
 export function withStyle(catalog: Catalog, style: string | null, now: number): Catalog {
   return {
     ...catalog,
@@ -77,7 +77,7 @@ export function withTermRemoved(catalog: Catalog, index: number, now: number): C
   return { ...catalog, terms: catalog.terms.filter((_, at) => at !== index), updatedAtMs: now };
 }
 
-/** The catalog with its notes text set, or cleared when it is blank (FR-CAT-03). */
+/** The catalog with its notes text set, or cleared when it is blank (FR-CAT-14). */
 export function withNotes(catalog: Catalog, notes: string, now: number): Catalog {
   return { ...catalog, notes: isBlankText(notes) ? null : notes, updatedAtMs: now };
 }
@@ -116,7 +116,7 @@ export function withTermMoved(
 
 // Validation
 
-/** Whether a catalog can be saved: a name, a non-empty style and note when set, and both sides of every term (FR-CAT-01 to FR-CAT-03, FR-STOR-04). */
+/** Whether a catalog can be saved: a name, a non-empty style and note when set, and both sides of every term (FR-CAT-01, FR-CAT-02, FR-CAT-12, FR-CAT-14, FR-STOR-04). */
 export function isCatalogValid(catalog: Catalog): boolean {
   return (
     catalog.name.trim() !== '' &&
@@ -130,7 +130,7 @@ export function isCatalogValid(catalog: Catalog): boolean {
 
 /**
  * The style a translation uses: the catalog's own style, else the default,
- * else none. A blank value counts as absent (FR-CAT-09, TR-50).
+ * else none. A blank value counts as absent (FR-CAT-09, FR-CAT-15, TR-50).
  */
 export function effectiveStyle(style: string | null, defaultStyle: string | null): string | null {
   if (!isBlankText(style)) {

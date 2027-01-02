@@ -69,7 +69,7 @@ test('TestSettingsStoreReadKeyHint_KeySaved_Read_HintKeyOnly', async () => {
   expect(area.reads).toEqual([[keyHintRecordKey('opencode')]]);
 });
 
-// FR-KEY-08, FR-KEY-09, TR-37: deleting a key removes the key and its hint.
+// FR-KEY-08, FR-KEY-09, FR-KEY-17, TR-37: deleting a key removes the key and its hint.
 test('TestSettingsStoreDeleteKey_KeySaved_Deleted_FromBoth', async () => {
   const area = memoryArea();
   const store = createSettingsStore(area);

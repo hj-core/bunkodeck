@@ -22,7 +22,7 @@ export interface Settings {
   readonly version: SettingsRecordVersion;
   readonly view: ViewMode;
   readonly activeModel: ModelChoice | null;
-  /** The style a catalog with none inherits, or null (FR-CAT-09). */
+  /** The style a catalog with none inherits, or null (FR-CAT-09, FR-CAT-15). */
   readonly defaultStyle: string | null;
 }
 

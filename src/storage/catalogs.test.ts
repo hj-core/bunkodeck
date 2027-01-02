@@ -60,7 +60,7 @@ test('TestCatalogStoreList_NoCatalogKeys_Read_Empty', async () => {
   await expect(createCatalogStore(area).list()).resolves.toEqual([]);
 });
 
-// FR-STOR-01, TR-25, TR-69: a corrupt or mismatched record is skipped by the list, not fatal.
+// FR-STOR-01, FR-STOR-07, TR-25, TR-69: a corrupt or mismatched record is skipped by the list, not fatal.
 test('TestCatalogStoreList_CorruptRecord_Listed_ReadableOnly', async () => {
   const area = memoryArea({
     'catalog:kakuyomu:101': catalog,
@@ -265,7 +265,7 @@ test.each(unreadable)(
   },
 );
 
-// FR-STOR-01, TR-23, TR-35, TR-44, TR-84: a corrupt catalog is a corrupt error.
+// FR-STOR-01, FR-STOR-07, TR-23, TR-35, TR-44, TR-84: a corrupt catalog is a corrupt error.
 test('TestCatalogStoreRead_CorruptValue_Read_ThrowsCorrupt', async () => {
   const area = memoryArea({
     'catalog:kakuyomu:101': { version: 3, site: 'kakuyomu', name: '作品' },

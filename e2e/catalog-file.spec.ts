@@ -42,7 +42,7 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(catalogFile);
 });
 
-// FR-UI-01, TR-49, UI-27, UI-28;
+// FR-UI-01, FR-UI-04, TR-49, UI-27, UI-28;
 // C-19, C-20, C-40, C-54, C-55, C-71: catalog rows name their controls, the delete
 // confirms, and the focusable C-55 trigger opens the file picker.
 test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionContext }) => {

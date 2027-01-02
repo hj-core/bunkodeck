@@ -55,7 +55,7 @@ const providerFailure = (code: 'invalid-key' | 'rate-limit' | 'provider'): Failu
   cause: { source: 'provider', code },
 });
 
-// FR-SITE-01, TR-31: no session answer means the unsupported state.
+// FR-SITE-01, TR-31: an absent or unsupported page resolves to the unsupported state.
 test('TestPopupState_NoSession_Read_Unsupported', () => {
   expect(popupState(null)).toEqual({ kind: 'unsupported' });
 });
@@ -93,7 +93,7 @@ test('TestStartDisabled_States_Read_DisabledRules', () => {
   expect(startDisabled(idle, true)).toBe(true);
 });
 
-// FR-CACHE-02, UI-03, UI-08, UI-14, TR-90; C-12, C-36: the translation hint is a provider failure,
+// FR-CACHE-08, UI-03, UI-08, UI-14, TR-90; C-12, C-36: the translation hint is a provider failure,
 // then the stale hint while no run is in flight; only the stale hint is non-error.
 test('TestHintOf_States_Read_OneHint', () => {
   expect(hintOf(idle)).toBeNull();
@@ -126,7 +126,7 @@ test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   ).toBeNull();
 });
 
-// FR-KEY-04, FR-KEY-05: a key hint is present when any key is saved.
+// FR-KEY-04, FR-KEY-14: a key hint is present when any key is saved.
 test('TestHasAnyKey_Hints_Read_Presence', () => {
   expect(hasAnyKey(absentHints)).toBe(false);
   expect(hasAnyKey(opencodeHint)).toBe(true);
@@ -138,7 +138,7 @@ test('TestHasAnyKey_Hints_Read_Presence', () => {
   );
 });
 
-// FR-KEY-05, UI-20: the popup provider list keeps only keyed providers in order.
+// FR-KEY-14, UI-20: the popup provider list keeps only keyed providers in order.
 test('TestAvailableProviders_Hints_Read_KeyedProvidersInOrder', () => {
   const providers = ['opencode-go', 'opencode-zen', 'gemini', 'vercel'] as const;
   expect(availableProviders(providers, opencodeHint)).toEqual(['opencode-go', 'opencode-zen']);
@@ -292,7 +292,7 @@ test('TestRefusalText_Refused_Read_C28', () => {
   expect(refusalText({ ...idle, refusedItemIds: ['202:0'] })).toBe('此段無法翻譯。');
 });
 
-// FR-SITE-01, UI-08; C-12, C-15: an unreachable script reports C-12 on a supported page and C-15 otherwise.
+// FR-SITE-01, FR-SITE-02, UI-08; C-12, C-15: an unreachable script reports C-12 on a supported page and C-15 otherwise.
 test('TestUnreachableText_Page_Read_Message', () => {
   expect(unreachableText(true)).toBe('翻譯失敗，請稍後再試。');
   expect(unreachableText(false)).toBe('不支援此頁面。');

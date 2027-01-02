@@ -114,7 +114,7 @@ test('TestModelKey_Choice_Written_Parsed', () => {
   expect(parseModelKey('nope/m1')).toBeNull();
 });
 
-// FR-KEY-05, FR-KEY-06: only the providers with a saved key and models contribute, in registry order.
+// FR-KEY-14, FR-KEY-16: only the providers with a saved key and models contribute, in registry order.
 test('TestMergedModels_Hints_Read_Groups', () => {
   const hints = { opencode: hint(true), gemini: hint(true), vercel: hint(true) };
   const lists = {
@@ -150,7 +150,7 @@ const defaultProviderLabelCases: Array<[string, ModelChoice | null, string]> = [
   ['Unset', null, '未選擇'],
 ];
 
-// UI-24, FR-UI-01; C-62: the derived provider display shows the selected provider ID or C-62.
+// UI-24, FR-UI-01, FR-UI-04; C-62: the derived provider display shows the selected provider ID or C-62.
 test.each(defaultProviderLabelCases)(
   'TestDefaultProviderLabel_%s_Read_ProviderOrUnset',
   (_case, active, expected) => {

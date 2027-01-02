@@ -30,7 +30,7 @@ export function hasAnyKey(keyHints: Record<KeyId, KeyHint>): boolean {
   return KEY_IDS.some((keyId) => keyHints[keyId].present === true);
 }
 
-/** The providers with a saved key, in provider order (FR-KEY-05). */
+/** The providers with a saved key, in provider order (FR-KEY-14). */
 export function availableProviders(
   providers: readonly ProviderId[],
   keyHints: Record<KeyId, KeyHint>,
@@ -80,7 +80,7 @@ export function hintIsError(session: SessionState): boolean {
   return hintFailureOf(session) !== null;
 }
 
-/** The translation section's hint in priority order: error, then stale (FR-CACHE-02, TR-55, TR-90, UI-08, UI-14). */
+/** The translation section's hint in priority order: error, then stale (FR-CACHE-08, TR-55, TR-90, UI-08, UI-14). */
 export function hintOf(session: SessionState): string | null {
   const failure = hintFailureOf(session);
   if (failure !== null) {
