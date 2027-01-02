@@ -4,11 +4,11 @@
 | --- | --- |
 | Document ID | ARCH-001 |
 | Title | High-level architecture |
-| Version | 1.37 |
+| Version | 1.38 |
 | Status | Final |
 | Authority | None — guidance |
 | Related | PRD-001, TDD-001, UI-001 |
-| Last Updated | 2027-01-01 |
+| Last Updated | 2027-01-02 |
 
 This document gives the high-level shape of the extension: its runtime, components, dependency rule, ports and data flow. It is guidance derived from TDD-001 and creates no rule. Where this document and TDD-001 disagree, TDD-001 wins.
 
@@ -89,14 +89,14 @@ The AI SDK provider owns the request shape and the authentication header; the ad
 
 A translation of an open episode:
 
-1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the work title, the episode title and the preface, body and afterword paragraph raw parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; the episode title and each section paragraph keep a stable ID, their section and their rendered ruby text, and the shaped episode carries the source fingerprint computed from the episode-title and section paragraph raw parts.
+1. `content.ts` matches the URL through `SiteAdapter` and parses the raw episode: the adapter extracts the site, the work ID, the episode ID, the work title, the episode title and the preface, body and afterword paragraph raw parts from the document. `content.ts` shapes the raw episode into rendered source text through the pipeline; paragraph-shaped text retains leading horizontal indentation while prompt preparation trims outer whitespace, the episode title and each section paragraph keep a stable ID, their section and their rendered ruby text, and the shaped episode carries the source fingerprint computed from the episode-title and section paragraph raw parts.
 2. It loads the catalog for the site and work ID; every term pair is kept, with the style and the note.
 3. It derives the stored-translation key from the site, the work ID and the episode ID, injects the stored translation on load for a hit, with C-36 in the popup and the toolbar badge while running or stale.
 4. On a miss, the content script's run batches the ordered translation items, with the episode title in the first batch and all section item lengths counted in the 1200-character budget, and assembles each prompt from the catalog, the note, the style and the rolling context scoped to the section of the batch's first item.
 5. It sends one typed message per batch to `background.ts`, keeping at most 2 batches in flight.
 6. The service worker selects the provider from the active model, reads the API key, calls the provider adapter and returns the parsed translation items.
 7. `content.ts` detects missing item IDs and sends an append-only follow-up for them.
-8. It injects each returned translation item next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
+8. It restores the preserved source paragraph indentation on each accepted translation, injects each returned translation item next to its source as its batch completes, updates progress, buffers results that complete ahead of the leading prefix, and saves an episode checkpoint when the leading complete prefix advances.
 9. The popup reaches the content script for the run controls and the run state, and reads key presence and model lists from the service worker; saving or deleting a key clears affected model caches and updates presence live; the options page reaches the stores through `messaging/` and has the refresh control for keyed providers.
 
 ## 6. Manifest V3 constraints
