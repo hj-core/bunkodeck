@@ -92,7 +92,7 @@ test('TestNarouAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => narouAdapter.parse(pageAt('', 'https://example.com/'))).toThrow();
 });
 
-// FR-TRANS-02, FR-TRANS-03, TR-09, TR-10, TR-11, TR-12: the titles and the raw sections of the fixture.
+// FR-TRANS-02, FR-TRANS-12, FR-TRANS-13, FR-TRANS-03, FR-TRANS-15, TR-09, TR-10, TR-11, TR-12: the titles and the raw sections of the fixture.
 test('TestNarouAdapterParse_Fixture_Loaded_ReadsTitleAndSections', () => {
   const episode = narouAdapter.parse(pageAt(fixture));
   expect(episode.workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);

@@ -69,7 +69,7 @@ test('TestKakuyomuAdapterParse_NonEpisodeURL_Parsed_Throws', () => {
   expect(() => kakuyomuAdapter.parse(pageAt('', 'https://kakuyomu.jp/works/101'))).toThrow();
 });
 
-// TR-09, TR-10, TR-11, FR-TRANS-02: the titles and the raw paragraphs of the fixture, in order.
+// TR-09, TR-10, TR-11, FR-TRANS-02, FR-TRANS-12, FR-TRANS-13: the titles and the raw paragraphs of the fixture, in order.
 test('TestKakuyomuAdapterParse_Fixture_Loaded_ReadsTitleAndParagraphs', () => {
   const episode = kakuyomuAdapter.parse(pageAt(fixture));
   expect(episode.workTitle).toEqual([{ kind: 'text', text: 'テスト作品' }]);
@@ -216,7 +216,7 @@ const partCases: Array<[string, string, SourcePart[]]> = [
   ],
 ];
 
-// FR-TRANS-03, TR-12: each case reads the expected raw parts.
+// FR-TRANS-03, FR-TRANS-15, TR-12: each case reads the expected raw parts.
 test.each(partCases)('TestKakuyomuAdapterParse_%s_Loaded_ReadsParts', (_case, html, parts) => {
   expect(kakuyomuAdapter.parse(pageAt(html)).body[0]?.parts).toEqual(parts);
 });

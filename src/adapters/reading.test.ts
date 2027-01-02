@@ -86,7 +86,7 @@ const cases: Array<[string, string, SourcePart[]]> = [
   ],
 ];
 
-// FR-TRANS-03, TR-11, TR-12: the adapter reads raw parts without merging or trimming.
+// FR-TRANS-03, FR-TRANS-15, TR-11, TR-12: the adapter reads raw parts without merging or trimming.
 test.each(cases)('TestReadSourceParts_%s_Read_MatchesExpected', (_case, html, expected) => {
   expect(partsOf(html)).toEqual(expected);
 });

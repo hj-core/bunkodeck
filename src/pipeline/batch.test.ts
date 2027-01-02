@@ -74,7 +74,7 @@ test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
   expect(() => splitBatches(paragraphs(1), 10, 0)).toThrow(RangeError);
 });
 
-// TR-11, TR-13, FR-TRANS-02: a divider is an ordinary paragraph and stays in its batch.
+// TR-11, TR-13, FR-TRANS-14: a divider is an ordinary paragraph and stays in its batch.
 test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   const episode = [
     text('202:body:0', '前'),
@@ -226,7 +226,7 @@ test('TestContextBefore_MixedSections_Selected_StaysInFirstSection', () => {
   ]);
 });
 
-// FR-TRANS-11, TR-13, TR-57, TR-58, TR-93, TR-94: outer-trimmed prompt text counts toward batch and context lengths.
+// TR-13, TR-57, TR-58, TR-93, TR-94: outer-trimmed prompt text counts toward batch and context lengths.
 test('TestSplitBatches_LeadingIndentation_NotCounted_TowardBudget', () => {
   const items = [text('202:body:0', '  abc'), text('202:body:1', 'x')];
   expect(splitBatches(items, 4).map((batch) => batch.items.length)).toEqual([2]);

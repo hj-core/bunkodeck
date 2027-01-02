@@ -109,7 +109,7 @@ test('TestRunEpisode_VercelProvider_Started_UsesGatewayEndpoint', async ({ exten
   expect(body).toHaveProperty('prompt');
 });
 
-// FR-ERR-02, TR-20, TR-60: a Vercel Gateway content-filter refusal marks the batch items and stops.
+// FR-ERR-02, FR-ERR-03, TR-20, TR-60: a Vercel Gateway content-filter refusal marks the batch items and stops.
 test('TestRunEpisode_VercelRefusal_Started_MarksRefused', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {

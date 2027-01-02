@@ -28,7 +28,7 @@ function shapeRawPart(part: SourcePart): string {
   return reading === '' ? base : `${base}（${reading}）`;
 }
 
-/** Renders one raw title's parts into its fully trimmed title text (FR-TRANS-03, TR-11, TR-12). */
+/** Renders one raw title's parts into its fully trimmed title text (FR-TRANS-03, FR-TRANS-15, FR-TRANS-16, TR-11, TR-12). */
 function renderTitleParts(parts: readonly SourcePart[]): string {
   return parts.map(shapeRawPart).join('').trim();
 }
@@ -51,7 +51,7 @@ function shapeParagraph(paragraph: RawParagraph): Paragraph {
 
 /**
  * Shapes a raw episode's titles and section paragraphs into rendered source text
- * before the session reads it (FR-TRANS-03, FR-TRANS-11, TR-05, TR-09, TR-11,
+ * before the session reads it (FR-TRANS-03, FR-TRANS-15, FR-TRANS-16, FR-TRANS-11, TR-05, TR-09, TR-11,
  * TR-12, TR-93).
  */
 export function shapeEpisode(raw: RawEpisode): Episode {

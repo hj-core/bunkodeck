@@ -199,7 +199,7 @@ test('TestTranslateBatchWithFollowUp_CancelledReply_Received_CancelledNoFailureV
   expect(showFailure).not.toHaveBeenCalled();
 });
 
-// FR-ERR-02, TR-60: a refused outcome marks every item and returns nothing.
+// FR-ERR-02, FR-ERR-03, TR-60: a refused outcome marks every item and returns nothing.
 test('TestReportFailure_RefusedBatch_Marked_ReturnsNothing', () => {
   const refused: string[] = [];
   const result = reportFailure({ kind: 'refused' }, [item('1:body:0'), item('1:body:1')], {

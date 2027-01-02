@@ -282,7 +282,7 @@ test('TestSessionContextSelection_Cleared_Refresh_StaysCleared', async () => {
   });
 });
 
-// FR-KEY-09, TR-37, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
+// FR-KEY-17, TR-37, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
 test('TestSessionContextRefresh_KeyDeleted_Refreshed_ClearsAffectedSelectionOnly', async () => {
   const area = memoryArea({
     settings,
@@ -392,7 +392,7 @@ test('TestSessionContextWatch_TranslationRemovedDuringQueuedRefresh_Fired_Report
   expect(lastFailure()).toBeNull();
 });
 
-// FR-CACHE-06, TR-47, TR-83: whether a run is in flight is captured when the watch event fires.
+// FR-CACHE-09, TR-47, TR-83: whether a run is in flight is captured when the watch event fires.
 test('TestSessionContextWatch_RemovalObservedWhileRunning_Fired_DoesNotReportStored', async () => {
   let running = true;
   let started: () => void = () => {};
@@ -432,7 +432,7 @@ test('TestSessionContextWatch_RemovalObservedWhileRunning_Fired_DoesNotReportSto
   expect(storedReports).toEqual([]);
 });
 
-// FR-KEY-05, FR-KEY-09, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.
+// FR-KEY-05, FR-KEY-17, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.
 test('TestSessionContextRefresh_SetSelectionDuringHintRead_Fired_KeepsLiveSelection', async () => {
   const geminiModel: ModelChoice = { provider: 'gemini', model: 'g1' };
   const area = memoryArea({
@@ -562,7 +562,7 @@ test('TestSyncWatch_EpisodeRecords_Watches_TranslationAndCheckpoint', async () =
   expect(watched.at(-1)).toContain('checkpoint:kakuyomu:101:202');
 });
 
-// FR-CACHE-01, TR-28, TR-47: a stored hit returns its stored record and stale state.
+// FR-CACHE-07, FR-CACHE-08, TR-28, TR-47: a stored hit returns its stored record and stale state.
 test('TestSessionContextSyncStale_StoredHit_Read_ReturnsHit', async () => {
   const area = memoryArea({ settings });
   const record = storedTranslation(episode.sourceFingerprint);
@@ -575,7 +575,7 @@ test('TestSessionContextSyncStale_StoredHit_Read_ReturnsHit', async () => {
   });
 });
 
-// FR-CACHE-02, TR-28, TR-74: a stale stored hit returns the stale flag.
+// FR-CACHE-08, TR-28, TR-74: a stale stored hit returns the stale flag.
 test('TestSessionContextSyncStale_StaleHit_Read_ReturnsStaleHit', async () => {
   const area = memoryArea({ settings });
   const record = storedTranslation('ffffffffffffffff');
@@ -588,7 +588,7 @@ test('TestSessionContextSyncStale_StaleHit_Read_ReturnsStaleHit', async () => {
   });
 });
 
-// FR-CACHE-01, TR-28: an absent stored translation returns a miss.
+// FR-CACHE-07, TR-28: an absent stored translation returns a miss.
 test('TestSessionContextSyncStale_NoRecord_Read_ReturnsMiss', async () => {
   const area = memoryArea({ settings });
   const { context } = createContext(area);

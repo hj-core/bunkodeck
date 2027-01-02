@@ -165,7 +165,7 @@ test('TestFollowUpMissing_BatchMissingPrefaceID_Replied_OnlyMissingIDRequested',
   expect(followUp).not.toContain('1:afterword:0');
 });
 
-// FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06; C-28: a refused Narou section batch marks title, preface, body and afterword.
+// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, UI-06; C-28: a refused Narou section batch marks title, preface, body and afterword.
 test('TestTranslateBatch_NarouSectionsRefused_Stopped_MarkedSectionItems', async ({
   extensionContext,
 }) => {
@@ -190,7 +190,7 @@ test('TestTranslateBatch_NarouSectionsRefused_Stopped_MarkedSectionItems', async
   await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
 });
 
-// FR-ERR-02, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
+// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
 // item by item, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
@@ -225,7 +225,7 @@ const refusedTitleCases: Array<[string, string]> = [
 ];
 
 for (const [caseName, html] of refusedTitleCases) {
-  // FR-ERR-02, TR-10, TR-48, TR-60, TR-83, TR-92, UI-06, UI-37; C-28: a refused blank
+  // FR-ERR-02, FR-ERR-03, TR-10, TR-48, TR-60, TR-83, TR-92, UI-06, UI-37; C-28: a refused blank
   // or absent title keeps its refusal ID and popup summary but injects no body-end marker.
   test(`TestTranslateBatch_${caseName}TitleRefused_Started_NoBodyEndMarker`, async ({
     extensionContext,
@@ -293,7 +293,7 @@ test('TestTranslateBatch_RateLimitThenSuccess_Retried_Completed', async ({ exten
   expect(await translationCalls(extensionContext)).toHaveLength(2);
 });
 
-// FR-TRANS-06, FR-TRANS-09, TR-18, TR-20, UI-08; C-14: an exhausted rate limit is reported as C-14.
+// FR-TRANS-09, TR-18, TR-20, UI-08; C-14: an exhausted rate limit is reported as C-14.
 test('TestTranslateBatch_RateLimitExhausted_Rejected_RequestLimitShown', async ({
   extensionContext,
 }) => {

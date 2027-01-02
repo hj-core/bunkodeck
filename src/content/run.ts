@@ -54,7 +54,7 @@ export interface RunDeps {
   view: RunView;
   /** The model of this tab, which the session owns (TR-21). */
   activeModel: ModelChoice;
-  /** The default translation style of the settings, or null (FR-CAT-06, FR-CAT-09). */
+  /** The default translation style of the settings, or null (FR-CAT-06, FR-CAT-09, FR-CAT-15). */
   defaultStyle: string | null;
   /** Whether this run refreshes the stored translation with the current catalog and model (FR-CACHE-04). */
   mode: RunMode;
@@ -195,7 +195,7 @@ export async function runEpisode(episode: Episode, deps: RunDeps): Promise<boole
     throw error;
   }
   const baseCatalog = catalogRecord ?? emptyCatalog(episode.site, episode.workId);
-  // A catalog with no style inherits the default, which may be null (FR-CAT-09).
+  // A catalog with no style inherits the default, which may be null (FR-CAT-09, FR-CAT-15).
   const catalog: Catalog = {
     ...baseCatalog,
     style: effectiveStyle(baseCatalog.style, deps.defaultStyle),

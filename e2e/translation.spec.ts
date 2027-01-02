@@ -420,7 +420,7 @@ test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress'
   await expect(popup.getByText('翻譯進度 0/6')).toBeVisible();
 });
 
-// FR-CACHE-06, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
+// FR-CACHE-09, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
 test('TestClearStored_DuringRun_Cleared_RunContinuesAndStores', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
@@ -491,7 +491,7 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   });
 });
 
-// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, TR-48, UI-16, UI-37: the Kakuyomu title block follows
+// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, FR-VIEW-04, TR-48, UI-16, UI-37: the Kakuyomu title block follows
 // the source title's typography and alignment, aligns with the body reading column, and moves
 // the source title's bottom margin below the block, restoring it in original-only view.
 test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated', async ({
@@ -710,7 +710,7 @@ test('TestRunEpisode_VerticalTitle_Started_LogicalMarginRelocated', async ({
   );
 });
 
-// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-13, TR-92: a Kakuyomu ruby episode title
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-10, TR-12, TR-13, TR-92: a Kakuyomu ruby episode title
 // translates with its reading, the work title carries its reading but is never sent,
 // and the translated title block follows the original title.
 test('TestRunEpisode_KakuyomuRubyTitle_Started_ShapedTitleTranslatedWorkTitleExcluded', async ({
@@ -744,7 +744,7 @@ test('TestRunEpisode_KakuyomuRubyTitle_Started_ShapedTitleTranslatedWorkTitleExc
   }
 });
 
-// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-92: a Narou ruby episode title and work title
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-10, TR-12, TR-92: a Narou ruby episode title and work title
 // shape with their readings, the title is translated and the work title is never sent.
 test('TestRunEpisode_NarouRubyTitles_Started_TitleTranslatedWorkTitleExcluded', async ({
   extensionContext,
@@ -785,7 +785,7 @@ test('TestRunEpisode_NarouRubyTitles_Started_TitleTranslatedWorkTitleExcluded', 
   }
 });
 
-// FR-TRANS-03, FR-TRANS-10, TR-10, TR-12, TR-92: a Narou short story uses its shared
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-10, TR-12, TR-92: a Narou short story uses its shared
 // h1 title as the episode title, translates its ruby reading, and places the block after it.
 test('TestRunEpisode_NarouShortStoryRubyTitle_Started_TitleTranslated', async ({
   extensionContext,

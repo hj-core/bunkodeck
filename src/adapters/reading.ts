@@ -72,7 +72,7 @@ function* collectNodeParts(node: Node): Generator<SourcePart> {
 /**
  * Reads the raw parts of one source element: every text node untrimmed,
  * every `<br>` as a newline text part, and every ruby element as a ruby part
- * with its untrimmed base and reading, in document order (FR-TRANS-03, TR-11, TR-12).
+ * with its untrimmed base and reading, in document order (FR-TRANS-03, FR-TRANS-15, TR-11, TR-12).
  */
 export function readSourceParts(node: Node): SourcePart[] {
   return [...collectNodeParts(node)];

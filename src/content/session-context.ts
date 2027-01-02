@@ -53,7 +53,7 @@ export interface SessionContext {
   selection(): Promise<TabSelection>;
   /** The active model of the selection, or null. */
   activeModel(): Promise<ModelChoice | null>;
-  /** The default style, read at each run (FR-CAT-06, FR-CAT-09). */
+  /** The default style, read at each run (FR-CAT-06, FR-CAT-09, FR-CAT-15). */
   defaultStyle(): Promise<string | null>;
   /** The current key presence and hint of every key identity (TR-24, TR-67). */
   keyHints(): Record<KeyId, KeyHint>;
@@ -253,7 +253,7 @@ export function createSessionContext({
           hints[keyId] = keyHints[keyId];
         } else {
           hints[keyId] = hint;
-          // Key deletion clears a selection whose provider belongs to that key (TR-37, FR-KEY-09, TR-62).
+          // Key deletion clears a selection whose provider belongs to that key (TR-37, FR-KEY-17, TR-62).
           const live = liveSelection() ?? current;
           if (
             hint.present !== true &&

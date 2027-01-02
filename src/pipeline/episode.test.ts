@@ -115,7 +115,7 @@ const shapingCases: Array<[string, SourcePart[], string]> = [
   ['FormattingWhitespace', [{ kind: 'text', text: '\n  文章\n' }], '  文章'],
 ];
 
-// FR-TRANS-03, FR-TRANS-11, TR-11, TR-12, TR-93: raw parts render to one source string per paragraph.
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-11, TR-11, TR-12, TR-93: raw parts render to one source string per paragraph.
 test.each(shapingCases)(
   'TestShapeEpisode_%s_Shaped_MatchesExpectedText',
   (_case, parts, expected) => {
@@ -123,7 +123,7 @@ test.each(shapingCases)(
   },
 );
 
-// FR-TRANS-11, TR-05, TR-09, TR-11, TR-93: shaping keeps identity, titles and item IDs while preserving paragraph indentation.
+// FR-TRANS-11, FR-TRANS-16, TR-05, TR-09, TR-11, TR-93: shaping keeps identity, titles and item IDs while preserving paragraph indentation.
 test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
   const raw: RawEpisode = {
     site: 'narou',
@@ -178,7 +178,7 @@ test('TestShapeEpisode_RawEpisode_Shaped_PreservesIdentityAndItemIDs', () => {
   });
 });
 
-// FR-TRANS-03, TR-09, TR-12: ruby readings in both titles shape to base（reading）.
+// FR-TRANS-15, TR-09, TR-12: ruby readings in both titles shape to base（reading）.
 test('TestShapeEpisode_RubyTitles_Shaped_KeepsBaseAndReading', () => {
   const raw: RawEpisode = {
     ...rawEpisode([{ kind: 'text', text: '本文' }]),
@@ -206,7 +206,7 @@ test('TestShapeEpisode_BlankTitles_Shaped_Empty', () => {
   expect(shaped.episodeTitle.text).toBe('');
 });
 
-// FR-TRANS-11, TR-93: titles are fully trimmed while paragraph-leading indentation is preserved.
+// FR-TRANS-11, FR-TRANS-16, TR-93: titles are fully trimmed while paragraph-leading indentation is preserved.
 test('TestShapeEpisode_TitlesWithOuterWhitespace_Shaped_Trimmed', () => {
   const raw: RawEpisode = {
     ...rawEpisode([{ kind: 'text', text: '　本文' }]),

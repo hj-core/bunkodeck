@@ -41,7 +41,7 @@ const formatCases: Array<[string, ExportFormat]> = [
   ['Markdown', 'markdown'],
 ];
 
-// FR-EXPORT-01, FR-EXPORT-03, TR-29, TR-39: both formats hold the titles, the URL, the text and the notice.
+// FR-EXPORT-01, FR-EXPORT-06, FR-EXPORT-03, TR-29, TR-39: both formats hold the titles, the URL, the text and the notice.
 test.each(formatCases)('TestExportEpisode_%s_Exported_HoldsTitleURLTextNotice', (_case, format) => {
   const file = exportEpisode(episode, translation, format, url);
   expect(file).toContain('作品名');
@@ -63,7 +63,7 @@ const headingCases: Array<[string, ExportFormat, string]> = [
   ['MarkdownEpisodeHeading', 'markdown', '## 第一話'],
 ];
 
-// FR-EXPORT-01, TR-29, UI-34: both formats use the work-title and episode-title headings.
+// FR-EXPORT-06, TR-29, UI-34: both formats use the work-title and episode-title headings.
 test.each(headingCases)(
   'TestExportEpisodeHeading_%s_Exported_MatchesExpected',
   (_case, format, expected) => {
@@ -77,7 +77,7 @@ const fallbackCases: Array<[string, ExportFormat, string]> = [
   ['MarkdownWorkHeading', 'markdown', '# 101\n'],
 ];
 
-// FR-EXPORT-01, TR-29: a blank work title falls back to the work ID in both formats.
+// FR-EXPORT-06, TR-29: a blank work title falls back to the work ID in both formats.
 test.each(fallbackCases)(
   'TestExportEpisodeFallback_%sBlankWorkTitle_Exported_WorkID',
   (_case, format, expected) => {
@@ -86,7 +86,7 @@ test.each(fallbackCases)(
   },
 );
 
-// FR-EXPORT-01: a paragraph with no stored translation is exported as its Japanese text.
+// TR-29, TR-76: a paragraph with no stored translation is exported as its Japanese text.
 test('TestExportEpisode_NoTranslation_Exported_SourceOnly', () => {
   const untranslated: StoredTranslation = { ...translation, episodeTitle: '', paragraphs: [] };
   const html = exportEpisode(episode, untranslated, 'html', url);
@@ -116,7 +116,7 @@ test('TestExportEpisode_HTMLMetacharacters_Exported_Escaped', () => {
   expect(html).not.toContain('<終わり>');
 });
 
-// FR-EXPORT-01, TR-29, UI-34: the HTML embeds a style that distinguishes translations from sources.
+// FR-EXPORT-08, TR-29, UI-34: the HTML embeds a style that distinguishes translations from sources.
 test('TestExportEpisode_HTML_Exported_TranslationDistinguished', () => {
   const html = exportEpisode(episode, translation, 'html', url);
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
@@ -127,7 +127,7 @@ test('TestExportEpisode_HTML_Exported_TranslationDistinguished', () => {
   expect(html.indexOf('太郎は扉を開けた。')).toBeLessThan(html.indexOf('太郎打開了門。'));
 });
 
-// FR-EXPORT-01, TR-29, UI-34: Markdown writes each translation as a blockquote with every line prefixed.
+// FR-EXPORT-08, TR-29, UI-34: Markdown writes each translation as a blockquote with every line prefixed.
 test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   const multiline: StoredTranslation = {
     ...translation,
@@ -138,7 +138,7 @@ test('TestExportEpisode_MultilineTranslation_Exported_BlockquoteLines', () => {
   expect(markdown).not.toContain('\n一行目\n二行目\n');
 });
 
-// FR-EXPORT-01, TR-29, UI-34: Markdown blockquote prefixes lines split by a bare CR.
+// FR-EXPORT-08, TR-29, UI-34: Markdown blockquote prefixes lines split by a bare CR.
 test('TestExportEpisode_MultilineCRTranslation_Exported_BlockquoteLines', () => {
   const multiline: StoredTranslation = {
     ...translation,
@@ -148,7 +148,7 @@ test('TestExportEpisode_MultilineCRTranslation_Exported_BlockquoteLines', () => 
   expect(markdown).toContain('\n> 一行目\n> 二行目\n');
 });
 
-// FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76: a blank source paragraph exports no translation, and its source stays.
+// FR-EXPORT-04, TR-29, TR-76: a blank source paragraph exports no translation, and its source stays.
 test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   const withBlank: Episode = {
     ...episode,
@@ -234,7 +234,7 @@ test('TestExportEpisode_Paragraphs_Exported_InDocumentOrder', () => {
   expect(markdown.indexOf('強敵（とも）')).toBeLessThan(markdown.indexOf('勁敵（好友）'));
 });
 
-// FR-EXPORT-01, TR-29, TR-30, UI-34: the translated title sits immediately after the
+// FR-EXPORT-06, TR-29, TR-30, UI-34: the translated title sits immediately after the
 // original title heading in both formats while the original title and headings stay unchanged.
 test.each([
   ['HTML', 'html'],
@@ -296,7 +296,7 @@ test('TestExportEpisode_TitleBlankSource_Exported_NoTitleBlock', () => {
   expect(markdown).toContain('# 作品名\n\nhttps://kakuyomu.jp/works/101/episodes/202\n\n## ');
 });
 
-// FR-EXPORT-01, TR-29, TR-30: the HTML escapes the translated title text.
+// FR-EXPORT-06, TR-29, TR-30: the HTML escapes the translated title text.
 test('TestExportEpisode_TitleHTMLMetacharacters_Exported_Escaped', () => {
   const marked: StoredTranslation = { ...translation, episodeTitle: '<標題>&"' };
   const html = exportEpisode(episode, marked, 'html', url);
@@ -306,7 +306,7 @@ test('TestExportEpisode_TitleHTMLMetacharacters_Exported_Escaped', () => {
   expect(html).not.toContain('<標題>');
 });
 
-// FR-TRANS-03, FR-EXPORT-01, TR-29, UI-34: a shaped ruby reading in the work and episode
+// FR-TRANS-15, FR-EXPORT-06, TR-29, UI-34: a shaped ruby reading in the work and episode
 // titles appears unchanged in both export formats.
 test.each([
   ['HTML', 'html'],
@@ -330,7 +330,7 @@ test.each([
   }
 });
 
-// FR-EXPORT-01, TR-29, TR-76, UI-34: a multiline translated title uses the blockquote prefix on every line.
+// FR-EXPORT-08, TR-29, TR-76, UI-34: a multiline translated title uses the blockquote prefix on every line.
 test('TestExportEpisode_TitleMultilineTranslation_Exported_BlockquoteLines', () => {
   const multilineTitle: StoredTranslation = {
     ...translation,
@@ -369,7 +369,7 @@ const sectionDividerCases: Array<[string, boolean, boolean, number]> = [
   ['Both', true, true, 2],
 ];
 
-// FR-EXPORT-01, TR-29, UI-34; C-80, C-81, C-82: present sections emit headings; only the notice uses ---.
+// FR-EXPORT-07, TR-29, UI-34; C-80, C-81, C-82: present sections emit headings; only the notice uses ---.
 test.each(sectionDividerCases)(
   'TestExportEpisode_%sSections_Exported_HeadingsAndNoticeDivider',
   (_case, preface, afterword, htmlDividers) => {
@@ -399,7 +399,7 @@ test.each(sectionDividerCases)(
   },
 );
 
-// FR-EXPORT-01, TR-29, UI-34; C-80, C-81, C-82: section headings replace Markdown section dividers.
+// FR-EXPORT-07, TR-29, UI-34; C-80, C-81, C-82: section headings replace Markdown section dividers.
 test('TestExportEpisode_BothSections_Exported_SectionHeadingsAndDividers', () => {
   const fileEpisode = sectionedEpisode(true, true);
   const fileTranslation = sectionedTranslation(true, true);
@@ -417,7 +417,7 @@ test('TestExportEpisode_BothSections_Exported_SectionHeadingsAndDividers', () =>
   expect(markdown).toContain('\n\n### 後書き\n\n後書き。\n\n> 後書きの訳。');
 });
 
-// FR-EXPORT-01, TR-29, TR-76, UI-34; C-80, C-81, C-82: an old record without section translations exports their sources only under headings.
+// TR-29, TR-76, UI-34; C-80, C-81, C-82: an old record without section translations exports their sources only under headings.
 test('TestExportEpisode_OldRecordMissingSections_Exported_SourceOnlyWithHeadingsAndDividers', () => {
   const fileEpisode = sectionedEpisode(true, true);
   const html = exportEpisode(fileEpisode, translation, 'html', url);
@@ -434,7 +434,7 @@ test('TestExportEpisode_OldRecordMissingSections_Exported_SourceOnlyWithHeadings
   expect(markdown).not.toContain('> 後書きの訳。');
 });
 
-// FR-EXPORT-01, FR-EXPORT-04, TR-29, TR-76, UI-34; C-80, C-81, C-82: blank section sources keep their headings and sources but carry no translation.
+// FR-EXPORT-04, TR-29, TR-76, UI-34; C-80, C-81, C-82: blank section sources keep their headings and sources but carry no translation.
 test('TestExportEpisode_BlankSectionSources_Exported_SourcesOnlyWithHeadingsAndDividers', () => {
   const fileEpisode: Episode = {
     ...sectionedEpisode(true, true),
@@ -456,7 +456,7 @@ test('TestExportEpisode_BlankSectionSources_Exported_SourcesOnlyWithHeadingsAndD
   expect(markdown).not.toContain('> 後書きの訳。');
 });
 
-// FR-EXPORT-01, TR-29, UI-34; C-80, C-81, C-82: an empty body emits no body heading.
+// TR-29, UI-34; C-80, C-81, C-82: an empty body emits no body heading.
 test('TestExportEpisode_EmptyBody_Exported_NoBodyHeading', () => {
   const prefaceOnly: Episode = {
     ...episode,
@@ -470,7 +470,7 @@ test('TestExportEpisode_EmptyBody_Exported_NoBodyHeading', () => {
   expect(markdown).not.toContain('### 後書き');
 });
 
-// FR-TRANS-11, FR-EXPORT-01, TR-29, TR-97, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
+// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-97, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
 test('TestExportEpisode_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', () => {
   const indentedEpisode: Episode = {
     ...episode,
@@ -505,7 +505,7 @@ const leadingWhitespaceCases: Array<[string, string]> = [
   ['Tab', '\t'],
 ];
 
-// FR-EXPORT-01, TR-100, UI-34: Markdown preserves leading indentation and trims trailing outer whitespace only.
+// FR-EXPORT-09, TR-100, UI-34: Markdown preserves leading indentation and trims trailing outer whitespace only.
 test.each(leadingWhitespaceCases)(
   'TestExportEpisode_%sLeadingWhitespace_Exported_Preserved',
   (_case, indent) => {
@@ -535,7 +535,7 @@ const markdownEscapeCases: Array<[string, string, string]> = [
   ['Backslash', '\\', '\\\\'],
 ];
 
-// FR-EXPORT-01, TR-100, UI-34: CommonMark prose punctuation is escaped; fixed syntax is not.
+// TR-100, UI-34: CommonMark prose punctuation is escaped; fixed syntax is not.
 test.each(markdownEscapeCases)(
   'TestExportEpisode_%sProse_Exported_Escaped',
   (_case, source, expected) => {
@@ -555,7 +555,7 @@ test.each(markdownEscapeCases)(
   },
 );
 
-// FR-EXPORT-01, TR-100, UI-34: Markdown work, episode and translated titles escape punctuation.
+// TR-100, UI-34: Markdown work, episode and translated titles escape punctuation.
 test('TestExportEpisode_MarkdownTitles_Exported_Escaped', () => {
   const escapedEpisode: Episode = {
     ...episode,
@@ -577,7 +577,7 @@ const indentationEscapeCases: Array<[string, string, string]> = [
   ['FullWidthSpace', '　# 見出し', '　\\# 見出し'],
 ];
 
-// FR-EXPORT-01, TR-100, UI-34: indented-code-block lines stay unescaped; paragraph indentation stays escaped.
+// TR-100, UI-34: indented-code-block lines stay unescaped; paragraph indentation stays escaped.
 test.each(indentationEscapeCases)(
   'TestExportEpisode_%sIndent_Exported_EscapedOutsideCodeBlock',
   (_case, source, expected) => {
@@ -591,7 +591,7 @@ test.each(indentationEscapeCases)(
   },
 );
 
-// FR-EXPORT-01, TR-100, UI-34: indented translation lines inside a blockquote stay unescaped.
+// TR-100, UI-34: indented translation lines inside a blockquote stay unescaped.
 test('TestExportEpisode_BlockquoteIndentedCode_Exported_Unescaped', () => {
   const fileEpisode: Episode = {
     ...episode,
@@ -607,7 +607,7 @@ test('TestExportEpisode_BlockquoteIndentedCode_Exported_Unescaped', () => {
   expect(markdown).not.toContain('\\[先');
 });
 
-// FR-EXPORT-01, TR-100, UI-34: an indented line continuing a paragraph is escaped; after a blank line it is code.
+// TR-100, UI-34: an indented line continuing a paragraph is escaped; after a blank line it is code.
 test('TestExportEpisode_InternalIndentedLine_Exported_ParagraphAndCodeRules', () => {
   const fileEpisode: Episode = {
     ...episode,
@@ -618,7 +618,7 @@ test('TestExportEpisode_InternalIndentedLine_Exported_ParagraphAndCodeRules', ()
   expect(markdown).toContain('\n一行目\n    \\# 二行目\n\n    > 三行目\n');
 });
 
-// FR-EXPORT-01, TR-100, UI-34: an indented code block ends at a nonblank line with less than four columns.
+// TR-100, UI-34: an indented code block ends at a nonblank line with less than four columns.
 test('TestExportEpisode_IndentedCodeEnd_Exported_NextLineEscaped', () => {
   const fileEpisode: Episode = {
     ...episode,

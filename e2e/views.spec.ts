@@ -131,7 +131,7 @@ async function expectView(
   }
 }
 
-// FR-VIEW-01, TR-40: each view shows and hides its text, and the translation stays in the DOM.
+// FR-VIEW-01, FR-VIEW-04, TR-40: each view shows and hides its text, and the translation stays in the DOM.
 test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   extensionContext,
 }) => {
@@ -149,7 +149,7 @@ test('TestSetView_BilingualEpisode_Switched_ShowsAndHidesKeepsDOM', async ({
   await expectView(page, popup, '雙語', true, true, 3);
 });
 
-// FR-VIEW-01, TR-40, TR-48: Narou preface and afterword translations sit after their sources and follow the views.
+// FR-VIEW-01, FR-VIEW-04, TR-40, TR-48: Narou preface and afterword translations sit after their sources and follow the views.
 test('TestSetView_NarouSections_Switched_ShowsAndHidesSectionBlocks', async ({
   extensionContext,
 }) => {
@@ -197,7 +197,7 @@ test('TestSetView_NarouSections_Switched_ShowsAndHidesSectionBlocks', async ({
   await expect(afterwordBlock).toBeVisible();
 });
 
-// FR-VIEW-01, TR-16, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.
+// FR-VIEW-05, TR-16, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.
 test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async ({
   extensionContext,
 }) => {
@@ -341,7 +341,7 @@ test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable'
   );
 });
 
-// FR-VIEW-01, TR-40, TR-43, TR-48: a stopped run leaves untranslated source paragraphs
+// FR-VIEW-01, FR-VIEW-04, FR-VIEW-05, TR-40, TR-43, TR-48: a stopped run leaves untranslated source paragraphs
 // visible in translation-only while translated title and paragraph sources hide.
 test('TestSetView_PartialStoppedRun_Switched_KeepsNoBlockSourcesVisible', async ({
   extensionContext,

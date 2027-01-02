@@ -47,7 +47,7 @@ const contextNote = [
   'translate them and do not return them.',
 ].join('\n');
 
-// FR-CAT-02, FR-CAT-03, TR-14, TR-15: every term pair is included in stored order.
+// FR-CAT-02, TR-14, TR-15: every term pair is included in stored order.
 test('TestSerializeCatalog_Terms_Serialized_IncludesEveryPair', () => {
   const terms: TermPair[] = [
     ['魔法', '魔術'],
@@ -78,7 +78,7 @@ const catalogCases: Array<[string, Partial<Catalog>, string[]]> = [
   ['TermsOnly', { terms: [['魔法', '魔術']] }, ['魔法', '魔術']],
 ];
 
-// FR-CAT-03, TR-15: the style, the pairs and the notes text are serialized in order.
+// FR-CAT-12, FR-CAT-13, FR-CAT-14, FR-CAT-02, TR-15: the style, the pairs and the notes text are serialized in order.
 test.each(catalogCases)(
   'TestSerializeCatalog_%s_Serialized_OrdersIncludedParts',
   (_case, overrides, orderedParts) => {
@@ -120,7 +120,7 @@ const instructionCases: Array<[string, string]> = [
   ['RubyPhoneticGlossExample', '東京（とうきょう） → 東京'],
 ];
 
-// TR-11, TR-12, FR-TRANS-02, FR-TRANS-03: the prefix carries the divider rule
+// TR-11, TR-12, FR-TRANS-02, FR-TRANS-03, FR-TRANS-14: the prefix carries the divider rule
 // and the two-sense ruby rule.
 test.each(instructionCases)('TestBuildPrefix_%sInstruction_Returned_Present', (_case, fragment) => {
   expect(buildPrefix(catalogFixture)).toContain(fragment);

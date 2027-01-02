@@ -104,7 +104,7 @@ const resumeCases: Array<[string, CheckpointResumeDecisionInput, Checkpoint | nu
   ],
 ];
 
-// FR-CACHE-01, FR-CACHE-02, TR-28, TR-74: the record is returned for its episode,
+// FR-CACHE-07, FR-CACHE-08, TR-28, TR-74: the record is returned for its episode,
 // and a changed source is reported stale while an unknown fingerprint is not stale.
 test.each(lookupCases)(
   'TestDecideStoredTranslation_%s_Checked_MatchesExpected',

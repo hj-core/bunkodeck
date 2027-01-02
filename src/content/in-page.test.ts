@@ -90,7 +90,7 @@ test('TestCreateInPageTranslation_ShowRefusedWithoutHost_Injected_NoBlock', () =
   expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
 });
 
-// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
+// FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
 test('TestCreateInPageTranslation_ShowTranslationEmpty_Injected_NoBlock', () => {
   const { inPage, second } = setup();
   inPage.showTranslation({ id: '202:1', text: '' });
@@ -319,7 +319,7 @@ test('TestCreateInPageTranslation_ShowRefusedAfterItem_Replaced_OneMarker', () =
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 });
 
-// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal removes the marker and keeps the view.
+// FR-ERR-02, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal removes the marker and keeps the view.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('bilingual');
   inPage.showRefused('202:0');
@@ -329,7 +329,7 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemoved
   expect(first.style.display).toBe('');
 });
 
-// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal shows the source in original-only.
+// FR-ERR-02, FR-VIEW-01, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal shows the source in original-only.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('original');
   inPage.showRefused('202:0');
@@ -339,7 +339,7 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedA
   expect(first.style.display).toBe('');
 });
 
-// FR-ERR-02, FR-VIEW-01, TR-16, TR-40, TR-48: an empty translation after a refusal leaves no block, so the source stays visible in translation-only.
+// FR-ERR-02, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal leaves no block, so the source stays visible in translation-only.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceVisible', () => {
   const { inPage, first } = setup('translation');
   inPage.showRefused('202:0');
@@ -548,14 +548,14 @@ test('TestCreateInPageTranslation_MotionPreferred_EnteringClass_RemovedOnTransit
   }
 });
 
-// FR-VIEW-01, TR-40, TR-48: a non-blank source with no block stays visible in translation-only view.
+// FR-VIEW-05, TR-40, TR-48: a non-blank source with no block stays visible in translation-only view.
 test('TestCreateInPageTranslation_EmptyFirstInsert_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation');
   inPage.showTranslation({ id: '202:0', text: '' });
   expect(first.style.display).toBe('');
 });
 
-// FR-VIEW-01, TR-40: an item with no translation or refusal block stays visible beside a translated item in translation-only view.
+// FR-VIEW-05, TR-40: an item with no translation or refusal block stays visible beside a translated item in translation-only view.
 test('TestCreateInPageTranslation_UntranslatedItem_TranslationView_SourceVisible', () => {
   const { inPage, first, second } = setup('translation');
   inPage.showTranslation(translated);
@@ -563,7 +563,7 @@ test('TestCreateInPageTranslation_UntranslatedItem_TranslationView_SourceVisible
   expect(second.style.display).toBe('');
 });
 
-// FR-VIEW-01, FR-ERR-02, TR-40: a refused non-blank item hides its source in translation-only and shows the marker.
+// FR-VIEW-01, FR-VIEW-04, FR-ERR-02, TR-40: a refused non-blank item hides its source in translation-only and shows the marker.
 test('TestCreateInPageTranslation_RefusedItem_TranslationView_SourceHiddenMarkerShown', () => {
   const { inPage, second } = setup('translation');
   inPage.showRefused('202:1');
@@ -571,7 +571,7 @@ test('TestCreateInPageTranslation_RefusedItem_TranslationView_SourceHiddenMarker
   expect(second.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
 });
 
-// FR-VIEW-01, TR-16, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
+// FR-VIEW-05, TR-16, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
 test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation', ['202:0']);
   inPage.showTranslation({ id: '202:0', text: '' });
@@ -579,7 +579,7 @@ test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
 
-// FR-VIEW-01, TR-16, TR-40: a blank source stays visible in every view.
+// FR-VIEW-05, TR-16, TR-40: a blank source stays visible in every view.
 test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () => {
   const { inPage, first } = setup('bilingual', ['202:0']);
   inPage.showTranslation({ id: '202:0', text: '' });
@@ -589,7 +589,7 @@ test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () =>
   }
 });
 
-// FR-VIEW-01, TR-16, TR-40, TR-48: a refusal marker on a blank source keeps the source visible.
+// FR-VIEW-05, FR-ERR-02, TR-16, TR-40, TR-48: a refusal marker on a blank source keeps the source visible.
 test('TestCreateInPageTranslation_BlankSourceRefused_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation', ['202:0']);
   inPage.showRefused('202:0');
@@ -616,7 +616,7 @@ test('TestCreateInPageTranslation_ShowTitle_Injected_NoInlineWritingMode', () =>
   expect(block?.style.writingMode).toBe('');
 });
 
-// FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: each view shows or hides the two titles.
+// FR-VIEW-01, FR-VIEW-04, FR-TRANS-10, TR-40, UI-37: each view shows or hides the two titles.
 test('TestCreateInPageTranslation_TitleViews_Toggled_HidesNamedText', () => {
   const { inPage, title } = setup();
   inPage.showTranslation({ id: '202:title', text: '譯題' });
@@ -632,7 +632,7 @@ test('TestCreateInPageTranslation_TitleViews_Toggled_HidesNamedText', () => {
   expect(block.style.display).toBe('');
 });
 
-// FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: an empty title translation injects no block and keeps the original title visible in translation-only.
+// FR-VIEW-05, FR-TRANS-10, TR-40, UI-37: an empty title translation injects no block and keeps the original title visible in translation-only.
 test('TestCreateInPageTranslation_EmptyTitle_TranslationView_TitleVisible', () => {
   const { inPage, title } = setup('translation');
   inPage.showTranslation({ id: '202:title', text: '' });
@@ -640,7 +640,7 @@ test('TestCreateInPageTranslation_EmptyTitle_TranslationView_TitleVisible', () =
   expect(title.nextElementSibling?.classList.contains('bunkodeck-translation')).toBe(false);
 });
 
-// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-40, UI-37: a refused title hides in translation-only and shows the refusal marker.
+// FR-ERR-02, FR-VIEW-01, FR-VIEW-04, FR-TRANS-10, TR-40, UI-37: a refused title hides in translation-only and shows the refusal marker.
 test('TestCreateInPageTranslation_RefusedTitle_TranslationView_TitleHiddenMarkerShown', () => {
   const { inPage, title } = setup('translation');
   inPage.showRefused('202:title');
@@ -649,7 +649,7 @@ test('TestCreateInPageTranslation_RefusedTitle_TranslationView_TitleHiddenMarker
   expect(title.nextElementSibling?.textContent).toBe(copy.refused);
 });
 
-// FR-VIEW-01, FR-TRANS-10, TR-40, TR-48, UI-37: clearing the title block restores the original title.
+// FR-VIEW-01, FR-VIEW-04, FR-TRANS-10, TR-40, TR-48, UI-37: clearing the title block restores the original title.
 test('TestCreateInPageTranslation_TitleTranslationView_Clear_RestoresTitle', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -666,7 +666,7 @@ test('TestCreateInPageTranslation_TitleTranslationView_Clear_RestoresTitle', () 
   }
 });
 
-// FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, UI-37: a blank title stays visible in every view.
+// FR-VIEW-05, FR-TRANS-10, TR-16, TR-40, UI-37: a blank title stays visible in every view.
 test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
   const { inPage, title } = setup('bilingual', ['202:title']);
   title.textContent = '';
@@ -677,7 +677,7 @@ test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
   }
 });
 
-// FR-ERR-02, FR-VIEW-01, FR-TRANS-10, TR-16, TR-40, TR-48, UI-37: a refused blank title with no host stays visible in translation-only without an in-page marker.
+// FR-VIEW-05, FR-TRANS-10, TR-16, TR-40, TR-48, UI-37: a refused blank title with no host stays visible in translation-only without an in-page marker.
 test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisibleNoMarker', () => {
   const { inPage, title } = setup('translation', ['202:title'], false);
   title.textContent = '';

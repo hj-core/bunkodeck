@@ -200,7 +200,7 @@ function normalizeOutcome(outcome: CatalogFileRead): CatalogFileRead {
   return outcome;
 }
 
-// FR-CAT-10, FR-CAT-11, TR-51, TR-85, TR-86: each file variant is classified as its expected outcome.
+// FR-CAT-10, FR-CAT-11, FR-CAT-16, TR-51, TR-85, TR-86: each file variant is classified as its expected outcome.
 test.each(cases.map((item) => [item.name, item] as const))(
   'TestParseCatalogFile_%s_Parsed_Classified',
   (_case, item) => {
