@@ -23,7 +23,7 @@ function normalizedTranslationText(sourceText: string, replyText: string): strin
  * missing IDs. An unknown ID is dropped, a repeated ID keeps its first entry,
  * and a blank text is missing unless the source is blank; an accepted
  * translation of a blank source has empty text whatever was returned
- * (FR-TRANS-05, FR-TRANS-11, TR-16, TR-95).
+ * (FR-TRANS-05, FR-TRANS-11, TR-16, TR-110, TR-95).
  */
 export function validateReply(
   requestedItems: TranslationItem[],

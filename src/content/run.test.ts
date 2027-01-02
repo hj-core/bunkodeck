@@ -401,7 +401,7 @@ test('TestRunEpisode_IndentedCheckpoint_Written_IncludesRestoredIndentation', as
   await running;
 });
 
-// TR-13, TR-43: a long episode starts two batches in flight.
+// TR-43, TR-107: a long episode starts two batches in flight.
 test('TestRunEpisode_LongEpisode_Started_TwoBatchesInFlight', async () => {
   const harness = createHarness();
   const pending = controlledSend(harness);
@@ -618,7 +618,7 @@ test('TestRunEpisode_MatchingCheckpoint_Resumed_SkipsTranslated', async () => {
   expect(prompt).not.toContain('[202:title]');
 });
 
-// TR-72, TR-92: a matching checkpoint with a missing title resumes no paragraph prefix.
+// TR-72, TR-28: a matching checkpoint with a missing title resumes no paragraph prefix.
 test('TestRunEpisode_CheckpointWithoutTitle_Started_RetranslatesWholePrefix', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeCheckpoint({
@@ -1006,7 +1006,7 @@ test('TestRunEpisode_NormalCompleted_Finished_NoFullCheckpoint', async () => {
   expect(operations).toEqual(['translation', 'deleteCheckpoint']);
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation is treated as absent and replaced on completion.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-136: a corrupt stored translation is treated as absent and replaced on completion.
 test('TestRunEpisode_CorruptTranslation_Continued_Replaced', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const harness = createHarness({ [translationKey]: { version: 2 } });
@@ -1020,7 +1020,7 @@ test('TestRunEpisode_CorruptTranslation_Continued_Replaced', async () => {
   expect(stored.paragraphs.map((paragraph) => paragraph.id)).toEqual(['202:body:0', '202:body:1']);
 });
 
-// FR-STOR-01, FR-STOR-07, TR-44, TR-84: a failed run leaves a corrupt stored translation untouched.
+// FR-STOR-01, FR-STOR-07, TR-44, TR-136: a failed run leaves a corrupt stored translation untouched.
 test('TestRunEpisode_CorruptTranslation_Failed_Kept', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const corrupt = { version: 2 };
@@ -1036,7 +1036,7 @@ test('TestRunEpisode_CorruptTranslation_Failed_Kept', async () => {
   expect(harness.area.values.get(translationKey)).toEqual(corrupt);
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-84: a corrupt checkpoint is treated as absent and removed on completion.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-136: a corrupt checkpoint is treated as absent and removed on completion.
 test('TestRunEpisode_CorruptCheckpoint_Continued_Deleted', async () => {
   const checkpointKey = 'checkpoint:kakuyomu:101:202';
   const translationKey = 'translation:kakuyomu:101:202';
@@ -1050,7 +1050,7 @@ test('TestRunEpisode_CorruptCheckpoint_Continued_Deleted', async () => {
   expect(stored.paragraphs.map((paragraph) => paragraph.id)).toEqual(['202:body:0', '202:body:1']);
 });
 
-// FR-STOR-01, FR-STOR-07, TR-44, TR-83, TR-84: a stopped run leaves a corrupt checkpoint untouched.
+// FR-STOR-01, FR-STOR-07, TR-44, TR-83, TR-136: a stopped run leaves a corrupt checkpoint untouched.
 test('TestRunEpisode_CorruptCheckpoint_Stopped_Kept', async () => {
   const checkpointKey = 'checkpoint:kakuyomu:101:202';
   const corrupt = { version: 2 };
@@ -1215,7 +1215,7 @@ test('TestInjectStored_StoredHit_Injected_HitDecision', async () => {
   expect(harness.view.shown).toEqual(['202:title', '202:body:0']);
 });
 
-// FR-CACHE-07, FR-VIEW-04, FR-VIEW-05, TR-16, TR-28: a stored blank paragraph's empty translation reaches the view.
+// FR-CACHE-07, FR-VIEW-04, FR-VIEW-05, TR-110, TR-28: a stored blank paragraph's empty translation reaches the view.
 test('TestInjectStored_BlankParagraphStored_Injected_Shown', async () => {
   const harness = createHarness();
   await harness.runDeps.episodes.writeTranslation({
@@ -1248,7 +1248,7 @@ test('TestInjectStored_StoredHit_Reported_Progress', async () => {
   expect(harness.view.progressLog).toEqual(['2/3']);
 });
 
-// FR-TRANS-04, TR-28: stored progress counts the title and only stored IDs present in the current episode.
+// FR-TRANS-04, TR-28, TR-139: stored progress counts the title and only stored IDs present in the current episode.
 test.each([
   [
     'ShrunkStored',
@@ -1271,7 +1271,7 @@ test.each([
   },
 );
 
-// FR-TRANS-04, TR-28: the run stored-hit path counts the title and only stored IDs present in the current episode.
+// FR-TRANS-04, TR-28, TR-139: the run stored-hit path counts the title and only stored IDs present in the current episode.
 test.each([
   [
     'ShrunkStored',
@@ -1447,7 +1447,7 @@ test('TestRunEpisode_SecondBatchRefused_NotStored_CheckpointKept', async () => {
   expect(checkpoint?.paragraphs).toHaveLength(20);
 });
 
-// TR-13, TR-43, TR-92: the title is the first item of the first batch and stays out of later batches and context.
+// TR-13, TR-108, TR-43: the title is the first item of the first batch and stays out of later batches and context.
 test('TestRunEpisode_TitlePrompt_Requested_FirstInFirstBatchOnly', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -1467,7 +1467,7 @@ test('TestRunEpisode_TitlePrompt_Requested_FirstInFirstBatchOnly', async () => {
   expect(secondPrompt).not.toContain('第一話');
 });
 
-// TR-13, TR-43, TR-92: a title longer than the batch budget is its own batch and body paragraphs follow.
+// TR-107, TR-108, TR-43: a title longer than the batch budget is its own batch and body paragraphs follow.
 test('TestRunEpisode_LongTitle_Started_TitleOwnBatch', async () => {
   const longTitle: Episode = {
     ...episode,
@@ -1489,7 +1489,7 @@ test('TestRunEpisode_LongTitle_Started_TitleOwnBatch', async () => {
   expect(bodyPrompt).toContain('[202:body:1]');
 });
 
-// TR-92: an episode with no body paragraphs requests a title-only batch and counts N = 1.
+// TR-108, TR-139: an episode with no body paragraphs requests a title-only batch and counts N = 1.
 test('TestRunEpisode_TitleOnlyEpisode_Started_TitleOnlyBatchStored', async () => {
   const titleOnly: Episode = { ...episode, body: [] };
   const harness = createHarness();
@@ -1512,7 +1512,7 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleOnlyBatchStored', async () =>
   });
 });
 
-// FR-TRANS-10, TR-16, TR-92: a blank title is included as a blank item and accepted with empty text.
+// FR-TRANS-10, TR-110, TR-138: a blank title is included as a blank item and accepted with empty text.
 test('TestRunEpisode_BlankTitle_Replied_AcceptedEmptyStored', async () => {
   const blankTitle: Episode = {
     ...episode,
@@ -1548,7 +1548,7 @@ test('TestRunEpisode_BlankTitle_Replied_AcceptedEmptyStored', async () => {
   });
 });
 
-// FR-TRANS-05, TR-17, TR-92: a missing title gets one append-only follow-up naming only the title ID.
+// FR-TRANS-05, TR-17, TR-138: a missing title gets one append-only follow-up naming only the title ID.
 test('TestRunEpisode_MissingTitle_FollowedUp_OnlyTitle', async () => {
   const harness = createHarness();
   harness.replies.push(
@@ -1581,7 +1581,7 @@ test('TestRunEpisode_MissingTitle_FollowedUp_OnlyTitle', async () => {
   expect(harness.view.progressLog).toEqual(['0/3', '3/3']);
 });
 
-// TR-26, TR-72, TR-92: a migrated version 3 checkpoint keeps its legacy fingerprint and is not resumed.
+// TR-122, TR-72: a migrated version 3 checkpoint keeps its legacy fingerprint and is not resumed.
 test('TestRunEpisode_LegacyV3Checkpoint_NotResumed_RetranslatesTitle', async () => {
   const raw = {
     site: 'kakuyomu' as const,
@@ -1632,7 +1632,7 @@ test('TestRunEpisode_LegacyV3Checkpoint_NotResumed_RetranslatesTitle', async () 
   expect(prompt).toContain('[202:body:1]');
 });
 
-// FR-CACHE-08, TR-28, TR-92: a migrated version 3 record shows its body only, no title block, and reports (N-1)/N stale.
+// FR-CACHE-08, TR-122, TR-28, TR-139: a migrated version 3 record shows its body only, no title block, and reports (N-1)/N stale.
 test('TestRunEpisode_MigratedV3Record_ShowsBodyOnly_StaleAndTitleMissing', async () => {
   const harness = createHarness({
     'translation:kakuyomu:101:202': {
@@ -1656,7 +1656,7 @@ test('TestRunEpisode_MigratedV3Record_ShowsBodyOnly_StaleAndTitleMissing', async
   expect(harness.requests).toEqual([]);
 });
 
-// FR-CACHE-08, TR-28, TR-92: a migrated version 3 record under a blank current title counts the title unit done and stays stale.
+// FR-CACHE-08, TR-122, TR-28, TR-139: a migrated version 3 record under a blank current title counts the title unit done and stays stale.
 test('TestRunEpisode_MigratedV3Record_BlankTitle_CountsTitleDoneStale', async () => {
   const blankTitle: Episode = {
     ...episode,
@@ -1684,7 +1684,7 @@ test('TestRunEpisode_MigratedV3Record_BlankTitle_CountsTitleDoneStale', async ()
   expect(harness.requests).toEqual([]);
 });
 
-// FR-CACHE-08, TR-28, TR-48, TR-92: a stale non-empty stored title under a blank current title is accepted empty, counts the title unit done and stays stale.
+// FR-CACHE-08, TR-28, TR-48, TR-139: a stale non-empty stored title under a blank current title is accepted empty, counts the title unit done and stays stale.
 test('TestRunEpisode_StaleStoredTitleBlankSource_Shown_EmptyTitleDoneStale', async () => {
   const blankTitle: Episode = {
     ...episode,
@@ -1714,7 +1714,7 @@ test('TestRunEpisode_StaleStoredTitleBlankSource_Shown_EmptyTitleDoneStale', asy
   expect(harness.requests).toEqual([]);
 });
 
-// FR-TRANS-02, FR-TRANS-12, FR-TRANS-04, TR-09, TR-13, TR-43, TR-92: all sections translate in stream order with progress N.
+// FR-TRANS-02, FR-TRANS-12, FR-TRANS-04, TR-09, TR-13, TR-43, TR-139: all sections translate in stream order with progress N.
 test('TestRunEpisode_SectionEpisode_Started_TranslatesSectionsInOrder', async () => {
   const harness = createHarness();
   harness.replies.push(batchReply('run1:0', ['202:preface:0', '202:body:0', '202:afterword:0']));
@@ -1753,7 +1753,7 @@ test('TestRunEpisode_SectionEpisode_Started_TranslatesSectionsInOrder', async ()
   ]);
 });
 
-// TR-26, TR-43, TR-71, TR-92: checkpoint prefixes advance in title-preface-body-afterword order.
+// TR-13, TR-26, TR-43, TR-71: checkpoint prefixes advance in title-preface-body-afterword order.
 test('TestRunEpisode_SectionEpisode_Checkpoint_AdvancesInSectionOrder', async () => {
   const longSections: Episode = {
     ...episode,
@@ -1790,7 +1790,7 @@ test('TestRunEpisode_SectionEpisode_Checkpoint_AdvancesInSectionOrder', async ()
   expect(harness.view.progressLog).toEqual(['0/4', '2/4', '3/4', '4/4']);
 });
 
-// FR-CACHE-08, TR-26, TR-28, TR-92: a migrated version 4 record shows its title and body only, stale, at 2/4.
+// FR-CACHE-08, TR-122, TR-28, TR-139: a migrated version 4 record shows its title and body only, stale, at 2/4.
 test('TestRunEpisode_OldV4SectionRecord_Opened_ShowsBodyOnlyAndStale', async () => {
   const harness = createHarness({
     'translation:kakuyomu:101:202': {

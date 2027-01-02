@@ -93,11 +93,11 @@ export interface RawEpisode extends EpisodeUrl {
   readonly workTitle: RawWorkTitle;
   /** The episode-title item with its reserved ID and raw parts (TR-09, TR-11). */
   readonly episodeTitle: RawEpisodeTitle;
-  /** The raw preface paragraphs in document order (TR-09, TR-10). */
+  /** The raw preface paragraphs in document order (TR-09, TR-05). */
   readonly preface: RawParagraph[];
-  /** The raw body paragraphs in document order (TR-09, TR-10). */
+  /** The raw body paragraphs in document order (TR-09, TR-05). */
   readonly body: RawParagraph[];
-  /** The raw afterword paragraphs in document order (TR-09, TR-10). */
+  /** The raw afterword paragraphs in document order (TR-09, TR-05). */
   readonly afterword: RawParagraph[];
 }
 

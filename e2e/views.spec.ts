@@ -197,7 +197,7 @@ test('TestSetView_NarouSections_Switched_ShowsAndHidesSectionBlocks', async ({
   await expect(afterwordBlock).toBeVisible();
 });
 
-// FR-VIEW-05, TR-16, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.
+// FR-VIEW-05, TR-110, TR-40: blank source paragraphs stay visible in every view while non-blank sources hide only in translation-only.
 test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async ({
   extensionContext,
 }) => {
@@ -278,7 +278,7 @@ test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionCont
   expect(duration).toBe('0s');
 });
 
-// FR-VIEW-02, TR-41, TR-48: the injected block inherits the writing mode, stays clear
+// FR-VIEW-02, TR-48, UI-16: the injected block inherits the writing mode, stays clear
 // of its source, is selectable and carries its language and sibling place.
 test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable', async ({
   extensionContext,

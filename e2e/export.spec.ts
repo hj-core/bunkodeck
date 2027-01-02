@@ -58,7 +58,7 @@ async function exportTab(
   );
 }
 
-// FR-EXPORT-01, FR-EXPORT-06, FR-EXPORT-02, FR-EXPORT-03, TR-29, TR-30, TR-39, UI-34; C-16:
+// FR-EXPORT-01, FR-EXPORT-06, FR-EXPORT-02, FR-EXPORT-03, TR-29, TR-30, TR-39, TR-124, UI-34; C-16:
 // a stored episode exports in both formats, with its URL, no control and no key.
 test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -129,7 +129,7 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(markdownText).toContain('> 二番目の訳です。');
 });
 
-// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-97, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
+// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
 test('TestExport_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', async ({
   extensionContext,
 }) => {
@@ -427,7 +427,7 @@ test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   expect(markdownText).not.toContain('> 後書きの訳。');
 });
 
-// TR-100, UI-34: Markdown escapes prose punctuation from source and translation while keeping fixed syntax literal.
+// TR-125, UI-34: Markdown escapes prose punctuation from source and translation while keeping fixed syntax literal.
 test('TestExport_MarkdownSyntaxProse_Exported_Escaped', async ({ extensionContext }) => {
   const html = kakuyomuEpisodeHtml(['# 見出し', '> 引用', '    # コード']);
   await seedStorage(extensionContext, {

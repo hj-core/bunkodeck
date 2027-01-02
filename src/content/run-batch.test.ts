@@ -98,7 +98,7 @@ test('TestTranslateBatchWithFollowUp_RepeatWithEmptyText_Replied_KeepsAccepted',
   });
 });
 
-// FR-TRANS-05, TR-16, TR-17: a whitespace-only translation of a non-blank source is a miss.
+// FR-TRANS-05, TR-110, TR-17: a whitespace-only translation of a non-blank source is a miss.
 test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', async () => {
   const { deps, requests } = harness([
     batchReply('r:0', [['1:body:0', '   ']]),
@@ -110,7 +110,7 @@ test('TestTranslateBatchWithFollowUp_WhitespaceForText_Replied_FollowedUp', asyn
   expect(requests).toHaveLength(2);
 });
 
-// TR-16: a blank shaped source accepts a blank translation.
+// TR-110: a blank shaped source accepts a blank translation.
 test('TestTranslateBatchWithFollowUp_BlankSourceEmptyText_Replied_Accepted', async () => {
   const { deps, requests } = harness([batchReply('r:0', [['1:body:0', '']])]);
   await expect(
@@ -119,7 +119,7 @@ test('TestTranslateBatchWithFollowUp_BlankSourceEmptyText_Replied_Accepted', asy
   expect(requests).toHaveLength(1);
 });
 
-// TR-16: a blank source's invented translation is accepted as empty text.
+// TR-110: a blank source's invented translation is accepted as empty text.
 test('TestTranslateBatchWithFollowUp_BlankSourceInventedText_Replied_AcceptedEmpty', async () => {
   const { deps, requests } = harness([batchReply('r:0', [['1:body:0', '捏造']])]);
   await expect(
@@ -136,7 +136,7 @@ test('TestTranslateBatchWithFollowUp_StillMissing_FollowedUp_Incomplete', async 
   ).resolves.toEqual({ kind: 'incomplete' });
 });
 
-// FR-TRANS-05, TR-16, TR-17: a rendered ruby source is not blank, so an empty translation is a miss.
+// FR-TRANS-05, TR-110, TR-17: a rendered ruby source is not blank, so an empty translation is a miss.
 test('TestTranslateBatchWithFollowUp_RenderedRubySource_EmptyReplied_FollowedUp', async () => {
   const ruby: TranslationItem = { id: '1:body:0', section: 'body', text: '強敵（とも）' };
   const { deps, requests } = harness([

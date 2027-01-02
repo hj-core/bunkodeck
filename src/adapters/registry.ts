@@ -8,12 +8,12 @@ export interface SiteAdapterEntry {
   readonly adapter: SiteAdapter;
   /** Reads the episode body element, or null when the page has none. */
   readonly readBodyElement: (document: Document) => HTMLElement | null;
-  /** Maps translation-item IDs for one episode to their source elements (TR-10). */
+  /** Maps translation-item IDs for one episode to their source elements (TR-104). */
   readonly readSourceElements: (
     document: Document,
     episodeId: string,
   ) => ReadonlyMap<string, HTMLElement>;
-  /** Whether a matched page is an episode or a work page without one (TR-10). */
+  /** Whether a matched page is an episode or a work page without one (TR-10, TR-103). */
   readonly readPageKind: (document: Document) => PageKind;
 }
 

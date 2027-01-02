@@ -13,10 +13,10 @@ import {
 
 // Source parts
 
-/** The elements whose content is never source text (TR-11). */
+/** The elements whose content is never source text (TR-105). */
 const SKIPPED_TAGS: ReadonlySet<string> = new Set(['RT', 'RP', 'SCRIPT', 'STYLE']);
 
-/** Whether an element's content is skipped when reading source parts (TR-11). */
+/** Whether an element's content is skipped when reading source parts (TR-105). */
 function isSkippedElement(element: Element): boolean {
   return SKIPPED_TAGS.has(element.tagName);
 }
@@ -72,7 +72,7 @@ function* collectNodeParts(node: Node): Generator<SourcePart> {
 /**
  * Reads the raw parts of one source element: every text node untrimmed,
  * every `<br>` as a newline text part, and every ruby element as a ruby part
- * with its untrimmed base and reading, in document order (FR-TRANS-03, FR-TRANS-15, TR-11, TR-12).
+ * with its untrimmed base and reading, in document order (FR-TRANS-03, FR-TRANS-15, TR-105, TR-12).
  */
 export function readSourceParts(node: Node): SourcePart[] {
   return [...collectNodeParts(node)];
@@ -101,7 +101,7 @@ export interface EpisodeSelectors {
   readonly afterwordParagraph?: string;
 }
 
-/** The episode sections a page reader extracts (TR-09, TR-10). */
+/** The episode sections a page reader extracts (TR-09, TR-104). */
 export type RawEpisodeParagraphs = Pick<RawEpisode, 'preface' | 'body' | 'afterword'>;
 
 /** The page readers the content script needs from one adapter. */
@@ -111,7 +111,7 @@ export interface PageReaders {
   /**
    * Maps each translation-item ID to its source element for one episode: the
    * title ID to its non-empty title element, when present, and every paragraph
-   * ID across preface, body and afterword to its paragraph element (TR-10).
+   * ID across preface, body and afterword to its paragraph element (TR-104).
    */
   readonly readSourceElements: (
     document: Document,

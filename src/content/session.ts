@@ -104,7 +104,7 @@ export function createSession({
   let running: AbortController | null = null;
   /** Whether a finished run is still writing its result, which blocks a new start. */
   let finishing = false;
-  /** Whether a stored removal during finishing still needs to clear the display (TR-47, TR-83). */
+  /** Whether a stored removal during finishing still needs to clear the display (TR-123). */
   let pendingStoredClear = false;
   const progress: SessionProgress = {
     done: 0,
@@ -163,7 +163,7 @@ export function createSession({
     syncBadge();
   }
 
-  /** Clears the stored state, badge, in-page translation, progress and refusal state (TR-47, TR-48). */
+  /** Clears the stored state, badge, in-page translation, progress and refusal state (TR-47, TR-123, TR-127). */
   function clearStoredDisplay(): void {
     hasStoredTranslation = false;
     progress.storedTranslationIsStale = false;

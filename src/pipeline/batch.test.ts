@@ -45,7 +45,7 @@ const batchCases: Array<[string, Paragraph[], number | undefined, number[]]> = [
   ['DefaultBudget', paragraphs(121), undefined, [120, 1]],
 ];
 
-// FR-TRANS-01, TR-13: a unit takes whole paragraphs while its total is below the
+// FR-TRANS-01, TR-107: a unit takes whole paragraphs while its total is below the
 // budget, the crossing paragraph included, so it is at most one paragraph over.
 test.each(batchCases)(
   'TestSplitBatches_%s_Batched_SplitsInOrder',
@@ -64,7 +64,7 @@ const invalidBudgets: Array<[string, number]> = [
   ['Infinite', Number.POSITIVE_INFINITY],
 ];
 
-// TR-13: a budget that is not a positive integer is a programming error.
+// TR-107: a budget that is not a positive integer is a programming error.
 test.each(invalidBudgets)('TestSplitBatches_%sBatchBudget_Batched_Throws', (_case, budget) => {
   expect(() => splitBatches(paragraphs(1), budget)).toThrow(RangeError);
 });
@@ -74,7 +74,7 @@ test('TestSplitBatches_InvalidContextBudget_Batched_Throws', () => {
   expect(() => splitBatches(paragraphs(1), 10, 0)).toThrow(RangeError);
 });
 
-// TR-11, TR-13, FR-TRANS-14: a divider is an ordinary paragraph and stays in its batch.
+// TR-106, TR-107, FR-TRANS-14: a divider is an ordinary paragraph and stays in its batch.
 test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   const episode = [
     text('202:body:0', '前'),
@@ -87,7 +87,7 @@ test('TestSplitBatches_Divider_Present_BatchedWithItsNeighbours', () => {
   ]);
 });
 
-// TR-13, TR-58: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
+// TR-107, TR-58: a paragraph's length is its UTF-16 length, so an astral character counts as 2.
 test('TestSplitBatches_AstralText_Counted_ByUTF16CodeUnits', () => {
   const source = [text('202:body:0', '𠮷'), text('202:body:1', '𠮷'), text('202:body:2', '𠮷')];
   expect(splitBatches(source, 4).map((batch) => batch.items.length)).toEqual([2, 1]);
@@ -150,7 +150,7 @@ test('TestContextBefore_ParagraphOverBudget_Selected_StopsBeforeIt', () => {
   ]);
 });
 
-// TR-13: the title length counts toward the batch budget under the crossing rule.
+// TR-107: the title length counts toward the batch budget under the crossing rule.
 test('TestSplitBatches_TitleWithinBudget_Batched_CountsTitleLength', () => {
   const items = [
     title('題'.repeat(10)),
@@ -164,13 +164,13 @@ test('TestSplitBatches_TitleWithinBudget_Batched_CountsTitleLength', () => {
   ]);
 });
 
-// TR-13, TR-92: an episode with no paragraphs requests one title-only batch with no context.
+// TR-108: an episode with no paragraphs requests one title-only batch with no context.
 test('TestSplitBatches_TitleOnly_Requested_SingleTitleBatch', () => {
   const batches = splitBatches([title('第一話')]);
   expect(batches).toEqual([{ items: [title('第一話')], context: [] }]);
 });
 
-// TR-13, TR-57: the title stays out of later batches and context, which starts with the section paragraphs.
+// TR-108, TR-57: the title stays out of later batches and context, which starts with the section paragraphs.
 test('TestSplitBatches_TitleWithParagraphs_Requested_NoTitleInLaterBatchOrContext', () => {
   const items = [
     title('題'.repeat(10)),
@@ -184,7 +184,7 @@ test('TestSplitBatches_TitleWithParagraphs_Requested_NoTitleInLaterBatchOrContex
   expect(batches[1]?.context.map((paragraph) => paragraph.id)).toEqual(['202:body:0']);
 });
 
-// TR-13: a batch may cross preface, body and afterword section boundaries in episode order.
+// TR-107: a batch may cross preface, body and afterword section boundaries in episode order.
 test('TestSplitBatches_CrossingSections_Batched_KeepsSectionOrder', () => {
   const items = [
     sectionText('202:preface:0', 'preface', '前'),
@@ -226,7 +226,7 @@ test('TestContextBefore_MixedSections_Selected_StaysInFirstSection', () => {
   ]);
 });
 
-// TR-13, TR-57, TR-58, TR-93, TR-94: outer-trimmed prompt text counts toward batch and context lengths.
+// TR-107, TR-57, TR-58, TR-93, TR-94: outer-trimmed prompt text counts toward batch and context lengths.
 test('TestSplitBatches_LeadingIndentation_NotCounted_TowardBudget', () => {
   const items = [text('202:body:0', '  abc'), text('202:body:1', 'x')];
   expect(splitBatches(items, 4).map((batch) => batch.items.length)).toEqual([2]);

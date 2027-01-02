@@ -125,7 +125,7 @@ test('TestTouchesWatchedKey_ChangedKeys_Checked_MatchesWatchedKey', () => {
   }
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt settings record is reported with its concept, and the catalog watch still binds.
+// FR-STOR-01, TR-44, TR-54, TR-135: a corrupt settings record is reported with its concept, and the catalog watch still binds.
 test('TestSessionContextRefresh_CorruptSettings_ReportsFailure_SyncsWatch', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context, failures, watched, lastFailure } = createContext(area);
@@ -156,7 +156,7 @@ test('TestSessionContextActiveModel_NullThenSaved_Read_ReReads', async () => {
   await expect(context.activeModel()).resolves.toEqual(model);
 });
 
-// FR-CAT-06, TR-50: a failed settings read falls back to the shipped default style.
+// FR-CAT-06, TR-133: a failed settings read falls back to the shipped default style.
 test('TestSessionContextDefaultStyle_CorruptSettings_Read_ShippedStyle', async () => {
   const area = memoryArea({ settings: { version: 99 } });
   const { context } = createContext(area);
@@ -282,7 +282,7 @@ test('TestSessionContextSelection_Cleared_Refresh_StaysCleared', async () => {
   });
 });
 
-// FR-KEY-17, TR-37, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
+// FR-KEY-17, TR-132, TR-62: deleting the selected provider's key clears the tab selection; another key is unaffected.
 test('TestSessionContextRefresh_KeyDeleted_Refreshed_ClearsAffectedSelectionOnly', async () => {
   const area = memoryArea({
     settings,
@@ -341,7 +341,7 @@ test('TestSessionContextRefresh_KeyDeleted_Refreshed_ClearsAffectedSelectionOnly
   });
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation read by syncStale is reported as an episode record failure and corrupt.
+// FR-STOR-01, TR-44, TR-54, TR-136: a corrupt stored translation read by syncStale is reported as an episode record failure and corrupt.
 test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async () => {
   const area = memoryArea({ settings, 'translation:kakuyomu:101:202': { version: 2 } });
   const { context, storedReports, lastFailure } = createContext(area);
@@ -357,7 +357,7 @@ test('TestSessionContextSyncStale_CorruptTranslation_Read_ReportsFailure', async
   expect(storedReports).toEqual([]);
 });
 
-// FR-CACHE-06, TR-47: a translation removal during a queued refresh reports miss without reading the translation.
+// FR-CACHE-06, TR-123: a translation removal during a queued refresh reports miss without reading the translation.
 test('TestSessionContextWatch_TranslationRemovedDuringQueuedRefresh_Fired_ReportsMissWithoutRead', async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -392,7 +392,7 @@ test('TestSessionContextWatch_TranslationRemovedDuringQueuedRefresh_Fired_Report
   expect(lastFailure()).toBeNull();
 });
 
-// FR-CACHE-09, TR-47, TR-83: whether a run is in flight is captured when the watch event fires.
+// FR-CACHE-09, TR-123: whether a run is in flight is captured when the watch event fires.
 test('TestSessionContextWatch_RemovalObservedWhileRunning_Fired_DoesNotReportStored', async () => {
   let running = true;
   let started: () => void = () => {};
@@ -432,7 +432,7 @@ test('TestSessionContextWatch_RemovalObservedWhileRunning_Fired_DoesNotReportSto
   expect(storedReports).toEqual([]);
 });
 
-// FR-KEY-05, FR-KEY-17, TR-21, TR-37: a concurrent selection change survives a stale absent-hint snapshot.
+// FR-KEY-05, FR-KEY-17, TR-21, TR-132: a concurrent selection change survives a stale absent-hint snapshot.
 test('TestSessionContextRefresh_SetSelectionDuringHintRead_Fired_KeepsLiveSelection', async () => {
   const geminiModel: ModelChoice = { provider: 'gemini', model: 'g1' };
   const area = memoryArea({
@@ -553,7 +553,7 @@ test('TestSyncWatch_SharedKeys_Watches_AllHintRecords', async () => {
   expect(watched.at(-1)).toContain('keyHint:vercel');
 });
 
-// FR-CACHE-01, FR-CACHE-03, TR-47, TR-71: the watch covers both episode record keys.
+// FR-CACHE-01, FR-CACHE-03, TR-47, TR-123: the watch covers both episode record keys.
 test('TestSyncWatch_EpisodeRecords_Watches_TranslationAndCheckpoint', async () => {
   const area = memoryArea({ settings });
   const { context, watched } = createContext(area);
@@ -595,7 +595,7 @@ test('TestSessionContextSyncStale_NoRecord_Read_ReturnsMiss', async () => {
   await expect(context.syncStale()).resolves.toEqual({ kind: 'miss' });
 });
 
-// FR-CACHE-06, TR-47: a watched translation removal reports miss directly without reading the translation.
+// FR-CACHE-06, TR-123: a watched translation removal reports miss directly without reading the translation.
 test('TestSessionContextWatch_TranslationKeyRemoved_Fired_ReportsMiss', async () => {
   const area = memoryArea({ settings });
   const { context, storedReports, fireWatch } = createContext(area);
@@ -607,7 +607,7 @@ test('TestSessionContextWatch_TranslationKeyRemoved_Fired_ReportsMiss', async ()
   expect(area.reads).not.toContainEqual(['translation:kakuyomu:101:202']);
 });
 
-// FR-CACHE-01, FR-CACHE-03, TR-47, TR-71: a watched checkpoint removal reports miss when no stored translation exists.
+// FR-CACHE-01, FR-CACHE-03, TR-47, TR-123: a watched checkpoint removal reports miss when no stored translation exists.
 test('TestSessionContextWatch_CheckpointKeyRemoved_Fired_ReportsMiss', async () => {
   const area = memoryArea({ settings });
   const { context, storedReports, fireWatch } = createContext(area);
@@ -617,7 +617,7 @@ test('TestSessionContextWatch_CheckpointKeyRemoved_Fired_ReportsMiss', async () 
   expect(storedReports.at(-1)).toEqual({ kind: 'miss' });
 });
 
-// FR-CACHE-06, TR-47, TR-71: a checkpoint removal with a stored translation does not report a clear.
+// FR-CACHE-06, TR-123: a checkpoint removal with a stored translation does not report a clear.
 test('TestSessionContextWatch_CheckpointKeyRemovedWithStoredTranslation_Fired_DoesNotReportStored', async () => {
   const area = memoryArea({ settings });
   const { context, storedReports, fireWatch } = createContext(area, {
@@ -629,7 +629,7 @@ test('TestSessionContextWatch_CheckpointKeyRemovedWithStoredTranslation_Fired_Do
   expect(storedReports).toEqual([]);
 });
 
-// TR-24, TR-31, TR-71: a watch event with no removed key refreshes context without reporting a stored change.
+// TR-24, TR-31, TR-123: a watch event with no removed key refreshes context without reporting a stored change.
 test('TestSessionContextWatch_NoRemovedKey_Fired_DoesNotReportStored', async () => {
   const area = memoryArea({ settings });
   const { context, storedReports, fireWatch } = createContext(area);

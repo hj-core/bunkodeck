@@ -194,7 +194,7 @@ test('TestShapeEpisode_RubyTitles_Shaped_KeepsBaseAndReading', () => {
   expect(shaped.episodeTitle.text).toBe('強敵（とも）');
 });
 
-// TR-10: blank title parts shape to empty text.
+// TR-104: blank title parts shape to empty text.
 test('TestShapeEpisode_BlankTitles_Shaped_Empty', () => {
   const raw: RawEpisode = {
     ...rawEpisode([{ kind: 'text', text: '本文' }]),

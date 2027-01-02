@@ -138,7 +138,7 @@ test('TestRunEpisode_KakuyomuEpisode_Started_TwoBatchesInjectedAndStored', async
   expect(calls[1]?.body).not.toContain('[2:title]');
 });
 
-// FR-TRANS-11, TR-95, TR-96, TR-98, UI-16: leading indentation is restored in the stored translation
+// FR-TRANS-11, TR-95, TR-96, UI-16: leading indentation is restored in the stored translation
 // and displayed with whitespace-preserving rendering in the page.
 test('TestRunEpisode_IndentedParagraphs_Started_IndentRestoredInPageAndStored', async ({
   extensionContext,
@@ -182,7 +182,7 @@ test('TestRunEpisode_IndentedParagraphs_Started_IndentRestoredInPageAndStored', 
   ]);
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-84; C-43: a corrupt stored translation is treated as absent, replaced on completion, and reported once.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-136; C-43: a corrupt stored translation is treated as absent, replaced on completion, and reported once.
 test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { [translationKey]: { version: 2 } });
   const page = await openEpisodeWithKey(extensionContext);
@@ -205,7 +205,7 @@ test('TestRunEpisode_CorruptTranslation_Started_Replaced', async ({ extensionCon
   await expect(translationSection.getByRole('alert')).toContainText(translationKey);
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-84; C-43: a corrupt checkpoint is treated as absent, removed on completion, and reported once.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-73, TR-136; C-43: a corrupt checkpoint is treated as absent, removed on completion, and reported once.
 test('TestRunEpisode_CorruptCheckpoint_Started_Replaced', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { [checkpointKey]: { version: 2 } });
   const page = await openEpisodeWithKey(extensionContext);
@@ -254,7 +254,7 @@ test('TestRunEpisode_CorruptCatalog_Started_ReportedCatalogOnce', async ({ exten
   await expect(translationSection.getByRole('alert')).toContainText('catalog:kakuyomu:1');
 });
 
-// FR-TRANS-01, FR-SITE-01, TR-10: a Narou short story (a work page with a body) translates.
+// FR-TRANS-01, FR-SITE-01, TR-103: a Narou short story (a work page with a body) translates.
 test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContext }) => {
   const shortUrl = 'https://ncode.syosetu.com/n1234ab/';
   await seedStorage(extensionContext, {
@@ -284,7 +284,7 @@ test('TestRunEpisode_NarouShortStory_Started_Injected', async ({ extensionContex
   await expect(popup.getByText('翻譯進度 6/6')).toBeVisible();
 });
 
-// FR-TRANS-01, FR-CACHE-01, FR-SITE-01, TR-10, TR-22, TR-26: a serialized Narou episode
+// FR-TRANS-01, FR-CACHE-01, FR-SITE-01, TR-103, TR-22, TR-26: a serialized Narou episode
 // translates and stores its record under the work and episode IDs.
 test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   extensionContext,
@@ -324,7 +324,7 @@ test('TestRunEpisode_NarouSerialEpisode_Started_InjectedAndStored', async ({
   ]);
 });
 
-// FR-TRANS-02, TR-09, TR-10, TR-92: a Narou episode without preface or afterword containers translates only title and body.
+// FR-TRANS-02, TR-09, TR-103, TR-104: a Narou episode without preface or afterword containers translates only title and body.
 test('TestRunEpisode_NarouWithoutSections_Started_TranslatesBodyOnly', async ({
   extensionContext,
 }) => {
@@ -396,7 +396,7 @@ test('TestStopRun_FirstBatchShown_Stopped_KeepsParagraphs', async ({ extensionCo
   await expect(popup.getByText('翻譯進度 4/6')).toBeVisible();
 });
 
-// FR-CACHE-06, TR-47, TR-71, TR-83: removing the checkpoint of a stopped run clears its shown state.
+// FR-CACHE-06, TR-47, TR-123, TR-127: removing the checkpoint of a stopped run clears its shown state.
 test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress', async ({
   extensionContext,
 }) => {
@@ -420,7 +420,7 @@ test('TestClearStored_AfterStoppedRun_CheckpointRemoved_ClearsBlocksAndProgress'
   await expect(popup.getByText('翻譯進度 0/6')).toBeVisible();
 });
 
-// FR-CACHE-09, TR-47, TR-83: a clear during a run does not cancel it and its result is stored.
+// FR-CACHE-09, TR-47, TR-123: a clear during a run does not cancel it and its result is stored.
 test('TestClearStored_DuringRun_Cleared_RunContinuesAndStores', async ({ extensionContext }) => {
   const page = await openEpisodeWithKey(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }], gate: true });
@@ -444,7 +444,7 @@ test('TestClearStored_DuringRun_Cleared_RunContinuesAndStores', async ({ extensi
   expect(stored[checkpointKey]).toBeUndefined();
 });
 
-// FR-TRANS-10, TR-92, UI-06, UI-37; C-17: an episode with no body paragraphs still translates its title in a title-only batch.
+// FR-TRANS-10, TR-108, TR-138, UI-06, UI-37; C-17: an episode with no body paragraphs still translates its title in a title-only batch.
 test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   extensionContext,
 }) => {
@@ -491,7 +491,7 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   });
 });
 
-// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, FR-VIEW-04, TR-48, UI-16, UI-37: the Kakuyomu title block follows
+// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, FR-VIEW-04, TR-48, TR-126, UI-16, UI-37: the Kakuyomu title block follows
 // the source title's typography and alignment, aligns with the body reading column, and moves
 // the source title's bottom margin below the block, restoring it in original-only view.
 test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated', async ({
@@ -590,7 +590,7 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
     .toBeLessThan(1);
 });
 
-// FR-TRANS-01, FR-TRANS-10, TR-48, UI-16, UI-37: the Narou title block follows the Narou
+// FR-TRANS-01, FR-TRANS-10, TR-48, TR-103, TR-126, UI-16, UI-37: the Narou title block follows the Narou
 // title typography and alignment, aligns with the inset text column, and relocates its margin.
 test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', async ({
   extensionContext,
@@ -664,7 +664,7 @@ test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', 
   expect(Math.abs(titleBox.x - paragraphBox.x)).toBeLessThan(1);
 });
 
-// FR-VIEW-02, TR-41, TR-48, UI-16, UI-37: a vertical-writing title uses logical block-end spacing.
+// FR-VIEW-02, TR-126, UI-16, UI-37: a vertical-writing title uses logical block-end spacing.
 test('TestRunEpisode_VerticalTitle_Started_LogicalMarginRelocated', async ({
   extensionContext,
 }) => {
@@ -744,7 +744,7 @@ test('TestRunEpisode_KakuyomuRubyTitle_Started_ShapedTitleTranslatedWorkTitleExc
   }
 });
 
-// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-10, TR-12, TR-92: a Narou ruby episode title and work title
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-103, TR-104, TR-12, TR-92: a Narou ruby episode title and work title
 // shape with their readings, the title is translated and the work title is never sent.
 test('TestRunEpisode_NarouRubyTitles_Started_TitleTranslatedWorkTitleExcluded', async ({
   extensionContext,
@@ -785,7 +785,7 @@ test('TestRunEpisode_NarouRubyTitles_Started_TitleTranslatedWorkTitleExcluded', 
   }
 });
 
-// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-10, TR-12, TR-92: a Narou short story uses its shared
+// FR-TRANS-03, FR-TRANS-15, FR-TRANS-10, FR-TRANS-13, TR-103, TR-104, TR-12, TR-92: a Narou short story uses its shared
 // h1 title as the episode title, translates its ruby reading, and places the block after it.
 test('TestRunEpisode_NarouShortStoryRubyTitle_Started_TitleTranslated', async ({
   extensionContext,

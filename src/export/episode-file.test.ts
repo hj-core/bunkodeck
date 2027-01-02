@@ -170,7 +170,7 @@ test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(3);
 });
 
-// FR-EXPORT-02, TR-29, TR-30: the URL is text, and the export embeds no resource and no control.
+// FR-EXPORT-02, TR-29, TR-30, TR-124: the URL is text, and the export embeds no resource and no control.
 test.each(formatCases)(
   'TestExportEpisode_%s_Exported_URLAsTextNoControlOrResource',
   (_case, format) => {
@@ -470,7 +470,7 @@ test('TestExportEpisode_EmptyBody_Exported_NoBodyHeading', () => {
   expect(markdown).not.toContain('### 後書き');
 });
 
-// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-97, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
+// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
 test('TestExportEpisode_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', () => {
   const indentedEpisode: Episode = {
     ...episode,
@@ -535,7 +535,7 @@ const markdownEscapeCases: Array<[string, string, string]> = [
   ['Backslash', '\\', '\\\\'],
 ];
 
-// TR-100, UI-34: CommonMark prose punctuation is escaped; fixed syntax is not.
+// TR-125, UI-34: CommonMark prose punctuation is escaped; fixed syntax is not.
 test.each(markdownEscapeCases)(
   'TestExportEpisode_%sProse_Exported_Escaped',
   (_case, source, expected) => {
@@ -555,7 +555,7 @@ test.each(markdownEscapeCases)(
   },
 );
 
-// TR-100, UI-34: Markdown work, episode and translated titles escape punctuation.
+// TR-125, UI-34: Markdown work, episode and translated titles escape punctuation.
 test('TestExportEpisode_MarkdownTitles_Exported_Escaped', () => {
   const escapedEpisode: Episode = {
     ...episode,
@@ -577,7 +577,7 @@ const indentationEscapeCases: Array<[string, string, string]> = [
   ['FullWidthSpace', '　# 見出し', '　\\# 見出し'],
 ];
 
-// TR-100, UI-34: indented-code-block lines stay unescaped; paragraph indentation stays escaped.
+// TR-125, UI-34: indented-code-block lines stay unescaped; paragraph indentation stays escaped.
 test.each(indentationEscapeCases)(
   'TestExportEpisode_%sIndent_Exported_EscapedOutsideCodeBlock',
   (_case, source, expected) => {
@@ -591,7 +591,7 @@ test.each(indentationEscapeCases)(
   },
 );
 
-// TR-100, UI-34: indented translation lines inside a blockquote stay unescaped.
+// TR-125, UI-34: indented translation lines inside a blockquote stay unescaped.
 test('TestExportEpisode_BlockquoteIndentedCode_Exported_Unescaped', () => {
   const fileEpisode: Episode = {
     ...episode,
@@ -607,7 +607,7 @@ test('TestExportEpisode_BlockquoteIndentedCode_Exported_Unescaped', () => {
   expect(markdown).not.toContain('\\[先');
 });
 
-// TR-100, UI-34: an indented line continuing a paragraph is escaped; after a blank line it is code.
+// TR-125, UI-34: an indented line continuing a paragraph is escaped; after a blank line it is code.
 test('TestExportEpisode_InternalIndentedLine_Exported_ParagraphAndCodeRules', () => {
   const fileEpisode: Episode = {
     ...episode,
@@ -618,7 +618,7 @@ test('TestExportEpisode_InternalIndentedLine_Exported_ParagraphAndCodeRules', ()
   expect(markdown).toContain('\n一行目\n    \\# 二行目\n\n    > 三行目\n');
 });
 
-// TR-100, UI-34: an indented code block ends at a nonblank line with less than four columns.
+// TR-125, UI-34: an indented code block ends at a nonblank line with less than four columns.
 test('TestExportEpisode_IndentedCodeEnd_Exported_NextLineEscaped', () => {
   const fileEpisode: Episode = {
     ...episode,
@@ -629,7 +629,7 @@ test('TestExportEpisode_IndentedCodeEnd_Exported_NextLineEscaped', () => {
   expect(markdown).toContain('\n    # 一\n    *二*\n\\# 三\n');
 });
 
-// UI-38, TR-99: HTML carries viewport/color-scheme metadata, language attributes and a reading stylesheet.
+// UI-38: HTML carries viewport/color-scheme metadata, language attributes and a reading stylesheet.
 test('TestExportEpisode_HTML_Exported_ReadingMetadataAndStyle', () => {
   const html = exportEpisode(episode, translation, 'html', url);
   expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
@@ -650,7 +650,7 @@ test('TestExportEpisode_HTML_Exported_ReadingMetadataAndStyle', () => {
   expect(style).not.toMatch(/url\(|@import|box-shadow|gradient/i);
 });
 
-// UI-38, TR-99: translation paragraphs and the personal-use notice carry zh-Hant.
+// UI-38: translation paragraphs and the personal-use notice carry zh-Hant.
 test('TestExportEpisode_HTML_Exported_TranslationAndNoticeLanguage', () => {
   const html = exportEpisode(episode, translation, 'html', url);
   expect(html).toContain('<html lang="ja">');
@@ -659,7 +659,7 @@ test('TestExportEpisode_HTML_Exported_TranslationAndNoticeLanguage', () => {
   expect(html).toContain(`<p class="notice" lang="zh-Hant">${copy.personalUse}</p>`);
 });
 
-// UI-38, TR-99: every HTML divider uses the double line with one-line block margins and single newlines.
+// UI-38: every HTML divider uses the double line with one-line block margins and single newlines.
 test('TestExportEpisode_HTMLDividers_Exported_DoubleLineWithSingleNewlines', () => {
   const html = exportEpisode(
     sectionedEpisode(true, true),

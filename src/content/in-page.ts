@@ -14,22 +14,22 @@ export interface InPageView {
 export interface InPageOptions {
   /** The page element of one translation item, by item ID. */
   readonly host: (id: string) => HTMLElement | null;
-  /** Translation-item IDs whose shaped source text is blank (TR-16). */
+  /** Translation-item IDs whose shaped source text is blank (TR-110). */
   readonly blankSources: ReadonlySet<string>;
   /** The reserved episode-title item ID (TR-92). */
   readonly titleId: string;
-  /** The body reading-column element the title block aligns with (TR-48). */
+  /** The body reading-column element the title block aligns with (TR-126). */
   readonly readingColumn: () => HTMLElement | null;
   readonly initialView: ViewMode;
 }
 
-/** The in-page translation: the injected blocks only (TR-40, TR-41). */
+/** The in-page translation: the injected blocks only (TR-40, UI-16). */
 export interface InPageTranslation extends InPageView {
   /** The root the content script appends to the page. */
   readonly element: HTMLElement;
   /** Applies one view to the injected blocks and their sources. */
   setView(view: ViewMode): void;
-  /** Removes all injected blocks and restores source visibility, keeping the view (TR-48, UI-17). */
+  /** Removes all injected blocks and restores source visibility, keeping the view (TR-127, UI-17). */
   clear(): void;
 }
 
@@ -50,10 +50,10 @@ interface ItemState {
   injectedDisplay: string | null;
 }
 
-/** The title block's state; its source title margin is tracked separately across leave motion (TR-48). */
+/** The title block's state; its source title margin is tracked separately across leave motion (TR-126). */
 type TitleState = ItemState;
 
-/** The source title's relocated margin state while a title block is shown or leaving (TR-48). */
+/** The source title's relocated margin state while a title block is shown or leaving (TR-126). */
 interface TitleMargin {
   readonly source: HTMLElement;
   readonly saved: string;
@@ -63,10 +63,10 @@ interface TitleMargin {
 /** The title-specific styling marker on the title translation block (TR-48). */
 const TITLE_CLASS = 'bunkodeck-title';
 
-/** The small gap between the original and translated title (TR-48). */
+/** The small gap between the original and translated title (TR-126). */
 const TITLE_GAP = '0.25rem';
 
-/** The CSS custom property carrying the captured title block-end margin (TR-48, UI-17). */
+/** The CSS custom property carrying the captured title block-end margin (TR-126, UI-17). */
 const TITLE_MARGIN_PROPERTY = '--bd-title-margin-end';
 
 /** Reads one computed style property safely, trimmed, or empty when absent. */
@@ -117,7 +117,7 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
   return block;
 }
 
-/** Applies the source title's typography and reading-column geometry to the title block (TR-48, UI-16, UI-37). */
+/** Applies the source title's typography and reading-column geometry to the title block (TR-126, UI-16, UI-37). */
 function applyTitlePresentation(
   block: HTMLElement,
   source: HTMLElement,
@@ -358,7 +358,7 @@ export function createInPageTranslation({
     timer = setTimeout(finish, duration + 60);
   }
 
-  /** Shows the source title while measuring so geometry never reads a hidden source (TR-48). */
+  /** Shows the source title while measuring so geometry never reads a hidden source (TR-126). */
   function showSourceForMeasurement(title: TitleState): void {
     if (title.source === null) {
       return;
@@ -366,7 +366,7 @@ export function createInPageTranslation({
     title.sourceDisplay = setHidden(title.source, false, title.sourceDisplay);
   }
 
-  /** Recomputes the shown title block's presentation after a resize or reflow (TR-48). */
+  /** Recomputes the shown title block's presentation after a resize or reflow (TR-126). */
   function refreshTitlePresentation(): void {
     const title = titleState;
     const block = title?.injected?.element ?? null;
@@ -378,7 +378,7 @@ export function createInPageTranslation({
     setSourceDisplay(titleId, title, view);
   }
 
-  /** Stops observing the title parent and reading column for layout changes (TR-48). */
+  /** Stops observing the title parent and reading column for layout changes (TR-126). */
   function stopTitleResize(): void {
     if (titleResizeObserver !== null) {
       titleResizeObserver.disconnect();
@@ -390,7 +390,7 @@ export function createInPageTranslation({
     }
   }
 
-  /** Observes the title block's parent and reading column while the block is shown (TR-48). */
+  /** Observes the title block's parent and reading column while the block is shown (TR-126). */
   function startTitleResize(block: HTMLElement): void {
     stopTitleResize();
     const parent = block.parentElement;
@@ -414,7 +414,7 @@ export function createInPageTranslation({
     titleResizeObserver = observer;
   }
 
-  /** Captures and relocates the title source's block-end margin below the title block (TR-48). */
+  /** Captures and relocates the title source's block-end margin below the title block (TR-126). */
   function syncTitleMargin(showBlock: boolean): void {
     const title = titleState;
     if (title === null || title.source === null) {
@@ -446,7 +446,7 @@ export function createInPageTranslation({
     }
   }
 
-  /** Dismisses a title block and restores the source margin once its leave motion ends (TR-48, UI-17). */
+  /** Dismisses a title block and restores the source margin once its leave motion ends (TR-126, UI-17). */
   function dismissTitleBlock(element: HTMLElement): void {
     const generation = ++titleMarginGeneration;
     const margin = titleMargin;
@@ -461,7 +461,7 @@ export function createInPageTranslation({
     });
   }
 
-  /** Applies the current view and presentation to the title block and its source (TR-40, TR-48). */
+  /** Applies the current view and presentation to the title block and its source (TR-40, TR-48, TR-126). */
   function syncTitle(next: ViewMode): void {
     const title = titleState;
     if (title === null) {
@@ -510,7 +510,7 @@ export function createInPageTranslation({
     enter(block);
   }
 
-  /** Removes the title block and schedules restoring the source margin after leave (TR-48). */
+  /** Removes the title block and schedules restoring the source margin after leave (TR-126). */
   function removeTitle(): void {
     const title = titleState;
     if (title === null || title.injected === null) {
@@ -523,7 +523,7 @@ export function createInPageTranslation({
     dismissTitleBlock(element);
   }
 
-  /** Shows or updates the title translation block; an empty translation restores the source (TR-16, TR-48). */
+  /** Shows or updates the title translation block; an empty translation restores the source (TR-48, TR-110). */
   function showTitle(translation: TranslatedItem): void {
     const title = titleOf();
     if (translation.text === '') {
@@ -555,7 +555,7 @@ export function createInPageTranslation({
     insertTitle(block, 'translation');
   }
 
-  /** Shows the title refusal block in the title slot (FR-ERR-02, TR-48). */
+  /** Shows the title refusal block in the title slot (FR-ERR-02, TR-48, TR-126). */
   function showTitleRefused(): void {
     const title = titleOf();
     if (title.injected?.kind === 'refused') {
@@ -566,7 +566,7 @@ export function createInPageTranslation({
     insertTitle(block, 'refused');
   }
 
-  /** Removes the title block and its saved state, restoring the source title and its margin (TR-48). */
+  /** Removes the title block and its saved state, restoring the source title and its margin (TR-126, TR-127). */
   function clearTitle(): void {
     const title = titleState;
     if (title === null) {
@@ -659,7 +659,7 @@ export function createInPageTranslation({
       const state = itemOf(translation.id);
       if (translation.text === '') {
         // An empty translation injects no block; remove a stale marker and
-        // keep the source governed by the current view (TR-16, TR-40, TR-48).
+        // keep the source governed by the current view (TR-110, TR-40, TR-48).
         remove(translation.id);
         const source = state.source ?? host(translation.id);
         if (source !== null) {

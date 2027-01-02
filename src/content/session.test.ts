@@ -252,7 +252,7 @@ test('TestSessionHandle_StartRunWithKey_Runs_Shows', async () => {
   expect(harness.sent.badges).toEqual(['running', 'idle']);
 });
 
-// FR-CAT-06, TR-50: an absent settings record resolves the default to the shipped text.
+// FR-CAT-06, TR-133: an absent settings record resolves the default to the shipped text.
 test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async () => {
   const harness = createHarness({
     'key:opencode': 'sk-secret-1234',
@@ -276,7 +276,7 @@ test('TestSessionHandle_AbsentSettingsRecord_DefaultStyle_ShippedText', async ()
   expect(batchPrompt(harness.sent.requests)).toContain(DEFAULT_TRANSLATION_STYLE);
 });
 
-// FR-CAT-06, TR-50: a changed default reaches the next run of the same tab.
+// FR-CAT-06, TR-133: a changed default reaches the next run of the same tab.
 test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push(
@@ -316,7 +316,7 @@ test('TestSessionHandle_DefaultStyleChanged_NextRun_UsesNew', async () => {
   expect(prompts.at(-1)).toContain('新風格');
 });
 
-// FR-STOR-01, TR-44, TR-84: a corrupt settings record is reported on the context line only.
+// FR-STOR-01, TR-44, TR-135: a corrupt settings record is reported on the context line only.
 test('TestSessionHandle_CorruptSettings_Reported_StorageError', async () => {
   const harness = createHarness({
     settings: { version: 1 },
@@ -437,7 +437,7 @@ test('TestSessionHandle_ReadSessionState_Reports_Progress', async () => {
   });
 });
 
-// TR-32: the session state carries the site of the open episode, not a constant.
+// TR-129: the session state carries the site of the open episode, not a constant.
 test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => {
   const narou: Episode = {
     site: 'narou',
@@ -458,7 +458,7 @@ test('TestSessionHandle_NarouEpisode_ReadSessionState_ReportsSite', async () => 
   });
 });
 
-// TR-32: the session state carries the work title from the open page.
+// TR-129: the session state carries the work title from the open page.
 test('TestSessionHandle_WorkTitle_ReadSessionState_ReportsWorkTitle', async () => {
   const harness = createHarness();
   const reply = await harness.session.handle({ type: 'readSessionState' });
@@ -563,7 +563,7 @@ test('TestSessionAttach_KeySaved_HintSent_NoDirectRead', async () => {
   expect(harness.area.reads).not.toContainEqual(['key:opencode']);
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
+// FR-STOR-01, TR-44, TR-54, TR-136: a corrupt stored translation is recorded as an episode-record failure, not a startup failure.
 test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   await flush();
@@ -585,7 +585,7 @@ test('TestSessionLoad_CorruptStored_Reported_ContextFailure', async () => {
   expect(harness.area.values.get('translation:kakuyomu:101:202')).toEqual({ version: 2 });
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: an unrelated watched change while idle keeps a corrupt stored translation's alert.
+// FR-STOR-01, TR-44, TR-54, TR-136: an unrelated watched change while idle keeps a corrupt stored translation's alert.
 test('TestSessionHandle_CorruptStoredUnrelatedWatch_Changed_KeepsContextFailure', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const harness = createHarness({ [translationKey]: { version: 2 } });
@@ -616,7 +616,7 @@ test('TestSessionHandle_CorruptStoredUnrelatedWatch_Changed_KeepsContextFailure'
   expect(harness.area.values.get(translationKey)).toEqual({ version: 2 });
 });
 
-// FR-STOR-01, FR-STOR-07, FR-CACHE-06, TR-44, TR-47, TR-54, TR-84: clearing a corrupt stored translation clears its alert.
+// FR-STOR-01, FR-STOR-07, FR-CACHE-06, TR-44, TR-47, TR-54, TR-136: clearing a corrupt stored translation clears its alert.
 test('TestSessionHandle_CorruptStoredCleared_Watch_ClearsContextFailure', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const harness = createHarness({ [translationKey]: { version: 2 } });
@@ -632,7 +632,7 @@ test('TestSessionHandle_CorruptStoredCleared_Watch_ClearsContextFailure', async 
   });
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-54, TR-84: replacing a corrupt stored translation with a completed run clears its alert.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-54, TR-136: replacing a corrupt stored translation with a completed run clears its alert.
 test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const harness = createHarness({ ...keyed(), [translationKey]: { version: 2 } });
@@ -660,7 +660,7 @@ test('TestSessionHandle_CorruptStoredRepaired_Finished_ClearsContextFailure', as
   expect(stored.paragraphs).toEqual([{ id: '202:body:0', text: '訳' }]);
 });
 
-// FR-STOR-01, FR-CACHE-01, TR-44, TR-84: a corrupt stored translation does not abort a started run and is replaced on completion.
+// FR-STOR-01, FR-CACHE-01, TR-44, TR-136: a corrupt stored translation does not abort a started run and is replaced on completion.
 test('TestSessionHandle_CorruptTranslation_Started_Replaced', async () => {
   const translationKey = 'translation:kakuyomu:101:202';
   const harness = createHarness({ ...keyed(), [translationKey]: { version: 2 } });
@@ -923,7 +923,7 @@ test('TestSessionHandle_ExportLongEpisodeIDs_Served_SanitizedName', async () => 
   expect(file?.name.endsWith('.html')).toBe(true);
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a corrupt stored translation rejects the export with an episode-record failure.
+// FR-STOR-01, TR-44, TR-54, TR-136: a corrupt stored translation rejects the export with an episode-record failure.
 test('TestSessionHandle_Export_CorruptRecord_ServedFailure', async () => {
   const harness = createHarness({ 'translation:kakuyomu:101:202': { version: 2 } });
   const reply = await harness.session.handle({ type: 'exportEpisode', format: 'html' });
@@ -1249,7 +1249,7 @@ test('TestSessionHandle_ReadSessionStateDuringFinish_Read_ReportsFinishing', asy
   });
 });
 
-// FR-STOR-01, TR-44, TR-54, TR-84: a stored-translation read failure at finish is reported on the context line and kept.
+// FR-STOR-01, TR-44, TR-54, TR-136: a stored-translation read failure at finish is reported on the context line and kept.
 test('TestSessionHandle_StoredReadFailsAtFinish_Finished_ContextErrorKept', async () => {
   const area = memoryArea();
   const baseStores = stores(area);
@@ -1321,7 +1321,7 @@ test('TestSessionHandle_SettingsSavedOnOpenTab_Read_ReportsSelectionAndHintsWith
   expect(harness.watches.at(-1)?.keys).toContain('keyHint:gemini');
 });
 
-// FR-STOR-01, FR-KEY-01, TR-24, TR-44, TR-84: repairing a corrupt settings record reaches the popup state.
+// FR-STOR-01, FR-KEY-01, TR-24, TR-44, TR-135: repairing a corrupt settings record reaches the popup state.
 test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', async () => {
   const harness = createHarness({ settings: { version: 99 } });
   await flush();
@@ -1357,7 +1357,7 @@ test('TestSessionHandle_CorruptSettingsRepaired_Read_ReportsContextRecovered', a
   });
 });
 
-// FR-TRANS-04, TR-28, TR-47, TR-48: starting a run clears old in-page blocks and resets progress to 0.
+// FR-TRANS-04, TR-28, TR-127, TR-139: starting a run clears old in-page blocks and resets progress to 0.
 test.each(['startRun', 'refreshRun'] as const)(
   'TestSessionHandle_%s_Started_ClearsInPageAndResetsProgress',
   async (type) => {
@@ -1390,7 +1390,7 @@ test.each(['startRun', 'refreshRun'] as const)(
   },
 );
 
-// FR-CACHE-07, TR-28, TR-48: a run start clears old blocks before injecting a stored hit.
+// FR-CACHE-07, TR-28, TR-127: a run start clears old blocks before injecting a stored hit.
 test('TestSessionHandle_StartRunWithStoredHit_Started_ClearsBeforeInjecting', async () => {
   const harness = createHarness(keyed());
   await harness.stores.episodes.writeTranslation(staleTranslation);
@@ -1402,7 +1402,7 @@ test('TestSessionHandle_StartRunWithStoredHit_Started_ClearsBeforeInjecting', as
   expect(harness.inPage.shown.at(-1)).toBe('202:body:0');
 });
 
-// FR-CACHE-06, TR-47, TR-48, UI-08: an idle clear removes in-page blocks and resets progress.
+// FR-CACHE-06, TR-47, TR-123, TR-127, UI-08: an idle clear removes in-page blocks and resets progress.
 test('TestSessionHandle_IdleClear_WithStoredTranslation_ClearsInPageAndProgress', async () => {
   const harness = createHarness(keyed());
   await harness.stores.episodes.writeTranslation(staleTranslation);
@@ -1425,7 +1425,7 @@ test('TestSessionHandle_IdleClear_WithStoredTranslation_ClearsInPageAndProgress'
   });
 });
 
-// FR-CACHE-06, FR-TRANS-04, TR-47, TR-92: a sectioned stored translation counts N = title plus all paragraphs, and clear resets to 0/N.
+// FR-CACHE-06, FR-TRANS-04, TR-47, TR-123, TR-139: a sectioned stored translation counts N = title plus all paragraphs, and clear resets to 0/N.
 test('TestSessionHandle_SectionStored_Cleared_ResetsProgressToZeroOfN', async () => {
   const harness = createHarness(keyed(), true, sectionEpisode);
   await harness.stores.episodes.writeTranslation({
@@ -1461,7 +1461,7 @@ test('TestSessionHandle_SectionStored_Cleared_ResetsProgressToZeroOfN', async ()
   });
 });
 
-// FR-CACHE-06, TR-47, TR-71: removing the checkpoint key while a stored translation remains keeps the page.
+// FR-CACHE-06, TR-47, TR-123: removing the checkpoint key while a stored translation remains keeps the page.
 test('TestSessionHandle_CheckpointRemovedWithStoredTranslation_Kept_DoesNotClear', async () => {
   const harness = createHarness(keyed());
   await harness.stores.episodes.writeTranslation(staleTranslation);
@@ -1480,7 +1480,7 @@ test('TestSessionHandle_CheckpointRemovedWithStoredTranslation_Kept_DoesNotClear
   });
 });
 
-// FR-CACHE-06, TR-47, TR-71, TR-83: removing the checkpoint of a stopped run clears its shown state.
+// FR-CACHE-06, TR-123: removing the checkpoint of a stopped run clears its shown state.
 test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgress', async () => {
   const harness = createHarness(keyed(), true, twoBatchEpisode);
   let completeSecond: (reply: WorkerReply) => void = () => {};
@@ -1520,7 +1520,7 @@ test('TestSessionHandle_StoppedRunCheckpointRemoved_Cleared_ClearsInPageAndProgr
   });
 });
 
-// FR-CACHE-06, TR-47, TR-48: an idle clear also clears refusal state.
+// FR-CACHE-06, TR-47, TR-123, TR-127: an idle clear also clears refusal state.
 test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => {
   const harness = createHarness(keyed());
   harness.sent.replies.push({
@@ -1546,7 +1546,7 @@ test('TestSessionHandle_IdleClear_AfterRefusal_ClearsRefusalState', async () => 
   });
 });
 
-// FR-CACHE-06, TR-47: a stored write does not rebuild the open page.
+// FR-CACHE-06, TR-47, TR-123: a stored write does not rebuild the open page.
 test('TestSessionHandle_IdleStoredWrite_Ignored_KeepsInPage', async () => {
   const harness = createHarness(keyed());
   await harness.stores.episodes.writeTranslation(staleTranslation);
@@ -1569,7 +1569,7 @@ test('TestSessionHandle_IdleStoredWrite_Ignored_KeepsInPage', async () => {
   });
 });
 
-// FR-CACHE-09, TR-47, TR-83: a clear during a run is ignored and the run stores its result.
+// FR-CACHE-09, TR-47, TR-123: a clear during a run is ignored and the run stores its result.
 test('TestSessionHandle_ClearDuringRun_Ignored_RunContinuesAndStores', async () => {
   const harness = createHarness(keyed());
   let complete: (reply: WorkerReply) => void = () => {};
@@ -1604,7 +1604,7 @@ test('TestSessionHandle_ClearDuringRun_Ignored_RunContinuesAndStores', async () 
   });
 });
 
-// FR-TRANS-08, TR-47, TR-83: a stopped run keeps its shown blocks and progress.
+// FR-TRANS-08, TR-83, TR-123: a stopped run keeps its shown blocks and progress.
 test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', async () => {
   const harness = createHarness(keyed(), true, twoBatchEpisode);
   let completeSecond: (reply: WorkerReply) => void = () => {};
@@ -1641,7 +1641,7 @@ test('TestSessionHandle_StoppedRun_NoStoredTranslation_KeepsShownProgress', asyn
   expect(harness.inPage.clears).toBe(clears);
 });
 
-// FR-CACHE-09, TR-47, TR-83: a clear during finishing clears in-page and progress after finishing.
+// FR-CACHE-09, TR-123: a clear during finishing clears in-page and progress after finishing.
 test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', async () => {
   const area = memoryArea(keyed());
   const baseStores = stores(area);
@@ -1732,7 +1732,7 @@ test('TestSessionHandle_ClearDuringFinishing_Finished_ClearsInPageAndProgress', 
   });
 });
 
-// FR-CACHE-09, TR-47, TR-83: a clear queued during a run does not clear the completed translation after finishing.
+// FR-CACHE-09, TR-123: a clear queued during a run does not clear the completed translation after finishing.
 test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTranslation', async () => {
   let holdKeyHint = false;
   let releaseKeyHint: () => void = () => {};
@@ -1785,7 +1785,7 @@ test('TestSessionHandle_ClearQueuedDuringRunThenCompleted_Finished_KeepsNewTrans
   expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
-// FR-CACHE-09, TR-47, TR-83: a clear queued during a stopped or failed run does not clear its shown progress.
+// FR-CACHE-09, TR-123: a clear queued during a stopped or failed run does not clear its shown progress.
 test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgress', async () => {
   let holdKeyHint = false;
   let releaseKeyHint: () => void = () => {};
@@ -1845,7 +1845,7 @@ test('TestSessionHandle_ClearQueuedDuringRunThenStopped_Finished_KeepsShownProgr
   expect(harness.inPage.shown).toEqual(['202:title', '202:body:0']);
 });
 
-// FR-CACHE-09, TR-47, TR-83: a deferred clear during finishing does not clear when the post-finishing check finds a stored translation.
+// FR-CACHE-09, TR-123: a deferred clear during finishing does not clear when the post-finishing check finds a stored translation.
 test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_KeepsStoredDisplay', async () => {
   const area = memoryArea(keyed());
   const baseStores = stores(area);
@@ -1935,7 +1935,7 @@ test('TestSessionHandle_ClearDuringFinishingWithStoredTranslation_Finished_Keeps
   });
 });
 
-// TR-24, TR-31: a watched non-record key change leaves the in-page state unchanged.
+// TR-24, TR-31, TR-123: a watched non-record key change leaves the in-page state unchanged.
 test('TestSessionHandle_WatchOtherKeyChanged_NoClear_KeepsStoredState', async () => {
   const harness = createHarness(keyed());
   await harness.stores.episodes.writeTranslation(staleTranslation);

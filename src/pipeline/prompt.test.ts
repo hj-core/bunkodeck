@@ -120,7 +120,7 @@ const instructionCases: Array<[string, string]> = [
   ['RubyPhoneticGlossExample', '東京（とうきょう） → 東京'],
 ];
 
-// TR-11, TR-12, FR-TRANS-02, FR-TRANS-03, FR-TRANS-14: the prefix carries the divider rule
+// TR-106, TR-109, FR-TRANS-02, FR-TRANS-03, FR-TRANS-14: the prefix carries the divider rule
 // and the two-sense ruby rule.
 test.each(instructionCases)('TestBuildPrefix_%sInstruction_Returned_Present', (_case, fragment) => {
   expect(buildPrefix(catalogFixture)).toContain(fragment);
@@ -161,7 +161,7 @@ test.each(renderCases)('TestBuildPrompt_%sText_Prompted_Rendered', (_case, expec
   );
 });
 
-// TR-16: an empty source item renders as its ID with no text after it.
+// TR-14, TR-110: an empty source item renders as its ID with no text after it.
 test('TestBuildPrompt_EmptyItem_Prompted_RendersIDWithoutText', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
@@ -173,7 +173,7 @@ test('TestBuildPrompt_EmptyItem_Prompted_RendersIDWithoutText', () => {
   );
 });
 
-// TR-14, TR-92: the prompt names translation items and keeps the item ID format.
+// TR-14, TR-108: the prompt names translation items and keeps the item ID format.
 test('TestBuildPrompt_ItemHeading_Prompted_NamesItems', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,
@@ -227,7 +227,7 @@ test('TestFollowUpMissing_Conversation_Appended_KeepsEarlierMessagesAndAddsMissi
   );
 });
 
-// TR-14: the item rules describe sectioned ID prefixes and rule relevance, and the examples use sectioned IDs.
+// TR-109: the item rules describe sectioned ID prefixes and rule relevance, and the examples use sectioned IDs.
 test('TestBuildPrefix_SectionRelevance_Returned_DescribesIDPrefixesAndRules', () => {
   const prefix = buildPrefix(catalogFixture);
   expect(prefix).toContain('Item IDs follow the episode structure');
@@ -243,7 +243,7 @@ test('TestBuildPrefix_SectionRelevance_Returned_DescribesIDPrefixesAndRules', ()
   expect(prefix).not.toMatch(/\[12:\d+\]/);
 });
 
-// TR-14: the suffix keeps context as plain paragraphs and items as one flat ordered list with the title first.
+// TR-14, TR-108: the suffix keeps context as plain paragraphs and items as one flat ordered list with the title first.
 test('TestBuildPrompt_SectionItems_Prompted_KeepsFlatItemsWithTitleFirst', () => {
   const prompt = buildPrompt({
     catalog: catalogFixture,

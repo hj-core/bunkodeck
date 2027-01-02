@@ -1,12 +1,12 @@
 import type { Paragraph, TranslationItem } from '@/domain/translation';
 
-/** The character budget of one batch (TR-13). */
+/** The character budget of one batch (TR-107). */
 export const BATCH_BUDGET = 1200;
 
 /** The character budget of the context before a batch (TR-57). */
 export const CONTEXT_BUDGET = 400;
 
-/** One batch to translate and the context before it (TR-13, TR-57). */
+/** One batch to translate and the context before it (TR-107, TR-57). */
 export interface TranslationBatch {
   /** The translation items to translate, in document order. */
   readonly items: TranslationItem[];
@@ -53,7 +53,7 @@ export function contextBefore(
  * stream may start with the episode title, then carries preface, body and
  * afterword paragraphs in document order. Every item's length counts toward
  * the batch budget, and the item that reaches or crosses it is included, so a
- * batch is at most one item over (TR-13). Each batch carries the section-scoped
+ * batch is at most one item over (TR-107). Each batch carries the section-scoped
  * context before it (TR-57); a batch starting with the title has no context.
  * @throws {RangeError} when a budget is not a positive integer.
  */

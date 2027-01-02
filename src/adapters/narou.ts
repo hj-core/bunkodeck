@@ -37,7 +37,7 @@ function readNarouWorkTitle(document: Document): RawWorkTitle {
 /**
  * Reports a work page without an episode body as such: the `/<ncode>/` shape is
  * both the short story and the table of contents, and only the document tells
- * them apart (TR-10).
+ * them apart (TR-103).
  */
 export function narouPageKind(document: Document): PageKind {
   const ids = parseEpisodeUrl(document.location.href);
@@ -50,7 +50,7 @@ export function narouPageKind(document: Document): PageKind {
  * ncode is canonicalised to lowercase. A `/<workId>/` page is the short-story
  * shape, with the work ID as its episode ID; whether it carries an episode body
  * is decided from the document, since a serialized work's table of contents
- * has the same URL shape (TR-10).
+ * has the same URL shape (TR-103).
  */
 export function parseEpisodeUrl(url: string): EpisodeUrl | null {
   if (!URL.canParse(url)) {

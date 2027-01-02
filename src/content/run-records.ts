@@ -19,7 +19,7 @@ export interface StoredView {
   showStale(): void;
 }
 
-/** The total translation units of an episode: its title and all section paragraphs (TR-92). */
+/** The total translation units of an episode: its title and all section paragraphs (TR-139). */
 export function translationUnitCount(episode: Episode): number {
   return episodeParagraphs(episode).length + 1;
 }
@@ -34,7 +34,7 @@ export interface StoredTitleTranslation {
  * Interprets a stored translated title against the current source title: an
  * empty stored title is valid when the source title is blank and missing when
  * it is nonblank; a blank source accepts any stored title as an empty shown
- * translation with the title unit counted as done (TR-28, TR-48, TR-92).
+ * translation with the title unit counted as done (TR-28, TR-48, TR-139).
  */
 export function storedTitleTranslation(
   episode: Episode,

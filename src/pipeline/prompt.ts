@@ -110,7 +110,7 @@ function formatContext(context: readonly Paragraph[]): string {
   return [CONTEXT_NOTE, ...context.map((paragraph) => paragraph.text.trim())].join('\n\n');
 }
 
-/** Formats the batch items as one flat ordered list, with the title first in the first batch (TR-14). */
+/** Formats the batch items as one flat ordered list, with the title first in the first batch (TR-14, TR-108). */
 function formatBatchItems(items: readonly TranslationItem[]): string {
   return [BATCH_HEADING, ...items.map(formatBatchItem)].join('\n');
 }

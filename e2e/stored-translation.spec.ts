@@ -152,7 +152,7 @@ test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ exten
   await expect(staleHint).toHaveAttribute('role', 'status');
 });
 
-// FR-TRANS-04, TR-28, UI-08; C-17: stored progress counts only IDs present in the current episode.
+// FR-TRANS-04, TR-28, TR-139, UI-08; C-17: stored progress counts only IDs present in the current episode.
 test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, {
@@ -164,7 +164,7 @@ test('TestInjectStored_ShrunkStored_Opened_ProgressWithinTotal', async ({ extens
   await expect(popup.getByText('翻譯進度 4/4')).toBeVisible();
 });
 
-// FR-TRANS-04, TR-28, UI-08; C-17: a grown episode counts only the stored IDs it has.
+// FR-TRANS-04, TR-28, TR-139, UI-08; C-17: a grown episode counts only the stored IDs it has.
 test('TestInjectStored_GrownStored_Opened_ProgressWithinTotal', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await seedStorage(extensionContext, { [translationKey]: storedRecord(['2:body:0']) });
@@ -174,7 +174,7 @@ test('TestInjectStored_GrownStored_Opened_ProgressWithinTotal', async ({ extensi
   await expect(popup.getByText('翻譯進度 2/4')).toBeVisible();
 });
 
-// FR-TRANS-04, TR-28, UI-08; C-17: a missing stored ID is not counted or injected.
+// FR-TRANS-04, TR-28, TR-139, UI-08; C-17: a missing stored ID is not counted or injected.
 test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
   extensionContext,
 }) => {
@@ -188,7 +188,7 @@ test('TestInjectStored_MissingStoredID_Opened_ProgressWithinTotal', async ({
   await expect(popup.getByText('翻譯進度 2/4')).toBeVisible();
 });
 
-// FR-CACHE-06, TR-47, TR-48, UI-08; C-11, C-17: clearing stored translations while idle clears the page and resets progress.
+// FR-CACHE-06, TR-47, TR-123, TR-127, UI-08; C-11, C-17: clearing stored translations while idle clears the page and resets progress.
 test('TestClearStored_Idle_Cleared_ClearsBlocksAndResetsProgress', async ({ extensionContext }) => {
   const { page } = await runAndStore(extensionContext);
   const popup = await openPopup(extensionContext, { target: page });
@@ -203,7 +203,7 @@ test('TestClearStored_Idle_Cleared_ClearsBlocksAndResetsProgress', async ({ exte
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeVisible();
 });
 
-// FR-CACHE-09, TR-47, TR-83, UI-08; C-17: a clear during finishing clears the page and progress after finishing.
+// FR-CACHE-09, TR-123, UI-08; C-17: a clear during finishing clears the page and progress after finishing.
 test('TestClearStored_DuringFinishing_Finished_ClearsBlocksAndProgress', async ({
   extensionContext,
 }) => {
@@ -324,7 +324,7 @@ function legacyRecord(ids: string[]) {
   };
 }
 
-// FR-CACHE-08, TR-26, TR-28, TR-74, TR-75, UI-08, UI-10, UI-35; C-17, C-36:
+// FR-CACHE-08, TR-122, TR-28, TR-74, TR-75, TR-139, UI-08, UI-10, UI-35; C-17, C-36:
 // a migrated version 3 record opens with its body only, shows no title block, is stale,
 // counts (N-1)/N, leaves the original title visible in translation-only, and is not rewritten.
 test('TestInjectStored_MigratedV3Translation_Opened_BodyOnlyStaleAndProgress', async ({
@@ -356,7 +356,7 @@ test('TestInjectStored_MigratedV3Translation_Opened_BodyOnlyStaleAndProgress', a
   });
 });
 
-// FR-CACHE-08, TR-26, TR-28, TR-74, TR-92, UI-08, UI-10, UI-35; C-17, C-36:
+// FR-CACHE-08, TR-122, TR-28, TR-74, TR-139, UI-08, UI-10, UI-35; C-17, C-36:
 // a migrated version 3 record under a blank current title counts the title unit done,
 // shows no title block and is still stale.
 test('TestInjectStored_MigratedV3BlankTitle_Opened_TitleDoneStale', async ({
@@ -387,7 +387,7 @@ const staleTitleCases: Array<[string, string]> = [
   ['Absent', kakuyomuEpisodeHtml(['一番目', '二番目', '三番目']).replace('<h1>第一話</h1>', '')],
 ];
 
-// FR-CACHE-07, FR-CACHE-04, TR-26, TR-28, TR-92: Narou preface and afterword sections reopen from storage and refresh.
+// FR-CACHE-07, FR-CACHE-04, TR-103, TR-122, TR-28: Narou preface and afterword sections reopen from storage and refresh.
 test('TestInjectStored_NarouSections_Reopened_InjectedAndRefreshed', async ({
   extensionContext,
 }) => {
@@ -431,7 +431,7 @@ test('TestInjectStored_NarouSections_Reopened_InjectedAndRefreshed', async ({
   ]);
 });
 
-// FR-CACHE-08, FR-CACHE-04, TR-26, TR-28, TR-74, TR-75, TR-92: a migrated version 4 record shows body only and stale, then refreshes all sections.
+// FR-CACHE-08, FR-CACHE-04, TR-122, TR-28, TR-74, TR-75, TR-139: a migrated version 4 record shows body only and stale, then refreshes all sections.
 test('TestInjectStored_MigratedV4Sections_Opened_BodyOnlyStaleThenRefreshed', async ({
   extensionContext,
 }) => {
@@ -487,7 +487,7 @@ test('TestInjectStored_MigratedV4Sections_Opened_BodyOnlyStaleThenRefreshed', as
 });
 
 for (const [caseName, html] of staleTitleCases) {
-  // FR-CACHE-08, TR-28, TR-48, TR-92, UI-08, UI-10, UI-35, UI-37; C-17, C-36:
+  // FR-CACHE-08, TR-28, TR-48, TR-139, UI-08, UI-10, UI-35, UI-37; C-17, C-36:
   // a stale non-empty stored title on a blank or absent source title shows no title
   // block, keeps the stale state and counts the title unit done.
   test(`TestInjectStored_StaleTitle${caseName}Source_Opened_NoTitleBlockStale`, async ({

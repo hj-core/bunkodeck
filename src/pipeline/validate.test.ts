@@ -132,7 +132,7 @@ const cases: Array<[string, TranslationItem[], ProviderReply, ValidatedReply]> =
   ],
 ];
 
-// FR-TRANS-05, FR-TRANS-11, TR-16, TR-95: the requested IDs are kept in order, accepted translations are normalized and restored, and missing IDs are reported.
+// FR-TRANS-05, FR-TRANS-11, TR-16, TR-110, TR-95: the requested IDs are kept in order, accepted translations are normalized and restored, and missing IDs are reported.
 test.each(cases)(
   'TestValidateReply_%s_Checked_MatchesExpected',
   (_case, requestedItems, reply, expected) => {

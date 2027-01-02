@@ -57,7 +57,7 @@ test('TestCreateInPageTranslation_ShowTranslation_Injected_AfterSource', () => {
   expect(block?.textContent).toBe('訳文');
 });
 
-// FR-TRANS-11, TR-98, UI-16: paragraph translation blocks keep leading indentation and internal line breaks.
+// FR-TRANS-11, UI-16: paragraph translation blocks keep leading indentation and internal line breaks.
 test('TestCreateInPageTranslation_IndentedTranslation_Injected_KeepsWhitespace', () => {
   const { inPage, first } = setup();
   const text = '　訳\n  文';
@@ -90,7 +90,7 @@ test('TestCreateInPageTranslation_ShowRefusedWithoutHost_Injected_NoBlock', () =
   expect(document.querySelectorAll('.bunkodeck-refused')).toHaveLength(0);
 });
 
-// FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
+// FR-VIEW-05, TR-110, TR-40, TR-48: an empty translation injects no block, on a run or a stored reopen.
 test('TestCreateInPageTranslation_ShowTranslationEmpty_Injected_NoBlock', () => {
   const { inPage, second } = setup();
   inPage.showTranslation({ id: '202:1', text: '' });
@@ -98,7 +98,7 @@ test('TestCreateInPageTranslation_ShowTranslationEmpty_Injected_NoBlock', () => 
   expect(document.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
 
-// TR-41: the block carries no frozen writing mode, so it inherits its source's.
+// UI-16: the block carries no frozen writing mode, so it inherits its source's.
 test('TestCreateInPageTranslation_ShowTranslation_Injected_NoInlineWritingMode', () => {
   const { inPage, first } = setup();
   first.style.writingMode = 'vertical-rl';
@@ -179,14 +179,14 @@ test('TestCreateInPageTranslation_SharedSource_PriorDisplay_Restored', () => {
   expect(first.style.display).toBe('inline');
 });
 
-// TR-48: a translation declares the language of its text.
+// UI-06: a translation declares the language of its text.
 test('TestCreateInPageTranslation_ShowTranslation_Injected_WithChineseLanguage', () => {
   const { inPage, first } = setup();
   inPage.showTranslation(translated);
   expect((first.nextElementSibling as HTMLElement | null)?.lang).toBe('zh-Hant');
 });
 
-// TR-48: a refusal marker declares the language of its text.
+// UI-06: a refusal marker declares the language of its text.
 test('TestCreateInPageTranslation_ShowRefused_Appended_WithChineseLanguage', () => {
   const { inPage, second } = setup();
   inPage.showRefused('202:1');
@@ -201,7 +201,7 @@ test('TestCreateInPageTranslation_Element_Injected_NoStyle', () => {
   expect(document.querySelectorAll('style')).toHaveLength(0);
 });
 
-// UI-16, TR-48: the injected block carries its presentation class and language with no inline style.
+// UI-06, UI-16, TR-48: the injected block carries its presentation class and language with no inline style.
 test('TestCreateInPageTranslation_ShowTranslation_Injected_StyledByBundle', () => {
   const { inPage, first } = setup();
   inPage.showTranslation(translated);
@@ -319,7 +319,7 @@ test('TestCreateInPageTranslation_ShowRefusedAfterItem_Replaced_OneMarker', () =
   expect(first.parentElement?.querySelectorAll('.bunkodeck-refused')).toHaveLength(1);
 });
 
-// FR-ERR-02, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal removes the marker and keeps the view.
+// FR-ERR-02, FR-VIEW-05, TR-110, TR-40, TR-48: an empty translation after a refusal removes the marker and keeps the view.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('bilingual');
   inPage.showRefused('202:0');
@@ -329,7 +329,7 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownBilingual_MarkerRemoved
   expect(first.style.display).toBe('');
 });
 
-// FR-ERR-02, FR-VIEW-01, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal shows the source in original-only.
+// FR-ERR-02, FR-VIEW-01, FR-VIEW-05, TR-110, TR-40, TR-48: an empty translation after a refusal shows the source in original-only.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedAndSourceShown', () => {
   const { inPage, first } = setup('original');
   inPage.showRefused('202:0');
@@ -339,7 +339,7 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_ShownOriginal_MarkerRemovedA
   expect(first.style.display).toBe('');
 });
 
-// FR-ERR-02, FR-VIEW-05, TR-16, TR-40, TR-48: an empty translation after a refusal leaves no block, so the source stays visible in translation-only.
+// FR-ERR-02, FR-VIEW-05, TR-110, TR-40, TR-48: an empty translation after a refusal leaves no block, so the source stays visible in translation-only.
 test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceVisible', () => {
   const { inPage, first } = setup('translation');
   inPage.showRefused('202:0');
@@ -348,7 +348,7 @@ test('TestCreateInPageTranslation_EmptyAfterRefusal_TranslationOnly_SourceVisibl
   expect(first.style.display).toBe('');
 });
 
-// TR-48, UI-17: clearing removes every injected translation and refusal block.
+// TR-127, UI-17: clearing removes every injected translation and refusal block.
 test('TestCreateInPageTranslation_WithBlocks_Clear_RemovesAllBlocks', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -365,7 +365,7 @@ test('TestCreateInPageTranslation_WithBlocks_Clear_RemovesAllBlocks', () => {
   }
 });
 
-// TR-40, TR-48: clearing restores a source hidden by the translation-only view.
+// TR-40, TR-127: clearing restores a source hidden by the translation-only view.
 test('TestCreateInPageTranslation_TranslationView_Clear_ShowsSource', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -398,14 +398,14 @@ test('TestCreateInPageTranslation_PriorSourceDisplay_Clear_Restored', () => {
   }
 });
 
-// TR-48: clearing an empty in-page translation is safe.
+// TR-127: clearing an empty in-page translation is safe.
 test('TestCreateInPageTranslation_Empty_Clear_NoBlocks', () => {
   const { inPage } = setup();
   expect(() => inPage.clear()).not.toThrow();
   expect(document.querySelectorAll('.bunkodeck-translation, .bunkodeck-refused')).toHaveLength(0);
 });
 
-// TR-48: clearing keeps the current view state for later insertions.
+// TR-127: clearing keeps the current view state for later insertions.
 test('TestCreateInPageTranslation_OriginalView_Clear_KeepsViewState', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -571,7 +571,7 @@ test('TestCreateInPageTranslation_RefusedItem_TranslationView_SourceHiddenMarker
   expect(second.nextElementSibling?.classList.contains('bunkodeck-refused')).toBe(true);
 });
 
-// FR-VIEW-05, TR-16, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
+// FR-VIEW-05, TR-110, TR-40, TR-48: a blank source stays visible in translation-only view with no injected block.
 test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation', ['202:0']);
   inPage.showTranslation({ id: '202:0', text: '' });
@@ -579,7 +579,7 @@ test('TestCreateInPageTranslation_BlankSourceEmpty_TranslationView_SourceVisible
   expect(first.parentElement?.querySelectorAll('.bunkodeck-translation')).toHaveLength(0);
 });
 
-// FR-VIEW-05, TR-16, TR-40: a blank source stays visible in every view.
+// FR-VIEW-05, TR-110, TR-40: a blank source stays visible in every view.
 test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () => {
   const { inPage, first } = setup('bilingual', ['202:0']);
   inPage.showTranslation({ id: '202:0', text: '' });
@@ -589,7 +589,7 @@ test('TestCreateInPageTranslation_BlankSource_ViewSwitched_SourceVisible', () =>
   }
 });
 
-// FR-VIEW-05, FR-ERR-02, TR-16, TR-40, TR-48: a refusal marker on a blank source keeps the source visible.
+// FR-VIEW-05, FR-ERR-02, TR-110, TR-40, TR-48: a refusal marker on a blank source keeps the source visible.
 test('TestCreateInPageTranslation_BlankSourceRefused_TranslationView_SourceVisible', () => {
   const { inPage, first } = setup('translation', ['202:0']);
   inPage.showRefused('202:0');
@@ -607,7 +607,7 @@ test('TestCreateInPageTranslation_ShowTitle_Injected_AfterTitleWithPresentation'
   expect(block?.lang).toBe('zh-Hant');
 });
 
-// TR-41: the title block carries no frozen writing mode, so it inherits its source's.
+// UI-16: the title block carries no frozen writing mode, so it inherits its source's.
 test('TestCreateInPageTranslation_ShowTitle_Injected_NoInlineWritingMode', () => {
   const { inPage, title } = setup();
   title.style.writingMode = 'vertical-rl';
@@ -649,7 +649,7 @@ test('TestCreateInPageTranslation_RefusedTitle_TranslationView_TitleHiddenMarker
   expect(title.nextElementSibling?.textContent).toBe(copy.refused);
 });
 
-// FR-VIEW-01, FR-VIEW-04, FR-TRANS-10, TR-40, TR-48, UI-37: clearing the title block restores the original title.
+// FR-VIEW-01, FR-VIEW-04, FR-TRANS-10, TR-40, TR-127, UI-37: clearing the title block restores the original title.
 test('TestCreateInPageTranslation_TitleTranslationView_Clear_RestoresTitle', () => {
   const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
     transitionDuration: '0s',
@@ -666,7 +666,7 @@ test('TestCreateInPageTranslation_TitleTranslationView_Clear_RestoresTitle', () 
   }
 });
 
-// FR-VIEW-05, FR-TRANS-10, TR-16, TR-40, UI-37: a blank title stays visible in every view.
+// FR-VIEW-05, FR-TRANS-10, TR-110, TR-40, UI-37: a blank title stays visible in every view.
 test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
   const { inPage, title } = setup('bilingual', ['202:title']);
   title.textContent = '';
@@ -677,7 +677,7 @@ test('TestCreateInPageTranslation_BlankTitle_ViewSwitched_TitleVisible', () => {
   }
 });
 
-// FR-VIEW-05, FR-TRANS-10, TR-16, TR-40, TR-48, UI-37: a refused blank title with no host stays visible in translation-only without an in-page marker.
+// FR-VIEW-05, FR-TRANS-10, TR-110, TR-40, TR-48, UI-37: a refused blank title with no host stays visible in translation-only without an in-page marker.
 test('TestCreateInPageTranslation_BlankTitleRefused_TranslationView_TitleVisibleNoMarker', () => {
   const { inPage, title } = setup('translation', ['202:title'], false);
   title.textContent = '';
@@ -697,7 +697,7 @@ test('TestCreateInPageTranslation_ShowTitle_Injected_HasTitleMarker', () => {
   expect(paragraphBlock?.classList.contains('bunkodeck-title')).toBe(false);
 });
 
-// TR-48, UI-16, UI-37: the title block follows the source title's computed typography and alignment.
+// TR-126, UI-16, UI-37: the title block follows the source title's computed typography and alignment.
 test('TestCreateInPageTranslation_ShowTitle_SourceStyle_AppliedToBlock', () => {
   const original = window.getComputedStyle.bind(window);
   const { inPage, title } = setup();
@@ -724,7 +724,7 @@ test('TestCreateInPageTranslation_ShowTitle_SourceStyle_AppliedToBlock', () => {
   }
 });
 
-// TR-48, UI-16, UI-37: the title block spans the body reading column and starts at its inline edge.
+// TR-126, UI-16, UI-37: the title block spans the body reading column and starts at its inline edge.
 test('TestCreateInPageTranslation_ShowTitle_ReadingColumn_Aligned', () => {
   const { inPage, title, body } = setup();
   const rect = (left: number, width: number): DOMRect =>
@@ -752,7 +752,7 @@ test('TestCreateInPageTranslation_ShowTitle_ReadingColumn_Aligned', () => {
   }
 });
 
-// TR-48, UI-37: the title source's block-end margin moves below the title block and is restored in original-only.
+// TR-126, UI-37: the title source's block-end margin moves below the title block and is restored in original-only.
 test('TestCreateInPageTranslation_TitleMargin_ViewSwitched_RelocatedAndRestored', () => {
   const { inPage, title } = setup();
   title.style.marginBlockEnd = '60px';
@@ -769,7 +769,7 @@ test('TestCreateInPageTranslation_TitleMargin_ViewSwitched_RelocatedAndRestored'
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
-// TR-48, UI-37: inserting the title block in original-only keeps the source margin until the block is shown.
+// TR-126, UI-37: inserting the title block in original-only keeps the source margin until the block is shown.
 test('TestCreateInPageTranslation_TitleOriginalView_Shown_MarginRelocated', () => {
   const { inPage, title } = setup('original');
   title.style.marginBlockEnd = '60px';
@@ -783,7 +783,7 @@ test('TestCreateInPageTranslation_TitleOriginalView_Shown_MarginRelocated', () =
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('60px');
 });
 
-// TR-48, UI-37: clearing the title block restores the source title's saved margin.
+// TR-126, TR-127, UI-37: clearing the title block restores the source title's saved margin.
 test('TestCreateInPageTranslation_TitleTranslation_Clear_RestoresMargin', () => {
   const { inPage, title } = setup();
   title.style.marginBlockEnd = '60px';
@@ -794,7 +794,7 @@ test('TestCreateInPageTranslation_TitleTranslation_Clear_RestoresMargin', () => 
   expect(document.querySelectorAll('.bunkodeck-title')).toHaveLength(0);
 });
 
-// TR-48, UI-37: an empty title translation restores the source title's margin.
+// TR-126, TR-127, UI-37: an empty title translation restores the source title's margin.
 test('TestCreateInPageTranslation_TitleEmpty_Shown_RestoresMargin', () => {
   const { inPage, title } = setup();
   title.style.marginBlockEnd = '60px';
@@ -804,7 +804,7 @@ test('TestCreateInPageTranslation_TitleEmpty_Shown_RestoresMargin', () => {
   expect(title.nextElementSibling?.classList.contains('bunkodeck-title')).not.toBe(true);
 });
 
-// TR-48, UI-16, UI-37: a refused title uses the title presentation and margin handling with the refusal class.
+// TR-126, UI-16, UI-37: a refused title uses the title presentation and margin handling with the refusal class.
 test('TestCreateInPageTranslation_RefusedTitle_Injected_HasTitlePresentation', () => {
   const { inPage, title } = setup();
   title.style.marginBlockEnd = '20px';
@@ -816,7 +816,7 @@ test('TestCreateInPageTranslation_RefusedTitle_Injected_HasTitlePresentation', (
   expect(block?.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
 });
 
-// TR-48, UI-16, UI-37: the title block aligns to the reading column's content box inside its padding and border.
+// TR-126, UI-16, UI-37: the title block aligns to the reading column's content box inside its padding and border.
 test('TestCreateInPageTranslation_ShowTitle_PaddedColumn_AlignedContentBox', () => {
   const { inPage, title, body } = setup();
   body.style.paddingLeft = '12px';
@@ -849,7 +849,7 @@ test('TestCreateInPageTranslation_ShowTitle_PaddedColumn_AlignedContentBox', () 
   }
 });
 
-// TR-48, UI-16, UI-37: a viewport resize recomputes the title block's column alignment.
+// TR-126, UI-16, UI-37: a viewport resize recomputes the title block's column alignment.
 test('TestCreateInPageTranslation_ShowTitle_Resized_Recomputed', () => {
   const { inPage, title, body } = setup();
   const rect = (left: number, width: number): DOMRect =>
@@ -884,7 +884,7 @@ test('TestCreateInPageTranslation_ShowTitle_Resized_Recomputed', () => {
   }
 });
 
-// TR-48, UI-17: clearing with motion keeps the reduced margin until the leaving block is removed.
+// TR-126, TR-127, UI-17: clearing with motion keeps the reduced margin until the leaving block is removed.
 test('TestCreateInPageTranslation_TitleClearWithMotion_Margin_StaysReducedUntilLeave', () => {
   const original = window.getComputedStyle.bind(window);
   const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
@@ -917,7 +917,7 @@ test('TestCreateInPageTranslation_TitleClearWithMotion_Margin_StaysReducedUntilL
   }
 });
 
-// FR-ERR-02, TR-48, UI-37: replacing a refused title in translation view keeps the source hidden and presentation applied.
+// FR-ERR-02, TR-48, TR-126, UI-37: replacing a refused title in translation view keeps the source hidden and presentation applied.
 test('TestCreateInPageTranslation_RefusedTitle_Replaced_TranslationPresentation', () => {
   const { inPage, title } = setup('translation');
   title.style.fontSize = '30px';
@@ -933,7 +933,7 @@ test('TestCreateInPageTranslation_RefusedTitle_Replaced_TranslationPresentation'
   expect(block.style.getPropertyValue('--bd-title-margin-end')).toBe('20px');
 });
 
-// FR-ERR-02, TR-48, UI-37: replacing a title translation in translation view keeps the source hidden and presentation applied.
+// FR-ERR-02, TR-48, TR-126, UI-37: replacing a title translation in translation view keeps the source hidden and presentation applied.
 test('TestCreateInPageTranslation_TitleTranslation_Replaced_RefusalPresentation', () => {
   const { inPage, title } = setup('translation');
   title.style.fontSize = '28px';
@@ -946,7 +946,7 @@ test('TestCreateInPageTranslation_TitleTranslation_Replaced_RefusalPresentation'
   expect(title.style.display).toBe('none');
 });
 
-// TR-48, TR-92, UI-37: a title-only episode aligns the title block to the body reading column.
+// TR-126, UI-37: a title-only episode aligns the title block to the body reading column.
 test('TestCreateInPageTranslation_TitleOnly_ShowTitle_AlignedToBodyColumn', () => {
   const body = document.createElement('div');
   const header = document.createElement('div');
@@ -989,7 +989,7 @@ test('TestCreateInPageTranslation_TitleOnly_ShowTitle_AlignedToBodyColumn', () =
   }
 });
 
-// TR-41, TR-48: the vertical-writing title margin uses logical block-end properties.
+// UI-16, TR-126: the vertical-writing title margin uses logical block-end properties.
 test('TestCreateInPageTranslation_ShowTitle_VerticalWriting_MarginUsesLogicalProperty', () => {
   const { inPage, title } = setup();
   title.style.writingMode = 'vertical-rl';
@@ -1011,7 +1011,7 @@ test('TestInPageCSS_Title_Read_CenteredAxisPadding', () => {
   );
 });
 
-// TR-48, UI-16, UI-37: the title rule reads its block-end margin from the custom property.
+// TR-126, UI-16, UI-37: the title rule reads its block-end margin from the custom property.
 test('TestInPageCSS_Title_Read_UsesBlockEndMarginVariable', () => {
   const css = readFileSync('src/content/in-page.css', 'utf8');
   expect(css).toMatch(
@@ -1033,7 +1033,7 @@ test('TestInPageCSS_Overflow_Read_ScopedToMotion', () => {
   expect(css).toMatch(/\.bunkodeck-leaving\[lang\][\s\S]*?\{[^}]*overflow:\s*clip/);
 });
 
-// FR-TRANS-11, TR-98, UI-16: paragraph translation blocks preserve whitespace while the title block keeps its presentation.
+// FR-TRANS-11, UI-16: paragraph translation blocks preserve whitespace while the title block keeps its presentation.
 test('TestInPageCSS_ParagraphWhitespace_Read_ScopedToParagraphTranslations', () => {
   const css = readFileSync('src/content/in-page.css', 'utf8');
   expect(css).toMatch(

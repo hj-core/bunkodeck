@@ -63,7 +63,7 @@ function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation
   return translation.episodeTitle;
 }
 
-/** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (TR-99, UI-38). */
+/** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (UI-38). */
 const exportStyle = `:root {
   color-scheme: light dark;
   --background: #fbfaf7;
@@ -204,10 +204,10 @@ function htmlDocument(
   ].join('\n');
 }
 
-/** Every ASCII punctuation character in CommonMark's backslash-escape set (TR-100). */
+/** Every ASCII punctuation character in CommonMark's backslash-escape set (TR-125). */
 const markdownPunctuation = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
 
-/** Backslash-escapes CommonMark ASCII punctuation so prose stays literal (TR-100). */
+/** Backslash-escapes CommonMark ASCII punctuation so prose stays literal (TR-125). */
 function escapeMarkdown(text: string): string {
   let result = '';
   for (const character of text) {
@@ -216,7 +216,7 @@ function escapeMarkdown(text: string): string {
   return result;
 }
 
-/** The leading ASCII space/tab indentation columns, with tab stops at 4 columns (TR-100). */
+/** The leading ASCII space/tab indentation columns, with tab stops at 4 columns (TR-125). */
 function leadingIndentColumns(line: string): number {
   let columns = 0;
   for (const character of line) {
@@ -231,7 +231,7 @@ function leadingIndentColumns(line: string): number {
   return columns;
 }
 
-/** Whether each line is inside a CommonMark indented code block for the emitted paragraph or blockquote content (TR-100). */
+/** Whether each line is inside a CommonMark indented code block for the emitted paragraph or blockquote content (TR-125). */
 function markdownCodeLines(lines: readonly string[]): boolean[] {
   const result: boolean[] = [];
   let inParagraph = false;
@@ -268,7 +268,7 @@ function markdownCodeLines(lines: readonly string[]): boolean[] {
   return result;
 }
 
-/** Escapes prose lines but leaves CommonMark indented-code-block lines literal (TR-100). */
+/** Escapes prose lines but leaves CommonMark indented-code-block lines literal (TR-125). */
 function escapeMarkdownLines(text: string): string {
   const parts = text.split(/(\r\n|\r|\n)/);
   const lines = parts.filter((_, index) => index % 2 === 0);
@@ -290,7 +290,7 @@ function markdownBlockquote(text: string): string {
     .join('\n');
 }
 
-/** One section's Markdown paragraphs: leading indentation stays, trailing whitespace is trimmed, prose outside code blocks is escaped (TR-29, TR-100, UI-34). */
+/** One section's Markdown paragraphs: leading indentation stays, trailing whitespace is trimmed, prose outside code blocks is escaped (TR-29, TR-100, TR-125, UI-34). */
 function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   return paragraphs.flatMap(({ source, translation }) => [
     escapeMarkdownLines(source.trimEnd()),
@@ -309,7 +309,7 @@ function markdownSection(heading: string, paragraphs: readonly ExportParagraph[]
   return [`### ${heading}`, '', ...markdownParagraphs(paragraphs)];
 }
 
-/** One Markdown document: the titles, the URL, the present sections and the notice (TR-29, TR-100). */
+/** One Markdown document: the titles, the URL, the present sections and the notice (TR-29, TR-100, TR-125). */
 function markdownDocument(
   episode: Episode,
   sections: ExportSections,

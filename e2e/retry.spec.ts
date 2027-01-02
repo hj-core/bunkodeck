@@ -117,7 +117,7 @@ test('TestFollowUpMissing_BatchMissingParagraphID_Replied_OnlyMissingIDRequested
   expect(secondMessages.length).toBeGreaterThan(firstMessages.length);
 });
 
-// FR-TRANS-05, FR-TRANS-10, TR-16, TR-17, TR-92: a reply missing the title ID gets one
+// FR-TRANS-05, FR-TRANS-10, TR-16, TR-17, TR-138: a reply missing the title ID gets one
 // follow-up naming only the title ID, and the title is injected after its source.
 test('TestFollowUpMissing_BatchMissingTitleID_Replied_OnlyTitleIDRequested', async ({
   extensionContext,
@@ -165,7 +165,7 @@ test('TestFollowUpMissing_BatchMissingPrefaceID_Replied_OnlyMissingIDRequested',
   expect(followUp).not.toContain('1:afterword:0');
 });
 
-// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, UI-06; C-28: a refused Narou section batch marks title, preface, body and afterword.
+// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, TR-103, TR-138, UI-06; C-28: a refused Narou section batch marks title, preface, body and afterword.
 test('TestTranslateBatch_NarouSectionsRefused_Stopped_MarkedSectionItems', async ({
   extensionContext,
 }) => {
@@ -190,7 +190,7 @@ test('TestTranslateBatch_NarouSectionsRefused_Stopped_MarkedSectionItems', async
   await expect(popup.getByText('此段無法翻譯。')).toBeVisible();
 });
 
-// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, UI-06, UI-08; C-28: a refused batch is marked
+// FR-ERR-02, FR-ERR-03, TR-20, TR-43, TR-60, TR-83, TR-138, UI-06, UI-08; C-28: a refused batch is marked
 // item by item, the run stops and cancels the sibling, and the popup summarises the refusal.
 test('TestTranslateBatch_FirstBatchRefused_Stopped_MarkedAndSummarized', async ({
   extensionContext,
@@ -225,7 +225,7 @@ const refusedTitleCases: Array<[string, string]> = [
 ];
 
 for (const [caseName, html] of refusedTitleCases) {
-  // FR-ERR-02, FR-ERR-03, TR-10, TR-48, TR-60, TR-83, TR-92, UI-06, UI-37; C-28: a refused blank
+  // FR-ERR-02, FR-ERR-03, TR-103, TR-48, TR-60, TR-83, TR-110, TR-138, UI-06, UI-37; C-28: a refused blank
   // or absent title keeps its refusal ID and popup summary but injects no body-end marker.
   test(`TestTranslateBatch_${caseName}TitleRefused_Started_NoBodyEndMarker`, async ({
     extensionContext,

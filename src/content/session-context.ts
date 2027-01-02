@@ -253,7 +253,7 @@ export function createSessionContext({
           hints[keyId] = keyHints[keyId];
         } else {
           hints[keyId] = hint;
-          // Key deletion clears a selection whose provider belongs to that key (TR-37, FR-KEY-17, TR-62).
+          // Key deletion clears a selection whose provider belongs to that key (TR-132, FR-KEY-17, TR-62).
           const live = liveSelection() ?? current;
           if (
             hint.present !== true &&

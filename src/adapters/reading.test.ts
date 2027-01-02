@@ -86,7 +86,7 @@ const cases: Array<[string, string, SourcePart[]]> = [
   ],
 ];
 
-// FR-TRANS-03, FR-TRANS-15, TR-11, TR-12: the adapter reads raw parts without merging or trimming.
+// FR-TRANS-03, FR-TRANS-15, TR-105, TR-12: the adapter reads raw parts without merging or trimming.
 test.each(cases)('TestReadSourceParts_%s_Read_MatchesExpected', (_case, html, expected) => {
   expect(partsOf(html)).toEqual(expected);
 });
@@ -108,19 +108,19 @@ const sectionReading = createEpisodeReading({
 });
 const pageAt = createPageBuilder('https://example.com/');
 
-// TR-10, TR-11, TR-12: the work title is the raw parts of the first non-empty selector match.
+// TR-104, TR-105, TR-12: the work title is the raw parts of the first non-empty selector match.
 test('TestEpisodeReadingWorkTitle_Present_Read_RawParts', () => {
   const page = pageAt('<p class="work-title">  テスト作品  </p>');
   expect(reading.readWorkTitle(page)).toEqual([{ kind: 'text', text: '  テスト作品  ' }]);
 });
 
-// TR-10: absent or blank work-title selectors read empty parts.
+// TR-104: absent or blank work-title selectors read empty parts.
 test('TestEpisodeReadingWorkTitle_AbsentOrBlank_Read_EmptyParts', () => {
   expect(reading.readWorkTitle(pageAt(''))).toEqual([]);
   expect(reading.readWorkTitle(pageAt('<p class="work-title">   </p>'))).toEqual([]);
 });
 
-// TR-10: a short story uses its short-story work-title selectors.
+// TR-104: a short story uses its short-story work-title selectors.
 test('TestEpisodeReadingWorkTitle_ShortStory_Read_ShortStoryTitleParts', () => {
   const page = pageAt(
     '<p class="work-title">連載作品</p><h1 class="short-story-title">短編作品</h1>',
@@ -128,7 +128,7 @@ test('TestEpisodeReadingWorkTitle_ShortStory_Read_ShortStoryTitleParts', () => {
   expect(reading.readWorkTitle(page, true)).toEqual([{ kind: 'text', text: '短編作品' }]);
 });
 
-// TR-10: the episode title is read as raw parts, or empty parts when absent or blank.
+// TR-104: the episode title is read as raw parts, or empty parts when absent or blank.
 test('TestEpisodeReadingEpisodeTitle_PresentOrBlank_Read_RawPartsOrEmpty', () => {
   expect(
     reading.readEpisodeTitle(pageAt('<h1 class="episode-title"> 第一話 </h1>'), '202'),
@@ -149,7 +149,7 @@ test('TestEpisodeReadingEpisodeTitle_PresentOrBlank_Read_RawPartsOrEmpty', () =>
   });
 });
 
-// TR-10, TR-12: ruby in a title is kept as its base and reading parts.
+// TR-104, TR-105, TR-12: ruby in a title is kept as its base and reading parts.
 test('TestEpisodeReadingEpisodeTitle_Ruby_Read_RubyPart', () => {
   const page = pageAt('<h1 class="episode-title"><ruby>強敵<rt>とも</rt></ruby></h1>');
   expect(reading.readEpisodeTitle(page, '202')).toEqual({
@@ -159,7 +159,7 @@ test('TestEpisodeReadingEpisodeTitle_Ruby_Read_RubyPart', () => {
   });
 });
 
-// TR-10: the source-element map contains the title element when non-empty and every paragraph element.
+// TR-104: the source-element map contains the title element when non-empty and every paragraph element.
 test('TestEpisodeReadingSourceElements_Present_Read_MapsTitleAndParagraphs', () => {
   const page = pageAt(
     '<h1 class="episode-title"> 第一話 </h1><div class="body"><p>一</p><p>二</p></div>',
@@ -173,7 +173,7 @@ test('TestEpisodeReadingSourceElements_Present_Read_MapsTitleAndParagraphs', () 
   ).toBe(0);
 });
 
-// TR-10, TR-11: non-empty selection uses raw parts and skips script/style content.
+// TR-104, TR-105: non-empty selection uses raw parts and skips script/style content.
 test('TestEpisodeReadingEpisodeTitle_ScriptOnly_Read_EmptyParts', () => {
   const page = pageAt('<h1 class="episode-title"><script>消す</script></h1>');
   expect(reading.readEpisodeTitle(page, '202')).toEqual({
@@ -183,7 +183,7 @@ test('TestEpisodeReadingEpisodeTitle_ScriptOnly_Read_EmptyParts', () => {
   });
 });
 
-// TR-10: raw-part non-empty selection falls through to the next selector after a skipped-only match.
+// TR-104: raw-part non-empty selection falls through to the next selector after a skipped-only match.
 test('TestEpisodeReadingEpisodeTitle_SkippedOnlyMatch_Read_FallsThrough', () => {
   const fallback = createEpisodeReading({
     workTitle: ['.work-title'],
@@ -201,7 +201,7 @@ test('TestEpisodeReadingEpisodeTitle_SkippedOnlyMatch_Read_FallsThrough', () => 
   });
 });
 
-// TR-09, TR-10, TR-11: each section reads its paragraphs with its own ID constructor and matching section.
+// TR-09, TR-104, TR-11: each section reads its paragraphs with its own ID constructor and matching section.
 test('TestEpisodeReadingParagraphs_Sections_Read_SectionIDsAndParts', () => {
   const page = pageAt(
     '<div class="preface"><p>前</p></div>' +
@@ -220,7 +220,7 @@ test('TestEpisodeReadingParagraphs_Sections_Read_SectionIDsAndParts', () => {
   });
 });
 
-// TR-10: an absent preface or afterword container reads as an empty section.
+// TR-104: an absent preface or afterword container reads as an empty section.
 test('TestEpisodeReadingParagraphs_AbsentSections_Read_EmptyArrays', () => {
   const page = pageAt('<div class="body"><p>本</p></div>');
   expect(sectionReading.readParagraphs(page, '202')).toEqual({
@@ -230,7 +230,7 @@ test('TestEpisodeReadingParagraphs_AbsentSections_Read_EmptyArrays', () => {
   });
 });
 
-// TR-10: an adapter without preface and afterword selectors reads empty sections.
+// TR-104: an adapter without preface and afterword selectors reads empty sections.
 test('TestEpisodeReadingParagraphs_NoSectionSelectors_Read_EmptySections', () => {
   const page = pageAt('<div class="body"><p>本</p></div>');
   expect(reading.readParagraphs(page, '202')).toEqual({
@@ -240,7 +240,7 @@ test('TestEpisodeReadingParagraphs_NoSectionSelectors_Read_EmptySections', () =>
   });
 });
 
-// TR-10: the source-element map covers the title and every section paragraph ID.
+// TR-104: the source-element map covers the title and every section paragraph ID.
 test('TestEpisodeReadingSourceElements_Sections_Read_MapsAllSectionIDs', () => {
   const page = pageAt(
     '<h1 class="episode-title">第一話</h1>' +
