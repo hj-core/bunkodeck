@@ -52,7 +52,7 @@ const ModelListResponseSchema: z.ZodType<ModelListResponse> = z.object({
   data: z.array(z.object({ id: z.string().min(1), api: z.unknown().optional() })),
 });
 
-/** The text API family named by one list item's `api` object, or null (TR-19). */
+/** The text API family named by one list item's `api` object, or null (TR-112). */
 function familyOfApi(api: unknown): ApiFamily | null {
   if (typeof api !== 'object' || api === null) {
     return null;
@@ -66,7 +66,7 @@ function familyOfApi(api: unknown): ApiFamily | null {
   );
 }
 
-/** Fetches the models of one profile with their API family (TR-63). */
+/** Fetches the models of one profile with their API family (TR-111, TR-63). */
 async function fetchModels({
   profile,
   apiKey,
@@ -95,13 +95,13 @@ export interface OpenCodeProviderOptions {
   readonly profile: ProviderProfile;
   readonly apiKey: string;
   readonly fetch: Fetch;
-  /** Resolves the family of one model from the cached list (TR-19). */
+  /** Resolves the family of one model from the cached list (TR-112). */
   readonly resolveFamily?: (model: string, signal?: AbortSignal) => Promise<ApiFamily | null>;
   /** The conversation ID, which Go requires per request. */
   readonly sessionId?: string;
 }
 
-/** The AI SDK model of one API family (TR-19). */
+/** The AI SDK model of one API family (TR-112). */
 function familyModel(provider: OpenCodeProvider, family: ApiFamily, model: string) {
   switch (family) {
     case 'chat-completions':
@@ -126,7 +126,7 @@ function sessionOptions(
   return { opencode: { sessionId: requestId.replace(/:f\d+$/, '') } };
 }
 
-/** Sends one translation request through the AI SDK and reads the reply (TR-19, TR-20). */
+/** Sends one translation request through the AI SDK and reads the reply (TR-19, TR-20, TR-112). */
 async function translateBatch(
   opencode: OpenCodeProvider,
   options: OpenCodeProviderOptions,

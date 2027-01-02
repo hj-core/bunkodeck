@@ -92,7 +92,7 @@ function builtBundle(): string {
     .join('\n');
 }
 
-// FR-CACHE-07, TR-28, TR-32, NFR-PRIV-01, NFR-PRIV-04, NFR-ETH-03: a run sends the novel text only to the selected
+// FR-CACHE-07, TR-28, TR-32, TR-130, NFR-PRIV-01, NFR-PRIV-04, NFR-ETH-03: a run sends the novel text only to the selected
 // provider, no other host is contacted, and a stored hit sends no translation request.
 test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extensionContext }) => {
   const network = captureNetwork(extensionContext);
@@ -121,7 +121,7 @@ test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extens
   expect((await providerCalls(extensionContext)).length).toBe(calls.length);
 });
 
-// FR-TRANS-02, TR-09, TR-10, TR-35, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04: a Narou run sends preface and afterword text only to the configured provider.
+// FR-TRANS-02, TR-09, TR-103, TR-104, TR-35, TR-130, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04: a Narou run sends preface and afterword text only to the configured provider.
 test('TestPrivacy_NarouSections_Started_OnlyProviderContacted', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -259,7 +259,7 @@ test('TestPrivacy_TranslationRun_Started_NoSharedStore', async ({ extensionConte
   expect(reply).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
 });
 
-// FR-KEY-01, FR-KEY-02, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04, NFR-PRIV-05, TR-19, TR-24, TR-35, TR-67:
+// FR-KEY-01, FR-KEY-02, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04, NFR-PRIV-05, TR-19, TR-24, TR-35, TR-67, TR-114, TR-130:
 // a Vercel run sends text and its key only to the Gateway host and auth header, leaves no
 // key or novel text in logs, exports or page, masks the options hint, and never contacts
 // another saved provider's host.

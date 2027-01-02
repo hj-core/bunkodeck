@@ -153,7 +153,7 @@ const replies: Array<[string, unknown]> = [
   ['Ack', { type: 'ack' }],
 ];
 
-// TR-06, TR-53, TR-54, TR-87: every reply shape parses.
+// TR-102, TR-53, TR-54, TR-87: every reply shape parses.
 test.each(replies)('TestWorkerReplySchema_%s_Parsed_Accepted', (_case, reply) => {
   expect(WorkerReplySchema.safeParse(reply).success).toBe(true);
 });
@@ -180,12 +180,12 @@ const sessionRequests: Array<[string, unknown]> = [
   ['ReadSessionState', { type: 'readSessionState' }],
 ];
 
-// TR-06, TR-21: every session request shape parses.
+// TR-102, TR-21: every session request shape parses.
 test.each(sessionRequests)('TestSessionRequestSchema_%s_Parsed_Accepted', (_case, request) => {
   expect(SessionRequestSchema.safeParse(request).success).toBe(true);
 });
 
-// TR-06, TR-21: a selection must be one of the allowed nullable provider/model states.
+// TR-102, TR-21: a selection must be one of the allowed nullable provider/model states.
 const invalidSelections: Array<[string, unknown]> = [
   [
     'ActiveWithoutProvider',
@@ -239,19 +239,19 @@ const sessionState = {
   contextFailure: null,
 };
 
-// TR-06: the session state reply parses.
+// TR-102: the session state reply parses.
 test('TestSessionReplySchema_SessionState_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state: sessionState }).success).toBe(
     true,
   );
 });
 
-// TR-06: the non-episode page reply parses.
+// TR-102: the non-episode page reply parses.
 test('TestSessionReplySchema_PageUnsupported_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'pageUnsupported' }).success).toBe(true);
 });
 
-// TR-06, TR-21: the session state accepts every allowed nullable selection state.
+// TR-102, TR-21: the session state accepts every allowed nullable selection state.
 test('TestSessionReplySchema_SessionStateSelection_Parsed_Allowed', () => {
   const providerOnly = {
     ...sessionState,
@@ -269,7 +269,7 @@ test('TestSessionReplySchema_SessionStateSelection_Parsed_Allowed', () => {
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state: model }).success).toBe(true);
 });
 
-// TR-06, TR-21: an active model without a matching selected provider is rejected.
+// TR-102, TR-21: an active model without a matching selected provider is rejected.
 test('TestSessionReplySchema_SessionStateActiveWithoutProvider_Parsed_Rejected', () => {
   const state = {
     ...sessionState,
@@ -279,45 +279,45 @@ test('TestSessionReplySchema_SessionStateActiveWithoutProvider_Parsed_Rejected',
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-06: the session state names a known site only.
+// TR-102: the session state names a known site only.
 test('TestSessionReplySchema_UnknownSite_Parsed_Rejected', () => {
   const state = { ...sessionState, site: 'unknown' };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-06, TR-22: the session state work ID is a canonical identifier without the separator.
+// TR-102, TR-22: the session state work ID is a canonical identifier without the separator.
 test('TestSessionReplySchema_SessionStateWorkIDSeparator_Parsed_Rejected', () => {
   const state = { ...sessionState, workId: 'w:1' };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-32: the session state work title is text.
+// TR-102, TR-129: the session state work title is text.
 test('TestSessionReplySchema_SessionStateWorkTitleNonString_Parsed_Rejected', () => {
   const state = { ...sessionState, workTitle: 1 };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-06, TR-31: the session state rejects an unknown run phase.
+// TR-102, TR-31: the session state rejects an unknown run phase.
 test('TestSessionReplySchema_UnknownPhase_Parsed_Rejected', () => {
   const state = { ...sessionState, phase: 'paused' };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-06: an unknown export format is rejected.
+// TR-102: an unknown export format is rejected.
 test('TestSessionRequestSchema_UnknownExportFormat_Parsed_Rejected', () => {
   expect(SessionRequestSchema.safeParse({ type: 'exportEpisode', format: 'pdf' }).success).toBe(
     false,
   );
 });
 
-// TR-06: the export reply carries the file or null.
+// TR-102: the export reply carries the file or null.
 test('TestSessionReplySchema_Export_Parsed_Accepted', () => {
   const file = { type: 'export', file: { name: 'episode-kakuyomu-101-202.html', text: '<p></p>' } };
   expect(SessionReplySchema.safeParse(file).success).toBe(true);
   expect(SessionReplySchema.safeParse({ type: 'export', file: null }).success).toBe(true);
 });
 
-// TR-06, TR-54, TR-87: the session state reply carries a concept failure.
+// TR-102, TR-54, TR-87: the session state reply carries a concept failure.
 test('TestSessionReplySchema_SessionStateFailure_Parsed_Accepted', () => {
   const state = {
     ...sessionState,
@@ -329,7 +329,7 @@ test('TestSessionReplySchema_SessionStateFailure_Parsed_Accepted', () => {
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(true);
 });
 
-// TR-06, TR-87: a failure with a provider ID as its key subject is rejected.
+// TR-102, TR-87: a failure with a provider ID as its key subject is rejected.
 test('TestWorkerReplySchema_KeyFailureProviderSubject_Parsed_Rejected', () => {
   expect(
     WorkerReplySchema.safeParse({
@@ -343,13 +343,13 @@ test('TestWorkerReplySchema_KeyFailureProviderSubject_Parsed_Rejected', () => {
   ).toBe(false);
 });
 
-// TR-06, TR-54, TR-87: a malformed failure is rejected.
+// TR-102, TR-54, TR-87: a malformed failure is rejected.
 test('TestSessionReplySchema_MalformedFailure_Parsed_Rejected', () => {
   const state = { ...sessionState, runFailure: { concept: 'translation', cause: { code: 'x' } } };
   expect(SessionReplySchema.safeParse({ type: 'sessionState', state }).success).toBe(false);
 });
 
-// TR-64: a model-list failure cause cannot carry the refusal code.
+// TR-64, TR-137: a model-list failure cause cannot carry the refusal code.
 test('TestWorkerReplySchema_ModelListRefused_Parsed_Rejected', () => {
   expect(
     WorkerReplySchema.safeParse({
@@ -363,7 +363,7 @@ test('TestWorkerReplySchema_ModelListRefused_Parsed_Rejected', () => {
   ).toBe(false);
 });
 
-// TR-89: a failure payload strips a message and keeps only the documented fields.
+// TR-35, TR-53: a failure payload strips a message and keeps only the documented fields.
 test('TestSessionReplySchema_FailureMessage_Parsed_Stripped', () => {
   const state = {
     ...sessionState,

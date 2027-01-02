@@ -104,7 +104,7 @@ function resolves(value: ApiFamily): () => Promise<ApiFamily> {
   return () => Promise.resolve(value);
 }
 
-// TR-19: the OpenCode Go profile has its own provider ID and base URL.
+// TR-111: the OpenCode Go profile has its own provider ID and base URL.
 test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(OPENCODE_GO_PROFILE).toEqual({
     id: 'opencode-go',
@@ -112,7 +112,7 @@ test('TestOpenCodeGoProfile_Entry_Read_HasIDAndBaseURL', () => {
   });
 });
 
-// TR-19: the OpenCode Zen profile has its own provider ID and base URL.
+// TR-111: the OpenCode Zen profile has its own provider ID and base URL.
 test('TestOpenCodeZenProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(OPENCODE_ZEN_PROFILE).toEqual({
     id: 'opencode-zen',
@@ -120,7 +120,7 @@ test('TestOpenCodeZenProfile_Entry_Read_HasIDAndBaseURL', () => {
   });
 });
 
-// TR-04, TR-19: the request goes through the AI SDK to the profile's base URL with the key and the prompt.
+// TR-04, TR-19, TR-111: the request goes through the AI SDK to the profile's base URL with the key and the prompt.
 test('TestCreateOpenCodeProvider_Request_Built_UsesProfileURLAuthAndPrompt', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
   await goProvider(fetch).translate(request);
@@ -155,7 +155,7 @@ test('TestCreateOpenCodeProvider_Conversation_Sent_KeepsMessageOrder', async () 
   expect(JSON.parse(call.init?.body as string).messages).toEqual(messages);
 });
 
-// TR-07: the request carries its abort signal to fetch.
+// TR-83: the request carries its abort signal to fetch.
 test('TestCreateOpenCodeProvider_Signal_Sent_ReachesFetch', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
   const signal = new AbortController().signal;
@@ -163,7 +163,7 @@ test('TestCreateOpenCodeProvider_Signal_Sent_ReachesFetch', async () => {
   expect(calls[0]?.init?.signal).toBe(signal);
 });
 
-// TR-19: the adapter uses the profile it is given, not a fixed URL.
+// TR-111: the adapter uses the profile it is given, not a fixed URL.
 test('TestCreateOpenCodeProvider_AnotherProfile_Built_UsesThatBaseURL', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
   await zenProvider(fetch).translate(request);
@@ -283,7 +283,7 @@ test('TestCreateOpenCodeProvider_FutureDateRetryAfter_Rejected_CarriesRemainingD
   expect(delay).toBeLessThanOrEqual(5000);
 });
 
-// TR-07, TR-20, TR-59: a timeout abort maps to timeout without leaking the key or the prompt.
+// TR-20, TR-59: a timeout abort maps to timeout without leaking the key or the prompt.
 test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
   const controller = new AbortController();
   controller.abort(new DOMException('timed out', 'TimeoutError'));
@@ -297,7 +297,7 @@ test('TestCreateOpenCodeProvider_TimeoutAbort_Rejected_AsTimeout', async () => {
   expect(message).not.toContain(prompt);
 });
 
-// TR-07: a user cancel is rethrown unchanged and is not a translation error.
+// TR-83: a user cancel is rethrown unchanged and is not a translation error.
 test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
   const controller = new AbortController();
   controller.abort();
@@ -329,7 +329,7 @@ test.each(privacyCases)(
   },
 );
 
-// TR-63: the model list goes to the profile with the key and returns the IDs.
+// TR-111, TR-63: the model list goes to the profile with the key and returns the IDs.
 test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async () => {
   const { fetch, calls } = recordingFetch(
     jsonResponse({ object: 'list', data: [{ id: 'model-1' }, { id: 'model-2' }] }),
@@ -345,14 +345,14 @@ test('TestCreateOpenCodeProviderListModels_GoProfile_Fetched_ReturnsIDs', async 
   expect(new Headers(call.init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
 });
 
-// TR-63: the Zen model list goes to its own base.
+// TR-111, TR-63: the Zen model list goes to its own base.
 test('TestCreateOpenCodeProviderListModels_ZenProfile_Fetched_UsesZenURL', async () => {
   const { fetch, calls } = recordingFetch(jsonResponse({ data: [{ id: 'model-1' }] }));
   await expect(zenProvider(fetch).listModels()).resolves.toEqual(['model-1']);
   expect(calls[0]?.url).toBe('https://opencode.ai/inference/v1/models');
 });
 
-// TR-63: a failed model list maps its status.
+// TR-20, TR-64: a failed model list maps its status.
 test.each(statusCases)(
   'TestCreateOpenCodeProviderListModels_%s_Rejected_MapsCode',
   async (_case, status, code) => {
@@ -362,7 +362,7 @@ test.each(statusCases)(
   },
 );
 
-// TR-63: a malformed model list is a provider error.
+// TR-20, TR-64: a malformed model list is a provider error.
 test('TestCreateOpenCodeProviderListModels_MalformedBody_Rejected_AsProvider', async () => {
   const fetch: Fetch = () => Promise.resolve(jsonResponse({ data: [{ name: 'x' }] }));
   const models = goProvider(fetch).listModels();
@@ -409,7 +409,7 @@ const familyCases: Array<[string, ApiFamily, string, () => Response, string, str
   ],
 ];
 
-// TR-19: each API family calls its own endpoint on each profile base and reads its own reply.
+// TR-112: each API family calls its own endpoint on each profile base and reads its own reply.
 test.each(familyCases)(
   'TestCreateOpenCodeProvider_%sFamily_Sent_UsesFamilyEndpoint',
   async (_case, family, path, reply) => {
@@ -465,7 +465,7 @@ test.each(familyCases)(
   },
 );
 
-// TR-20, TR-59: a stalled family lookup ends with the attempt timeout, not a hang.
+// TR-20, TR-59, TR-112: a stalled family lookup ends with the attempt timeout, not a hang.
 test('TestCreateOpenCodeProvider_StalledLookup_TimeoutAborted_RejectedAsTimeout', async () => {
   const controller = new AbortController();
   const resolveFamily = (_model: string, signal?: AbortSignal): Promise<ApiFamily | null> =>
@@ -487,7 +487,7 @@ const sessionCases: Array<[string, (fetch: Fetch) => Provider, string | null]> =
   ['Zen', (fetch) => zenProvider(fetch, { sessionId: '202:0' }), null],
 ];
 
-// TR-19: Go carries one session per conversation, a follow-up sharing its batch; Zen carries none.
+// TR-112: Go carries one session per conversation, a follow-up sharing its batch; Zen carries none.
 test.each(sessionCases)(
   'TestCreateOpenCodeProvider_%sProfile_Sent_SetsSessionHeader',
   async (_case, makeProvider, expected) => {
@@ -497,7 +497,7 @@ test.each(sessionCases)(
   },
 );
 
-// TR-19: a model the list names no family for uses Chat Completions.
+// TR-112: a model the list names no family for uses Chat Completions.
 test('TestCreateOpenCodeProvider_NoFamily_Sent_UsesChatCompletions', async () => {
   const { fetch, calls } = recordingFetch(chatReply('{"translations":[]}'));
   await goProvider(fetch, { resolveFamily: () => Promise.resolve(null) }).translate(request);
@@ -516,7 +516,7 @@ const apiCases: Array<[string, unknown, string]> = [
   ['FalseFamily', { 'chat-completions': false, messages: {} }, 'Messages'],
 ];
 
-// TR-19, TR-63: the cached list's family decides the endpoint, tolerated per item.
+// TR-112, TR-63: the cached list's family decides the endpoint, tolerated per item.
 test.each(apiCases)('TestOpenCodeEntry_%sAPI_Translated_UsesFamily', async (_case, api, family) => {
   const familyCase = familyCases.find(([name]) => name === family);
   if (familyCase === undefined) {
@@ -605,7 +605,7 @@ test('TestOpenCodeHandleListModels_Concurrent_Shared_OneFetch', async () => {
   expect(calls).toBe(1);
 });
 
-// TR-19: a list that cannot be read falls back to Chat Completions.
+// TR-112: a list that cannot be read falls back to Chat Completions.
 test('TestOpenCodeHandleTranslate_ListUnreadable_FellBack_ChatURL', async () => {
   const urls: string[] = [];
   const fetch: Fetch = (input) => {
@@ -621,7 +621,7 @@ test('TestOpenCodeHandleTranslate_ListUnreadable_FellBack_ChatURL', async () => 
   expect(urls[1]).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
 });
 
-// TR-07, TR-19, TR-63: a cancelled lookup keeps the shared list for another reader.
+// TR-83, TR-63: a cancelled lookup keeps the shared list for another reader.
 test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_KeepsSharedList', async () => {
   let listCalls = 0;
   let resolveList: (value: Response) => void = () => {};
@@ -646,7 +646,7 @@ test('TestOpenCodeHandleTranslate_LookupCancelled_Sent_KeepsSharedList', async (
   expect(listCalls).toBe(1);
 });
 
-// FR-KEY-03, TR-37, TR-63: a provider whose model-list generation is stale does not repopulate the shared cache.
+// FR-KEY-03, TR-63, TR-118: a provider whose model-list generation is stale does not repopulate the shared cache.
 test('TestOpenCodeHandleTranslate_ClearedAfterProvider_Translated_DoesNotCacheSharedList', async () => {
   let listCalls = 0;
   let current = true;
@@ -670,7 +670,7 @@ test('TestOpenCodeHandleTranslate_ClearedAfterProvider_Translated_DoesNotCacheSh
   expect(listCalls).toBe(2);
 });
 
-// TR-07, TR-19: one request's cancel does not cost another request its family.
+// TR-83, TR-112: one request's cancel does not cost another request its family.
 test('TestOpenCodeHandleTranslate_FirstLookupCancelled_Second_KeptFamily', async () => {
   const urls: string[] = [];
   let resolveList: (value: Response) => void = () => {};
@@ -711,7 +711,7 @@ test('TestOpenCodeHandleTranslate_FirstLookupCancelled_Second_KeptFamily', async
   expect(urls).not.toContain('https://opencode.ai/inference/go/openai/v1/chat/completions');
 });
 
-// TR-19: the handle maps the request ID to the Go session header, a follow-up sharing it.
+// TR-112: the handle maps the request ID to the Go session header, a follow-up sharing it.
 test('TestProviderHandleCreateProvider_RequestID_Sent_SessionHeader', async () => {
   const sessions: Array<string | null> = [];
   const fetch: Fetch = (input, init) => {

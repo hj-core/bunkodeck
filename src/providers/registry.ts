@@ -48,7 +48,7 @@ export interface ProviderGateway {
   listModels(provider: ProviderId, options?: ListModelsOptions): Promise<string[]>;
   /** Drops one provider's cached model list, so the next call fetches again. */
   clearModels(provider: ProviderId): void;
-  /** Translates one conversation, retried and abortable by request ID (TR-07, TR-18). A cancelled request rejects with the abort reason. */
+  /** Translates one conversation, retried and abortable by request ID (TR-07, TR-18, TR-83). A cancelled request rejects with the abort reason. */
   translate(input: TranslateProviderInput): Promise<ProviderReply>;
   /** Aborts the request with this ID, if it is still running. */
   cancel(requestId: string): void;

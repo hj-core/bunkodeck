@@ -35,12 +35,12 @@ function providerCause<Code extends ProviderErrorCode>(
     : { source: 'provider', code, retryAfterMs: error.retryAfterMs };
 }
 
-/** Maps a provider code into the model-list subset, which excludes `refused` (TR-53, TR-64, TR-87). */
+/** Maps a provider code into the model-list subset, which excludes `refused` (TR-53, TR-64, TR-87, TR-137). */
 function modelListCode(code: ProviderErrorCode): ModelListProviderErrorCode {
   return code === 'refused' ? 'provider' : code;
 }
 
-/** Whether a translation rejection is the abort reason of a user cancel (TR-07, TR-83). */
+/** Whether a translation rejection is the abort reason of a user cancel (TR-83). */
 function isCancelled(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
@@ -91,7 +91,7 @@ function storageFailureOf(request: WorkerRequest, error: StorageError): Failure 
   }
 }
 
-/** Translates one batch and turns a provider failure into its reply or a cancel abort into the cancelled reply (TR-07, TR-20, TR-35, TR-54, TR-83, TR-88). */
+/** Translates one batch and turns a provider failure into its reply or a cancel abort into the cancelled reply (TR-20, TR-35, TR-54, TR-83, TR-88). */
 async function handleTranslateBatch(
   { requestId, model, messages }: Extract<WorkerRequest, { type: 'translateBatch' }>,
   providers: ProviderGateway,
@@ -133,7 +133,7 @@ async function readOrDeriveHint(settings: SettingsStore, keyId: KeyId): Promise<
   }
 }
 
-/** Clears the cached model lists of every provider a key identity serves (TR-37, TR-63). */
+/** Clears the cached model lists of every provider a key identity serves (TR-63, TR-118). */
 function clearKeyModels(providers: ProviderGateway, keyId: KeyId): void {
   for (const provider of providerIdsOfKey(keyId)) {
     providers.clearModels(provider);

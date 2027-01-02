@@ -52,7 +52,7 @@ const GatewayModelListSchema: z.ZodType<GatewayModelList> = z.object({
   ),
 });
 
-/** Whether a list entry is a language model with text output (TR-19, TR-63). */
+/** Whether a list entry is a language model with text output (TR-115, TR-63). */
 function isTextLanguageModel(entry: GatewayModelEntry): boolean {
   if (entry.type !== undefined && entry.type !== 'language') {
     return false;
@@ -68,7 +68,7 @@ interface GatewayFailure extends Error {
   readonly cause?: unknown;
 }
 
-/** Whether a failure carries the Gateway error shape (TR-19, TR-20). */
+/** Whether a failure carries the Gateway error shape (TR-20, TR-114). */
 function isGatewayFailure(error: unknown): error is GatewayFailure {
   return (
     error instanceof Error && typeof error.name === 'string' && error.name.startsWith('Gateway')
@@ -104,7 +104,7 @@ function gatewayCodeOf(error: GatewayFailure): ProviderErrorCode | null {
 }
 
 /**
- * Maps a caught Vercel Gateway failure to our error (TR-19, TR-20, TR-35).
+ * Maps a caught Vercel Gateway failure to our error (TR-20, TR-35, TR-114).
  * Gateway failures map by status and Retry-After; other AI SDK failures use
  * the shared provider mapper. Messages carry status only.
  */
@@ -137,7 +137,7 @@ export interface VercelProviderOptions {
 
 /**
  * Fetches the language models from the Gateway REST list endpoint. The list is
- * fetched at runtime and is not a stored setting (TR-19, TR-63).
+ * fetched at runtime and is not a stored setting (TR-115, TR-63).
  */
 async function fetchModelIds({ profile, apiKey, fetch }: VercelProviderOptions): Promise<string[]> {
   const response = await sendListRequest(fetch, `${profile.baseUrl}/v1/models`, {
@@ -159,7 +159,7 @@ async function fetchModelIds({ profile, apiKey, fetch }: VercelProviderOptions):
  * the documented REST list for models. The caller injects the stored API key,
  * which is always passed as `apiKey`, and the fetch function, so a test never
  * reaches a real provider and the SDK never resolves an environment or OIDC
- * credential (TR-19, TR-24).
+ * credential (TR-114, TR-24).
  */
 export function createVercelProvider(options: VercelProviderOptions): Provider {
   const gateway = createGateway({

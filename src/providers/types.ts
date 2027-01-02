@@ -25,7 +25,7 @@ export interface ProviderHandle {
   createProvider(options: {
     readonly apiKey: string;
     readonly requestId: string;
-    /** Whether the shared model-list cache is still current for this request (TR-37, TR-63). */
+    /** Whether the shared model-list cache is still current for this request (TR-63, TR-118). */
     readonly isModelListCurrent?: () => boolean;
   }): Provider;
 }

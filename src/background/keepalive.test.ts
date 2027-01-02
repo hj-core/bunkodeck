@@ -230,7 +230,7 @@ test('TestKeepAliveProviderCalls_ModelList_Read_LeavesNoInterval', async () => {
   expect(fake.intervals).toHaveLength(0);
 });
 
-// TR-56, TR-63: a wrapped model-list call forwards its refresh option without keep-alive.
+// TR-56, TR-63, TR-117: a wrapped model-list call forwards its refresh option without keep-alive.
 test('TestKeepAliveProviderCalls_ModelListRefresh_Forwarded_Options', async () => {
   const fake = fakeTimers();
   const keepAlive = createKeepAlive({ ping: () => undefined, timers: fake.timers });

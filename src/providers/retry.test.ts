@@ -93,7 +93,7 @@ test.each(fatalCases)('TestWithRetry_%sError_Rejected_NotRetried', async (_case,
   expect(delays).toEqual([]);
 });
 
-// TR-07: an aborted external signal stops the retries and rejects with its reason.
+// TR-83: an aborted external signal stops the retries and rejects with its reason.
 test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
   const controller = new AbortController();
   const { sleep, delays } = recordingSleep();
@@ -111,7 +111,7 @@ test('TestWithRetry_ExternalSignalAborted_Rejected_NotRetried', async () => {
   expect(delays).toEqual([]);
 });
 
-// TR-07, TR-18: a cancel racing with a timeout error rejects with the signal reason.
+// TR-18, TR-83: a cancel racing with a timeout error rejects with the signal reason.
 test('TestWithRetry_CancelRacingTimeout_Rejected_UsesSignalReason', async () => {
   const controller = new AbortController();
   const { sleep, delays } = recordingSleep();
@@ -126,7 +126,7 @@ test('TestWithRetry_CancelRacingTimeout_Rejected_UsesSignalReason', async () => 
   expect(delays).toEqual([]);
 });
 
-// TR-07: a cancel during the backoff stops the next attempt.
+// TR-18, TR-83: a cancel during the backoff stops the next attempt.
 test('TestWithRetry_CancelDuringSleep_Rejected_EndsWait', async () => {
   const controller = new AbortController();
   let calls = 0;
@@ -145,7 +145,7 @@ test('TestWithRetry_CancelDuringSleep_Rejected_EndsWait', async () => {
   expect(calls).toBe(1);
 });
 
-// TR-07: an abort settles the wait without waiting for the delay.
+// TR-18, TR-83: an abort settles the wait without waiting for the delay.
 test('TestWithRetry_AbortDuringWait_Rejected_DoesNotWait', async () => {
   const controller = new AbortController();
   let started: () => void = () => undefined;

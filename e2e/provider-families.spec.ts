@@ -62,7 +62,7 @@ const familyCases: Array<[string, MockModel, string]> = [
   ],
 ];
 
-// FR-TRANS-01, TR-19: a model of any listed family translates through its endpoint and is injected.
+// FR-TRANS-01, TR-112: a model of any listed family translates through its endpoint and is injected.
 for (const [name, model, url] of familyCases) {
   test(`TestRunEpisode_${name}Family_Started_InjectsTranslation`, async ({ extensionContext }) => {
     await installProviderMock(extensionContext, {
@@ -75,7 +75,7 @@ for (const [name, model, url] of familyCases) {
   });
 }
 
-// FR-TRANS-01, TR-19: a Go request names its conversation as the session without a follow-up suffix.
+// FR-TRANS-01, TR-112: a Go request names its conversation as the session without a follow-up suffix.
 test('TestRunEpisode_GoModel_Started_SendsSessionHeader', async ({ extensionContext }) => {
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
   const page = await openWith(extensionContext, 'mock-model');
@@ -85,7 +85,7 @@ test('TestRunEpisode_GoModel_Started_SendsSessionHeader', async ({ extensionCont
   expect(session).not.toMatch(/:f\d+$/);
 });
 
-// FR-TRANS-01, FR-KEY-01, TR-19: a Vercel model translates through the AI Gateway endpoint and is injected.
+// FR-TRANS-01, FR-KEY-01, TR-114: a Vercel model translates through the AI Gateway endpoint and is injected.
 test('TestRunEpisode_VercelProvider_Started_UsesGatewayEndpoint', async ({ extensionContext }) => {
   const vercelKey = 'sk-vercel-0123456789';
   await seedStorage(extensionContext, {

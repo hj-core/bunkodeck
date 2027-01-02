@@ -75,7 +75,7 @@ test('TestTimeoutErrorOf_Signal_Mapped_TimeoutOrNull', () => {
   expect(timeoutErrorOf(cancel.signal)).toBeNull();
 });
 
-// TR-07, TR-20: a timeout abort maps to the timeout code.
+// TR-20, TR-59: a timeout abort maps to the timeout code.
 test('TestSendRequest_TimeoutAbort_Sent_RejectedAsTimeout', async () => {
   const controller = new AbortController();
   controller.abort(new DOMException('timed out', 'TimeoutError'));

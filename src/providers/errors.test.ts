@@ -88,7 +88,7 @@ test('TestToProviderError_TimeoutReason_Mapped_Timeout', () => {
   });
 });
 
-// TR-07: a user cancel rethrows the abort reason unchanged.
+// TR-83: a user cancel rethrows the abort reason unchanged.
 test('TestToProviderError_CancelReason_Mapped_Rethrown', () => {
   const controller = new AbortController();
   controller.abort();

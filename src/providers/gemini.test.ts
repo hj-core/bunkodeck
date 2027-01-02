@@ -56,7 +56,7 @@ function geminiProvider(fetch: Fetch): Provider {
   return createGeminiProvider({ profile: GEMINI_PROFILE, apiKey, fetch });
 }
 
-// TR-19: the Gemini profile has its own provider ID and base URL.
+// TR-113: the Gemini profile has its own provider ID and base URL.
 test('TestGeminiProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(GEMINI_PROFILE).toEqual({
     id: 'gemini',
@@ -64,7 +64,7 @@ test('TestGeminiProfile_Entry_Read_HasIDAndBaseURL', () => {
   });
 });
 
-// TR-19: the request goes to the model path with the key header and the prompt.
+// TR-113: the request goes to the model path with the key header and the prompt.
 test('TestCreateGeminiProvider_Request_Built_UsesModelHeaderAndPrompt', async () => {
   const { fetch, calls } = recordingFetch([geminiReply(['{"translations":[]}'])]);
   await geminiProvider(fetch).translate(request);
@@ -102,7 +102,7 @@ test('TestCreateGeminiProvider_Conversation_Sent_MapsAssistantToModel', async ()
   ]);
 });
 
-// TR-07: the request carries its abort signal to fetch.
+// TR-83: the request carries its abort signal to fetch.
 test('TestCreateGeminiProvider_Signal_Sent_ReachesFetch', async () => {
   const { fetch, calls } = recordingFetch([geminiReply(['{"translations":[]}'])]);
   const signal = new AbortController().signal;
@@ -244,7 +244,7 @@ test('TestCreateGeminiProvider_RateLimitRetryAfter_Rejected_CarriesDelay', async
   expect(error).toMatchObject({ code: 'rate-limit', retryAfterMs: 2000 });
 });
 
-// TR-19, TR-63: the model list follows both pages, keeps generateContent models and strips the prefix.
+// TR-113, TR-63: the model list follows both pages, keeps generateContent models and strips the prefix.
 test('TestCreateGeminiProvider_ModelList_TwoPages_FilteredAndStripped', async () => {
   const { fetch, calls } = recordingFetch([
     jsonResponse({
@@ -271,7 +271,7 @@ test('TestCreateGeminiProvider_ModelListError_Rejected_MapsCode', async () => {
   await expect(geminiProvider(fetch).listModels()).rejects.toMatchObject({ code: 'provider' });
 });
 
-// TR-63: the model-list request carries a timeout signal.
+// TR-113, TR-63: the model-list request carries a timeout signal.
 test('TestCreateGeminiProvider_ModelList_Requested_CarriesTimeoutSignal', async () => {
   const { fetch, calls } = recordingFetch([jsonResponse({ models: [] })]);
   await geminiProvider(fetch).listModels();

@@ -106,7 +106,7 @@ test('TestHandleMessage_TranslateBatch_Routed_Translations', async () => {
   });
 });
 
-// TR-06, TR-53, TR-54, TR-88, TR-89: a provider error replies with its concept failure and request ID, not the message.
+// TR-06, TR-35, TR-53, TR-54, TR-88, TR-102: a provider error replies with its concept failure and request ID, not the message.
 test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
@@ -133,7 +133,7 @@ test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   });
 });
 
-// TR-35, TR-89, NFR-PRIV-05: a failure reply carries no provider message, key or novel text.
+// TR-35, TR-53: a failure reply carries no provider message, key or novel text.
 test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {
@@ -155,7 +155,7 @@ test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
   expect(JSON.stringify(reply)).not.toContain('failed with');
 });
 
-// TR-06, TR-07: a cancel routes to the provider.
+// TR-06, TR-07, TR-83: a cancel routes to the provider.
 test('TestHandleMessage_Cancel_Routed_Cancelled', async () => {
   const messageDeps = createMessageDeps();
   await expect(handleMessage({ type: 'cancel', requestId: 'r1' }, messageDeps)).resolves.toEqual({
@@ -401,7 +401,7 @@ test('TestHandleMessage_DeleteKey_Routed_KeyRemoved', async () => {
   expect([...area.values.keys()]).toEqual([]);
 });
 
-// TR-37, TR-63: a key save or delete drops the cached model lists.
+// TR-37, TR-63, TR-118: a key save or delete drops the cached model lists.
 test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'opencode', key: 'sk-secret-1234' }, messageDeps);
@@ -414,7 +414,7 @@ test('TestHandleMessage_KeySavedThenDeleted_Cleared_ModelsTwice', async () => {
   ]);
 });
 
-// FR-KEY-01, TR-37, TR-63: a Gemini key save or delete clears only the Gemini model cache.
+// FR-KEY-01, TR-37, TR-63, TR-118: a Gemini key save or delete clears only the Gemini model cache.
 test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'gemini', key: 'sk-secret-1234' }, messageDeps);
@@ -422,7 +422,7 @@ test('TestHandleMessage_GeminiKeySavedThenDeleted_Cleared_GeminiOnly', async () 
   expect(messageDeps.modelClears).toEqual(['gemini', 'gemini']);
 });
 
-// FR-KEY-01, FR-KEY-08, TR-22, TR-24, TR-37, TR-63: a Vercel key save and delete clear only the Vercel cache and its hint never carries the key.
+// FR-KEY-01, FR-KEY-08, TR-22, TR-24, TR-37, TR-63, TR-118: a Vercel key save and delete clear only the Vercel cache and its hint never carries the key.
 test('TestHandleMessage_VercelKeySavedThenDeleted_Cleared_VercelOnlyAndHint', async () => {
   const messageDeps = createMessageDeps();
   await handleMessage({ type: 'saveKey', keyId: 'vercel', key: 'sk-vercel-5678' }, messageDeps);
@@ -456,7 +456,7 @@ test('TestHandleMessage_ReadCatalog_Routed_Catalog', async () => {
   });
 });
 
-// TR-06, TR-46, TR-81: a catalog repair routes to the store.
+// TR-06, TR-81, TR-121: a catalog repair routes to the store.
 test('TestHandleMessage_SalvageCatalog_Routed_Repair', async () => {
   const damaged = { ...catalog, name: '', terms: [['魔導', '魔法']], notes: '備註' };
   const area = memoryArea({ 'catalog:kakuyomu:101': damaged });
@@ -575,7 +575,7 @@ test('TestHandleMessage_ListModels_Routed_ProviderModels', async () => {
   expect(messageDeps.modelCalls).toEqual(['opencode-zen']);
 });
 
-// FR-KEY-07, TR-06, TR-63, TR-79: a list refresh request forwards the refresh option.
+// FR-KEY-07, TR-06, TR-63, TR-79, TR-117: a list refresh request forwards the refresh option.
 test('TestHandleMessage_ListModelsRefresh_Routed_RefreshOption', async () => {
   const messageDeps = createMessageDeps();
   const calls: Array<{ provider: string; refresh: boolean | undefined }> = [];
@@ -595,7 +595,7 @@ test('TestHandleMessage_ListModelsRefresh_Routed_RefreshOption', async () => {
 const listModelErrors: Array<[string, unknown, string]> = [
   ['InvalidKey', new ProviderError('invalid-key', 'x'), 'invalid-key'],
   ['RateLimit', new ProviderError('rate-limit', 'x'), 'rate-limit'],
-  // `refused` is translation-only, so a list failure maps it to the generic provider code (TR-53).
+  // `refused` is translation-only, so a list failure maps it to the generic provider code (TR-53, TR-137).
   ['Refused', new ProviderError('refused', 'x'), 'provider'],
   ['Unexpected', new Error('boom'), 'provider'],
 ];
@@ -622,7 +622,7 @@ test.each(listModelErrors)(
   },
 );
 
-// TR-54, TR-88, TR-91: a key-record storage failure during listModels keeps the model-list storage cause.
+// TR-54, TR-64, TR-88, TR-135: a key-record storage failure during listModels keeps the model-list storage cause.
 test('TestHandleMessage_ListModelsStorageError_Replied_ModelListFailure', async () => {
   const area = memoryArea({ 'key:opencode': 'sk-secret-1234' });
   const messageDeps = createMessageDeps(area);

@@ -60,7 +60,7 @@ test('TestIssueCode_Issue_Read_NamedOrZodCode', () => {
   );
 });
 
-// TR-53, TR-87: the failure model has the seven concepts and concept-specific provider codes.
+// TR-53, TR-87, TR-137: the failure model has the seven concepts and concept-specific provider codes.
 test('TestFailureModel_Concepts_Read_ConceptCodeSubsets', () => {
   expect(new Set(FAILURE_CONCEPTS)).toEqual(
     new Set([

@@ -37,7 +37,7 @@ const TranslateBatchReplySchema = z.object({
   translations: z.array(TranslatedItemSchema),
 });
 
-/** A failed request reply: one concept failure, and the request ID for a batch request (TR-06, TR-53, TR-54, TR-87). */
+/** A failed request reply: one concept failure, and the request ID for a batch request (TR-102, TR-53, TR-54, TR-87). */
 const FailureReplySchema = z.object({
   type: z.literal('failure'),
   failure: FailureSchema,
@@ -242,7 +242,7 @@ export type WorkerRequest = z.infer<typeof WorkerRequestSchema>;
 /** One reply. */
 export type WorkerReply = z.infer<typeof WorkerReplySchema>;
 
-/** The key presence and hint of every key identity (TR-06, TR-24). */
+/** The key presence and hint of every key identity (TR-102, TR-24). */
 const KeyHintsSchema: z.ZodType<Record<KeyId, KeyHint>> = z.object({
   opencode: KeyHintSchema,
   gemini: KeyHintSchema,

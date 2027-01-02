@@ -87,7 +87,7 @@ function namesInvalidKey(error: APICallError): boolean {
 }
 
 /**
- * Maps a caught Gemini failure to our error (TR-19, TR-20, TR-35): a 400
+ * Maps a caught Gemini failure to our error (TR-20, TR-35, TR-113): a 400
  * whose body names API_KEY_INVALID is an invalid key, and every other failure
  * uses the shared provider mapper. The message never carries a body or key.
  */
@@ -122,7 +122,7 @@ async function throwForNativeStatus(response: Response): Promise<never> {
 
 /**
  * Lists every model that supports generateContent, following the pages. The
- * list is fetched at runtime and is not a stored setting (TR-63).
+ * list is fetched at runtime and is not a stored setting (TR-113, TR-63).
  */
 async function fetchModelIds({ profile, apiKey, fetch }: GeminiProviderOptions): Promise<string[]> {
   const models: string[] = [];

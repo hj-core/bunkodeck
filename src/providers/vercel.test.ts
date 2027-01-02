@@ -61,7 +61,7 @@ function vercelProvider(fetch: Fetch): Provider {
   return createVercelProvider({ profile: VERCEL_PROFILE, apiKey, fetch });
 }
 
-// TR-19: the Vercel profile has its provider ID and base origin.
+// TR-114: the Vercel profile has its provider ID and base origin.
 test('TestVercelProfile_Entry_Read_HasIDAndBaseURL', () => {
   expect(VERCEL_PROFILE).toEqual({
     id: 'vercel',
@@ -69,7 +69,7 @@ test('TestVercelProfile_Entry_Read_HasIDAndBaseURL', () => {
   });
 });
 
-// TR-19, TR-04, NFR-PRIV-02: the translation request goes to the Gateway base with the stored Bearer credential and no structured-output field.
+// TR-114, TR-04, NFR-PRIV-02: the translation request goes to the Gateway base with the stored Bearer credential and no structured-output field.
 test('TestCreateVercelProvider_Request_Built_UsesGatewayAndPrompt', async () => {
   const { fetch, calls } = recordingFetch([gatewayReply('{"translations":[]}')]);
   await vercelProvider(fetch).translate(request);
@@ -107,7 +107,7 @@ test('TestCreateVercelProvider_Conversation_Sent_KeepsRoles', async () => {
   expect(body.prompt.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
 });
 
-// TR-07: the request carries its abort signal to fetch.
+// TR-83: the request carries its abort signal to fetch.
 test('TestCreateVercelProvider_Signal_Sent_ReachesFetch', async () => {
   const { fetch, calls } = recordingFetch([gatewayReply('{"translations":[]}')]);
   const signal = new AbortController().signal;
@@ -235,7 +235,7 @@ test('TestCreateVercelProvider_MalformedReply_Rejected_AsProvider', async () => 
   });
 });
 
-// TR-19, TR-63: the model list uses the REST endpoint, Bearer auth and the tolerant language/text filter.
+// TR-115, TR-63: the model list uses the REST endpoint, Bearer auth and the tolerant language/text filter.
 test('TestCreateVercelProvider_ModelList_Fetched_FilteredToLanguageText', async () => {
   const { fetch, calls } = recordingFetch([
     jsonResponse({
@@ -336,7 +336,7 @@ test('TestCreateVercelProvider_APIKey_Sent_OnlyInAuthorizationHeader', async () 
   }
 });
 
-// TR-19, TR-24, NFR-PRIV-02: a configured Gateway environment key is ignored when the stored credential is passed.
+// TR-114, TR-24, NFR-PRIV-02: a configured Gateway environment key is ignored when the stored credential is passed.
 test('TestCreateVercelProvider_EnvironmentKeySet_Sent_UsesStoredCredential', async () => {
   const previous = process.env.AI_GATEWAY_API_KEY;
   process.env.AI_GATEWAY_API_KEY = 'sk-env-other-9999';

@@ -37,7 +37,7 @@ function gateway(
   });
 }
 
-// TR-19: the gateway lists the Go, Zen, Gemini and Vercel entries in support order.
+// TR-19, TR-111, TR-113, TR-114: the gateway lists the Go, Zen, Gemini and Vercel entries in support order.
 test('TestProviderGatewayList_NoInput_Listed_GoZenGeminiAndVercel', () => {
   const ids = gateway(() => Promise.resolve(response()))
     .list()
@@ -45,7 +45,7 @@ test('TestProviderGatewayList_NoInput_Listed_GoZenGeminiAndVercel', () => {
   expect(ids).toEqual(['opencode-go', 'opencode-zen', 'gemini', 'vercel']);
 });
 
-// TR-19, TR-63: the Go entry lists its models from the provider.
+// TR-111, TR-63: the Go entry lists its models from the provider.
 test('TestProviderGatewayListModels_GoWithKey_Fetched_Models', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -68,7 +68,7 @@ function geminiModels(): Response {
   );
 }
 
-// TR-19, TR-63: the Gemini entry lists its models from the Gemini API.
+// TR-113, TR-63: the Gemini entry lists its models from the Gemini API.
 test('TestProviderGatewayListModels_GeminiWithKey_Fetched_Models', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -106,7 +106,7 @@ test('TestProviderGatewayClearModels_OtherProvider_Cleared_Kept', async () => {
   expect(calls).toBe(1);
 });
 
-// TR-37, TR-63: a key change during the key read does not cache the old key's list.
+// TR-63, TR-118: a key change during the key read does not cache the old key's list.
 test('TestProviderGatewayListModels_KeyChangedDuringRead_Fetched_UsesCurrentKey', async () => {
   let currentKey = 'sk-old-1111';
   let resolveFirst: (key: string) => void = () => {};
@@ -139,7 +139,7 @@ test('TestProviderGatewayListModels_KeyChangedDuringRead_Fetched_UsesCurrentKey'
   expect(authorizations).toEqual(['Bearer sk-new-2222']);
 });
 
-// FR-KEY-08, TR-37, TR-63: a key deletion during the key read returns [] without fetching or caching the old key.
+// FR-KEY-08, TR-37, TR-63, TR-118: a key deletion during the key read returns [] without fetching or caching the old key.
 test('TestProviderGatewayListModels_KeyDeletedDuringRead_Read_EmptyWithoutFetch', async () => {
   let currentKey: string | null = 'sk-old-1111';
   let resolveFirst: (key: string | null) => void = () => {};
@@ -173,7 +173,7 @@ test('TestProviderGatewayListModels_KeyDeletedDuringRead_Read_EmptyWithoutFetch'
   expect(calls).toBe(1);
 });
 
-// TR-37, TR-63: a clear during an in-flight list fetch does not leave the old key's list cached.
+// TR-63, TR-118: a clear during an in-flight list fetch does not leave the old key's list cached.
 test('TestProviderGatewayListModels_ClearedDuringFetch_Fetched_UsesNewKey', async () => {
   let currentKey = 'sk-old-1111';
   let started: () => void = () => {};
@@ -209,7 +209,7 @@ test('TestProviderGatewayListModels_ClearedDuringFetch_Fetched_UsesNewKey', asyn
   expect(authorizations).toEqual(['Bearer sk-old-1111', 'Bearer sk-new-2222']);
 });
 
-// TR-63: a deleted key returns [] after the cache is cleared, with no request.
+// TR-37, TR-63, TR-118: a deleted key returns [] after the cache is cleared, with no request.
 test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async () => {
   let key: string | null = apiKey;
   let calls = 0;
@@ -229,7 +229,7 @@ test('TestProviderGatewayListModels_KeyDeleted_Cleared_EmptyWithoutFetch', async
   expect(calls).toBe(1);
 });
 
-// FR-KEY-03, TR-37, TR-63: a key replacement during retry backoff never repopulates the shared model cache with the old key.
+// FR-KEY-03, TR-63, TR-118: a key replacement during retry backoff never repopulates the shared model cache with the old key.
 test('TestProviderGatewayTranslate_KeyReplacedDuringRetry_Finished_NeverCachesOldKey', async () => {
   let currentKey = 'sk-old-1111';
   let chatCalls = 0;
@@ -288,7 +288,7 @@ function geminiReply(content: string): Response {
   );
 }
 
-// TR-07, TR-19: a Gemini batch goes to the Gemini adapter and returns its translations.
+// TR-07, TR-113: a Gemini batch goes to the Gemini adapter and returns its translations.
 test('TestProviderGatewayTranslate_GeminiBatch_Sent_Translations', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -321,7 +321,7 @@ function gatewayReply(content: string): Response {
   );
 }
 
-// TR-07, TR-19: a Vercel batch goes to the Gateway adapter and returns its translations.
+// TR-07, TR-114: a Vercel batch goes to the Gateway adapter and returns its translations.
 test('TestProviderGatewayTranslate_VercelBatch_Sent_Translations', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -337,7 +337,7 @@ test('TestProviderGatewayTranslate_VercelBatch_Sent_Translations', async () => {
   expect(urls[0]).toBe('https://ai-gateway.vercel.sh/v4/ai/language-model');
 });
 
-// TR-18, TR-19, TR-20: a Vercel Gateway 5xx is retried with backoff, then succeeds.
+// TR-18, TR-20, TR-114: a Vercel Gateway 5xx is retried with backoff, then succeeds.
 test('TestProviderGatewayTranslate_VercelServerErrorThenSuccess_Retried_Slept', async () => {
   const responses = [new Response('{}', { status: 500 }), gatewayReply('{"translations":[]}')];
   let calls = 0;
@@ -356,7 +356,7 @@ test('TestProviderGatewayTranslate_VercelServerErrorThenSuccess_Retried_Slept', 
   expect(sleeps).toEqual([1000]);
 });
 
-// TR-19, TR-63: the Vercel model list uses the Gateway REST endpoint.
+// TR-115, TR-63: the Vercel model list uses the Gateway REST endpoint.
 test('TestProviderGatewayListModels_VercelWithKey_Fetched_Models', async () => {
   const urls: string[] = [];
   const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -404,7 +404,7 @@ test('TestProviderGatewayTranslate_ServerErrors_Retried_Throws', async () => {
   expect(sleeps).toEqual([1000, 2000]);
 });
 
-// TR-07: a cancel aborts the running request.
+// TR-83: a cancel aborts the running request.
 test('TestProviderGatewayCancel_InFlight_Aborted_Rejected', async () => {
   let started: () => void = () => {};
   const startedPromise = new Promise<void>((resolve) => {
@@ -424,7 +424,7 @@ test('TestProviderGatewayCancel_InFlight_Aborted_Rejected', async () => {
   await expect(pending).rejects.toBeInstanceOf(DOMException);
 });
 
-// TR-07: a cancel during the key read still aborts the request.
+// TR-83: a cancel during the key read still aborts the request.
 test('TestProviderGatewayCancel_DuringKeyRead_Aborted_Rejected', async () => {
   let resolveKey: (key: string) => void = () => {};
   const keyPromise = new Promise<string>((resolve) => {
@@ -450,7 +450,7 @@ test('TestProviderGatewayCancel_DuringKeyRead_Aborted_Rejected', async () => {
   await expect(pending).rejects.toBeInstanceOf(DOMException);
 });
 
-// TR-07: a cancel aborts only its own request, not a concurrent one.
+// TR-83: a cancel aborts only its own request, not a concurrent one.
 test('TestProviderGatewayCancel_OneOfTwo_Aborted_OtherCompletes', async () => {
   const pending: Array<{ resolve: (response: Response) => void }> = [];
   let bothStarted: () => void = () => {};
@@ -516,7 +516,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   expect(calls).toBe(0);
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini and Vercel use their own.
+// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-22, TR-24, TR-111: Go and Zen use the shared opencode key, and Gemini and Vercel use their own.
 test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   const keys = new Map<string, string>();
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -552,7 +552,7 @@ test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   expect(keys.get('vercel')).toBe('Bearer key-vercel');
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.
+// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-22, TR-24, TR-111: Go and Zen translation requests use the shared opencode key.
 test('TestProviderGatewayTranslate_SharedKey_Sent_ReadsKeyID', async () => {
   const authorizations: string[] = [];
   const providers = createProviderGateway({
@@ -578,7 +578,7 @@ test('TestProviderGatewayTranslate_SharedKey_Sent_ReadsKeyID', async () => {
   }
 });
 
-// FR-KEY-07, TR-63: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
+// FR-KEY-07, TR-63, TR-117: an expired model list is refetched after 300000 ms, and a refresh clears only that provider.
 test('TestProviderGatewayListModels_TTLExpiredAndRefresh_Listed_Refetched', async () => {
   let clock = 0;
   let calls = 0;
