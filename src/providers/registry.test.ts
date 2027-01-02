@@ -516,7 +516,7 @@ test('TestProviderGatewayTranslate_UnregisteredProvider_Rejected_Provider', asyn
   expect(calls).toBe(0);
 });
 
-// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini and Vercel use their own.
+// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-24: Go and Zen use the shared opencode key, and Gemini and Vercel use their own.
 test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   const keys = new Map<string, string>();
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -552,7 +552,7 @@ test('TestProviderGatewayListModels_Providers_Read_KeysByKeyID', async () => {
   expect(keys.get('vercel')).toBe('Bearer key-vercel');
 });
 
-// FR-KEY-01, FR-KEY-06, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.
+// FR-KEY-01, FR-KEY-06, FR-KEY-16, TR-19, TR-24: Go and Zen translation requests use the shared opencode key.
 test('TestProviderGatewayTranslate_SharedKey_Sent_ReadsKeyID', async () => {
   const authorizations: string[] = [];
   const providers = createProviderGateway({

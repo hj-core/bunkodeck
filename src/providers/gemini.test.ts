@@ -320,7 +320,7 @@ test('TestCreateGeminiProvider_APIKey_Sent_OnlyInHeader', async () => {
   expect(call.init?.body as string).not.toContain(apiKey);
 });
 
-// NFR-PRIV-02, TR-35: a failure logs nothing and its message carries no key or prompt.
+// NFR-PRIV-05, TR-35: a failure logs nothing and its message carries no key or prompt.
 test('TestCreateGeminiProvider_Failure_Reported_LogsNothing', async () => {
   const spies = (['log', 'info', 'warn', 'error'] as const).map((method) =>
     vi.spyOn(console, method),

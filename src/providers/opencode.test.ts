@@ -309,7 +309,7 @@ test('TestCreateOpenCodeProvider_CancelAbort_Rejected_Rethrown', async () => {
   expect(error).toBe(controller.signal.reason);
 });
 
-// NFR-PRIV-02, TR-35: a failure leaks neither the key nor the prompt.
+// NFR-PRIV-05, TR-35: a failure leaks neither the key nor the prompt.
 const privacyCases: Array<[string, number]> = [
   ['BadRequest', 400],
   ['ServerError', 500],

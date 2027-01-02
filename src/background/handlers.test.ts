@@ -133,7 +133,7 @@ test('TestHandleMessage_ProviderError_Replied_Failure', async () => {
   });
 });
 
-// TR-35, TR-89, NFR-PRIV-02: a failure reply carries no provider message, key or novel text.
+// TR-35, TR-89, NFR-PRIV-05: a failure reply carries no provider message, key or novel text.
 test('TestHandleMessage_ProviderErrorWithSecret_Replied_NoLeak', async () => {
   const messageDeps = createMessageDeps();
   messageDeps.providers = {

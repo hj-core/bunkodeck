@@ -101,7 +101,7 @@ test('TestToProviderError_CancelReason_Mapped_Rethrown', () => {
   expect(thrown).toBe(controller.signal.reason);
 });
 
-// TR-35, NFR-PRIV-02: the mapped failure leaks neither the key, the prompt nor the body.
+// TR-35, NFR-PRIV-05: the mapped failure leaks neither the key, the prompt nor the body.
 test('TestToProviderError_APIFailure_Mapped_MessageLeaksNothing', () => {
   const error = apiError({ status: 500 });
   const mapped = toProviderError(error);

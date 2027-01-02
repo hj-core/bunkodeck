@@ -336,7 +336,7 @@ test('TestCreateVercelProvider_APIKey_Sent_OnlyInAuthorizationHeader', async () 
   }
 });
 
-// TR-19, TR-24, NFR-PRIV-01: a configured Gateway environment key is ignored when the stored credential is passed.
+// TR-19, TR-24, NFR-PRIV-02: a configured Gateway environment key is ignored when the stored credential is passed.
 test('TestCreateVercelProvider_EnvironmentKeySet_Sent_UsesStoredCredential', async () => {
   const previous = process.env.AI_GATEWAY_API_KEY;
   process.env.AI_GATEWAY_API_KEY = 'sk-env-other-9999';
@@ -356,7 +356,7 @@ test('TestCreateVercelProvider_EnvironmentKeySet_Sent_UsesStoredCredential', asy
   }
 });
 
-// NFR-PRIV-02, TR-35: a failure logs nothing and its message carries no key, prompt or body.
+// NFR-PRIV-05, TR-35: a failure logs nothing and its message carries no key, prompt or body.
 test('TestCreateVercelProvider_Failure_Reported_LogsNothing', async () => {
   const spies = (['log', 'info', 'warn', 'error'] as const).map((method) =>
     vi.spyOn(console, method),

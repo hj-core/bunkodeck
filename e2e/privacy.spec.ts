@@ -92,7 +92,7 @@ function builtBundle(): string {
     .join('\n');
 }
 
-// FR-CACHE-01, TR-28, TR-32, NFR-PRIV-01: a run sends the novel text only to the selected
+// FR-CACHE-07, TR-28, TR-32, NFR-PRIV-01, NFR-PRIV-04, NFR-ETH-03: a run sends the novel text only to the selected
 // provider, no other host is contacted, and a stored hit sends no translation request.
 test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extensionContext }) => {
   const network = captureNetwork(extensionContext);
@@ -121,7 +121,7 @@ test('TestPrivacy_TranslationRun_Started_OnlyProviderContacted', async ({ extens
   expect((await providerCalls(extensionContext)).length).toBe(calls.length);
 });
 
-// FR-TRANS-02, TR-09, TR-10, TR-35, NFR-PRIV-01, NFR-PRIV-02: a Narou run sends preface and afterword text only to the configured provider.
+// FR-TRANS-02, TR-09, TR-10, TR-35, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04: a Narou run sends preface and afterword text only to the configured provider.
 test('TestPrivacy_NarouSections_Started_OnlyProviderContacted', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -160,7 +160,7 @@ test('TestPrivacy_NarouSections_Started_OnlyProviderContacted', async ({ extensi
   }
 });
 
-// FR-KEY-02, TR-24, TR-35, UI-36, NFR-PRIV-02: the key reaches only the provider
+// FR-KEY-02, TR-24, TR-35, UI-36, NFR-PRIV-02, NFR-PRIV-05: the key reaches only the provider
 // Authorization header and the interface shows only its masked hint; it is in no other
 // record, body, export, translation or log, and no log carries the novel text.
 test('TestPrivacy_TranslationRun_Started_KeyOnlyInHeaderAndMaskedHint', async ({
@@ -233,7 +233,33 @@ test('TestPrivacy_TranslationRun_Started_NoAnalytics', async ({ extensionContext
   expect((await workerConsole(extensionContext)).join('\n')).not.toMatch(ANALYTICS_PATTERN);
 });
 
-// FR-KEY-01, FR-KEY-02, NFR-PRIV-01, NFR-PRIV-02, TR-19, TR-24, TR-35, TR-67:
+// NFR-ETH-02: the extension pages contain no link to a pirated copy.
+test('TestPrivacy_ExtensionPages_Opened_NoExternalLinks', async ({ extensionContext }) => {
+  const workerUrl = new URL(workerOf(extensionContext).url());
+  for (const path of ['/options.html', '/popup.html']) {
+    const page = await extensionContext.newPage();
+    await page.goto(`${workerUrl.protocol}//${workerUrl.host}${path}`);
+    await expect(page.locator('a[href]')).toHaveCount(0);
+    await page.close();
+  }
+});
+
+// NFR-ETH-03: translations stay in local storage and no shared translation store is contacted.
+test('TestPrivacy_TranslationRun_Started_NoSharedStore', async ({ extensionContext }) => {
+  const network = captureNetwork(extensionContext);
+  const { tabId } = await runEpisode(extensionContext);
+  const stored = await readStorage(extensionContext);
+  expect(Object.keys(stored).some((key) => key.startsWith('translation:'))).toBe(true);
+  for (const url of network.urls) {
+    expect(url.startsWith('https://kakuyomu.jp/') || url.startsWith('https://opencode.ai/')).toBe(
+      true,
+    );
+  }
+  const reply = await sendToTab(extensionContext, tabId, { type: 'readSessionState' });
+  expect(reply).toMatchObject({ type: 'sessionState', state: { hasStoredTranslation: true } });
+});
+
+// FR-KEY-01, FR-KEY-02, NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-04, NFR-PRIV-05, TR-19, TR-24, TR-35, TR-67:
 // a Vercel run sends text and its key only to the Gateway host and auth header, leaves no
 // key or novel text in logs, exports or page, masks the options hint, and never contacts
 // another saved provider's host.

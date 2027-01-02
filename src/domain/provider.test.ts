@@ -99,7 +99,7 @@ const providersOfKeyCases: Array<[string, 'opencode' | 'gemini' | 'vercel', stri
   ['Vercel', 'vercel', ['vercel']],
 ];
 
-// FR-KEY-06: one key identity serves its providers as separate entries.
+// FR-KEY-06, FR-KEY-16: one key identity serves its providers as separate entries.
 test.each(providersOfKeyCases)(
   'TestProviderIDsOfKey_%s_Read_Providers',
   (_case, keyId, expected) => {
