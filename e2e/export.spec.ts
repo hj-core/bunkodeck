@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test, workerOf } from './fixtures';
-import { openPopup, seedStorage } from './harness';
+import { kakuyomuEpisodeHtml, openPopup, seedStorage } from './harness';
 
 const kakuyomuFixture = fileURLToPath(new URL('./fixtures/kakuyomu-episode.html', import.meta.url));
 const kakuyomuUrl = 'https://kakuyomu.jp/works/1/episodes/2';
@@ -114,6 +114,44 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   );
   expect(markdownText).toContain('> これは測試訳です。');
   expect(markdownText).toContain('> 二番目の訳です。');
+});
+
+// FR-TRANS-11, FR-EXPORT-01, TR-29, TR-97, UI-34: HTML preserves paragraph indentation while Markdown trims outer paragraph whitespace.
+test('TestExport_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed', async ({
+  extensionContext,
+}) => {
+  const indentedHtml = kakuyomuEpisodeHtml(['　前書き。', ' 二番目。']);
+  const indentedTranslation = {
+    ...storedTranslation,
+    paragraphs: [
+      { id: '2:body:0', text: '　譯一' },
+      { id: '2:body:1', text: ' 譯二' },
+    ],
+  };
+  await seedStorage(extensionContext, {
+    [translationKey]: indentedTranslation,
+    'key:opencode': apiKey,
+  });
+  const page = await extensionContext.newPage();
+  await page.route(kakuyomuUrl, (route) =>
+    route.fulfill({ body: indentedHtml, contentType: 'text/html' }),
+  );
+  await page.goto(kakuyomuUrl);
+  await expect(page.locator('.bunkodeck')).toBeAttached();
+
+  const html = await exportTab(extensionContext, 'html');
+  const markdown = await exportTab(extensionContext, 'markdown');
+  const htmlText = html?.text ?? '';
+  const markdownText = markdown?.text ?? '';
+  expect(htmlText).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
+  expect(htmlText).toContain('<p class="source">　前書き。</p>');
+  expect(htmlText).toContain('<p class="translation">　譯一</p>');
+  expect(htmlText).toContain('<p class="source"> 二番目。</p>');
+  expect(htmlText).toContain('<p class="translation"> 譯二</p>');
+  expect(markdownText).toContain('\n前書き。\n\n> 譯一\n');
+  expect(markdownText).toContain('\n二番目。\n\n> 譯二\n');
+  expect(markdownText).not.toContain('　前書き。');
+  expect(markdownText).not.toContain('　譯一');
 });
 
 // FR-EXPORT-01, TR-29, UI-34: without a work title, both formats fall back to the work ID.

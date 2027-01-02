@@ -2,8 +2,13 @@ import { isBlankText } from '@/domain/text';
 import type { Episode, ExportFormat, Paragraph, StoredTranslation } from '@/domain/translation';
 import { copy } from '@/ui/copy';
 
-/** The inline-start rule for an exported translation paragraph (TR-29, UI-34). */
-const translationStyle = `p.translation {
+/** The embedded export style: whitespace-preserving paragraphs and the translation rule (TR-97, UI-34). */
+const exportStyle = `p.source,
+p.translation {
+  white-space: pre-wrap;
+}
+
+p.translation {
   border-inline-start: 2px solid color-mix(in srgb, currentColor 30%, transparent);
   margin-block: 0.25rem;
   padding-inline-start: 0.5rem;
@@ -96,11 +101,11 @@ function htmlParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   ]);
 }
 
-/** One section's Markdown paragraphs (TR-29, UI-34). */
+/** One section's Markdown paragraphs (TR-29, TR-97, UI-34). */
 function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   return paragraphs.flatMap(({ source, translation }) => [
-    source,
-    ...(translation === null ? [] : ['', markdownBlockquote(translation)]),
+    source.trim(),
+    ...(translation === null ? [] : ['', markdownBlockquote(translation.trim())]),
     '',
   ]);
 }
@@ -127,7 +132,7 @@ function htmlDocument(
     '<meta charset="utf-8">',
     `<title>${escapeHtml(episode.episodeTitle.text)}</title>`,
     '<style>',
-    translationStyle,
+    exportStyle,
     '</style>',
     '</head>',
     '<body>',

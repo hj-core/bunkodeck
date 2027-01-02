@@ -164,7 +164,7 @@ test('TestExportEpisode_BlankSource_Exported_NoTranslation', () => {
   expect(html.match(/太郎打開了門。/g)).toHaveLength(1);
   expect(html.match(/勁敵（好友）/g)).toHaveLength(1);
   const markdown = exportEpisode(withBlank, blankTranslation, 'markdown', url);
-  expect(markdown.split('\n')).toContain('   ');
+  expect(markdown.split('\n')).not.toContain('   ');
   expect(markdown).not.toContain('空白的譯文');
   expect(markdown).toContain('> 第一話の訳');
   expect(markdown.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(3);
@@ -445,6 +445,36 @@ test('TestExportEpisode_BlankSectionSources_Exported_SourcesOnlyWithDividers', (
   expect(markdown.split('\n').filter((line) => line === '---')).toHaveLength(3);
   expect(markdown).not.toContain('> 前書きの訳。');
   expect(markdown).not.toContain('> 後書きの訳。');
+});
+
+// FR-TRANS-11, FR-EXPORT-01, TR-29, TR-97, UI-34: HTML keeps paragraph indentation; Markdown trims outer paragraph whitespace.
+test('TestExportEpisode_IndentedParagraphs_Exported_HTMLPreservedMarkdownTrimmed', () => {
+  const indentedEpisode: Episode = {
+    ...episode,
+    body: [
+      { id: '202:body:0', section: 'body', text: '　前書き。' },
+      { id: '202:body:1', section: 'body', text: ' 二番目。' },
+    ],
+  };
+  const indentedTranslation: StoredTranslation = {
+    ...translation,
+    paragraphs: [
+      { id: '202:body:0', text: '　譯一' },
+      { id: '202:body:1', text: ' 譯二' },
+    ],
+  };
+  const html = exportEpisode(indentedEpisode, indentedTranslation, 'html', url);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  expect(style).toMatch(/p\.source,\s*p\.translation\s*\{[^}]*white-space:\s*pre-wrap/);
+  expect(html).toContain('<p class="source">　前書き。</p>');
+  expect(html).toContain('<p class="translation">　譯一</p>');
+  expect(html).toContain('<p class="source"> 二番目。</p>');
+  expect(html).toContain('<p class="translation"> 譯二</p>');
+  const markdown = exportEpisode(indentedEpisode, indentedTranslation, 'markdown', url);
+  expect(markdown).toContain('\n前書き。\n\n> 譯一\n');
+  expect(markdown).toContain('\n二番目。\n\n> 譯二\n');
+  expect(markdown).not.toContain('　前書き。');
+  expect(markdown).not.toContain('　譯一');
 });
 
 // FR-EXPORT-03, TR-29, UI-34; C-16: HTML uses <hr> and Markdown uses --- before the personal-use notice.
