@@ -23,7 +23,7 @@ export interface InPageOptions {
   readonly initialView: ViewMode;
 }
 
-/** The in-page translation: the injected blocks only (TR-40, UI-16). */
+/** The in-page translation: the injected blocks only (TR-40, UI-06). */
 export interface InPageTranslation extends InPageView {
   /** The root the content script appends to the page. */
   readonly element: HTMLElement;
@@ -66,7 +66,7 @@ const TITLE_CLASS = 'bunkodeck-title';
 /** The small gap between the original and translated title (TR-126). */
 const TITLE_GAP = '0.25rem';
 
-/** The CSS custom property carrying the captured title block-end margin (TR-126, UI-17). */
+/** The CSS custom property carrying the captured title block-end margin (TR-126, UI-71). */
 const TITLE_MARGIN_PROPERTY = '--bd-title-margin-end';
 
 /** Reads one computed style property safely, trimmed, or empty when absent. */
@@ -117,7 +117,7 @@ function injectedBlock(id: string, text: string, className: string): HTMLElement
   return block;
 }
 
-/** Applies the source title's typography and reading-column geometry to the title block (TR-126, UI-16, UI-37). */
+/** Applies the source title's typography and reading-column geometry to the title block (TR-126, UI-48). */
 function applyTitlePresentation(
   block: HTMLElement,
   source: HTMLElement,
@@ -446,7 +446,7 @@ export function createInPageTranslation({
     }
   }
 
-  /** Dismisses a title block and restores the source margin once its leave motion ends (TR-126, UI-17). */
+  /** Dismisses a title block and restores the source margin once its leave motion ends (TR-126, UI-71). */
   function dismissTitleBlock(element: HTMLElement): void {
     const generation = ++titleMarginGeneration;
     const margin = titleMargin;

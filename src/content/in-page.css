@@ -1,5 +1,5 @@
 /*
- * The in-page translation style (TR-48, UI-16). It ships in the content
+ * The in-page translation style (TR-48, UI-16, UI-48, UI-49). It ships in the content
  * script's manifest CSS, so the host page's CSP does not apply to it.
  *
  * The colours derive from the host page's `currentColor` so they follow its

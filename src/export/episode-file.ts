@@ -63,7 +63,7 @@ function translatedEpisodeTitle(episode: Episode, translation: StoredTranslation
   return translation.episodeTitle;
 }
 
-/** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (UI-38). */
+/** The embedded export style: reading layout, light/dark tokens, dividers and the translation rule (UI-72, UI-73, UI-74, UI-75). */
 const exportStyle = `:root {
   color-scheme: light dark;
   --background: #fbfaf7;
@@ -282,7 +282,7 @@ function escapeMarkdownLines(text: string): string {
     .join('');
 }
 
-/** One Markdown blockquote whose every line carries the prefix (TR-29, UI-34). */
+/** One Markdown blockquote whose every line carries the prefix (TR-29, UI-69). */
 function markdownBlockquote(text: string): string {
   return text
     .split(/\r\n|\r|\n/)
@@ -290,7 +290,7 @@ function markdownBlockquote(text: string): string {
     .join('\n');
 }
 
-/** One section's Markdown paragraphs: leading indentation stays, trailing whitespace is trimmed, prose outside code blocks is escaped (TR-29, TR-100, TR-125, UI-34). */
+/** One section's Markdown paragraphs: leading indentation stays, trailing whitespace is trimmed, prose outside code blocks is escaped (TR-29, TR-100, TR-125, UI-69). */
 function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   return paragraphs.flatMap(({ source, translation }) => [
     escapeMarkdownLines(source.trimEnd()),
@@ -301,7 +301,7 @@ function markdownParagraphs(paragraphs: readonly ExportParagraph[]): string[] {
   ]);
 }
 
-/** One present Markdown section with its heading; absent or empty sections emit nothing (TR-29, UI-34). */
+/** One present Markdown section with its heading; absent or empty sections emit nothing (TR-29, UI-69). */
 function markdownSection(heading: string, paragraphs: readonly ExportParagraph[]): string[] {
   if (paragraphs.length === 0) {
     return [];

@@ -491,7 +491,7 @@ test('TestRunEpisode_TitleOnlyEpisode_Started_TitleTranslatedStored', async ({
   });
 });
 
-// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, FR-VIEW-04, TR-48, TR-126, UI-16, UI-37: the Kakuyomu title block follows
+// FR-TRANS-01, FR-TRANS-10, FR-VIEW-01, FR-VIEW-04, TR-48, TR-126, UI-37, UI-48, UI-71: the Kakuyomu title block follows
 // the source title's typography and alignment, aligns with the body reading column, and moves
 // the source title's bottom margin below the block, restoring it in original-only view.
 test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated', async ({
@@ -590,7 +590,7 @@ test('TestRunEpisode_KakuyomuTitle_Started_PresentationAlignedAndMarginRelocated
     .toBeLessThan(1);
 });
 
-// FR-TRANS-01, FR-TRANS-10, TR-48, TR-103, TR-126, UI-16, UI-37: the Narou title block follows the Narou
+// FR-TRANS-01, FR-TRANS-10, TR-48, TR-103, TR-126, UI-37, UI-48, UI-71: the Narou title block follows the Narou
 // title typography and alignment, aligns with the inset text column, and relocates its margin.
 test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', async ({
   extensionContext,
@@ -664,7 +664,7 @@ test('TestRunEpisode_NarouTitle_Started_PresentationAlignedAndMarginRelocated', 
   expect(Math.abs(titleBox.x - paragraphBox.x)).toBeLessThan(1);
 });
 
-// FR-VIEW-02, TR-126, UI-16, UI-37: a vertical-writing title uses logical block-end spacing.
+// FR-VIEW-02, TR-126, UI-37, UI-71: a vertical-writing title uses logical block-end spacing.
 test('TestRunEpisode_VerticalTitle_Started_LogicalMarginRelocated', async ({
   extensionContext,
 }) => {

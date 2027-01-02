@@ -58,7 +58,7 @@ async function exportTab(
   );
 }
 
-// FR-EXPORT-01, FR-EXPORT-06, FR-EXPORT-02, FR-EXPORT-03, TR-29, TR-30, TR-39, TR-124, UI-34; C-16:
+// FR-EXPORT-01, FR-EXPORT-06, FR-EXPORT-02, FR-EXPORT-03, TR-29, TR-30, TR-39, TR-124, UI-34, UI-38, UI-69, UI-72, UI-73, UI-74, UI-75; C-16:
 // a stored episode exports in both formats, with its URL, no control and no key.
 test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -108,7 +108,7 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(htmlText).not.toMatch(/<(img|script|link|iframe)/i);
   expect(htmlText).not.toMatch(/<(a\s|button|input)/i);
   expect(htmlText).not.toMatch(/src=|href=/);
-  // FR-EXPORT-08, TR-29, UI-34: the HTML embeds a style and orders translations after
+  // FR-EXPORT-08, TR-29, UI-69, UI-75: the HTML embeds a style and orders translations after
   // their sources, and Markdown uses blockquotes.
   expect(htmlText).toContain('<style>');
   expect(htmlText.indexOf('<style>')).toBeLessThan(htmlText.indexOf('</head>'));
@@ -129,7 +129,7 @@ test('TestExport_StoredEpisode_Exported_BothFormats', async ({ extensionContext 
   expect(markdownText).toContain('> 二番目の訳です。');
 });
 
-// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-100, UI-34: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
+// FR-TRANS-11, FR-EXPORT-09, TR-29, TR-100, UI-69, UI-75: HTML and Markdown preserve paragraph indentation; Markdown trims trailing whitespace only.
 test('TestExport_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', async ({
   extensionContext,
 }) => {
@@ -166,7 +166,7 @@ test('TestExport_IndentedParagraphs_Exported_HTMLAndMarkdownPreserved', async ({
   expect(markdownText).toContain('\n 二番目。\n\n>  譯二\n');
 });
 
-// FR-EXPORT-06, TR-29, UI-34: without a work title, both formats fall back to the work ID.
+// FR-EXPORT-06, TR-29, UI-34, UI-69: without a work title, both formats fall back to the work ID.
 test('TestExport_NoWorkTitle_Exported_FallsBackToWorkID', async ({ extensionContext }) => {
   const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
     '      <p id="contentMain-header-workTitle">作品名</p>\n',
@@ -190,7 +190,7 @@ test('TestExport_NoWorkTitle_Exported_FallsBackToWorkID', async ({ extensionCont
   expect(markdown?.text.startsWith('# 1\n')).toBe(true);
 });
 
-// FR-EXPORT-04, TR-29, TR-76, UI-34: a blank source paragraph exports no translation in either format.
+// FR-EXPORT-04, TR-29, TR-76, UI-34, UI-69: a blank source paragraph exports no translation in either format.
 test('TestExport_BlankSourceParagraph_Exported_NoTranslation', async ({ extensionContext }) => {
   const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(
     '<p id="p3">＊＊＊</p>',
@@ -235,7 +235,7 @@ async function openEpisodePage(context: BrowserContext): Promise<Page> {
   return page;
 }
 
-// FR-EXPORT-05, FR-EXPORT-10, TR-31, TR-32, TR-78, UI-19;
+// FR-EXPORT-05, FR-EXPORT-10, TR-31, TR-32, TR-78, UI-54;
 // C-06, C-07, C-16: without a stored translation the controls are disabled and C-16 is hidden.
 test('TestExportEpisode_NoStoredTranslation_Opened_DisabledWithoutNotice', async ({
   extensionContext,
@@ -248,7 +248,7 @@ test('TestExportEpisode_NoStoredTranslation_Opened_DisabledWithoutNotice', async
   await expect(popup.getByText('匯出內容僅供個人閱讀使用。')).toHaveCount(0);
 });
 
-// FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, FR-EXPORT-06, TR-31, TR-32, TR-39, TR-78, UI-19;
+// FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-05, FR-EXPORT-06, TR-31, TR-32, TR-39, TR-78, UI-54;
 // C-06, C-07, C-16: a stored translation enables the controls, shows C-16, and
 // downloads a file that carries it.
 test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', async ({
@@ -288,7 +288,7 @@ test('TestExportEpisode_StoredTranslation_Opened_EnabledWithNoticeAndDownload', 
   expect(markdownText).not.toContain(apiKey);
 });
 
-// FR-EXPORT-04, TR-29, TR-76, UI-34; C-16: an empty or blank translated title emits no
+// FR-EXPORT-04, TR-29, TR-76, UI-34, UI-69; C-16: an empty or blank translated title emits no
 // title-translation block in either format while the original title headings stay.
 test('TestExport_TitleTranslationEmptyOrBlank_Exported_NoTitleBlock', async ({
   extensionContext,
@@ -328,7 +328,7 @@ test('TestExport_TitleTranslationMetacharacters_Exported_Escaped', async ({ exte
   expect(html?.text).not.toContain('<標題>');
 });
 
-// FR-EXPORT-06, FR-EXPORT-07, TR-29, TR-76, UI-34: a Narou export orders preface, body and afterword with dividers and the URL before the title.
+// FR-EXPORT-06, FR-EXPORT-07, TR-29, TR-76, UI-34, UI-69: a Narou export orders preface, body and afterword with dividers and the URL before the title.
 test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     [narouTranslationKey]: {
@@ -379,7 +379,7 @@ test('TestExport_NarouSections_Exported_DividedInOrder', async ({ extensionConte
   expect(markdownText).toContain('匯出內容僅供個人閱讀使用。');
 });
 
-// TR-29, TR-76, UI-34: an old Narou record missing section translations exports those sources only with dividers.
+// TR-29, TR-76, UI-34, UI-69: an old Narou record missing section translations exports those sources only with dividers.
 test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   extensionContext,
 }) => {
@@ -427,7 +427,7 @@ test('TestExport_NarouOldRecordMissingSections_Exported_SourceOnly', async ({
   expect(markdownText).not.toContain('> 後書きの訳。');
 });
 
-// TR-125, UI-34: Markdown escapes prose punctuation from source and translation while keeping fixed syntax literal.
+// TR-125, UI-69: Markdown escapes prose punctuation from source and translation while keeping fixed syntax literal.
 test('TestExport_MarkdownSyntaxProse_Exported_Escaped', async ({ extensionContext }) => {
   const html = kakuyomuEpisodeHtml(['# 見出し', '> 引用', '    # コード']);
   await seedStorage(extensionContext, {
@@ -456,7 +456,7 @@ test('TestExport_MarkdownSyntaxProse_Exported_Escaped', async ({ extensionContex
   expect(markdownText).toContain('\n---\n\n匯出內容僅供個人閱讀使用。');
 });
 
-// FR-TRANS-15, FR-EXPORT-06, TR-29, UI-34: a ruby-shaped work title appears unchanged
+// FR-TRANS-15, FR-EXPORT-06, TR-29, UI-34, UI-69: a ruby-shaped work title appears unchanged
 // in both export formats while the title headings stay original.
 test('TestExport_RubyShapedWorkTitle_Exported_Unchanged', async ({ extensionContext }) => {
   const fixture = readFileSync(kakuyomuFixture, 'utf8').replace(

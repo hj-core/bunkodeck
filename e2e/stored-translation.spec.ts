@@ -137,7 +137,7 @@ test('TestInjectStored_OldStoredWithoutIndentation_Opened_KeptAsStored', async (
   expect((await translationCalls(extensionContext)).length).toBe(0);
 });
 
-// FR-CACHE-02, FR-CACHE-08, TR-28, TR-45, TR-74, UI-08, UI-10, UI-35; C-36: a changed source keeps the stored translation and marks it stale.
+// FR-CACHE-02, FR-CACHE-08, TR-28, TR-45, TR-74, UI-08, UI-10, UI-35, UI-39; C-36: a changed source keeps the stored translation and marks it stale.
 test('TestInjectStored_ChangedSource_Reopened_StaleHintAndBadge', async ({ extensionContext }) => {
   const { page, tabId } = await runAndStore(extensionContext);
   await changeSource(page);
@@ -324,7 +324,7 @@ function legacyRecord(ids: string[]) {
   };
 }
 
-// FR-CACHE-08, TR-122, TR-28, TR-74, TR-75, TR-139, UI-08, UI-10, UI-35; C-17, C-36:
+// FR-CACHE-08, TR-122, TR-28, TR-74, TR-75, TR-139, UI-08, UI-10, UI-35, UI-39; C-17, C-36:
 // a migrated version 3 record opens with its body only, shows no title block, is stale,
 // counts (N-1)/N, leaves the original title visible in translation-only, and is not rewritten.
 test('TestInjectStored_MigratedV3Translation_Opened_BodyOnlyStaleAndProgress', async ({
@@ -356,7 +356,7 @@ test('TestInjectStored_MigratedV3Translation_Opened_BodyOnlyStaleAndProgress', a
   });
 });
 
-// FR-CACHE-08, TR-122, TR-28, TR-74, TR-139, UI-08, UI-10, UI-35; C-17, C-36:
+// FR-CACHE-08, TR-122, TR-28, TR-74, TR-139, UI-08, UI-10, UI-35, UI-39; C-17, C-36:
 // a migrated version 3 record under a blank current title counts the title unit done,
 // shows no title block and is still stale.
 test('TestInjectStored_MigratedV3BlankTitle_Opened_TitleDoneStale', async ({
@@ -487,7 +487,7 @@ test('TestInjectStored_MigratedV4Sections_Opened_BodyOnlyStaleThenRefreshed', as
 });
 
 for (const [caseName, html] of staleTitleCases) {
-  // FR-CACHE-08, TR-28, TR-48, TR-139, UI-08, UI-10, UI-35, UI-37; C-17, C-36:
+  // FR-CACHE-08, TR-28, TR-48, TR-139, UI-08, UI-10, UI-35, UI-37, UI-39; C-17, C-36:
   // a stale non-empty stored title on a blank or absent source title shows no title
   // block, keeps the stale state and counts the title unit done.
   test(`TestInjectStored_StaleTitle${caseName}Source_Opened_NoTitleBlockStale`, async ({

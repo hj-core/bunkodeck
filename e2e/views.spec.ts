@@ -259,7 +259,7 @@ test('TestSetView_BlankParagraphEpisode_Switched_KeepsBlankSourceVisible', async
   await expect(blocks.nth(1)).toBeVisible();
 });
 
-// UI-17: reduced motion disables the in-page block transition.
+// UI-51: reduced motion disables the in-page block transition.
 test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -278,7 +278,7 @@ test('TestRunEpisode_ReducedMotion_Transitions_Disabled', async ({ extensionCont
   expect(duration).toBe('0s');
 });
 
-// FR-VIEW-02, TR-48, UI-16: the injected block inherits the writing mode, stays clear
+// FR-VIEW-02, TR-48, UI-06, UI-16, UI-40, UI-50: the injected block inherits the writing mode, stays clear
 // of its source, is selectable and carries its language and sibling place.
 test('TestRunEpisode_VerticalEpisode_Injected_InheritedNonOverlappingSelectable', async ({
   extensionContext,
