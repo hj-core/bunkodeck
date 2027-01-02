@@ -236,7 +236,7 @@
    * Fetches the selected provider's models: failed lists keep the current
    * selection and show the error, empty lists stay enabled and blank, and a
    * successful list that omits the active model clears the active model while
-   * keeping the provider (FR-KEY-12, FR-KEY-13, TR-64, TR-65, UI-15, UI-22).
+   * keeping the provider (FR-KEY-12, FR-KEY-13, TR-64, TR-65, UI-15, UI-22, UI-57).
    */
   async function fetchModelsFor(
     provider: ProviderId,

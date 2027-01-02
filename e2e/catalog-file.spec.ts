@@ -42,7 +42,7 @@ test('TestOptionsCatalog_ImportedFile_Saved_Exported', async ({ extensionContext
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(catalogFile);
 });
 
-// FR-UI-01, FR-UI-04, TR-49, UI-27, UI-28;
+// FR-UI-01, FR-UI-04, TR-49, UI-27, UI-28, UI-44;
 // C-19, C-20, C-40, C-54, C-55, C-71: catalog rows name their controls, the delete
 // confirms, and the focusable C-55 trigger opens the file picker.
 test('TestCatalogSection_Rows_Read_ListAndNamedControls', async ({ extensionContext }) => {
@@ -84,7 +84,7 @@ test('TestOptionsCatalog_ManyTerms_Imported_AllRows', async ({ extensionContext 
   await expect(dialog.getByLabel('原文 1001')).toHaveValue('原文1000');
 });
 
-// FR-CAT-11, TR-51, TR-81, TR-85, UI-12; C-56: an unreadable catalog file shows C-56 and opens no editor.
+// FR-CAT-11, TR-51, TR-81, TR-85, UI-44; C-56: an unreadable catalog file shows C-56 and opens no editor.
 test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext);
   await page.locator('input[type=file]').setInputFiles({
@@ -96,7 +96,7 @@ test('TestOptionsCatalog_UnreadableFile_Imported_ShowsC56', async ({ extensionCo
   await expect(page.locator('dialog[open]')).toBeHidden();
 });
 
-// FR-CAT-11, TR-51, UI-12; C-56: an oversized catalog file is refused before it is read.
+// FR-CAT-11, TR-51, UI-44; C-56: an oversized catalog file is refused before it is read.
 test('TestOptionsCatalog_FileOverLimit_Imported_ShowsC56', async ({ extensionContext }) => {
   const page = await optionsPage(extensionContext);
   // Playwright caps an inline buffer at 50 MB, below the 64 MiB limit, so the file is on disk.

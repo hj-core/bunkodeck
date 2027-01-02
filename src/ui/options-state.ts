@@ -78,7 +78,7 @@ export interface ModelListReadResult {
   readonly failure: Failure | null;
 }
 
-/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-119, UI-14). */
+/** The priority rank of one model-list failure; rank 1 is the key error handled by the caller (TR-119, UI-47). */
 function modelListFailureRank(failure: Failure): number {
   switch (`${failure.cause.source}:${failure.cause.code}`) {
     case 'provider:invalid-key':
@@ -115,7 +115,7 @@ export function nextModelListErrors(
   return next;
 }
 
-/** The single key-row alert for one key identity, or null (TR-119, UI-14, UI-25). */
+/** The single key-row alert for one key identity, or null (TR-119, UI-46, UI-47, UI-25). */
 export function modelListRowError(
   keyId: KeyId,
   keyError: string | undefined,
@@ -166,7 +166,7 @@ export function parseModelKey(value: string): ModelChoice | null {
   return { provider, model: value.slice(index + 1) };
 }
 
-/** The derived provider display of the default model: the selected provider ID, or C-62 when unset (UI-24). */
+/** The derived provider display of the default model: the selected provider ID, or C-62 when unset (UI-58). */
 export function defaultProviderLabel(active: ModelChoice | null): string {
   return active === null ? copy.unset : active.provider;
 }

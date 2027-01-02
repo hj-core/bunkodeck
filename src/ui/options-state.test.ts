@@ -99,7 +99,7 @@ const keyDeleteCases: Array<[string, WorkerReply, string | null]> = [
   ],
 ];
 
-// TR-44, TR-84, TR-90, UI-14; C-43, C-77: a key delete reply maps its storage failure to the key section message.
+// TR-44, TR-84, TR-90, UI-46; C-43, C-77: a key delete reply maps its storage failure to the key section message.
 test.each(keyDeleteCases)('TestKeyDeleteOutcome_%s_Read_Message', (_case, reply, expected) => {
   expect(keyDeleteOutcome(reply)).toBe(expected);
 });
@@ -150,7 +150,7 @@ const defaultProviderLabelCases: Array<[string, ModelChoice | null, string]> = [
   ['Unset', null, '未選擇'],
 ];
 
-// UI-24, FR-UI-01, FR-UI-04; C-62: the derived provider display shows the selected provider ID or C-62.
+// UI-58, FR-UI-01, FR-UI-04; C-62: the derived provider display shows the selected provider ID or C-62.
 test.each(defaultProviderLabelCases)(
   'TestDefaultProviderLabel_%s_Read_ProviderOrUnset',
   (_case, active, expected) => {
@@ -389,7 +389,7 @@ const rowErrorCases: Array<
   ],
 ];
 
-// TR-64, TR-119, UI-14, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
+// TR-64, TR-119, UI-46, UI-47, UI-25; C-09, C-13, C-14, C-43, C-44, C-77, C-78: one row alert follows the settled priority.
 test.each(rowErrorCases)(
   'TestModelListRowError_%s_Read_PriorityCopy',
   (_case, keyId, keyError, listErrors, expected) => {

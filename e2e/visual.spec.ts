@@ -98,7 +98,7 @@ async function resolvedSpace(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-// UI-01, UI-02, UI-04, UI-16, TR-48: the popup and the options page share their tokens
+// UI-01, UI-02, UI-04, UI-16, UI-49, TR-48: the popup and the options page share their tokens
 // and type scale without decoration, and in-page blocks share spacing, source font size and
 // host colour with specificity above a host paragraph rule.
 test('TestVisualSystem_SurfacesAndInPage_Read_SharedInvariants', async ({ extensionContext }) => {

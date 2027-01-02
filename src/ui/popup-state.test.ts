@@ -114,7 +114,7 @@ test('TestHintOf_States_Read_OneHint', () => {
   expect(hintIsError({ ...idle, contextFailure: providerFailure('provider') })).toBe(true);
 });
 
-// FR-KEY-04, TR-38, UI-20; C-27: the key prompt shows only when no key is set.
+// FR-KEY-04, TR-38, UI-55; C-27: the key prompt shows only when no key is set.
 test('TestKeyPromptOf_KeyAbsent_Read_C27', () => {
   expect(keyPromptOf(idle)).toBeNull();
   expect(keyPromptOf({ ...idle, keyHints: absentHints })).toBe('請先設定 API 金鑰。');
@@ -303,7 +303,7 @@ test('TestUnreachableText_MatchedNonEpisode_Read_Unsupported', () => {
   expect(unreachableText(true, true)).toBe('不支援此頁面。');
 });
 
-// FR-EXPORT-05, TR-78, UI-19: the controls follow hasStoredTranslation.
+// FR-EXPORT-05, TR-78, UI-54: the controls follow hasStoredTranslation.
 test('TestCanExport_Stored_Read_Enabled', () => {
   expect(canExport({ ...idle, hasStoredTranslation: false })).toBe(false);
   expect(canExport({ ...idle, hasStoredTranslation: true })).toBe(true);

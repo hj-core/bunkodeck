@@ -190,7 +190,7 @@ test('TestConfirmDialog_Confirmed_ActionRuns_RestoresTriggerFocus', async ({
     .toBeUndefined();
 });
 
-// FR-STOR-04, FR-STOR-07, TR-121, TR-49, UI-31, UI-32; C-20, C-45, C-59, C-72:
+// FR-STOR-04, FR-STOR-07, TR-121, TR-49, UI-32, UI-67; C-20, C-45, C-59, C-72:
 // mounted dialogs keep unique label and message IDs and each label resolves to its own text.
 test('TestConfirmDialog_CoexistingDialogs_Opened_LabelIDsUnique', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -244,7 +244,7 @@ test('TestOptionsPage_Loading_Opened_BusyThenReady', async ({ extensionContext }
   });
 });
 
-// FR-UI-01, FR-STOR-03, TR-49, UI-13, UI-23, UI-31, UI-33;
+// FR-UI-01, FR-STOR-03, TR-49, UI-13, UI-23, UI-31, UI-33, UI-44, UI-68;
 // C-49, C-59, C-63, C-64, C-65, C-75: the options page shows the initial-view group,
 // the empty catalog status, and the storage figures and range.
 test('TestOptionsPage_EmptyState_Opened_ShowsGroupLabelAndStorageStatus', async ({
@@ -291,7 +291,7 @@ test('TestOptionsPage_DefaultStyle_SavedAndReset_StoredAndShipped', async ({
     .toContain('請將日本網路小說的散文翻譯成**自然、道地的臺灣繁體中文**');
 });
 
-// FR-STOR-01, TR-44, TR-49, TR-90, UI-05, UI-31; C-34, C-65, C-77: a catalog list that cannot be read shows its failure and no empty list.
+// FR-STOR-01, TR-44, TR-49, TR-90, UI-05, UI-31, UI-44, UI-46; C-34, C-65, C-77: a catalog list that cannot be read shows its failure and no empty list.
 test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
   await workerOf(extensionContext).evaluate(() => {
@@ -315,7 +315,7 @@ test('TestCatalogSection_ListReadFailed_Opened_ShowsFailure', async ({ extension
   await expect(page.getByText('尚無譯文規則')).toHaveCount(0);
 });
 
-// FR-CAT-01, FR-CAT-07, TR-49, UI-12, UI-27, UI-31; C-20, C-40, C-54, C-75:
+// FR-CAT-01, FR-CAT-07, TR-49, UI-27, UI-44, UI-60; C-20, C-40, C-54, C-75:
 // the action header names the action column with no hidden button text, and the row actions stay in that column.
 test('TestCatalogSection_ActionHeader_Opened_NamesColumnWithoutHiddenButtons', async ({
   extensionContext,
@@ -341,7 +341,7 @@ test('TestCatalogSection_ActionHeader_Opened_NamesColumnWithoutHiddenButtons', a
   expect(actionCellIndex).toBe(actionIndex);
 });
 
-// UI-02, UI-07, UI-18, UI-23, UI-25, UI-27, UI-33; C-43, C-59, C-75:
+// UI-02, UI-07, UI-18, UI-23, UI-25, UI-27, UI-33, UI-41, UI-60; C-43, C-59, C-75:
 // long unbroken catalog names, work IDs and error text wrap without horizontal overflow on narrow surfaces.
 test('TestLayout_LongUnbrokenText_NarrowViewport_NoHorizontalOverflow', async ({
   extensionContext,
@@ -407,7 +407,7 @@ test('TestLayout_LongUnbrokenText_NarrowViewport_NoHorizontalOverflow', async ({
   expect(popupOverflow.scrollWidth).toBeLessThanOrEqual(popupOverflow.clientWidth);
 });
 
-// FR-CAT-08, TR-49, TR-81, UI-12, UI-29, UI-30;
+// FR-CAT-08, TR-49, TR-81, UI-29, UI-30, UI-45, UI-63;
 // C-18, C-20, C-24, C-32, C-37, C-38, C-53, C-60, C-61, C-69, C-75: an edited stored catalog opens with its work identity,
 // its editor headings and C-18 save, and shows C-53 as the style placeholder.
 test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', async ({
@@ -442,7 +442,7 @@ test('TestCatalogEditor_StoredCatalog_Opened_ShowsWorkIdentityAndSaveLabel', asy
   await expect(dialog.getByText('未設定時，將沿用預設翻譯風格。')).toHaveCount(0);
 });
 
-// FR-CAT-01, TR-49, UI-12, UI-31; C-19: Escape closes the catalog editor without
+// FR-CAT-01, TR-49, UI-45; C-19: Escape closes the catalog editor without
 // saving, and focus returns to the edit trigger.
 test('TestCatalogEditor_EditTriggerClicked_EscapePressed_ClosesAndRestoresFocus', async ({
   extensionContext,
@@ -478,7 +478,7 @@ test('TestCatalogEditor_ImportOverwrite_Opened_ShowsReplaceLabel', async ({ exte
   await expect(dialog.getByRole('button', { name: '刪除', exact: true })).toBeVisible();
 });
 
-// FR-STOR-04, TR-121, TR-81, TR-84, UI-31; C-18, C-20, C-45, C-59: a structurally readable catalog
+// FR-STOR-04, TR-121, TR-81, TR-84, UI-67; C-18, C-20, C-45, C-59: a structurally readable catalog
 // opens for repair with C-45, its invalid field marked and its save disabled until it validates.
 test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async ({
   extensionContext,
@@ -502,7 +502,7 @@ test('TestCatalogEditor_CorruptStoredCatalog_Opened_ShowsRepairMessage', async (
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, FR-CAT-12, FR-CAT-14, TR-121, UI-30, UI-31; C-18, C-24, C-32, C-53: leaving empty optional fields clears their marks without typing.
+// FR-STOR-04, FR-CAT-12, FR-CAT-14, TR-121, UI-30, UI-67; C-18, C-24, C-32, C-53: leaving empty optional fields clears their marks without typing.
 test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   extensionContext,
 }) => {
@@ -536,7 +536,7 @@ test('TestCatalogEditor_RepairBlankOptionalFields_Blurred_SaveEnabled', async ({
   expect(stored['catalog:kakuyomu:101']).toMatchObject({ style: null, notes: null });
 });
 
-// FR-STOR-04, FR-CAT-14, TR-121, UI-12, UI-30; C-18, C-24, C-32, C-53: a blank note does not show C-53 while the style is set.
+// FR-STOR-04, FR-CAT-14, TR-121, UI-30, UI-45; C-18, C-24, C-32, C-53: a blank note does not show C-53 while the style is set.
 test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async ({
   extensionContext,
 }) => {
@@ -561,7 +561,7 @@ test('TestCatalogEditor_NonBlankStyleBlankNote_Opened_HidesInheritHint', async (
   await expect(save).toBeEnabled();
 });
 
-// FR-STOR-04, TR-121, TR-81, TR-84, UI-31; C-45, C-59: a catalog whose only corrupt field is unmarked
+// FR-STOR-04, TR-121, TR-81, TR-84, UI-67; C-45, C-59: a catalog whose only corrupt field is unmarked
 // metadata still shows C-45 with a detail, not empty parentheses.
 test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', async ({
   extensionContext,
@@ -579,7 +579,7 @@ test('TestCatalogEditor_MetadataOnlyCorrupt_Opened_ShowsDetailWithoutMark', asyn
   await expect(dialog.getByLabel('名稱')).toHaveAttribute('aria-invalid', 'false');
 });
 
-// FR-STOR-05, FR-STOR-06, FR-STOR-07, TR-121, TR-52, TR-81, UI-28, UI-31;
+// FR-STOR-05, FR-STOR-06, FR-STOR-07, TR-121, TR-52, TR-81, UI-62, UI-67;
 // C-19, C-20, C-43, C-54, C-72: an untrustworthy catalog is discard-only, the
 // rescue export writes it unchanged, and the delete needs its confirmation.
 test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ extensionContext }) => {
@@ -612,7 +612,7 @@ test('TestCatalogEditor_UntrustworthyCatalog_Opened_DiscardOnly', async ({ exten
     .toBeUndefined();
 });
 
-// FR-CAT-10, FR-CAT-16, TR-51, TR-81, TR-86, UI-31; C-18, C-57, C-59, C-60, C-61: a damaged catalog file opens
+// FR-CAT-10, FR-CAT-16, TR-51, TR-81, TR-86, UI-45, UI-67; C-18, C-57, C-59, C-60, C-61: a damaged catalog file opens
 // as a draft, marks its invalid fields, shows C-57 and enables the save once it validates.
 test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', async ({
   extensionContext,
@@ -652,7 +652,7 @@ test('TestCatalogEditor_ImportedDamagedFile_Opened_MarksFieldsAndDisablesSave', 
   await expect(save).toBeEnabled();
 });
 
-// FR-CAT-16, FR-STOR-04, TR-121, TR-51, TR-81, TR-86, UI-31; C-20, C-57: a removed term
+// FR-CAT-16, FR-STOR-04, TR-121, TR-51, TR-81, TR-86, UI-45, UI-67; C-20, C-57: a removed term
 // shifts its marks, and the other marks and the message stay.
 test('TestCatalogEditor_TermRemoved_Kept_OtherMarksAndRemappedTerms', async ({
   extensionContext,
@@ -801,7 +801,7 @@ async function failStorage(context: BrowserContext, method: 'set' | 'remove'): P
   }, method);
 }
 
-// FR-STOR-01, TR-49, TR-84, TR-90, UI-14; C-04, C-08, C-77: a rejected settings write shows the page alert.
+// FR-STOR-01, TR-49, TR-84, TR-90, UI-46; C-04, C-08, C-77: a rejected settings write shows the page alert.
 test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ extensionContext }) => {
   await failStorage(extensionContext, 'set');
   const page = await openOptions(extensionContext);
@@ -810,7 +810,7 @@ test('TestOptionsPage_SettingsWriteRejected_Saved_ShowsPageAlert', async ({ exte
   await expect(page.getByRole('alert')).toHaveText('無法存取設定，請稍後再試。');
 });
 
-// FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-14, UI-24; C-42, C-77, C-78: a failed model list shows the provider key-row alert.
+// FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-46, UI-24; C-42, C-77, C-78: a failed model list shows the provider key-row alert.
 test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'key:opencode': 'sk-test-0123456789',
@@ -837,7 +837,7 @@ test('TestOptionsPage_ModelListFailed_Opened_ShowsKeyRowAlert', async ({ extensi
   await expect(modelSection.getByRole('alert')).toHaveCount(0);
 });
 
-// FR-ERR-01, FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-14; C-13, C-42: an invalid key list failure shows C-13 and keeps the selection.
+// FR-ERR-01, FR-KEY-13, TR-49, TR-64, UI-05, UI-11, UI-46; C-13, C-42: an invalid key list failure shows C-13 and keeps the selection.
 test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     settings: {
@@ -866,7 +866,7 @@ test('TestOptionsPage_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionCo
   await expect(page.getByLabel('預設模型')).toHaveValue('opencode-go/mock-model');
 });
 
-// FR-STOR-01, TR-24, TR-49, TR-55, TR-135, UI-05, UI-11, UI-14;
+// FR-STOR-01, TR-24, TR-49, TR-55, TR-135, UI-05, UI-11, UI-46;
 // C-09, C-18, C-40, C-43, C-76: an unreadable key record shows its C-43 alert in the key row,
 // and a successful save clears the message.
 test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionContext }) => {
@@ -893,7 +893,7 @@ test('TestOptionsPage_CorruptKeyHint_Opened_ShowsKeyAlert', async ({ extensionCo
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-80, UI-26, UI-32, UI-36;
+// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-80, UI-26, UI-32, UI-36, UI-70;
 // C-09, C-18, C-19, C-20, C-40, C-73: a key edit focuses the empty masked field and cancels
 // without writing, and a key delete confirms first.
 test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensionContext }) => {
@@ -934,7 +934,7 @@ test('TestOptionsPage_KeyActions_Clicked_ConfirmedAndFocused', async ({ extensio
     .toBeUndefined();
 });
 
-// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-68, TR-80, UI-11, UI-25, UI-26, UI-36;
+// FR-KEY-01, FR-KEY-02, FR-KEY-08, TR-68, TR-80, UI-11, UI-25, UI-26, UI-36, UI-59, UI-70;
 // C-18, C-19, C-20, C-40, C-76: the three key rows show order, C-76, disabled delete when unset,
 // single-row editing, outside-click retention and save validation.
 test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async ({
@@ -991,7 +991,7 @@ test('TestOptionsPage_KeyRows_Opened_ShowOrderUnsetDisabledAndEditRules', async 
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
-// FR-KEY-08, FR-STOR-01, TR-44, TR-84, TR-90, UI-05, UI-14;
+// FR-KEY-08, FR-STOR-01, TR-44, TR-84, TR-90, UI-05, UI-46;
 // C-09, C-19, C-20, C-73, C-77: a failed key delete is reported in the API key row, not the page.
 test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1038,7 +1038,7 @@ test('TestOptionsPage_KeyDeleteFailed_Confirmed_ShowsKeyAlert', async ({ extensi
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
-// FR-KEY-01, FR-KEY-03, FR-STOR-01, TR-49, TR-54, TR-90, UI-11, UI-14, UI-26;
+// FR-KEY-01, FR-KEY-03, FR-STOR-01, TR-49, TR-54, TR-90, UI-11, UI-46, UI-26;
 // C-09, C-18, C-40, C-77: a rejected save is reported on the API key row, not the page.
 test('TestOptionsPage_KeySaveRejected_Saved_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1075,7 +1075,7 @@ test('TestOptionsPage_KeySaveRejected_Saved_ShowsKeyAlert', async ({ extensionCo
   expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
 });
 
-// FR-KEY-08, FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-14, UI-26;
+// FR-KEY-08, FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-46, UI-26;
 // C-09, C-20, C-73, C-77: a rejected delete is reported on the API key row, not the page.
 test('TestOptionsPage_KeyDeleteRejected_Confirmed_ShowsKeyAlert', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1113,7 +1113,7 @@ test('TestOptionsPage_KeyDeleteRejected_Confirmed_ShowsKeyAlert', async ({ exten
   expect((await readStorage(extensionContext))['key:opencode']).toBe('sk-test-0123456789');
 });
 
-// FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-14, UI-26;
+// FR-STOR-01, TR-49, TR-54, TR-90, UI-05, UI-46, UI-26;
 // C-08, C-09, C-18, C-40, C-77: a key-action rejection leaves an existing page alert in place.
 test('TestOptionsPage_KeySaveRejectedWithPageAlert_Saved_KeepsPageAlert', async ({
   extensionContext,
@@ -1156,7 +1156,7 @@ test('TestOptionsPage_KeySaveRejectedWithPageAlert_Saved_KeepsPageAlert', async 
   expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
 });
 
-// FR-KEY-08, TR-90, UI-05, UI-14; C-08, C-09, C-20, C-73, C-77:
+// FR-KEY-08, TR-90, UI-05, UI-46; C-08, C-09, C-20, C-73, C-77:
 // an unexpected follow-up settings write rejection reports on the page, not the key row.
 test('TestOptionsPage_KeyDeleteFollowUpWriteRejected_Confirmed_ShowsPageAlert', async ({
   extensionContext,
@@ -1198,7 +1198,7 @@ test('TestOptionsPage_KeyDeleteFollowUpWriteRejected_Confirmed_ShowsPageAlert', 
   expect((await readStorage(extensionContext))['key:opencode']).toBeUndefined();
 });
 
-// FR-KEY-01, FR-KEY-02, FR-KEY-03, TR-68, TR-80, UI-26, UI-36; C-18, C-19, C-40:
+// FR-KEY-01, FR-KEY-02, FR-KEY-03, TR-68, TR-80, UI-26, UI-36, UI-70; C-18, C-19, C-40:
 // key edit focuses the input, Enter saves a valid draft, Escape cancels and restores focus to Edit.
 test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1236,7 +1236,7 @@ test('TestOptionsPage_KeyEdit_Keyboard_SavesAndCancelsWithFocus', async ({ exten
   await expect(edit).toBeFocused();
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-64, TR-119, UI-11, UI-14, UI-25;
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-64, TR-119, UI-11, UI-25, UI-46, UI-47;
 // C-13, C-77, C-78, C-79: the shared opencode row shows the priority alert and retains each provider's error.
 test('TestOptionsPage_SharedKeyListErrors_Opened_ShowsPriorityAndRetains', async ({
   extensionContext,
@@ -1275,7 +1275,7 @@ test('TestOptionsPage_SharedKeyListErrors_Opened_ShowsPriorityAndRetains', async
   await expect(opencodeRow.getByRole('alert')).toHaveCount(0);
 });
 
-// UI-24, FR-UI-01, FR-UI-04, TR-61; C-29, C-42, C-62: the derived provider display sits above the
+// UI-24, UI-58, FR-UI-01, FR-UI-04, TR-61; C-29, C-42, C-62: the derived provider display sits above the
 // default-model select showing the selected provider ID or C-62; option labels stay model names.
 test('TestOptionsPage_DefaultModel_Selected_ProviderDisplayed', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1396,7 +1396,7 @@ test('TestOptionsPage_ModelUnset_Chosen_Cleared', async ({ extensionContext }) =
   expect(await providerCalls(extensionContext)).toHaveLength(callsBefore.length);
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-14, UI-24; C-42,
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-46, UI-24; C-42,
 // C-77, C-78, C-79: the C-79 refresh refetches all keyed providers independently, shows one
 // provider's failure on its key row, keeps other model groups, and keeps the stored default
 // on a list failure.
@@ -1524,7 +1524,7 @@ test('TestOptionsPage_ModelsEmpty_Opened_ClearsDefaultWithoutError', async ({
   expect((await readStorage(extensionContext)).settings).toMatchObject({ activeModel: null });
 });
 
-// FR-KEY-09, FR-KEY-13, TR-64, TR-119, TR-131, UI-11, UI-14; C-77, C-78: one provider's
+// FR-KEY-09, FR-KEY-13, TR-64, TR-119, TR-131, UI-11, UI-46; C-77, C-78: one provider's
 // list failure survives another's success, and deleting its key clears the default and message.
 test('TestOptionsPage_ModelListPartFailed_Read_KeptAndCleared', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -1728,7 +1728,7 @@ test('TestOptionsPage_VercelKeyReplaced_Run_UsesNewKey', async ({ extensionConte
   expect(call?.headers.authorization).toBe(`Bearer ${replacedKey}`);
 });
 
-// FR-KEY-01, FR-KEY-07, FR-KEY-13, TR-19, TR-63, TR-64, TR-79, TR-115, TR-117, TR-119, UI-11, UI-14, UI-25;
+// FR-KEY-01, FR-KEY-07, FR-KEY-13, TR-19, TR-63, TR-64, TR-79, TR-115, TR-117, TR-119, UI-11, UI-46, UI-25;
 // C-09, C-42, C-77, C-78, C-79: a Vercel model-list failure shows on the Vercel key row, keeps
 // the stored default, and a successful refresh clears the row alert and lists the model.
 test('TestOptionsPage_VercelModelListFailed_Refreshed_ClearedAndListed', async ({
@@ -1791,7 +1791,7 @@ test('TestOptionsPage_VercelModelListFailed_Refreshed_ClearedAndListed', async (
   ).toBe(true);
 });
 
-// FR-CAT-01, FR-CAT-02, FR-CAT-12, FR-CAT-13, FR-CAT-14, TR-49, TR-81, UI-12, UI-30;
+// FR-CAT-01, FR-CAT-02, FR-CAT-12, FR-CAT-13, FR-CAT-14, TR-49, TR-81, UI-30, UI-45;
 // C-18, C-22, C-24, C-32, C-59, C-60, C-61: a new catalog is created through the editor
 // and reopened with its values.
 test('TestCatalogEditor_NewCatalog_SavedAndReopened_KeepsValues', async ({ extensionContext }) => {
@@ -1876,7 +1876,7 @@ test('TestCatalogEditor_ExistingCatalog_Opened_KeepsStoredName', async ({ extens
   await expect(dialog.getByLabel('名稱')).toHaveValue('既有作品');
 });
 
-// FR-CAT-02, TR-49, UI-12, UI-29; C-22, C-60, C-61:
+// FR-CAT-02, TR-49, UI-45, UI-63; C-22, C-60, C-61:
 // the new-term inputs are optional, Enter adds only when both values are present, and a valid add resets them.
 test('TestCatalogEditor_NewTerm_EnterPressed_AddsOnlyWhenBothEntered', async ({
   extensionContext,
@@ -1913,7 +1913,7 @@ test('TestCatalogEditor_NewTerm_EnterPressed_AddsOnlyWhenBothEntered', async ({
   await expect(dialog.getByLabel('譯文 2')).toHaveValue('魔王');
 });
 
-// FR-CAT-02, UI-12, UI-29; C-60, C-61: five existing terms fit in the term list area without scrolling.
+// FR-CAT-02, UI-45, UI-64; C-60, C-61: five existing terms fit in the term list area without scrolling.
 test('TestCatalogEditor_FiveStoredTerms_Opened_FitWithoutScrolling', async ({
   extensionContext,
 }) => {
@@ -1927,7 +1927,7 @@ test('TestCatalogEditor_FiveStoredTerms_Opened_FitWithoutScrolling', async ({
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
 });
 
-// FR-CAT-02, UI-12, UI-29; C-60, C-61: a sixth existing term overflows and scrolls inside the term list.
+// FR-CAT-02, UI-45, UI-64; C-60, C-61: a sixth existing term overflows and scrolls inside the term list.
 test('TestCatalogEditor_SixStoredTerms_Opened_RequireScrolling', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'catalog:kakuyomu:101': catalogRecord({ terms: termPairs(6) }),
@@ -1939,7 +1939,7 @@ test('TestCatalogEditor_SixStoredTerms_Opened_RequireScrolling', async ({ extens
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
 });
 
-// FR-CAT-02, UI-12, UI-29; C-22, C-60, C-61: adding through the add button scrolls the overflowing
+// FR-CAT-02, UI-45, UI-64; C-22, C-60, C-61: adding through the add button scrolls the overflowing
 // term list to the added term without moving focus to it or scrolling the outer dialog.
 test('TestCatalogEditor_AddTermButton_OverflowingTermList_ScrollsAddedTermIntoView', async ({
   extensionContext,
@@ -1967,7 +1967,7 @@ test('TestCatalogEditor_AddTermButton_OverflowingTermList_ScrollsAddedTermIntoVi
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(dialogScrollBefore);
 });
 
-// FR-CAT-02, UI-12, UI-29; C-22, C-60, C-61: Enter-to-add scrolls the overflowing term list to the
+// FR-CAT-02, UI-45, UI-64; C-22, C-60, C-61: Enter-to-add scrolls the overflowing term list to the
 // added term while keeping focus in the new-term input.
 test('TestCatalogEditor_EnterKey_OverflowingTermList_ScrollsAddedTermIntoView', async ({
   extensionContext,
@@ -1994,7 +1994,7 @@ test('TestCatalogEditor_EnterKey_OverflowingTermList_ScrollsAddedTermIntoView', 
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(dialogScrollBefore);
 });
 
-// FR-CAT-01, TR-46, TR-49, TR-81, UI-12, UI-29, UI-31; C-18, C-59:
+// FR-CAT-01, TR-46, TR-49, TR-81, UI-44, UI-45; C-18, C-59:
 // overlapping catalog opens resolve out of order and the latest target stays open.
 test('TestCatalogEditor_OpenWork_Overlapping_KeepsLatestTarget', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
@@ -2028,7 +2028,7 @@ test('TestCatalogEditor_OpenWork_Overlapping_KeepsLatestTarget', async ({ extens
   await expect(dialog.getByLabel('名稱')).toHaveValue('作品二');
 });
 
-// FR-CAT-01, FR-CAT-10, TR-46, TR-49, TR-81, UI-29, UI-31; C-18, C-59:
+// FR-CAT-01, FR-CAT-10, TR-46, TR-49, TR-81, UI-44, UI-45; C-18, C-59:
 // a pending catalog open resolving after an import leaves the imported draft open.
 test('TestCatalogEditor_ImportDuringPendingOpen_Opened_KeepsImportedDraft', async ({
   extensionContext,
@@ -2059,7 +2059,7 @@ test('TestCatalogEditor_ImportDuringPendingOpen_Opened_KeepsImportedDraft', asyn
   await expect(dialog.getByLabel('名稱')).toHaveValue('匯入作品');
 });
 
-// FR-CAT-05, UI-12; C-18, C-38: a moved term keeps its new order after the save and the reopen.
+// FR-CAT-05, UI-45; C-18, C-38: a moved term keeps its new order after the save and the reopen.
 test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensionContext }) => {
   await seedStorage(extensionContext, {
     'catalog:kakuyomu:101': catalogRecord({
@@ -2090,7 +2090,7 @@ test('TestCatalogEditor_TermMoved_Saved_OrderKeptAfterReopen', async ({ extensio
   await expect(reopened.locator('dialog[open]').getByLabel('原文 1')).toHaveValue('二');
 });
 
-// FR-CAT-01, FR-CAT-08, TR-49, TR-81, UI-12, UI-27, UI-32; C-18, C-20, C-71: a stored
+// FR-CAT-01, FR-CAT-08, TR-49, TR-81, UI-44, UI-27, UI-32; C-18, C-20, C-71: a stored
 // catalog is renamed and deleted through the editor.
 test('TestCatalogEditor_RenamedAndDeleted_Saved_ReplacedAndRemoved', async ({
   extensionContext,
@@ -2238,7 +2238,7 @@ test('TestOptionsPage_ReconciledDefault_Opened_ReadyBeforeModelReplies', async (
   await resolveOptionsModelRequest(page, 0, ['gemini-model']);
 });
 
-// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-14; C-77, C-78:
+// FR-KEY-01, FR-KEY-06, FR-KEY-07, FR-KEY-13, FR-KEY-16, TR-49, TR-63, TR-79, TR-117, TR-119, UI-11, UI-46; C-77, C-78:
 // partial model-list failures keep a failed provider's previous models while other
 // providers update on refresh.
 test('TestOptionsPage_PartialModelListFailure_Retried_KeepsPreviousLists', async ({
@@ -2352,4 +2352,178 @@ test('TestOptionsPage_DefaultModel_FailedRefreshKeeps_SuccessfulOmissionClears',
       return stored.activeModel;
     })
     .toBeNull();
+});
+
+// UI-60, UI-61: the catalog list keeps its action column anchored at the row end, spans
+// the empty-state row across the table, and paints its sticky header with the page background.
+test('TestCatalogTable_EmptyAndPopulated_Read_AnchoringAndStickySurface', async ({
+  extensionContext,
+}) => {
+  const page = await openOptions(extensionContext);
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  const emptyTable = page.getByRole('table');
+  await expect(emptyTable.locator('tbody td').first()).toHaveAttribute('colspan', '2');
+  await expect(page.getByText('尚無譯文規則')).toBeVisible();
+
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ name: '作品一' }),
+    'catalog:kakuyomu:102': catalogRecord({ workId: '102', name: 'x'.repeat(80) }),
+  });
+  await page.reload();
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+  const report = await page.evaluate(() => {
+    const table = document.querySelector('table.list');
+    if (table === null) {
+      throw new Error('missing catalog table');
+    }
+    const header = table.querySelector('thead th.action');
+    const firstAction = table.querySelector('tbody td.action');
+    const root = getComputedStyle(document.documentElement);
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    probe.style.backgroundColor = root.getPropertyValue('--bd-background').trim();
+    const background = getComputedStyle(probe).backgroundColor;
+    probe.style.backgroundColor = root.getPropertyValue('--bd-surface').trim();
+    const surface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const tableRect = table.getBoundingClientRect();
+    return {
+      rows: table.querySelectorAll('tbody tr').length,
+      tableRight: tableRect.right,
+      headerRight: header?.getBoundingClientRect().right ?? 0,
+      actionRight: firstAction?.getBoundingClientRect().right ?? 0,
+      headerBackground: header ? getComputedStyle(header).backgroundColor : '',
+      background,
+      surface,
+    };
+  });
+  expect(report.rows).toBe(2);
+  expect(Math.abs(report.tableRight - report.headerRight)).toBeLessThan(1);
+  expect(Math.abs(report.tableRight - report.actionRight)).toBeLessThan(1);
+  expect(report.headerBackground).toBe(report.background);
+  expect(report.headerBackground).not.toBe(report.surface);
+});
+
+// UI-62: the discard-only editor offers export before delete.
+test('TestCatalogEditor_DiscardOnly_Opened_OffersExportBeforeDelete', async ({
+  extensionContext,
+}) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({ workId: '999' }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  const exportButton = dialog.getByRole('button', { name: '匯出' });
+  const deleteButton = dialog.getByRole('button', { name: '刪除', exact: true });
+  await expect(exportButton).toBeVisible();
+  await expect(deleteButton).toBeVisible();
+  const exportBox = await exportButton.boundingBox();
+  const deleteBox = await deleteButton.boundingBox();
+  if (exportBox === null || deleteBox === null) {
+    throw new Error('missing discard-only actions');
+  }
+  expect(exportBox.x).toBeLessThan(deleteBox.x);
+});
+
+// UI-63, UI-65: the term table is one semantic table in the scroll area with sticky header
+// and footer, aligned columns, equal row spacing and opaque sticky backgrounds.
+test('TestCatalogEditor_TermTable_Opened_StickyAlignedAndOpaque', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, {
+    'catalog:kakuyomu:101': catalogRecord({
+      terms: [
+        ['一', '壹'],
+        ['二', '貳'],
+      ],
+    }),
+  });
+  const page = await openOptions(extensionContext, '#catalog/kakuyomu/101');
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const report = await dialog.evaluate((dialogElement) => {
+    const table = dialogElement.querySelector('.scroll table');
+    const scroll = table?.parentElement ?? null;
+    const heading = [...dialogElement.querySelectorAll('h3')].find(
+      (element) => element.textContent === '詞彙表',
+    );
+    const thead = table?.querySelector('thead');
+    const tfoot = table?.querySelector('tfoot');
+    const rows = [...(table?.querySelectorAll('tbody tr') ?? [])];
+    const firstRow = rows[0];
+    const secondRow = rows[1];
+    const newRow = tfoot?.querySelector('tr');
+    const rect = (element: Element | null | undefined) => element?.getBoundingClientRect() ?? null;
+    const firstInputs = [...(firstRow?.querySelectorAll('input') ?? [])];
+    const newInputs = [...(newRow?.querySelectorAll('input') ?? [])];
+    const firstSource = rect(firstInputs[0]);
+    const newSource = rect(newInputs[0]);
+    const firstTarget = rect(firstInputs[1]);
+    const newTarget = rect(newInputs[1]);
+    const row1 = rect(firstRow);
+    const row2 = rect(secondRow);
+    const footRow = rect(newRow);
+    const head = rect(thead);
+    const headerCell = thead?.querySelector('th');
+    const footerCell = tfoot?.querySelector('td');
+    return {
+      tableCount: dialogElement.querySelectorAll('.scroll table').length,
+      headingOutsideScroll: heading !== undefined && scroll !== null && !scroll.contains(heading),
+      headerPosition: headerCell ? getComputedStyle(headerCell).position : '',
+      footerPosition: footerCell ? getComputedStyle(footerCell).position : '',
+      headerBackground: headerCell ? getComputedStyle(headerCell).backgroundColor : '',
+      footerBackground: footerCell ? getComputedStyle(footerCell).backgroundColor : '',
+      sourceAlign:
+        firstSource !== null && newSource !== null
+          ? Math.abs(firstSource.x - newSource.x)
+          : Number.POSITIVE_INFINITY,
+      targetAlign:
+        firstTarget !== null && newTarget !== null
+          ? Math.abs(firstTarget.x - newTarget.x)
+          : Number.POSITIVE_INFINITY,
+      headerGap:
+        row1 !== null && head !== null
+          ? Math.abs(row1.top - head.bottom)
+          : Number.POSITIVE_INFINITY,
+      rowGap: row1 !== null && row2 !== null ? row2.top - row1.bottom : Number.POSITIVE_INFINITY,
+      footerGap:
+        row2 !== null && footRow !== null ? footRow.top - row2.bottom : Number.POSITIVE_INFINITY,
+    };
+  });
+  expect(report.tableCount).toBe(1);
+  expect(report.headingOutsideScroll).toBe(true);
+  expect(report.headerPosition).toBe('sticky');
+  expect(report.footerPosition).toBe('sticky');
+  expect(report.headerBackground).not.toBe('rgba(0, 0, 0, 0)');
+  expect(report.footerBackground).not.toBe('rgba(0, 0, 0, 0)');
+  expect(report.sourceAlign).toBeLessThan(1);
+  expect(report.targetAlign).toBeLessThan(1);
+  expect(report.headerGap).toBeLessThan(1);
+  expect(Math.abs(report.rowGap - report.footerGap)).toBeLessThan(1);
+});
+
+// UI-66: the catalog editor footer puts delete at the left and save then cancel at the right,
+// and the replace action uses the filled danger style.
+test('TestCatalogEditor_Footer_Opened_LayoutAndDangerReplace', async ({ extensionContext }) => {
+  await seedStorage(extensionContext, { 'catalog:kakuyomu:101': catalogRecord() });
+  const page = await openOptions(extensionContext);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(catalogRecord({ name: '匯入作品' }))),
+  });
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const replace = dialog.getByRole('button', { name: '取代' });
+  const cancel = dialog.getByRole('button', { name: '取消' });
+  const deleteButton = dialog.getByRole('button', { name: '刪除', exact: true });
+  await expect(replace).toHaveClass(/\bdanger\b/);
+  await expect(cancel).not.toHaveClass(/\bdanger\b/);
+  const replaceBox = await replace.boundingBox();
+  const cancelBox = await cancel.boundingBox();
+  const deleteBox = await deleteButton.boundingBox();
+  if (replaceBox === null || cancelBox === null || deleteBox === null) {
+    throw new Error('missing footer actions');
+  }
+  expect(deleteBox.x).toBeLessThan(replaceBox.x);
+  expect(replaceBox.x).toBeLessThan(cancelBox.x);
+  expect(Math.abs(replaceBox.y - cancelBox.y)).toBeLessThan(1);
 });

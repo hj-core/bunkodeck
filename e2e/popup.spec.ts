@@ -176,7 +176,7 @@ test('TestPopup_Loading_Opened_BusyThenReady', async ({ extensionContext }) => {
   await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
 });
 
-// FR-UI-01, FR-TRANS-04, UI-07, UI-08, UI-09; C-08, C-17, C-34, C-39, C-50, C-63:
+// FR-UI-01, FR-TRANS-04, UI-07, UI-08, UI-09, UI-43; C-08, C-17, C-34, C-39, C-50, C-63:
 // the view switch is one labelled group, the progress is a status, and the catalog,
 // storage and settings surfaces with their C-39 create control exist.
 test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionContext }) => {
@@ -197,7 +197,7 @@ test('TestPopup_Episode_Opened_GroupLabelAndProgressRole', async ({ extensionCon
   await expect(popup.getByRole('button', { name: '設定' })).toBeVisible();
 });
 
-// FR-EXPORT-01, FR-EXPORT-05, FR-EXPORT-10, FR-KEY-05, TR-63, UI-07, UI-08, UI-09, UI-18, UI-19, UI-21;
+// FR-EXPORT-01, FR-EXPORT-05, FR-EXPORT-10, FR-KEY-05, TR-63, UI-07, UI-08, UI-09, UI-18, UI-19, UI-21, UI-41, UI-42, UI-43, UI-54, UI-55;
 // C-03, C-04, C-05, C-06, C-07, C-08, C-11, C-16, C-29, C-30, C-31, C-40, C-50, C-63: the
 // popup's six sections expose their controls and labels in the stored-translation state.
 test('TestPopup_StoredEpisode_Opened_ExposesControlsAndLabels', async ({ extensionContext }) => {
@@ -288,7 +288,7 @@ test('TestPopup_NarouWorkTOCPage_Opened_ShowsC15', async ({ extensionContext }) 
   await expect(popup.getByRole('status')).toHaveText('不支援此頁面。');
 });
 
-// FR-KEY-04, FR-KEY-11, TR-38, UI-19, UI-20; C-01, C-27, C-62: with no key the popup
+// FR-KEY-04, FR-KEY-11, TR-38, UI-19, UI-20, UI-55; C-01, C-27, C-62: with no key the popup
 // shows C-27, keeps Translate disabled and opens no options page.
 test('TestPopup_NoKey_Opened_ShowsC27AndDisabledTranslate', async ({ extensionContext }) => {
   await seedStorage(extensionContext, { settings });
@@ -318,7 +318,7 @@ test('TestPopup_NoKey_Opened_ShowsC27AndDisabledTranslate', async ({ extensionCo
   expect(await providerCalls(extensionContext)).toHaveLength(0);
 });
 
-// FR-KEY-15, TR-21, UI-19, UI-20; C-01, C-29, C-30, C-62: choosing C-62 clears the tab's provider and model selection.
+// FR-KEY-15, TR-21, UI-19, UI-20, UI-55; C-01, C-29, C-30, C-62: choosing C-62 clears the tab's provider and model selection.
 test('TestPopup_ProviderUnset_Chosen_Cleared', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
   await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
@@ -380,7 +380,7 @@ test('TestPopup_ProviderEmptyList_Chosen_SelectedBlankWithoutError', async ({
   expect(state.state.activeModel).toBeNull();
 });
 
-// FR-KEY-02, FR-KEY-13, TR-44, TR-54, TR-64, TR-135, UI-14, UI-15; C-29, C-30, C-43:
+// FR-KEY-02, FR-KEY-13, TR-44, TR-54, TR-64, TR-135, UI-14, UI-15, UI-41; C-29, C-30, C-43:
 // a new provider selection whose list read hits a corrupt key keeps the attempted provider
 // with no model, disables its model select and shows C-43 on the model section.
 test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extensionContext }) => {
@@ -408,7 +408,7 @@ test('TestPopup_ModelListStorageError_Chosen_KeepsStorageAlert', async ({ extens
   await expect(popup.getByRole('button', { name: '翻譯此章節' })).toBeDisabled();
 });
 
-// FR-KEY-05, FR-KEY-12, TR-65, UI-19, UI-20, UI-22; C-01, C-29, C-30: a successful changed
+// FR-KEY-05, FR-KEY-12, TR-65, UI-19, UI-20, UI-55, UI-57; C-01, C-29, C-30: a successful changed
 // list omitting the active model clears the tab's active model, keeps the provider and
 // leaves the stored default unchanged.
 test('TestPopup_ModelListChanged_Opened_ClearsUnavailableActiveModel', async ({
@@ -528,7 +528,7 @@ test('TestPopup_KeyDeleted_Live_ClearsSelectionAndPresence', async ({ extensionC
   ]);
 });
 
-// FR-ERR-01, FR-KEY-13, TR-55, TR-64, UI-05, UI-14, UI-15; C-13, C-29, C-30: an invalid key list
+// FR-ERR-01, FR-KEY-13, TR-55, TR-64, UI-05, UI-14, UI-15, UI-41; C-13, C-29, C-30: an invalid key list
 // failure shows C-13 in the popup and keeps the existing provider and active model while
 // disabling translation.
 test('TestPopup_ModelListInvalidKey_Opened_ShowsC13', async ({ extensionContext }) => {
@@ -621,7 +621,7 @@ test('TestPopup_FinishingState_Opened_PrimaryDisabled', async ({ extensionContex
   await expect(popup.getByRole('button', { name: '重新翻譯' })).toHaveCount(0);
 });
 
-// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-10, TR-31, TR-128, TR-129, UI-08, UI-09, UI-19;
+// FR-CACHE-04, FR-EXPORT-01, FR-EXPORT-03, FR-EXPORT-10, TR-31, TR-128, TR-129, UI-08, UI-09, UI-19, UI-42, UI-54;
 // C-06, C-07, C-16, C-31, C-39, C-40: with a stored translation the primary control is
 // Refresh, the export controls and C-16 sit in the translation section, and a catalog
 // shows its name with an edit button.
@@ -808,7 +808,7 @@ test('TestPopupRun_TranslateClicked_Progress_PolledAndStopped', async ({ extensi
 });
 
 // FR-STOR-03, FR-CACHE-03, FR-CACHE-05, FR-EXPORT-05, FR-EXPORT-10, TR-31,
-// TR-47, TR-82, TR-123, UI-08, UI-09, UI-19, UI-32, UI-33;
+// TR-47, TR-82, TR-123, UI-08, UI-19, UI-32, UI-33, UI-43, UI-68;
 // C-06, C-07, C-11, C-16, C-19, C-31, C-46–C-49, C-64, C-66–C-68, C-74: the popup storage
 // section shows usage and ranges, confirms clear, and refreshes usage and session state.
 test('TestPopupStorageSection_StoredTranslation_Cleared_RefreshesUsageAndState', async ({
@@ -965,7 +965,7 @@ test('TestPopupModel_VercelProviderChosen_Run_UsesVercel', async ({ extensionCon
   expect(stored.activeModel).toEqual({ provider: 'opencode-go', model: 'vercel-model' });
 });
 
-// FR-TRANS-04, FR-TRANS-07, TR-31, TR-63, TR-128, UI-21; C-01, C-17:
+// FR-TRANS-04, FR-TRANS-07, TR-31, TR-63, TR-128, UI-21, UI-56; C-01, C-17:
 // the popup is ready and polls local progress while model list replies are pending,
 // resolves tabs.query once, and repeats no provider or model request per poll tick.
 test('TestPopup_SlowModelReply_Opened_ReadyPollingAndSingleTabResolve', async ({
@@ -997,7 +997,7 @@ test('TestPopup_SlowModelReply_Opened_ReadyPollingAndSingleTabResolve', async ({
   await resolvePopupModelRequest(popup, 0, ['mock-model']);
 });
 
-// FR-KEY-05, FR-KEY-12, TR-63, TR-65, UI-15, UI-20, UI-21; C-29, C-30:
+// FR-KEY-05, FR-KEY-12, TR-63, TR-65, UI-15, UI-20, UI-21, UI-56; C-29, C-30:
 // late A and B model replies after A -> B -> A do not overwrite the current load.
 test('TestPopup_ModelReplies_AChangedThenBack_StaleRepliesIgnored', async ({
   extensionContext,
@@ -1043,7 +1043,7 @@ test('TestPopup_ModelReplies_AChangedThenBack_StaleRepliesIgnored', async ({
   await expect(model.locator('option[value="current-a"]')).toHaveCount(1);
 });
 
-// FR-KEY-01, FR-KEY-05, FR-KEY-12, TR-63, TR-67, TR-118, UI-20, UI-21; C-29, C-30:
+// FR-KEY-01, FR-KEY-05, FR-KEY-12, TR-63, TR-67, TR-118, UI-20, UI-21, UI-56; C-29, C-30:
 // changing the selected provider's key last4 refetches its models.
 test('TestPopup_KeyReplacedLast4_Observed_ModelsRefetched', async ({ extensionContext }) => {
   await seedKeyAndModel(extensionContext);
@@ -1075,7 +1075,7 @@ test('TestPopup_KeyReplacedLast4_Observed_ModelsRefetched', async ({ extensionCo
   await expect(model.locator('option[value="replaced-model"]')).toHaveCount(1);
 });
 
-// FR-KEY-05, FR-KEY-12, FR-KEY-13, UI-15, UI-21; C-29, C-30:
+// FR-KEY-05, FR-KEY-12, FR-KEY-13, UI-15, UI-21, UI-55; C-29, C-30:
 // a failed provider selection retains the current provider, model and model list.
 test('TestPopup_SelectionFailed_Chosen_RetainsProviderAndModelList', async ({
   extensionContext,
@@ -1113,7 +1113,7 @@ test('TestPopup_SelectionFailed_Chosen_RetainsProviderAndModelList', async ({
   expect(await popupModelRequests(popup)).toEqual(['opencode-go']);
 });
 
-// FR-KEY-05, FR-KEY-12, TR-63, UI-15, UI-21; C-29, C-30:
+// FR-KEY-05, FR-KEY-12, TR-63, UI-15, UI-21, UI-56; C-29, C-30:
 // a held selection ignores a late old-provider model reply.
 test('TestPopup_SelectionHeldThenOldModelReply_Resolved_IgnoresOldReply', async ({
   extensionContext,
@@ -1160,7 +1160,7 @@ test('TestPopup_SelectionHeldThenOldModelReply_Resolved_IgnoresOldReply', async 
   await expect(model).toHaveValue('gemini-model');
 });
 
-// FR-KEY-01, FR-KEY-07, TR-31, TR-63, TR-128, UI-14; C-50, C-77:
+// FR-KEY-01, FR-KEY-07, TR-31, TR-63, TR-128, UI-14, UI-41; C-50, C-77:
 // a provider-list failure leaves discovery unloaded, reports in the model section,
 // and a later sync trigger retries discovery and loads the providers.
 test('TestPopup_ProviderListFailed_LaterTrigger_RetriedAndLoaded', async ({ extensionContext }) => {
@@ -1227,4 +1227,75 @@ test('TestPopup_ClosedWithPendingModelReply_Teardown_NoPageErrorSmoke', async ({
   await expect.poll(async () => (await popupModelRequests(popup)).length).toBe(1);
   await popup.close();
   await expect.poll(async () => errors).toEqual([]);
+});
+
+// UI-52, UI-53: the popup aligns the provider and model selects at the same inline start,
+// fills the row with the primary and catalog controls, and splits the export row equally
+// with the personal-use notice.
+test('TestPopup_Layout_Opened_AlignsFieldsAndSplitsExportRow', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await seedStorage(extensionContext, { [translationKey]: storedTranslation });
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+
+  const provider = popup.getByLabel('服務提供者');
+  const model = popup.getByLabel('模型');
+  const providerBox = await provider.boundingBox();
+  const modelBox = await model.boundingBox();
+  if (providerBox === null || modelBox === null) {
+    throw new Error('missing model selects');
+  }
+  expect(Math.abs(providerBox.x - modelBox.x)).toBeLessThan(1);
+
+  const translationSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '翻譯' }) });
+  const catalogSection = popup
+    .locator('section')
+    .filter({ has: popup.getByRole('heading', { name: '譯文規則' }) });
+  const primary = translationSection.getByRole('button', { name: '重新翻譯' });
+  const catalogAction = catalogSection.getByRole('button').first();
+  const translationWidth = await translationSection.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  const catalogWidth = await catalogSection.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  const primaryBox = await primary.boundingBox();
+  const catalogBox = await catalogAction.boundingBox();
+  if (primaryBox === null || catalogBox === null) {
+    throw new Error('missing full-width controls');
+  }
+  expect(Math.abs(primaryBox.width - translationWidth)).toBeLessThan(1);
+  expect(Math.abs(catalogBox.width - catalogWidth)).toBeLessThan(1);
+
+  const htmlExport = translationSection.getByRole('button', { name: '匯出 HTML' });
+  const markdownExport = translationSection.getByRole('button', { name: '匯出 Markdown' });
+  const htmlBox = await htmlExport.boundingBox();
+  const markdownBox = await markdownExport.boundingBox();
+  if (htmlBox === null || markdownBox === null) {
+    throw new Error('missing export controls');
+  }
+  expect(Math.abs(htmlBox.y - markdownBox.y)).toBeLessThan(1);
+  expect(Math.abs(htmlBox.width - markdownBox.width)).toBeLessThan(1);
+  await expect(translationSection.getByText('匯出內容僅供個人閱讀使用。')).toBeVisible();
+});
+
+// UI-56: the popup loads its model list automatically and offers no manual refresh control.
+test('TestPopup_ModelList_Opened_HasNoManualRefreshControl', async ({ extensionContext }) => {
+  await seedKeyAndModel(extensionContext);
+  await installProviderMock(extensionContext, { replies: [{ kind: 'translate' }] });
+  const page = await openEpisode(extensionContext, {
+    url: kakuyomuUrl,
+    fixture: kakuyomuFixture,
+  });
+  const popup = await openPopup(extensionContext, { target: page });
+  await expect(popup.locator('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(popup.getByLabel('模型')).toBeVisible();
+  await expect(popup.getByRole('button', { name: '重新整理模型清單' })).toHaveCount(0);
 });

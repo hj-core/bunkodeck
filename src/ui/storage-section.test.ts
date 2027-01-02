@@ -33,7 +33,7 @@ const byteCases: Array<[number, string]> = [
   [10485760, '10 MB'],
 ];
 
-// FR-STOR-03, UI-33: a byte count reads in its largest binary unit.
+// FR-STOR-03, UI-68: a byte count reads in its largest binary unit.
 test.each(byteCases)('TestFormatBytes_%i_Read_UnitText', (bytes, expected) => {
   expect(formatBytes(bytes)).toBe(expected);
 });
@@ -48,7 +48,7 @@ const usageCases: Array<[number, number, string]> = [
   [5, 0, '5 B / 0 B (0%)'],
 ];
 
-// FR-STOR-03, UI-33: the usage line joins the figures and their share, which reads across units.
+// FR-STOR-03, UI-68: the usage line joins the figures and their share, which reads across units.
 test.each(usageCases)('TestUsageText_%iOf%i_Read_JoinedWithPercent', (used, allowed, expected) => {
   expect(usageText(used, allowed)).toBe(expected);
 });

@@ -59,7 +59,7 @@ export function startDisabled(session: SessionState, invalidKeyFailure = false):
   return invalidKeyFailure;
 }
 
-/** The key prompt at the end of the model section, or null when a key is set (FR-KEY-04, TR-38, UI-20). */
+/** The key prompt at the end of the model section, or null when a key is set (FR-KEY-04, TR-38, UI-55). */
 export function keyPromptOf(session: SessionState): string | null {
   return hasAnyKey(session.keyHints) ? null : copy.keyPrompt;
 }
@@ -130,7 +130,7 @@ export function unreachableText(supported: boolean, pageUnsupported = false): st
   return supported && !pageUnsupported ? copy.translationFailed : copy.unsupportedPage;
 }
 
-/** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-05, TR-78, UI-19). */
+/** Whether the export controls are enabled: a stored translation exists (FR-EXPORT-05, TR-78, UI-54). */
 export function canExport(session: SessionState): boolean {
   return session.hasStoredTranslation;
 }

@@ -57,7 +57,7 @@
   let focusEditTarget = $state<KeyId | null>(null);
   let editButtons: Partial<Record<KeyId, HTMLButtonElement>> = $state({});
 
-  /** The row's provider-scoped error, or null (TR-55, TR-90, UI-14, UI-25). */
+  /** The row's provider-scoped error, or null (TR-55, TR-90, UI-46, UI-47, UI-25). */
   function rowErrorOf(id: KeyId): string | null {
     return modelListRowError(id, keyErrors[id], listErrors);
   }
@@ -87,13 +87,13 @@
     settings = next;
   }
 
-  /** Runs an action and shows its unexpected settings failure (TR-90, UI-14). */
+  /** Runs an action and shows its unexpected settings failure (TR-90, UI-46). */
   async function reportPageError(action: () => Promise<void>): Promise<void> {
     pageMessage = null;
     await reportAction(action, 'settings', (message) => (pageMessage = message));
   }
 
-  /** Runs a key action and shows its unexpected failure on that key's row (TR-90, UI-14). */
+  /** Runs a key action and shows its unexpected failure on that key's row (TR-90, UI-46). */
   async function reportKeyError(id: KeyId, action: () => Promise<void>): Promise<void> {
     await reportAction(action, 'key', (message) => setKeyError(id, message));
   }
@@ -208,7 +208,7 @@
     modelOptions(mergedModels(providers, hints, modelLists), settings.activeModel),
   );
 
-  /** The derived provider display of the default model (UI-24). */
+  /** The derived provider display of the default model (UI-58). */
   let defaultProvider = $derived(defaultProviderLabel(settings.activeModel));
 
   /** The dropdown value of the active model. */
@@ -299,7 +299,7 @@
     styleDraft = settings.defaultStyle ?? '';
   }
 
-  /** Runs follow-up work after a key action and reports unexpected rejections on the page (UI-14, TR-90). */
+  /** Runs follow-up work after a key action and reports unexpected rejections on the page (UI-46, TR-90). */
   async function reportKeyFollowUp(action: () => Promise<void>): Promise<void> {
     await reportAction(action, 'settings', (message) => (pageMessage = message));
   }
